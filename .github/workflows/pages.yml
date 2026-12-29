@@ -1,0 +1,39 @@
+# The app on the web: at every version tag the page is built and put on GitHub Pages, so it can be tried without a download.
+# Needs, once: the repository's Settings > Pages > Source set to "GitHub Actions".
+name: pages
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm install --no-save --ignore-scripts --no-audit --no-fund esbuild@0.28.2
+      - run: npm run build:web
+      - run: mkdir site && cp dist/p2-bench.min.html site/index.html
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - id: deployment
+        uses: actions/deploy-pages@v4

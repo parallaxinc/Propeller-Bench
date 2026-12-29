@@ -34,17 +34,21 @@ npm i --no-save @anthropic-ai/mcpb   # once: the packer for the helper's .mcpb
 npm run build:helper   # dist/Propeller_Bench.mcpb and dist/bench-mcp.js
 ```
 
-Never build while a test run is going: the tests read `dist/`.
+Never build while a test run is going in this tree: the tests read `dist/`. `sh tools/suite.sh` runs them
+from a copy of the tree instead, so you can go on working and building while they run.
 
 ## Check
 
 ```
 npx playwright install chromium
-node tests/fast.js                         # everything: about an hour
+sh tools/suite.sh                          # everything, from a copy of the tree: about an hour
+node tests/fast.js                         # the same, in this tree
 node tests/fast.js --only "smoke,editor"   # the units named
 node tests/fast.js --only zzz              # prints the list of units
 ```
 
+- On GitHub the whole suite runs at every push and pull request, in six shares side by side
+  (`.github/workflows/checks.yml`; `node tests/fast.js --shard 2/6` runs one share anywhere).
 - Each unit is `tests/<name>-checks.js`, registered in `tests/run.js`. A change comes with a check that
   would have caught the fault it mends.
 - A unit that fails beside others is run again alone. One that passes alone was load or chance; say so

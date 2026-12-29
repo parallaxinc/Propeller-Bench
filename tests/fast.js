@@ -27,6 +27,7 @@
 //   --plan       say what would run and how long, and run nothing        --jobs N    parts side by side (default: the processors, at most 4)
 //   --tq         with tests/tq.js (8 min; the Virtual P2's timing against the P2)   --no-retry   no second tries
 //   --no-build   do not build the pages first (npm run build:web)
+//   --shard i/n  the i-th of n shares of the units (for n machines side by side)
 //  Exit code 1 when a unit failed every time; a unit that failed only beside others is reported and does not fail the run.
 //  tests/run.js is still the whole thing in one go, as before: node tests/run.js.
 // ─────────────────────────────────────────────────────────────
@@ -38,6 +39,7 @@ const val = n => { const i = argv.indexOf('--' + n); if (i < 0) return undefined
 const PLAN = flag('plan'), NO_RETRY = flag('no-retry'), NO_BUILD = flag('no-build'), WITH_TQ = flag('tq'), FAILED = flag('failed'), WIDE = flag('wide');
 const JOBS = Math.max(1, +(val('jobs') || 0) || Math.min(4, os.cpus().length));
 const ONLY = val('only'), CHANGED = val('changed');
+const SHARD = val('shard');      // (v267) --shard i/n: the i-th of n shares of what would run - for n machines side by side (.github/workflows/checks.yml); the shares are deal()'s, so sections that lean on their neighbours stay together
 const git = (...a) => { const r = spawnSync('git', a, { cwd: ROOT, encoding: 'utf8' }); return r.status === 0 ? r.stdout : ''; };
 const readJson = (f, d) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return d; } };
 
@@ -214,6 +216,8 @@ const fmt = s => s >= 90 ? (s / 60).toFixed(1) + ' min' : Math.round(s) + ' s';
     const n = needs(files, base); units = n.units; why = n.why; note = files.length + ' file' + (files.length === 1 ? '' : 's') + ' changed since ' + base + (n.everything ? ' - ' + n.everything + ' is one of those that need EVERYTHING' : n.narrow ? ' - THE NARROW RUN: each big file\'s ring, what names it, the core; --wide for everything' : '');
     if (n.owed && !n.everything && !units.includes('silicon')) owedNote = '  OWED BEFORE A RELEASE (not in the narrow run): silicon and tq - ' + n.owed + ' changed (node tests/fast.js --only silicon,tq , or the whole suite)';
   } else { units = ALL(); note = 'everything'; }
+  if (SHARD) { const m = /^(\d+)\/(\d+)$/.exec(SHARD), i = m ? +m[1] : 0, n = m ? +m[2] : 0; if (!m || i < 1 || i > n) { console.log('--shard i/n: i from 1 to n'); process.exit(2); }
+    const sh = deal(units, n)[i - 1]; units = sh ? [...sh.solo, ...sh.units] : []; note += ', share ' + i + ' of ' + n; if (!units.length) { console.log('share ' + i + ' of ' + n + ': nothing to run'); process.exit(0); } }
   const total = units.reduce((a, u) => a + secondsOf(u), 0), parts = deal(units, JOBS), wall = Math.max(0, ...parts.map(p => p.s));
   console.log(`Propeller Bench - the fast run: ${units.length} of ${ALL().length} units (${note})`);
   console.log(`  about ${fmt(total)} of checks, in ${parts.length} part${parts.length === 1 ? '' : 's'} side by side: about ${fmt(wall)}` + (timings.at ? '' : '   (no tests/timings.json yet: the times are guesses)'));

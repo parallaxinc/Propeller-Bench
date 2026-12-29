@@ -1,0 +1,64 @@
+# The whole suite at every push, in six shares side by side (tests/fast.js --shard i/6).
+# Standard GitHub-hosted runners only: they are free for a public repository.
+name: checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # what the build and the checks need, and nothing else (package.json's electron is not installed here)
+  DEPS: playwright@1.63.0 esbuild@0.28.2 ws@8.23.4 @modelcontextprotocol/server@2.6.0 zod@3.25.76 @anthropic-ai/mcpb@2.1.2
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm install --no-save --ignore-scripts --no-audit --no-fund $DEPS
+      - run: npm run build:web
+      - run: npm run build:helper
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist/
+          retention-days: 7
+
+  checks:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        share: [1, 2, 3, 4, 5, 6]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm install --no-save --ignore-scripts --no-audit --no-fund $DEPS
+      - run: npx playwright install --with-deps chromium
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist/
+      - name: share ${{ matrix.share }} of 6
+        run: node tests/fast.js --no-build --shard ${{ matrix.share }}/6
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: last-run-${{ matrix.share }}
+          path: tests/last-run.json
+          if-no-files-found: ignore
+          retention-days: 7
