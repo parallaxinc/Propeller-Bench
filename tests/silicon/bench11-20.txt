@@ -1,0 +1,21 @@
+[p2run 2026-11-07 21:12:37 port COM5]
+Cog0  INIT $0000_0000 $0000_0000 load
+Cog0  INIT $0000_0FA8 $0000_1DFC jump
+Cog0  INIT $0000_1B10 $0000_1890 load
+Cog0  BENCH 11 START
+Cog0  BENCH11 at xinit
+Cog0  BENCH11 xinit $4000_0000 8 :: 14 0 28 0 1
+Cog0  BENCH11 xinit $1000_0000 4 :: 15 0 40 0 1
+Cog0  BENCH11 xinit $8000_0000 1 :: 14 0 28 0 1
+Cog0  BENCH11 at xro
+Cog0  BENCH11 xro $1000_0000 20 :: 9 10
+Cog0  BENCH11 at xcont
+Cog0  BENCH11 xcont 8 :: 4 8 72 136
+Cog0  BENCH11 xzero 8 :: 6 69 200
+Cog0  BENCH11 at fifo
+Cog0  BENCH11 fbw 1 :: 1 $10
+Cog0  BENCH11 fbw 2 :: 52 $10
+Cog0  BENCH11 fbwl :: 4
+Cog0  BENCH11 fbww :: 64
+Cog0  BENCH11 fblock :: $20
+Cog0  BENCH DONE

@@ -1,0 +1,111 @@
+' P2 bench batch 55: per-pin ADC reference spread, and the ADC's step response.
+' (A) every pin P0..P55 runs SINC2 (8192 clocks) at GIO, VIO and FLOAT; two conversions each, all pins at once.
+'     Done at the start and again at the end (drift over the run).
+' (B) P0 is an 8-bit DAC (990 ohm, 3.3 V) in TT = %10 mode with no smart pin: OUT picks P[7:4] * 17 or P[3:0] * 17,
+'     so DRVH / DRVL step it on an exact clock. P0 is wired to P2 (jumper P0-P2); P2's ADC runs the raw-bitstream
+'     smart mode with Y = 32 (a 32-clock window per long). A PASM cog captures 256 consecutive windows (8192 clocks),
+'     raising OUT on P0 right after window 64's flag and lowering it right after window 160's (GETCT at each step and at window 0's flag).
+' BENCH-WIRES 0-2 1-3
+' BENCH-ADC-SPREAD chip
+' BENCH-CLOCKS 20_000_000 200_000_000
+'
+'   ref PASS P :: gio A B vio A B float A B
+'   step NAME tup tdn :: clocks from window 0's flag to DRVH, to DRVL
+'   step NAME I :: 8 raw-bitstream longs, I = 0..31
+CON _clkfreq = 200_000_000
+    N = 256
+    LAST = 55
+
+VAR long buf[N + 4]
+
+PUB go()
+  debug("BENCH 55 START")
+  refs(0)
+  stepr(P_ADC_1X, $B5, string("1x-b5"))
+  stepr(P_ADC_10X, $87, string("10x-87"))
+  stepr(P_ADC_10X, $97, string("10x-97"))
+  stepr(P_ADC_100X, $87, string("100x-87"))
+  stepr(P_ADC_1X, $F0, string("1x-f0"))
+  pinclear(0 addpins 2)
+  refs(1)
+  debug("BENCH DONE")
+  repeat
+
+PRI refs(pass) | p, g0, g1, v0, v1, f0, f1
+  pinclear(0 addpins 31)
+  pinclear(32 addpins LAST - 32)
+  repeat p from 0 to LAST
+    g0, g1 := conv(p, P_ADC_GIO)
+    v0, v1 := conv(p, P_ADC_VIO)
+    f0, f1 := conv(p, P_ADC_FLOAT)
+    debug("BENCH55 ref ", udec_(pass), " ", udec_(p), " :: gio ", udec_(g0), " ", udec_(g1), " vio ", udec_(v0), " ", udec_(v1), " float ", udec_(f0), " ", udec_(f1))
+    pinclear(p)
+
+' a SINC2 conversion on pin p (its first, partial one dropped), two returned
+PRI conv(p, mode) : a, b
+  pinstart(p, P_ADC | mode, %00_1101, 0)
+  waitus(100)
+  akpin(p)
+  repeat until pinr(p)
+  akpin(p)
+  repeat until pinr(p)
+  a := rdpin(p)
+  repeat until pinr(p)
+  b := rdpin(p)
+
+PRI stepr(mode, lvl, name) | i
+  pinclear(0 addpins 2)
+  wrpin(0, P_DAC_990R_3V | P_TT_10 | lvl << 8)
+  pinl(0)                                       ' DIR high, OUT low: P[3:0] * 17
+  pinstart(2, P_ADC | mode, %11_0101, 32)
+  waitus(300)
+  longfill(@buf, 0, N + 4)
+  coginit(COGEXEC_NEW, @cap, @buf)
+  waitms(5)
+  debug("BENCH55 step ", zstr_(name), " tup tdn :: ", udec_(buf[N + 1] - buf[N]), " ", udec_(buf[N + 2] - buf[N]))
+  repeat i from 0 to N / 8 - 1
+    debug("BENCH55 step ", zstr_(name), " ", udec_(i), " :: ", uhex_long_array_(@buf[i * 8], 8))
+
+DAT     org
+cap     mov     bp, ptra
+        add     bp, ##N * 4
+        akpin   #2
+.w0     testp   #2 wc
+  if_nc jmp     #.w0
+        akpin   #2                              ' (from a window's end)
+.w1     testp   #2 wc
+  if_nc jmp     #.w1
+        getct   t0
+        rdpin   dx, #2
+        wrlong  dx, ptra++
+        mov     dn, #63
+        call    #grab
+        drvh    #0
+        getct   tu
+        mov     dn, #96
+        call    #grab
+        drvl    #0
+        getct   td
+        mov     dn, #96
+        call    #grab
+        wrlong  t0, bp
+        add     bp, #4
+        wrlong  tu, bp
+        add     bp, #4
+        wrlong  td, bp
+        cogid   dx
+        cogstop dx
+
+grab    testp   #2 wc
+  if_nc jmp     #grab
+        rdpin   dx, #2
+        wrlong  dx, ptra++
+        djnz    dn, #grab
+        ret
+
+dx      long    0
+dn      long    0
+bp      long    0
+t0      long    0
+tu      long    0
+td      long    0

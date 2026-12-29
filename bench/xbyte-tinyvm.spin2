@@ -1,0 +1,170 @@
+{Spin2_v47}
+' TinyVM: a small stack machine on XBYTE, with everything a real one needs in miniature.
+'   - a bounded 16-entry table with a fault vector in every unused entry
+'   - inline operands, a conditional branch, calls with their return addresses in hub RAM
+'   - one checked path back to XBYTE (stack bounds)
+'   - a service bytecode that hands its input to the Spin2 owner and resumes behind itself
+' The guest program adds 7 three times, quadruples that through two nested calls,
+' has the owner square it, and ends: 7056. P0 pulses when the owner gets that; P1 on a fault.
+CON
+  _clkfreq = 250_000_000
+  B_END = 0, B_LIT = 1, B_ADD = 2, B_SUB = 3, B_DUP = 4, B_DROP = 5
+  B_SWAP = 6, B_JNZ = 7, B_CALL = 8, B_RET = 9, B_SVC = 10
+VAR
+  long request, status, value, resume           ' the mailbox: these eight longs, in this order
+  long stackLo, stackHi, frameLo, frameHi
+  long stack[16], frames[8]
+PUB main() | worker, pc
+  stackLo := @stack
+  stackHi := @stack + 16 * 4
+  frameLo := @frames
+  frameHi := @frames + 8 * 4
+  worker := coginit(newcog, @engine, @request)
+  if worker < 0
+    return
+  pc := @program
+  repeat
+    request := pc                               ' publish, then wake
+    cogatn(decod worker)
+    repeat while request                        ' the request long proves completion
+      tasknext()
+    if status <> 1                              ' 0 = ended, 2 = fault
+      quit
+    value := value * value                      ' the service: the slow path lives in Spin2
+    pc := resume
+  cogstop(worker)
+  if status == 0 and value == 7056
+    pinlow(0)
+    pinhigh(0)
+    pinlow(0)
+  if status == 2
+    pinlow(1)
+    pinhigh(1)
+    pinlow(1)
+DAT
+        org 0
+engine  mov ptrb,ptra                           ' PTRB: the mailbox
+        rdlong low0,ptrb[4]
+        rdlong high0,ptrb[5]
+        rdlong flow,ptrb[6]
+        rdlong fhigh,ptrb[7]
+        mov ptra,low0                           ' PTRA: the guest stack, empty
+        mov fp,flow                             ' the call frames, empty
+        mov x,#0
+.fill   wrlut #fault,x                          ' every entry faults ...
+        incmod x,#15 wc
+ if_nc  jmp #.fill
+        wrlut #op_end,#B_END                    ' ... but the eleven real ones
+        wrlut #op_lit,#B_LIT
+        wrlut #op_add,#B_ADD
+        wrlut #op_sub,#B_SUB
+        wrlut #op_dup,#B_DUP
+        wrlut #op_drop,#B_DROP
+        wrlut #op_swap,#B_SWAP
+        wrlut #op_jnz,#B_JNZ
+        wrlut #op_call,#B_CALL
+        wrlut #op_ret,#B_RET
+        wrlut #op_svc,#B_SVC
+pollJob rdlong vpc,ptrb wz                      ' idle: a request is a guest PC
+ if_nz  jmp #launch
+        waitatn                                 ' this cog has nothing else to do
+        jmp #pollJob
+launch  rdlong st,ptrb[1]
+        cmp st,#1 wz                            ' back from a service?
+ if_z   rdlong x,ptrb[2]                        ' then the owner's answer
+ if_z   wrlong x,ptra++                         ' goes on the guest stack
+        rdfast #0,vpc
+        push #$1ff
+ _ret_  setq #%00000_110_0                      ' 16 entries at LUT $000, index = bytecode[3:0]
+
+op_lit  rfbyte x                                ' LIT n: push an 8-bit literal
+        wrlong x,ptra++
+        jmp #goback
+op_add  rdlong x,--ptra
+        rdlong y,--ptra
+        add y,x
+        wrlong y,ptra++
+        jmp #goback
+op_sub  rdlong x,--ptra
+        rdlong y,--ptra
+        sub y,x
+        wrlong y,ptra++
+        jmp #goback
+op_dup  rdlong x,ptra[-1]
+        wrlong x,ptra++
+        jmp #goback
+op_drop sub ptra,#4
+        jmp #goback
+op_swap rdlong x,--ptra
+        rdlong y,--ptra
+        wrlong x,ptra++
+        wrlong y,ptra++
+        jmp #goback
+op_jnz  rfvars pa                               ' JNZ offset: pop; branch if it was not zero
+        getptr pb                               ' offsets count from the byte after them
+        add pb,pa
+        rdlong x,--ptra wz
+ if_nz  rdfast #0,pb
+        jmp #goback
+op_call rfvars pa                               ' CALL offset
+        getptr pb
+        cmp fp,fhigh wc                         ' room for a frame?
+ if_ae  jmp #fault
+        wrlong pb,fp                            ' the return address lives in hub RAM,
+        add fp,#4                               ' not on the 8-level hardware stack
+        add pb,pa
+        rdfast #0,pb
+        jmp #goback
+op_ret  cmp fp,flow wcz                         ' a frame to return to?
+ if_be  jmp #fault
+        sub fp,#4
+        rdlong pb,fp
+        rdfast #0,pb
+        jmp #goback
+op_svc  mov st,#1                               ' SVC: the owner does this one
+        jmp #give
+op_end  mov st,#0                               ' END: the top of the stack is the result
+give    cmp ptra,low0 wcz
+ if_be  jmp #fault
+        rdlong x,--ptra                         ' the input is taken exactly once ...
+        getptr pb                               ' ... and the resume point is behind the bytecode
+        jmp #leave
+fault   mov st,#2
+        mov x,#0
+        getptr pb
+leave   pop y                                   ' the $1FF marker comes off
+        wrlong x,ptrb[2]
+        wrlong pb,ptrb[3]
+        wrlong st,ptrb[1]
+        wrlong #0,ptrb                          ' cleared last: now the owner may look
+        jmp #pollJob
+goback  cmp ptra,low0 wc                        ' the one way back to XBYTE:
+ if_b   jmp #fault                              ' guest stack inside its bounds?
+        cmp ptra,high0 wcz
+ if_a   jmp #fault
+        ret
+
+low0    res 1
+high0   res 1
+flow    res 1
+fhigh   res 1
+fp      res 1
+vpc     res 1
+st      res 1
+x       res 1
+y       res 1
+        fit 496
+
+        orgh
+program byte B_LIT,0, B_LIT,3                   ' acc, count
+again   byte B_SWAP, B_LIT,7, B_ADD, B_SWAP     ' acc += 7
+        byte B_LIT,1, B_SUB, B_DUP              ' count -= 1
+        byte B_JNZ, (again - after1) & $7F      ' until it is zero
+after1  byte B_DROP                             ' acc = 21
+        byte B_CALL, (quad - after2) & $7F      ' acc = 84
+after2  byte B_SVC                              ' the owner squares it
+        byte B_END
+twice   byte B_DUP, B_ADD, B_RET
+quad    byte B_CALL, (twice - after3) & $7F
+after3  byte B_CALL, (twice - after4) & $7F
+after4  byte B_RET

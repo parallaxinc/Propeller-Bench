@@ -1,0 +1,33 @@
+{{
+  A push button toggles an LED.
+
+  THE DRAWING IS THE CIRCUIT. Breadboard > From drawing... reads it - the parts, the wires, the names at the
+  wires' ends, each part's label and value - and writes the breadboard block the Virtual P2 runs with.
+  Change the drawing (Edit > Diagram...) and do it again.
+
+           3.3V
+            
+            │
+        R2   10k
+            │
+    P9 ────┫
+            │
+      BTN1 
+            │
+            
+              R1        LED1
+    P8 ───────────────────┐
+             220Ω      green   │
+                               
+
+}}
+CON _clkfreq = 200_000_000
+    BTN = 9, LED = 8
+
+PUB go()
+  repeat
+    repeat while pinread(BTN)           ' R2 holds the pin high until the button is pressed
+    pintoggle(LED)
+    waitms(20)                          ' (let a real button's contacts settle)
+    repeat until pinread(BTN)           ' and wait for it to be let go
+    waitms(20)

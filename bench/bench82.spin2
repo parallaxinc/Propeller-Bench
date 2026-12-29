@@ -1,0 +1,258 @@
+' P2 bench batch 82 (v105, item 6): hub / FIFO / CORDIC / pin behaviours read from the Verilog and changed in the
+' simulator without silicon - this bench settles them. The block count (Q[17:0] + 1); SETQ + WRLONG to an unaligned
+' address at 8 hub phases beside the aligned one; COGINIT: which cog "new" picks with holes, the D write (WC and a
+' register only), C by the hub's encoders, none free; COGID WC of cogs 8..15; LOCKREL WC's C and D; the 17th LOCKNEW;
+' the CORDIC's single result pair; RFLONG after WRFAST / WFBYTE after RDFAST; A / B selectors across P31 / P32; A AND /
+' OR / XOR B on a plain pin's IN; the transition mode's RDPIN after even and odd trains.
+' BENCH-CLOCKS 20_000_000 200_000_000
+CON _clkfreq = 200_000_000
+
+PUB go()
+  coginit(0, @bench, @hub)
+
+DAT             org
+bench           mov     hubbase, ptra
+                mov     sp, hubbase
+                add     sp, ##(@spin - @hub)
+                debug("BENCH 82 START")
+
+                mov     pb, ##$7_0000
+                wrlong  #0, pb
+                wrlong  #0, ##$7_0004
+                wrlong  #0, ##$7_0008
+                setq    ##$40001
+                wrlong  #$55, pb
+                rdlong  r0, pb
+                rdlong  r1, ##$7_0004
+                rdlong  r2, ##$7_0008
+                debug("BENCH82 blk-count :: ", uhex_(r0), " ", uhex_(r1), " ", uhex_(r2))
+
+                mov     u, #0
+b0              mov     k, #0
+b1              mov     pb, ##$7_0100
+                add     pb, u
+                waitx   ##1000
+                waitx   k
+                getct   t0
+                setq    #3
+                wrlong  r0, pb
+                getct   t1
+                sub     t1, t0
+                altd    k, #rsl
+                mov     0-0, t1
+                incmod  k, #7                   wc
+        if_nc   jmp     #b1
+                debug("BENCH82 blk-wr ", udec_(u), " :: ", udec_reg_array_(#rsl, #8))
+                incmod  u, #1                   wc
+        if_nc   jmp     #b0
+
+                coginit #%10_0001, sp                   ' cogs 0, 1, 4 running
+                waitx   ##2_000_000
+                coginit #%10_0100, sp
+                waitx   ##2_000_000
+                mov     r0, #%11_0000
+                getct   t0
+                coginit r0, sp                  wc      ' new with WC
+                getct   t1
+                wrc     r1
+                sub     t1, t0
+                waitx   ##2_000_000
+                mov     r2, #%11_0000
+                getct   t0
+                coginit r2, sp                          ' new without WC
+                getct   t2
+                sub     t2, t0
+                waitx   ##2_000_000
+                mov     r3, #0
+                mov     k, #0
+.who            cogid   k                       wc      ' which cogs run now
+                rcl     r3, #1
+                incmod  k, #7                   wc
+        if_nc   jmp     #.who
+                debug("BENCH82 coginit-new :: ", udec_(r0), " ", udec_(r1), " ", uhex_(r2), " ", ubin_byte_(r3), " ", udec_(t1), " ", udec_(t2))
+
+                cogid   r0
+                cogstop #1
+                cogstop #4
+                cogstop #5
+                cogstop #2
+                cogstop #3
+                waitx   ##100_000
+                coginit #%10_0001, sp                   ' cogs 0, 1 running: a pair free
+                waitx   ##2_000_000
+                mov     r0, #%10_0011
+                coginit r0, sp                  wc      ' explicit odd cog, pairs free
+                wrc     r1
+                waitx   ##2_000_000
+                mov     r2, #%10_0100
+                coginit r2, sp                  wc      ' explicit even cog, cogs free
+                wrc     r3
+                waitx   ##2_000_000
+                coginit #%10_0110, sp
+                waitx   ##2_000_000
+                mov     r4, #%10_0111
+                coginit r4, sp                  wc      ' explicit odd cog, no pair free
+                wrc     r5
+                waitx   ##2_000_000
+                debug("BENCH82 coginit-explicit :: ", udec_(r0), " ", udec_(r1), " ", udec_(r2), " ", udec_(r3), " ", udec_(r4), " ", udec_(r5))
+                coginit #%10_0010, sp
+                waitx   ##2_000_000
+                coginit #%10_0101, sp                   ' all eight running
+                waitx   ##2_000_000
+                mov     r0, #%11_0000
+                getct   t0
+                coginit r0, sp                  wc      ' new, none free
+                getct   t1
+                wrc     r1
+                sub     t1, t0
+                mov     r2, #%10_0010
+                coginit r2, sp                  wc      ' explicit even cog, all running
+                wrc     r3
+                waitx   ##2_000_000
+                cogid   #9                      wc
+                wrc     r4
+                cogid   #15                     wc
+                wrc     r5
+                cogid   #7                      wc
+                wrc     r6
+                debug("BENCH82 coginit-full :: ", udec_(r0), " ", udec_(r1), " ", udec_(r2), " ", udec_(r3), " ", udec_(t1), " ", udec_(r4), " ", udec_(r5), " ", udec_(r6))
+                mov     k, #1
+.stop           cogstop k
+                incmod  k, #7                   wc
+        if_nc   jmp     #.stop
+
+                locknew r0
+                locktry r0                      wc
+                wrc     r1
+                mov     r2, r0
+                lockrel r2                      wc      ' own release
+                wrc     r3
+                mov     r4, r0
+                lockrel r4                      wc      ' a free lock
+                wrc     r5
+                mov     k, #15
+.ln             locknew a
+                djnz    k, #.ln
+                mov     r6, #0
+                locknew r6                      wc      ' the 17th
+                wrc     r7
+                debug("BENCH82 locks :: ", udec_(r0), " ", udec_(r1), " ", udec_(r2), " ", udec_(r3), " ", udec_(r4), " ", udec_(r5), " ", udec_(r6), " ", udec_(r7))
+
+                qmul    #3, #5
+                qmul    #7, #11
+                getqx   r0
+                getqx   r1
+                qmul    #3, #5
+                qmul    #7, #11
+                qmul    #2, #9
+                waitx   #200
+                getqx   r2
+                getqx   r3
+                pollqmt                         wc
+                wrc     r4
+                getqy   r5
+                qmul    #4, #4
+                waitx   #200
+                qmul    #6, #6
+                getct   t0
+                getqx   r6
+                getct   t1
+                sub     t1, t0
+                debug("BENCH82 cordic :: ", udec_(r0), " ", udec_(r1), " ", udec_(r2), " ", udec_(r3), " ", udec_(r4), " ", udec_(r5), " ", udec_(r6), " ", udec_(t1))
+
+                wrlong  ##$11223344, ##$7_0200
+                wrfast  #0, ##$7_0200
+                mov     r0, #7
+                rflong  r0                      wz
+                wrz     r1
+                rdfast  #0, ##$7_0200
+                wfbyte  #$AA
+                rdfast  #0, ##$7_0300                   ' (lets any write out)
+                rdlong  r2, ##$7_0200
+                debug("BENCH82 fifo-mode :: ", uhex_(r0), " ", udec_(r1), " ", uhex_(r2))
+
+                drvh    #32
+                drvl    #31
+                wrpin   ##%0001 << 28, #31              ' P31's A = +1
+                wrpin   ##%0111 << 28, #32              ' P32's A = -1
+                waitx   #50
+                testp   #31                     wc
+                wrc     r0
+                testp   #32                     wc
+                wrc     r1
+                drvl    #32
+                drvh    #31
+                waitx   #50
+                testp   #31                     wc
+                wrc     r2
+                testp   #32                     wc
+                wrc     r3
+                wrpin   #0, #31
+                wrpin   #0, #32
+                dirl    #31
+                dirl    #32
+                debug("BENCH82 sel-64 :: ", udec_(r0), " ", udec_(r1), " ", udec_(r2), " ", udec_(r3))
+
+                mov     u, #1
+l0              mov     a, u
+                shl     a, #21
+                or      a, ##%0001 << 28 | %0010 << 24
+                wrpin   a, #33                          ' P33 = P34 (logic) P35
+                mov     r0, #0
+                mov     k, #0
+l1              testb   k, #0                   wc
+                drvc    #34
+                testb   k, #1                   wc
+                drvc    #35
+                waitx   #50
+                testp   #33                     wc
+                rcl     r0, #1
+                incmod  k, #3                   wc
+        if_nc   jmp     #l1
+                debug("BENCH82 logic ", udec_(u), " :: ", ubin_byte_(r0))
+                incmod  u, #3                   wc
+        if_nc   jmp     #l0
+                wrpin   #0, #33
+                dirl    #34
+                dirl    #35
+
+                wrpin   #%01_00101_0, #40               ' transition
+                wxpin   #10, #40
+                dirh    #40
+                rdpin   r0, #40
+                wypin   #2, #40
+                waitx   #200
+                rdpin   r1, #40
+                wypin   #3, #40
+                waitx   #200
+                rdpin   r2, #40
+                wypin   #1, #40
+                waitx   #200
+                rdpin   r3, #40
+                dirl    #40
+                wrpin   #0, #40
+                debug("BENCH82 transition :: ", udec_(r0), " ", udec_(r1), " ", udec_(r2), " ", udec_(r3))
+                debug("BENCH 82 DONE")
+.done           jmp     #.done
+
+hubbase         long    0
+sp              long    0
+r0              long    0
+r1              long    0
+r2              long    0
+r3              long    0
+r4              long    0
+r5              long    0
+r6              long    0
+r7              long    0
+a               long    0
+k               long    0
+u               long    0
+t0              long    0
+t1              long    0
+t2              long    0
+rsl             long    0[8]
+
+                orgh
+hub
+spin            jmp     #spin

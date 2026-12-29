@@ -1,0 +1,249 @@
+' P2 bench batch 89 (v111, item 6): smart pin rows of docs/verilog-vs-simulator.md part 4 read from pin_mtr.sv /
+' pin.sv and not yet settled, measured before any change. P40 is the smart pin, P41 its A (and B) input, driven by
+' the cog. SE1 = P40's IN rising.
+'   timeout :: %10010 with Y = %110 (timeout on missing A edges), X = 60, A held still: the clocks between four
+'              IN rises in a row (each acknowledged) - X or X + 1 apart?
+'   wx-running :: %01110 (count A rises) with a 200-clock period; 50 clocks in, WXPIN #100: the clocks from DIRH to
+'                 the first IN rise and from it to the second (the running period ends first, or it starts anew?)
+'   b-same :: %01100 and %01101 with A and B both = P41, ten pulses on P41: RDPIN (B at A's rise is B a clock
+'             earlier: low)
+'   ack-late NAME :: IN is high; RDPIN, then TESTP at once, after one NOP, after two (count, sinc, smps, async tx)
+'   ack-cmd NAME :: IN is high; then AKPIN / WXPIN / WYPIN and a TESTP right after it, and one NOP on (six bits:
+'                   AKPIN +0, AKPIN +1 NOP, WXPIN +0, WXPIN +1, WYPIN +0, WYPIN +1)
+'   ack raw :: the same two tests (ack-late, then ack-cmd) in the SINC family's raw bit stream mode
+'   out-bit :: a pin with no smart mode and A = %0100 (its own OUT bit): IN with OUT = 1 and DIR = 0; with DIR = 1;
+'              with OUT = 0 and DIR = 1; and on P42 looking at P41's OUT the same way (%0101 would be +1... not used)
+' No jumpers.
+' BENCH-CLOCKS 20_000_000 200_000_000
+CON _clkfreq = 200_000_000
+
+PUB go()
+  coginit(0, @bench, 0)
+
+DAT             org
+bench           debug("BENCH 89 START")
+                drvl    #41
+                setse1  #%001_000000 | 40
+
+                wrpin   ##%10010_0 | %0001 << 28, #40       ' A = P41
+                wxpin   #60, #40
+                wypin   #%110, #40
+                dirh    #40
+                pollse1
+                mov     ix, #0
+.t              waitse1
+                getct   t1
+                akpin   #40
+                altd    ix, #ra
+                mov     0-0, t1
+                incmod  ix, #4          wc
+        if_nc   jmp     #.t
+                dirl    #40
+                wrpin   #0, #40
+                sub     ra+4, ra+3
+                sub     ra+3, ra+2
+                sub     ra+2, ra+1
+                sub     ra+1, ra
+                debug("BENCH89 timeout :: ", udec_reg_array_(#ra+1, #4))
+
+                wrpin   ##%01110_0 | %0001 << 28, #40
+                wxpin   #200, #40
+                wypin   #0, #40
+                pollse1
+                dirh    #40
+                getct   t0
+                waitx   #50
+                wxpin   #100, #40
+                pollse1
+                waitse1
+                getct   ra
+                akpin   #40
+                waitse1
+                getct   ra+1
+                akpin   #40
+                waitse1
+                getct   ra+2
+                dirl    #40
+                wrpin   #0, #40
+                sub     ra+2, ra+1
+                sub     ra+1, ra
+                sub     ra, t0
+                debug("BENCH89 wx-running :: ", udec_(ra), " ", udec_(ra+1), " ", udec_(ra+2))
+
+                mov     wr, ##%01100_0 | %0001 << 28 | %0001 << 24
+                call    #pulses
+                mov     ra, v
+                mov     wr, ##%01101_0 | %0001 << 28 | %0001 << 24
+                call    #pulses
+                debug("BENCH89 b-same :: ", sdec_(ra), " ", sdec_(v))
+
+                mov     wr, ##%01110_0 | %0001 << 28
+                mov     xv, #100
+                mov     yv, #0
+                call    #ackl
+                debug("BENCH89 ack-late count :: ", ubin_byte_(bits))
+                mov     wr, #%11000_0
+                mov     xv, #%00_0110
+                call    #ackl
+                debug("BENCH89 ack-late sinc :: ", ubin_byte_(bits))
+                mov     wr, ##%01010_0 | %0001 << 28 | %0001 << 24
+                mov     xv, ##100 << 16 | 4
+                mov     yv, #20
+                call    #ackl
+                debug("BENCH89 ack-late smps :: ", ubin_byte_(bits))
+                mov     wr, ##%11110_0 | %01 << 6
+                mov     xv, ##20 << 16 | 7
+                mov     yv, #$55
+                call    #ackl
+                debug("BENCH89 ack-late async :: ", ubin_byte_(bits))
+
+                mov     wr, ##%01110_0 | %0001 << 28
+                mov     xv, #100
+                mov     yv, #0
+                call    #ackc
+                debug("BENCH89 ack-cmd count :: ", ubin_byte_(bits))
+                mov     wr, #%11000_0
+                mov     xv, #%00_0110
+                call    #ackc
+                debug("BENCH89 ack-cmd sinc :: ", ubin_byte_(bits))
+                mov     wr, ##%01010_0 | %0001 << 28 | %0001 << 24
+                mov     xv, ##100 << 16 | 4
+                mov     yv, #20
+                call    #ackc
+                debug("BENCH89 ack-cmd smps :: ", ubin_byte_(bits))
+
+                mov     wr, #%11000_0                       ' the raw bit stream capture (X[5:4] = %11), 32 bits a period
+                mov     xv, #%11_0101
+                mov     yv, #32
+                call    #ackl
+                mov     ra, bits
+                call    #ackc
+                debug("BENCH89 ack raw :: ", ubin_byte_(ra), " ", ubin_byte_(bits))
+
+                wrpin   ##%0100 << 28, #40                  ' A = this pin's OUT bit
+                dirl    #40
+                outh    #40
+                waitx   #20
+                testp   #40             wc
+                wrc     ra
+                dirh    #40
+                waitx   #20
+                testp   #40             wc
+                wrc     ra+1
+                outl    #40
+                waitx   #20
+                testp   #40             wc
+                wrc     ra+2
+                dirl    #40
+                wrpin   #0, #40
+                debug("BENCH89 out-bit :: ", udec_(ra), " ", udec_(ra+1), " ", udec_(ra+2))
+                debug("BENCH DONE")
+.l              jmp     #.l
+
+' ten pulses on P41 into P40 in mode wr; v = RDPIN
+pulses          dirl    #40
+                wrpin   wr, #40
+                wxpin   #0, #40
+                wypin   #0, #40
+                dirh    #40
+                waitx   #20
+                mov     k, #10
+.p              drvh    #41
+                waitx   #8
+                drvl    #41
+                waitx   #8
+                djnz    k, #.p
+                waitx   #20
+                rdpin   v, #40
+                dirl    #40
+                wrpin   #0, #40
+                ret
+
+' IN high, then RDPIN and three TESTPs: 0, 1, 2 instructions on
+ackl            mov     bits, #0
+                dirl    #40
+                wrpin   wr, #40
+                wxpin   xv, #40
+                dirh    #40
+                wypin   yv, #40
+                waitx   ##2000
+                testp   #40             wc
+                rcl     bits, #1
+                rdpin   v, #40
+                testp   #40             wc
+                rcl     bits, #1
+                dirl    #40
+                wrpin   wr, #40
+                wxpin   xv, #40
+                dirh    #40
+                wypin   yv, #40
+                waitx   ##2000
+                rdpin   v, #40
+                nop
+                testp   #40             wc
+                rcl     bits, #1
+                dirl    #40
+                wrpin   wr, #40
+                wxpin   xv, #40
+                dirh    #40
+                wypin   yv, #40
+                waitx   ##2000
+                rdpin   v, #40
+                nop
+                nop
+                testp   #40             wc
+                rcl     bits, #1
+                dirl    #40
+                wrpin   #0, #40
+                ret
+
+' IN high, then a command and a TESTP right after it / one NOP on: AKPIN, WXPIN, WYPIN (six bits, the first on top)
+ackc            mov     bits, #0
+                call    #prep
+                akpin   #40
+                testp   #40             wc
+                rcl     bits, #1
+                call    #prep
+                akpin   #40
+                nop
+                testp   #40             wc
+                rcl     bits, #1
+                call    #prep
+                wxpin   xv, #40
+                testp   #40             wc
+                rcl     bits, #1
+                call    #prep
+                wxpin   xv, #40
+                nop
+                testp   #40             wc
+                rcl     bits, #1
+                call    #prep
+                wypin   yv, #40
+                testp   #40             wc
+                rcl     bits, #1
+                call    #prep
+                wypin   yv, #40
+                nop
+                testp   #40             wc
+                rcl     bits, #1
+                dirl    #40
+                wrpin   #0, #40
+                ret
+prep            dirl    #40
+                wrpin   wr, #40
+                wxpin   xv, #40
+                dirh    #40
+                wypin   yv, #40
+                waitx   ##2000
+                ret
+
+wr              res     1
+xv              res     1
+yv              res     1
+bits            res     1
+v               res     1
+k               res     1
+ix              res     1
+t0              res     1
+t1              res     1
+ra              res     8

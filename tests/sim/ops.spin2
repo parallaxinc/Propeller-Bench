@@ -1,0 +1,109 @@
+' Interpreter check: each result goes to long[RESULTS][n]; the test compares them with values computed in JavaScript.
+CON  RESULTS = $7F000
+
+VAR  long a, b, c, n, i, k, buf[8]
+     byte str1[12], str2[12]
+
+PUB go() | x
+  a := 1234567
+  b := -89
+  c := 7
+  put(0, a + b)
+  put(1, a - b)
+  put(2, a * b)
+  put(3, a / b)
+  put(4, a // b)
+  put(5, b / c)
+  put(6, b // c)
+  put(7, a +/ c)
+  put(8, a +// c)
+  put(9, a << c)
+  put(10, b >> 3)
+  put(11, b sar 3)
+  put(12, a ror 5)
+  put(13, a rol 5)
+  put(14, a & $F0F0)
+  put(15, a | $F0F0)
+  put(16, a ^ $F0F0)
+  put(17, !a)
+  put(18, -a)
+  put(19, abs b)
+  put(20, encod a)
+  put(21, decod c)
+  put(22, bmask c)
+  put(23, ones a)
+  put(24, sqrt a)
+  put(25, a > b)
+  put(26, a < b)
+  put(27, a == a)
+  put(28, a <> a)
+  put(29, b +< a)
+  put(30, a #> 2000000)
+  put(31, a <# 1000)
+  put(32, a zerox 7)
+  put(33, b signx 7)
+  put(34, a rev 15)
+  put(35, a sca 3000)
+  put(36, b scas 3000)
+  put(37, a frac 3000000)
+  put(38, muldiv64(a, 1000, 7))
+  put(39, fact(10))
+  put(40, fib(15))
+  n := 0
+  repeat i from 1 to 10
+    n += i
+  put(41, n)
+  n := 0
+  repeat i from 10 to 1 step 3
+    n := n * 10 + i
+  put(42, n)
+  n := 0
+  repeat 5
+    n += 3
+  put(43, n)
+  k := 0
+  repeat while k < 17
+    k += 4
+  put(44, k)
+  put(45, pick(2))
+  put(46, pick(5))
+  put(47, pick(9))
+  put(48, lookup(3: 10, 20, 30, 40))
+  put(49, lookdown(30: 10, 20, 30, 40))
+  bytemove(@str1, string("Hello P2"), 9)
+  put(50, strsize(@str1))
+  put(51, strcomp(@str1, string("Hello P2")))
+  put(52, byte[@str1][4])
+  longfill(@buf, 5, 8)
+  put(53, buf[0] + buf[7])
+  x := $1234_5678
+  put(54, x.[11..4])
+  x.[7..0] := $AB
+  put(55, x)
+  put(56, b > 0 ? 111 : 222)
+  put(57, (a + 3) * (b - 5) / 7)
+  put(58, ++c)
+  put(59, c--)
+  put(60, c)
+  put(61, getct() <> 0)
+  long[RESULTS][100] := $C0DE
+  repeat
+
+PRI put(idx, val)
+  long[RESULTS][idx] := val
+
+PRI fact(x) : r
+  if x <= 1
+    return 1
+  return x * fact(x - 1)
+
+PRI fib(x) : r
+  if x < 2
+    return x
+  return fib(x - 1) + fib(x - 2)
+
+PRI pick(v) : r
+  case v
+    1, 2: r := 12
+    3..6: r := 36
+    other: r := 99

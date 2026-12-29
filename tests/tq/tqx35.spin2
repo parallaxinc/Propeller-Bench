@@ -1,0 +1,197 @@
+' tqx35 (gen-x35.js): three interrupts at once - one swept (s1: INT1, s2: INT2, s3: INT3), the others at fixed clocks.
+' A row: section, q :: c0 .. c6 (main), c7 / c8 / c9 (INT1 / INT2 / INT3's GETCT) less the first GETCT; IRET1, IRET2, IRET3.
+CON _clkfreq = 200_000_000
+
+PUB go()
+  coginit(0, @bench, 0)
+
+DAT             org
+bench           mov     ijmp1, #isr1
+                mov     ijmp2, #isr2
+                mov     ijmp3, #isr3
+                mov     q, #0
+lp1             call    #clear
+                mov     i1, #0
+                mov     i2, #0
+                mov     i3, #0
+                getct   t0
+                mov     tt, t0
+                add     tt, #44
+                add     tt, q
+                addct1  tt, #0
+                mov     tt, t0
+                add     tt, #70
+                nop
+                addct2  tt, #0
+                mov     tt, t0
+                add     tt, #66
+                nop
+                addct3  tt, #0
+                setint1 #1
+                setint2 #2
+                setint3 #3
+                getct   c0
+                getct   c1
+                getct   c2
+                getct   c3
+                getct   c4
+                getct   c5
+                waitx   #10
+                getct   c6
+                mov     n2, #40
+w1              nop
+                djnz    n2, #w1
+                setint1 #0
+                setint2 #0
+                setint3 #0
+                call    #fixup
+                and     i1, ##$FFFFF
+                and     i2, ##$FFFFF
+                and     i3, ##$FFFFF
+                debug("TQX35 s1 ", udec_(q), " :: ", udec_reg_array_(#c0, #10), uhex_(i1), uhex_(i2), uhex_(i3))
+                add     q, #1
+                cmp     q, #64                  wc
+        if_c    jmp     #lp1
+                mov     q, #0
+lp2             call    #clear
+                mov     i1, #0
+                mov     i2, #0
+                mov     i3, #0
+                getct   t0
+                mov     tt, t0
+                add     tt, #74
+                nop
+                addct1  tt, #0
+                mov     tt, t0
+                add     tt, #44
+                add     tt, q
+                addct2  tt, #0
+                mov     tt, t0
+                add     tt, #66
+                nop
+                addct3  tt, #0
+                setint1 #1
+                setint2 #2
+                setint3 #3
+                getct   c0
+                getct   c1
+                getct   c2
+                getct   c3
+                getct   c4
+                getct   c5
+                waitx   #10
+                getct   c6
+                mov     n2, #40
+w2              nop
+                djnz    n2, #w2
+                setint1 #0
+                setint2 #0
+                setint3 #0
+                call    #fixup
+                and     i1, ##$FFFFF
+                and     i2, ##$FFFFF
+                and     i3, ##$FFFFF
+                debug("TQX35 s2 ", udec_(q), " :: ", udec_reg_array_(#c0, #10), uhex_(i1), uhex_(i2), uhex_(i3))
+                add     q, #1
+                cmp     q, #64                  wc
+        if_c    jmp     #lp2
+                mov     q, #0
+lp3             call    #clear
+                mov     i1, #0
+                mov     i2, #0
+                mov     i3, #0
+                getct   t0
+                mov     tt, t0
+                add     tt, #74
+                nop
+                addct1  tt, #0
+                mov     tt, t0
+                add     tt, #70
+                nop
+                addct2  tt, #0
+                mov     tt, t0
+                add     tt, #44
+                add     tt, q
+                addct3  tt, #0
+                setint1 #1
+                setint2 #2
+                setint3 #3
+                getct   c0
+                getct   c1
+                getct   c2
+                getct   c3
+                getct   c4
+                getct   c5
+                waitx   #10
+                getct   c6
+                mov     n2, #40
+w3              nop
+                djnz    n2, #w3
+                setint1 #0
+                setint2 #0
+                setint3 #0
+                call    #fixup
+                and     i1, ##$FFFFF
+                and     i2, ##$FFFFF
+                and     i3, ##$FFFFF
+                debug("TQX35 s3 ", udec_(q), " :: ", udec_reg_array_(#c0, #10), uhex_(i1), uhex_(i2), uhex_(i3))
+                add     q, #1
+                cmp     q, #64                  wc
+        if_c    jmp     #lp3
+                debug("TQX35 isr1, isr2, isr3 are at ", uhex_(a1), uhex_(a2), uhex_(a3))
+                debug("BENCH DONE")
+done            jmp     #done
+isr1            getct   c7
+                mov     i1, iret1
+                setint1 #0
+                reti1
+isr2            getct   c8
+                mov     i2, iret2
+                nop
+                nop
+                setint2 #0
+                reti2
+isr3            getct   c9
+                mov     i3, iret3
+                nop
+                nop
+                nop
+                nop
+                setint3 #0
+                reti3
+clear           mov     n, #9
+clr             altd    n, #c0
+                mov     0-0, #0
+                djnf    n, #clr
+                ret
+fixup           mov     n, #0
+fix             alts    n, #c0
+                mov     t, 0-0                  wz
+        if_nz   sub     t, t0
+                altd    n, #c0
+                mov     0-0, t
+                incmod  n, #9                   wc
+        if_nc   jmp     #fix
+                ret
+a1              long    isr1
+a2              long    isr2
+a3              long    isr3
+q               long    0
+n               long    0
+n2              long    0
+t               long    0
+t0              long    0
+tt              long    0
+i1              long    0
+i2              long    0
+i3              long    0
+c0              long    0
+c1              long    0
+c2              long    0
+c3              long    0
+c4              long    0
+c5              long    0
+c6              long    0
+c7              long    0
+c8              long    0
+c9              long    0

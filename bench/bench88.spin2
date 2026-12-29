@@ -1,0 +1,124 @@
+' P2 bench batch 88 (v111, item 6): hub / FIFO timing and streamer-to-DAC rows of docs/verilog-vs-simulator.md the
+' simulator has differently, measured before any change. (Three lines that read a DAC pad's level on IN were
+' dropped: IN reads 0 on a DAC pad whatever its level, on silicon and in the simulator.)
+'   wrfast-close N :: after WRFAST and N WFBYTEs (N = 0, 1, 3, 4, 5, 8), the clocks a second WRFAST takes (GETCT to
+'                     GETCT, less nothing), then the same with RDFAST as the second one
+'   wrfast-nowait :: WRFAST with D[31] = 1: its clocks
+'   rdfast-nowait :: RDFAST with D[31] = 1 over bytes $11 $22 $33 ..: two RFBYTEs at once, a third 40 clocks on, GETPTR - start
+'   hubset :: HUBSET (a seed: D[31] = 1) after WAITX #0..7: its clocks (GETCT to GETCT)
+'   pins-clear :: a 1-pin immediate command of ones on P8, then an XCONT with no pin output (e = 0): P8 in the first,
+'                 in the second, after both
+' No jumpers.
+' BENCH-CLOCKS 20_000_000 200_000_000
+CON _clkfreq = 200_000_000
+
+PUB go()
+  coginit(0, @bench, @c1)
+
+DAT             org
+bench           mov     c1a, ptra
+                debug("BENCH 88 START")
+                mov     ix, #0
+.w0             alts    ix, #ntab
+                mov     n, 0-0
+                wrfast  #0, ##$2000
+                mov     k, n            wz
+        if_z    jmp     #.w2
+.w1             wfbyte  #$55
+                djnz    k, #.w1
+.w2             getct   t0
+                wrfast  #0, ##$3000
+                getct   t1
+                sub     t1, t0
+                altd    ix, #ra
+                mov     0-0, t1
+                waitx   #50
+                wrfast  #0, ##$2000
+                mov     k, n            wz
+        if_z    jmp     #.w4
+.w3             wfbyte  #$55
+                djnz    k, #.w3
+.w4             getct   t0
+                rdfast  #0, ##$3000
+                getct   t1
+                sub     t1, t0
+                altd    ix, #rb
+                mov     0-0, t1
+                waitx   #50
+                incmod  ix, #5          wc
+        if_nc   jmp     #.w0
+                debug("BENCH88 wrfast-close :: ", udec_reg_array_(#ra, #6), " :: ", udec_reg_array_(#rb, #6))
+
+                waitx   #50
+                getct   t0
+                wrfast  ##$8000_0000, ##$2000
+                getct   t1
+                sub     t1, t0
+                debug("BENCH88 wrfast-nowait :: ", udec_(t1))
+
+                mov     ad, ##$1000
+                mov     v, #$11
+                mov     ix, #32
+.f              wrbyte  v, ad
+                add     v, #$11
+                add     ad, #1
+                djnz    ix, #.f
+                waitx   #50
+                rdfast  ##$8000_0000, ##$1000
+                rfbyte  ra
+                rfbyte  ra+1
+                waitx   #40
+                rfbyte  ra+2
+                getptr  ra+3
+                sub     ra+3, ##$1000
+                debug("BENCH88 rdfast-nowait :: ", uhex_byte_(ra), " ", uhex_byte_(ra+1), " ", uhex_byte_(ra+2), " ", udec_(ra+3))
+
+                mov     ix, #0
+.h              waitx   ix
+                getct   t0
+                hubset  ##$8000_1234
+                getct   t1
+                sub     t1, t0
+                altd    ix, #ra
+                mov     0-0, t1
+                incmod  ix, #7          wc
+        if_nc   jmp     #.h
+                debug("BENCH88 hubset :: ", udec_reg_array_(#ra, #8))
+
+                setxfrq ##$1000_0000                        ' a sample every 16 clocks
+                dirl    #9 addpins 6
+                drvl    #8
+                xinit   pin1, ##$FFFF_FFFF                  ' 20 samples of 1 on P8
+                xcont   nopin, #0                           ' then 20 with no pin output
+                waitx   #100
+                testp   #8              wc
+                wrc     ra
+                waitx   #320
+                testp   #8              wc
+                wrc     ra+1
+                waitxfi
+                waitx   #100
+                testp   #8              wc
+                wrc     ra+2
+                debug("BENCH88 pins-clear :: ", udec_(ra), " ", udec_(ra+1), " ", udec_(ra+2))
+
+                debug("BENCH DONE")
+.l              jmp     #.l
+
+ntab            long    0, 1, 3, 4, 5, 8
+pin1            long    $4000_0000 | 9 << 20 | 20           ' imm 1 pin on P8, no DAC
+nopin           long    $6006_0000 | 20
+c1a             res     1
+ix              res     1
+n               res     1
+k               res     1
+t0              res     1
+t1              res     1
+ad              res     1
+v               res     1
+ra              res     8
+rb              res     8
+
+                org
+c1              setdacs #$FF
+.l              jmp     #.l

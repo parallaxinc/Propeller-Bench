@@ -1,0 +1,165 @@
+' P2 bench batch 14: pin DACs, seen through the jumpers: P0 and P1 are DACs, P2 and P3 (wired to them) read
+' their voltage digitally (high above ~1.65 V). A pin in DAC mode reads 0 itself. Cog 1 records P0..P7 every clock.
+' BENCH-WIRES 0-2 1-3
+' BENCH-FLOAT-HIGH 4-7
+' BENCH-CLOCKS 20_000_000 200_000_000
+'
+'   setdacs   P0, P1 in DAC mode on cog 0's channels 0, 1 (TT = 01); SETDACS $FF00FF00, then $00FF00FF
+'   stream    the streamer drives all four channels: imm 1 x 32 -> 4-DAC8 (D[27:24] = %1111), S = $FF00FF00 then
+'             XCONT $00FF00FF, a sample every 4 clocks (no pin output, only the DACs)
+'   bitdac    P1 in BIT_DAC mode (TT = 10, levels $F/$0): OUT high, OUT low
+'   level     P0 in DAC mode with P[7:0] = $70, then $90 (just under and over half scale)
+CON _clkfreq = 200_000_000
+  CAPN = 100
+
+VAR long ctl[4]
+VAR byte cap[CAPN + 64]
+
+PUB go()
+  ctl[1] := @cap
+  ctl[2] := @recorder
+  coginit(0, @bench, @ctl)
+
+DAT             org
+bench           mov     ctlp, ptra
+                rdlong  capp, ptra[1]
+                rdlong  recp, ptra[2]
+                debug("BENCH 14 START")
+                fltl    #0 addpins 7
+                wrpin   #0, #0 addpins 7
+                wrpin   ##%101_00_0000_0000_01_00000_0, #0 addpins 1   ' P0, P1: cog 0's DAC channels 0, 1
+                setdacs #0
+                dirh    #0 addpins 1
+                waitx   #200
+
+                mov     act, i_set1
+                mov     act2, i_set2
+                call    #run
+                debug("BENCH14 setdacs :: n ", udec_(cnt))
+                setdacs #0
+                mov     act, i_xi
+                mov     act2, i_xc
+                setxfrq ##$2000_0000
+                call    #run
+                debug("BENCH14 stream :: n ", udec_(cnt))
+                wrpin   ##%101_00_1111_0000_10_00000_0, #1             ' P1: BIT_DAC $FF / $00 by OUT
+                outl    #1
+                mov     act, i_oh
+                mov     act2, i_ol
+                call    #run
+                debug("BENCH14 bitdac :: n ", udec_(cnt))
+                wrpin   ##%101_00_0111_0000_00_00000_0, #0             ' P0: DAC level $70
+                waitx   #50
+                mov     act, i_l90
+                mov     act2, i_nop
+                call    #run
+                debug("BENCH14 level :: n ", udec_(cnt))
+
+                dirl    #0 addpins 1
+                wrpin   #0, #0 addpins 1
+                debug("BENCH DONE")
+                jmp     #$
+
+i_set1          setdacs dset1
+i_set2          setdacs dset2
+i_xi            xinit   xd, dset1
+i_xc            xcont   xd, dset2
+i_oh            outh    #1
+i_ol            outl    #1
+i_l90           wrpin   dl90, #0
+i_nop           nop
+
+' start cog 1 recording at a CT target, then the two actions 20 clocks apart, then print the recording's changes
+run             mov     s1, act
+                mov     s2, act2
+                wrlong  #0, ctlp
+                getct   tg
+                add     tg, ##400_000
+                setq    ctlp
+                coginit #1, recp
+                wrlong  tg, ctlp
+                addct1  tg, #0
+                waitct1
+                nop
+s1              nop
+                waitx   #18
+s2              nop
+.wd             rdlong  t, ctlp
+                cmp     t, #1                       wz
+        if_nz   jmp     #.wd
+                cogstop #1
+                rdfast  #0, capp
+                mov     cnt, #0
+                mov     i, #0
+                mov     j, #0
+                mov     prev, #$100
+.w              rfbyte  t
+                cmp     t, prev                     wz
+        if_z    jmp     #.s
+                mov     prev, t
+                mov     e, i
+                shl     e, #8
+                or      e, t
+                altd    j, #r0
+                mov     0-0, e
+                add     cnt, #1
+                add     j, #1
+                cmp     j, #8                       wz
+        if_z    call    #flush
+.s              add     i, #1
+                cmp     i, #CAPN                    wc
+        if_c    jmp     #.w
+                tjz     j, #.r
+.f              cmp     j, #8                       wz
+        if_nz   altd    j, #r0
+        if_nz   mov     0-0, #0
+        if_nz   add     j, #1
+        if_nz   jmp     #.f
+                call    #flush
+.r              ret
+
+flush           debug("BENCH14 rec :: r ", uhex_long_(r0), " ", uhex_long_(r1), " ", uhex_long_(r2), " ", uhex_long_(r3), " ", uhex_long_(r4), " ", uhex_long_(r5), " ", uhex_long_(r6), " ", uhex_long_(r7))
+        _ret_   mov     j, #0
+
+dset1           long    $FF00_FF00
+dset2           long    $00FF_00FF
+xd              long    $7F01_0002                 ' imm 1 x 32 -> 32-pin + 4-DAC8, dddd = %1111, no pins (e = 0), 2 samples
+dl90            long    %101_00_1001_0000_00_00000_0
+ctlp            long    0
+capp            long    0
+recp            long    0
+act             long    0
+act2            long    0
+tg              long    0
+t               long    0
+cnt             long    0
+i               long    0
+j               long    0
+e               long    0
+prev            long    0
+r0              long    0
+r1              long    0
+r2              long    0
+r3              long    0
+r4              long    0
+r5              long    0
+r6              long    0
+r7              long    0
+
+' ── cog 1: record P8..P15 every clock from the CT target ── PTRA = ctl
+                org
+recorder        rdlong  rc, ptra[1]
+.wt             rdlong  rt, ptra                    wz
+        if_z    jmp     #.wt
+                wrfast  #0, rc
+                setxfrq ##$8000_0000
+                addct1  rt, #0
+                waitct1
+                xinit   rxm, #0
+                waitxfi
+                rdfast  #0, rc
+                wrlong  #1, ptra
+                jmp     #$
+rxm             long    $E08E_0000 | CAPN
+rc              long    0
+rt              long    0

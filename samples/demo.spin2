@@ -1,0 +1,135 @@
+{Spin2_v55}
+{{
+  Spin2 Editor demo file
+  ──────────────────────
+  Shows the starting style rules: block headers, flow keywords,
+  built-ins, registers, constants, PASM, conditions, effects, DEBUG…
+}}
+
+CON  _clkfreq = 200_000_000                     ' system clock
+
+  LED_PIN   = 56                                ' P2 Edge LED
+  BAUD      = 2_000_000
+  SAMPLES   = 64
+  #0, IDLE, RUNNING, STOPPED                    ' enumeration
+
+  PIN_MODE  = P_ADC | P_ADC_1X | P_COUNT_HIGHS
+
+  STRUCT point(x, y)                            ' a structure type
+
+
+VAR  long  state, count
+     long  buffer[SAMPLES]
+     word  ticks, limit                         ' WORD carries across the line
+     byte  name[16]
+     ^BYTE p_msg                                ' a pointer: glows
+     point corner                               ' a STRUCT variable
+     ^point p_pt                                ' a STRUCT pointer: its own glow
+
+
+OBJ  ser  : "jm_serial"
+     math : "jm_math"
+
+
+PUB  main() | i, total
+'' Blink the LED and log samples over serial
+
+  ser.start(BAUD)
+  [p_msg] := @greeting
+  ser.str([p_msg])
+  coginit(NEWCOG, @driver, @buffer)             ' launch the PASM driver
+  state := RUNNING
+  [p_pt] := @corner
+  p_pt.x := LED_PIN
+
+  repeat
+    total := 0
+    repeat i from 0 to SAMPLES - 1
+      total += buffer[i]
+    if total > posx / 2 and ...                 ' a long condition, continued
+       count < 1000
+      pinhigh(LED_PIN)
+    else
+      pintoggle(LED_PIN)
+    case state
+      IDLE:
+        pinlow(LED_PIN)
+      RUNNING, STOPPED:
+        if count > 1000
+          state := STOPPED
+        count++
+      other:
+        abort
+    debug(udec(total), uhex_long(count))
+    waitms(250)
+
+
+PRI  checksum(p_str) : total | BYTE ch, ...     ' locals continue below
+                              WORD crc, ^BYTE p_end
+'' Locals: BYTE leans forward, WORD leans back, LONG stands upright
+
+  [p_end] := p_str + strsize(p_str)         ' [p_end] is the pointer itself
+  repeat while (ch := byte[p_str++])
+    crc += ch
+    total++
+  ticks := crc
+
+
+PRI  average(p_data, n) : result | sum
+'' Return the mean of n longs, rounded
+
+  sum := 0
+  repeat n
+    sum += long[p_data]
+    p_data += 4
+  return (sum + n >> 1) / n
+
+
+PRI  fast_mix(a, b) : r
+' inline PASM inside a Spin2 method
+  org
+                setq    #1
+                rdlong  r, ptra
+        if_c    add     a, b            wc
+                muxc    r, #1
+                rev     r
+  end
+
+
+PRI  move(^point p, dx, dy, ^LONG p_count)
+'' Shift a point through its STRUCT pointer and tally the move
+
+  p.x += dx
+  p.y += dy
+  long[p_count]++
+
+
+DAT             org
+
+driver          mov     ptrb, ptra                      ' ptra -> buffer
+                wrpin   ##PIN_MODE, #LED_PIN - 1
+                dirh    #LED_PIN - 1
+
+.loop           rdpin   sample, #LED_PIN - 1    wc
+        if_nc   jmp     #.loop
+                qmul    sample, scale
+                getqx   sample
+                wrlong  sample, ptrb++
+                incmod  index, #SAMPLES - 1     wz
+    if_z        sub     ptrb, #SAMPLES * 4
+                call    #settle
+                djnz    loops, #.loop
+                jmp     #driver
+
+settle          waitx   ##clkfreq_ / 1000
+        _ret_   drvnot  #LED_PIN
+
+sample          long    0
+scale           long    $0001_0000
+index           long    0
+loops           long    %1111_0000
+                orgh                            ' hub data from here on
+flags           word    $00FF
+greeting        byte    "Hello, P2!", 0
+steps           byte    FVAR 1, FVAR 200, FVAR 70_000      ' FVAR: each value takes 1 to 4 bytes
+offsets         byte    FVARS -5, FVARS 1000, FVARS -100_000 ' FVARS: the same, signed

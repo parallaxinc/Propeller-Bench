@@ -1,0 +1,20 @@
+' the colour-space converter in composite mode across SETCMOD on / off / on: the held registers' levels, clock by clock
+CON _clkfreq = 20_000_000
+PUB go()
+  coginit(1, @e, 0)
+  repeat
+DAT org
+e     wrpin   ##$0014_0140, #11     ' DAC pin, cog 1's DAC channel 3 (composite)
+      drvl    #11
+      setcy   ##$2040_0C3C          ' (black level $3C in bits 7:0)
+      setci   ##$3D59_DE80
+      setcq   ##$0AD2_3A80
+      setcfrq ##$1000_0000          ' a 16-clock subcarrier
+      setdacs ##$C040_2000          ' a colour, visible
+      setcmod #%11_0_000_0          ' composite on: the registers held zero (from reset)
+      waitx   #100
+      setcmod #0                    ' off: they keep the colour's luma and its last rotations
+      waitx   #100
+      setcmod #%11_0_000_0          ' on again: those first, the NCO from 0
+      waitx   #100
+      jmp     #$

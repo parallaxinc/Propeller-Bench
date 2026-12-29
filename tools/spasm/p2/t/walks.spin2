@@ -1,0 +1,48 @@
+{Spin2_v46}
+' pointer walks in loops, small methods in line, a VAR of the first cog alone in a register beside a COGSPIN
+CON _clkfreq = 20_000_000
+  STRUCT sP(word x, byte y, long z)
+VAR long a[100], g
+  byte b[100]
+  sP pts[30]
+  long stk[40]
+PUB go() | i, j, x, n, t0
+  t0 := getct()
+  repeat i from 0 to 99
+    a[i] := i * 7
+    b[i] := i ^ $55
+  repeat 100 with i
+    x += a[i] + b[i]
+  n := 30
+  repeat i from n - 1 to 0
+    pts[i].x := i
+    pts[i].z := a[i] - i
+    pts[i].y := peek(i)
+  repeat i from 2 to 28 step 3
+    repeat j from 0 to 3
+      x += pts[i].z + a[j] * pts[j].y
+      if a[j] & 8
+        next
+      x ^= b[i]
+    if i == 20
+      quit
+  cogspin(newcog, side(), @stk)
+  repeat until g
+  bump(3)
+  bump(4)
+  long[$40000] := x + g + get()
+  long[$40FF4] := getct() - t0
+  long[$40FF0] := $600D
+  repeat
+VAR mine, his
+PRI peek(k) : r
+  return b[k] + 1
+PRI bump(k)
+  mine += k
+PRI get() : r
+  return mine + his
+PRI side() | k
+  repeat k from 1 to 10
+    his += k
+  g := his
+  repeat

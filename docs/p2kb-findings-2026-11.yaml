@@ -1,0 +1,1647 @@
+# Findings for the P2 Knowledge Base (github.com/ironsheep/P2-Knowledge-Base)
+#
+# Measured on silicon while making the Spin2 editor's Virtual P2 clock-accurate, November 2026.
+# Board: one P2 Edge on Chip Gracey's bench, jumpers P0-P2 and P1-P3, run at 20 and 200 MHz (some at 80/120/160).
+# Each item names the bench program that shows it (bench/benchN.spin2 in the spin2-editor project) and the
+# silicon output captured from it (tests/silicon/benchN-<MHz>.txt), so anyone can re-run it on their own board.
+#
+# Every item was checked against deliverables/ai/P2 of the Knowledge Base (clone of 8 Nov 2026) by searching for
+# it; none was found there in this form. Items marked 'refines' extend something the KB already says.
+# Wording follows the KB's YAML style (effect / source); kb_target suggests where each could go.
+#
+# (24 Nov 2026: THE COMPLETE LIST. The first 54 findings are the file as it was sent on 13 Nov, unchanged. After them:
+# 14 from bench107 .. bench114 that had only been kept in the project's copy, then 85 from the benches the file had
+# not covered. Propeller Bench's assistant reads this file: tools/gen-findings.js makes its pages from it.)
+
+findings:
+
+  waitxmt_after_plain_xinit:
+    kb_target: language/pasm2/waitxmt.yaml
+    refines: "WAITXMT description: 'The streamer-empty event flag is set whenever the streamer is ready for a new command.'"
+    effect: >-
+      XMT fires when a buffered command (XZERO/XCONT) moves into the streamer, not merely because the
+      one-command buffer is empty. After a plain XINIT with nothing buffered, XMT never fires: a WAITXMT there waits
+      forever (use a SETQ timeout, or test with POLLXMT). This matches cog_xfr.sv, where the event is raised by the
+      buffered command's 'go'.
+    source: "bench-measured, bench11 (streamer and FIFO events), 20 and 200 MHz; first found as a hang in an earlier
+      version of that bench; cog_xfr.sv buff_go / xzero_go / xcont_go"
+
+  ct_events_are_levels:
+    kb_target: language/pasm2/pollct1.yaml (and pollct2/3, waitct1-3, addct1-3)
+    effect: >-
+      The CT-passed events behave as levels, not one-shot events: once CT has passed the CTx target, POLLCTx keeps
+      returning 1 and a second WAITCTx returns at once, until the next ADDCTx moves the target. WAITCTx ends 4 clocks
+      after CT reaches the target.
+    source: "bench-measured, bench10 (events and interrupts), 20 and 200 MHz, every case matching cog.sv's ct-passed
+      comparison"
+
+  se_and_pat_event_latency:
+    kb_target: language/pasm2/setse1.yaml, setpat.yaml (timing)
+    effect: >-
+      SETSEx / SETPAT report nothing for 2 clocks after they execute. A pin edge reaches an SE trap 3 clocks after INA
+      shows it, and the PAT trap 2 clocks after (one register fewer). After a SETSEx, the previous setting's last
+      signal can still set the trap once.
+    source: "bench-measured, bench10, 20 and 200 MHz"
+
+  interrupt_entry_timing:
+    kb_target: architecture/interrupts.yaml
+    effect: >-
+      The interrupt's CALLD goes in at least 3 clocks after the interrupt's signal, in place of the next instruction
+      or of a taken branch's refetch, so after TRGINTx or ALLOWI one more instruction still runs. WAITX holds
+      interrupts off until it completes. A WAITxxx with a SETQ timeout ends one clock after the deadline.
+      In hub execution: a taken branch into hub RAM while an interrupt is pending skips the hub fetch and the CALLD
+      goes in its place; a return (RETIx, or the DEBUG interrupt's return) into hub code is a full hub fetch
+      (13 clocks plus the wait for the hub slot), so timing after it steps in 8s.
+    source: "bench-measured, bench10 (cog execution) and bench13 (hub execution), 20 and 200 MHz; cog.sv int_state,
+      and the 'go' -> 'hub fetch' transition taken only 'if jump (hub) and !interrupt'"
+
+  hubexec_branch_cost:
+    kb_target: language/pasm2/hubexec.yaml or architecture/hub.yaml (timing)
+    effect: >-
+      A taken branch into hub RAM costs 13 clocks plus 0..7 clocks of waiting for the FIFO's hub slot at the target
+      (depending on the target address and the cog's hub phase), not a flat 13. A hub-exec DJNZ loop of one
+      instruction takes 16 clocks per pass.
+    source: "bench-measured, bench13, 20 and 200 MHz"
+
+  fifo_wrap_event_early:
+    kb_target: architecture/fifo.yaml
+    refines: "fifo.yaml: 19-stage prefetch; block wrap events"
+    effect: >-
+      Because the FIFO reads up to 19 longs ahead of the program, the block-wrap event (FBW) comes early in RDFAST
+      mode: with RDFAST #1 (one 64-byte block) FBW shows after the first byte is read; with RDFAST #2 after 52
+      bytes. In WRFAST mode it comes after the 64th byte written. RDFAST, WRFAST and FBLOCK clear the FBW trap, and an
+      FBLOCK right after RDFAST still steers the first wrap.
+    source: "bench-measured, bench11, 20 and 200 MHz"
+
+  cog_to_cog_hub_latency:
+    kb_target: architecture/hub.yaml
+    effect: >-
+      A cog polling a long with RDLONG/JMP sees another cog's WRLONG 14..29 clocks after the writer's GETCT: a
+      16-clock sawtooth over the writer's hub phase (WRBYTE the same). Model: a single RDxxxx samples hub RAM at its
+      hub slot and a single WRxxxx lands at its slot.
+    source: "bench-measured, bench7, 20 and 200 MHz (32 of 32 timing lines reproduced by that model)"
+
+  debug_statement_cost:
+    kb_target: guides on DEBUG (cost of a DEBUG statement)
+    effect: >-
+      Measured cost of DEBUG statements in clocks (2,000,000 baud, the default), including the debugger's entry and
+      exit: debug() with no output 2098 at any clock; a fixed 'x' 3190 / 5886 / 11286 at 20 / 80 / 200 MHz; ten
+      characters 4202 / 9634 / 20434; udec(cv) 4554 / 9650 / 20418; three udec_ 6298 / 13498 / 29530;
+      ubin_byte_ 4218 / 9210 / 19410. Because the cost depends on the clock, code that times things around DEBUG
+      output (USB, serial) shifts with the clock frequency.
+    source: "bench-measured, bench9, 20/80/200 MHz"
+
+  dac_pin_in_is_its_adc:
+    kb_target: architecture/pin-drive-configuration.yaml (DAC mode) and architecture/smart_pins.yaml
+    refines: "smart_pins.yaml: 'In a DAC Smart-Pin Mode, OUT Needs TT Bit 0 to Run the ADC'; pin.sv: 'OUT enables ADC'"
+    effect: >-
+      A pin in DAC mode (P[12:10] = %101, smart pin off, TT = %00 or %01) reads its own voltage through its ADC when
+      its OUT bit is high: IN is then the ADC's raw delta-sigma bitstream at 1x. The OUT the pad sees is DIR & OUT
+      (cog.sv pin_out), so the ADC can only run while DIR is high, i.e. while the DAC itself drives the pin: it always
+      measures the DAC's own output (as loaded by whatever else is on the pin). With OUT low the ADC is off and IN
+      reads 0, whatever level the DAC drives. In BIT_DAC (TT = %1x) the ADC stays off and IN reads 0 even with OUT
+      high. Ones counted in 4096 samples of IN (TESTP every 8 clocks) with OUT high, 990-ohm DAC at levels
+      0 / 51 / 102 / 153 / 204 / 255: 738 / 1284 / 1805 / 2366 / 2895 / 3439 (with OUT low: 0 at every level).
+    source: "bench-measured, bench22, P8, 200 MHz; first seen as 'a DAC pin reads 0' in bench14 (OUT was low there);
+      pin.sv pad_po: 'if dac bit output, clear pad_po to disable ADC'"
+
+  dac_settling_seen_by_another_pin:
+    kb_target: architecture/pin-drive-configuration.yaml (DAC mode)
+    effect: >-
+      A full-swing DAC change is seen by a pin wired to it about 25 ns later (5-6 clocks at 200 MHz, at most one at
+      20 MHz); BIT_DAC switching one clock more. Falls of a cog DAC channel at the end of a streamer command showed up
+      about one clock faster than rises.
+    source: "bench-measured, bench14 (an estimate: one board, through a jumper)"
+
+  sync_serial_registers_survive_reset:
+    kb_target: architecture/smart-pins/smart-pin-11100-sync-serial-transmit.yaml and smart-pin-11101-sync-serial-receive.yaml
+    refines: "11100: 'Written after DIR rises, the first of two words is lost and the second is sent twice'; 'WRPIN
+      while DIR is high gives unpredictable behavior'"
+    effect: >-
+      WRPIN and DIR low do not clear the sync serial shifter or the Y buffer. A transmitter whose first word was not
+      primed in reset sends whatever was left in its shifter; a receiver's RDPIN result keeps the old bits that a new
+      word shifts down (with fewer bits than 32 the low bits are stale). With the first word primed in reset, every
+      timing and every received word matched exactly, in both X[5] modes and back to back.
+    source: "bench-measured, bench15 (TX on P0 clocked from P1, RX on P2 through the jumpers), 20 and 200 MHz;
+      pin_ser.sv (the shifter is not in the reset logic)"
+
+  smps_rdpin_result:
+    kb_target: architecture/smart-pins/smart-pin-01010-pwm-smps.yaml
+    effect: >-
+      RDPIN on an SMPS pin returns Z as latched at the last frame start: the frame length in the top word and the
+      counter at its top in the bottom word, e.g. $0008_0008 for an 8-step frame, whatever the duty and feedback.
+      IN rises with each frame start. A high A input (voltage) when a frame ends stalls the restart; B (current) high
+      at any clock ends the pulse until the next frame.
+    source: "bench-measured, bench16 (A and B fed by pulse-mode pins), 20 and 200 MHz; pin_mod.sv pwm_vi"
+
+  adc_reference_readings:
+    kb_target: architecture/smart-pins/smart-pin-11000-adc-internal-clock.yaml (typical values)
+    effect: >-
+      Typical readings on one P2 Edge at room temperature, SINC2 conversion of 8192 clocks (X = %00_1101), 1x gain:
+      GIO 2940, VIO 13674 (out of 16384: about 17.9% and 83.5% ones in the bitstream); a 990-ohm DAC on another pin at
+      levels 0 / 64 / 128 / 192 / 255 read 2962 / 5642 / 8323 / 11021 / 13668 (linear within a few counts);
+      3.16x gain, DAC 140, read 9956. Successive conversions varied by about one count. A one-board data point,
+      not a specification.
+    source: "bench-measured, bench20 (DAC on P0 read by an ADC on P2 through the jumper), 200 MHz"
+
+  scope_mode_agrees_with_sinc:
+    kb_target: architecture/smart-pins/smart-pin-11010-adc-scope-trigger.yaml
+    effect: >-
+      The scope mode's 8-bit sample (RDPIN, and GETSCP's byte for the pin) over the same DAC levels read 46 / 78 / 112
+      / 146 / 179 / 212 for DAC 0 / 51 / 102 / 153 / 204 / 255 with the 70-tap and 47-tap windows (within a count or
+      two of each other), and RDPIN's C (armed) followed the trigger levels in X. The 30-tap Hann window was a few
+      counts noisier.
+    source: "bench-measured, bench21, 200 MHz"
+
+  # ── v47 (9 Nov 2026): benches 40-47 on Chip's P2 Edge through the jobs watcher ──
+
+  lock_ops_act_on_sys_slot:
+    kb_target: architecture/hub/locks.yaml (LOCKTRY / LOCKREL timing between cogs)
+    effect: >-
+      LOCKTRY and LOCKREL act in the hub on the issuing cog's sys slot (the same turn COGID / COGINIT wait for: cog N's
+      turn every 8 clocks, one clock later per cog), and the lock register shows the change a clock later. A cog
+      spinning on LOCKTRY WC / IF_NC JMP gets a lock another cog releases only on its first slot after the releaser's
+      slot: with the releaser one cog further on, the wait shifts by a clock (cog 1 vs cog 2 releasing). This sets
+      the phase between two cogs after any lock hand-off, including the DEBUG lock (#15) when cogs start together.
+    source: "bench-measured, bench46 (release at T + j, j = 0..15, by cog 1 and by cog 2), 20 and 200 MHz; hub.sv
+      lock[i] / lock_set / lock_clr"
+
+  usb_result_kept_while_off:
+    kb_target: architecture/smart-pins/smart-pin-11011-usb.yaml
+    effect: >-
+      RQPIN / RDPIN read the pin's result register, which loads only after a receiver clock while the USB mode is on.
+      With the pair turned off (DIR low, then WRPIN #0, or another mode that is held in reset) RQPIN keeps returning
+      the last USB status (e.g. $0009 = J + steady), not zero, until the mode is back on and its receiver clocks.
+    source: "bench-measured, bench41 (the status words logged through a pair's setup), 20 and 200 MHz; pin.sv pin_czr
+      (updated on update_f only)"
+
+  debug_init_line_after_quick_cogstop:
+    kb_target: guides/debug.yaml (multi-cog DEBUG)
+    effect: >-
+      A cog started and stopped at once (COGSTOP two clocks after COGINIT), eight times over, starts normally the next
+      time: its DEBUG INIT line goes out about 1,980 clocks after COGINIT and the line, the DEBUG lock's release and the
+      cog's first instruction are on time (7,066 clocks at 20 MHz / 2 Mbaud). A COGSTOP mid-line cuts the line and
+      frees the lock; the next start is not held up.
+    source: "bench-measured, bench40, bench42, bench47 (an earlier run of bench33 showing the lines cut short did not
+      repeat), 20 and 200 MHz"
+
+  # ── v54 (10 Nov 2026): benches 49-51 on Chip's P2 Edge through the jobs watcher (the ADC) ──
+
+  adc_modulator_feedback_lag:
+    kb_target: architecture/smart-pins/adc.yaml (the pad's sigma-delta modulator)
+    effect: >-
+      The ADC's modulator is a continuous-time first-order loop whose feedback switches about 3.5 ns after each clock's
+      decision: a fixed time, so ~0.07 clock at 20 MHz, ~0.7 at 200 MHz, ~0.9 at 260 MHz. Its raw bitstream therefore
+      comes in runs an ideal discrete modulator would not make: at mid scale and 200 MHz 0011 / 00111 rather than 0101;
+      at GIO (18% ones) single or paired ones between runs of ~9 zeros rather than 4-5. Average densities (and so
+      SINC2 / SINC3 readings) are unaffected; short windows (scope, short SINC3 periods, raw bits) see the patterns.
+    source: "bench-measured, bench50 (5 clock frequencies) and bench51 (256 consecutive 32-clock raw windows at 20 and
+      200 MHz): one lag fits the run-length distributions at every frequency"
+
+  adc_noise_flicker:
+    kb_target: architecture/smart-pins/adc.yaml (noise)
+    effect: >-
+      Back-to-back 8192-clock SINC2 conversions of a steady input spread by ~1 count of 16384 (sd) at GIO / VIO / 1x /
+      3x, ~1.6 at 10x, ~3 at 30x, ~8-14 at 100x, and neighbouring conversions are correlated (r ~0.75): the noise is
+      mostly flicker (1/f). The Allan deviation is flat over 1-16 conversions averaged and the same at 20-260 MHz
+      (~0.55 counts at 1x, ~0.8 at 10x, ~1.5 at 30x, ~4.2 at 100x), so averaging more conversions does not reduce it.
+      Input-referred: ~17 uV of flicker at the high gains, plus white noise visible in 2048-clock conversions at 100x.
+    source: "bench-measured, bench49 (200 MHz, 14 conditions x 256 conversions) and bench50 (20-260 MHz)"
+
+  sinc_raw_mode_counter_9_bits:
+    kb_target: architecture/smart-pins/smart-pin-11000-sinc.yaml (raw bitstream mode, X[5:4] = %11)
+    effect: >-
+      In raw-bitstream mode the period counter is only 9 bits (its top 5 bits share the Z register with the captured
+      bitstream). WYPIN sets the period in this mode as in the periodic modes, so a Y of 0 (e.g. pinstart(pin, mode,
+      %11_xxxx, 0)) gives a window every 512 clocks, not the 2^n of X[3:0]; Y = 600 gives 88 (600 & 511). Write Y = the
+      wanted period (e.g. 32) after X for consecutive windows.
+    source: "bench-measured, bench51 (GETCT at each flag for Y = 0, 32, 100, 600; 20 and 200 MHz); pin_snc.sv cntr"
+
+  # ── v57 (10 Nov 2026): benches 52-54 on Chip's P2 Edge through the jobs watcher (the pad's input modes) ──
+
+  pad_input_thresholds:
+    kb_target: architecture/pin-drive-configuration.yaml (the logic / Schmitt / comparator / level families)
+    effect: >-
+      The logic receiver switches at 1.545 V (VIO 3.3 V), with no hysteresis. The Schmitt receiver (P_SCHMITT_A,
+      _A_FB, _B_FB) switches up at 2.058-2.071 V and down at 1.113-1.126 V (~0.94 V of hysteresis round ~1.59 V). The
+      level comparator (%11xx) trips at D/256 x VIO within ~3 mV (fit: VIO x (0.9947 D - 0.08) / 255; D = 0: always
+      high). The pin-to-pin comparator (P_COMPARE_AB) has no offset of its own measurable beyond the ~4 mV between the
+      two DACs used. P_SYNC_IO, P_INVERT_IN and the feedback modes with DIR low leave the thresholds unchanged; the
+      adjacent-pin (B) modes measure the neighbour exactly as the A modes measure the pin.
+    source: "bench-measured, bench52 (16-bit PWM-dithered DACs on P0 / P1 swept both ways through jumpers into P2 / P3,
+      IN counted by a P_COUNT_HIGHS smart pin), 200 MHz"
+
+  pad_input_delays:
+    kb_target: architecture/io_pin_timing.yaml
+    effect: >-
+      P_SYNC_IO adds exactly one clock on the IN path (20, 80, 200 MHz). Schmitt is within ~1.6 ns of the logic
+      receiver. The comparators (pin > neighbour, pin > level) are 8-47 ns slower and their delay depends mostly on how
+      far the input was past the threshold the other way before crossing (saturation recovery): a full 0-3.3 V step
+      through a level of 32 (0.41 V) takes ~12 ns more rising and ~37 ns more falling, a level of 224 the reverse, a
+      1.65 V level ~20 ns either way; slow ramps ~45 ns. The adjacent-pin feedback (repeater) modes add ~3.6 ns + a
+      jumper's ~1.8 ns before the copy reaches a pin wired to the repeating pin.
+    source: "bench-measured, bench53 (DRVC to a WAITSE1 on the listening pin's IN, either edge), 20 / 80 / 200 MHz"
+
+  pad_feedback_oscillators_pin_capacitance:
+    kb_target: architecture/pin-drive-configuration.yaml (feedback modes) and electrical characteristics
+    effect: >-
+      An unwired pin has ~21-22 pF (Edge board): P_SCHMITT_A_FB | P_INVERT_OUTPUT with DIR high oscillates on it at
+      279 kHz through 150k, 2.75 MHz through 15k, 22 MHz through 1k5, 251 kHz on the 10 uA drive, 2.45 MHz on 100 uA
+      (duty ~51.6%). Two pins joined by a jumper measure ~38 pF together. Clocked (P_SYNC_IO) inverting logic or
+      Schmitt feedback with a fast drive toggles every clock (clk/2) at 20 and 200 MHz: the pad's own loop is under
+      5 ns. P_LOGIC_A_FB without inversion latches (a keeper; it holds whatever level the pin had). P_LEVEL_A_FBN
+      dithers round its level with IN high ~1 - D/256 of the time (D = 64: 69.5%, 192: 29.7%) at ~14-18 MHz;
+      P_COMPARE_AB_FB | P_INVERT_OUTPUT against a DAC'd neighbour runs at ~9.9 MHz through 15k, ~4.8 MHz through 150k.
+    source: "bench-measured, bench54 (P4 unwired, rises and highs counted by P6 / P7 smart pins), 20 and 200 MHz"
+
+  adc_per_pin_spread:
+    kb_target: architecture/smart-pins (ADC / SINC2) and electrical characteristics
+    effect: >-
+      Each pin's ADC differs. SINC2 (8192 clocks, 200 MHz) on P0..P55 of one P2 Edge: GIO reads 2258..3286 counts of
+      16384 (sd 221), VIO 13092..13965 (sd 192); P_ADC_FLOAT reads each pin's own midpoint (GIO + VIO) / 2 within ~27
+      counts; the span VIO - GIO differs by ~1% (sd 102 counts: the gain). At 20 MHz the same within ~20 counts; no
+      drift over the run. The offset is mostly after the gain stage: the input that reads half scale (bisected with a
+      16-bit DAC through a jumper, 1x .. 100x) moves as 1 / gain (fits within 15 DAC counts at every gain), plus a few
+      mV at the input (-12 .. 0 mV on P0..P3, not separable from the DAC's own error). Per-pin GIO / VIO calibration
+      is needed for absolute readings.
+    source: "bench-measured, bench55 (all pins, GIO / VIO / FLOAT, twice) and bench56 (nulls at 1x / 3x / 10x / 30x /
+      100x through P0<->P2 and P1<->P3 both ways), 20 and 200 MHz"
+
+  adc_step_response_and_overdrive:
+    kb_target: architecture/smart-pins (ADC)
+    effect: >-
+      Captured bit by bit (raw-bitstream mode, Y = 32) against a logic pin stepped by the same instruction: a pad
+      reference switch (WRPIN GIO <-> VIO) shows in the bitstream within ~1-2 clocks of a logic input; a 990-ohm DAC
+      through a jumper adds its RC into the pair's ~38 pF (~40 ns). Overdriven past full scale at 10x / 100x the
+      modulator's integrator winds up to a rail: back in range the bits stay stuck until it unwinds, ~0.5 us at 100x
+      (11 / 43 / 105 clocks at 20 / 80 / 200 MHz; ~124 in another run) and ~1.1 us at 10x from just past full scale,
+      then the density is right at once. Fits: the gain stage's output limited to densities -0.58 .. 1.58 and the
+      integrator to +-0.79 us of full-scale integration.
+    source: "bench-measured, bench55 / bench57 (P0 DAC in TT = %10 mode stepped by DRVH through P0-P2; P5 -> P4 logic
+      reference in the same instruction), 20 / 80 / 200 MHz"
+
+  smart_pin_counter_starts_at_dir:
+    kb_target: architecture/smart-pins (SINC / raw bitstream)
+    effect: >-
+      A SINC2 / SINC3 / raw-bitstream smart pin's period counter runs from DIR going high (pin.sv: reset = !DIR,
+      registered), not from WRPIN / WXPIN: two pins set up at different times and started by one DIRH end their
+      windows on the same clock. A WRPIN that keeps the smart mode (changing the ADC's gain or reference) does not
+      restart the counter; like every pin command it clears IN.
+    source: "bench-measured, bench57 (P2 ADC and P4 logic raw-bitstream pins started by DIRH #2 ADDPINS 2), pin.sv"
+
+  other_output_differential_and_noise:
+    kb_target: architecture/smart-pins (pin control, %TT) and architecture/hub (GETRND)
+    effect: >-
+      With TT = %1x (smart pin off, or a smart mode that doesn't drive the pin) a pin outputs OTHER. An odd pin's OTHER
+      is NOT its even neighbour's output state (the neighbour's OUT, smart output or own OTHER, before its
+      P_INVERT_OUTPUT): every clock of 512 x 2 runs at 20 / 80 / 200 MHz, the pair switching on the same clock (a
+      differential pair; an NCO on the even pin gives its inverse on the odd one). An even pin's OTHER is bit [pin] of
+      the hub's 64-bit xoroshiro128** output (inverted on the pins hub.sv pin_rnd says), a new bit every clock: the
+      same x the cogs' GETRND read (each cog its own 32 bits, some inverted, hub.sv rnd). Seven cogs' GETRNDs on one
+      clock agreed bit for bit; the generator state worked back from them (x = 9 * rotl(5 * s0, 7) inverted, s1
+      solved over GF(2)) predicted all ~14,000 captured noise bits, so the generator steps every clock. A pin's noise
+      bit reaches INA 7 clocks after a GETRND on the same x would see it (8 at 200 MHz). In DAC mode TT = %11 drives
+      BIT_DAC by OTHER: an odd DAC pin follows NOT its neighbour's OUT, an even one dithers between its two levels
+      (an ADC reads their mean: $F8 -> ~11180 counts, between $88's 8680 and $FF's 13680).
+    source: "bench-measured, bench58 (streamers capturing INA / INB every clock beside 16 GETRNDs in each of cogs 1..7
+      on one CT target; P0/P1 diff pairs read through the P0-P2 / P1-P3 jumpers; BIT_DAC read by P2 / P3 ADCs), hub.sv,
+      hub_rnd.sv, CORE.sv out_adj, pin.sv"
+
+  out_needs_own_dir:
+    kb_target: architecture/cog (DIRx / OUTx) and pins
+    effect: >-
+      A cog's OUT bits (and its streamer's pin output) reach a pin only where that same cog's DIR bit is high: cog.sv
+      pin_out = {DIRB, DIRA} & ({OUTB, OUTA} | streamer), then the hub ORs all cogs. A cog toggling OUTNOT on a pin
+      that only another cog has DIR set on moves nothing, and an odd OTHER neighbour then reads that pin's OUT as 0.
+    source: "bench-measured, bench58 diff runs 0-2 (cog 1 toggled OUT0, cog 0 held DIR0: P0 and P1 never moved), cog.sv"
+
+  undriven_pins_hold_level:
+    kb_target: electrical characteristics (pins)
+    effect: >-
+      A pin no longer driven (DIR low, smart pin cleared) keeps reading the last level it was driven to for at least
+      milliseconds: no pull-up / pull-down by default (the pin's ~21 pF holds it).
+    source: "bench-observed, bench58 (P4..P31 read their last noise bits unchanged 10+ ms after PINCLEAR)"
+
+  pad_capacitance_and_weak_drives:
+    kb_target: electrical characteristics (pins)
+    effect: >-
+      A pin's own capacitance is ~17 pF (unwired, logic mode: from the 10 uA and 100 uA drives' ramp times, whose currents
+      were measured independently against the 990-ohm DAC); a jumpered pair ~45 pF (the jumper adds ~11 pF). A Schmitt
+      input adds ~4.5 pF, a comparator input ~1.5 pF (fits bench54's oscillators). The weak drives into that: 1k5 ~1.3k,
+      15k ~13.3k, 150k ~140k (IN switches at 1.545 V, 0.63 RC rising, 0.76 RC falling). The "1 mA" drive delivers ~1.38 mA
+      with more than ~1.6 V of headroom and behaves as ~1.2k to its rail below that (0.758 mA into the DAC at 0.9 V).
+      Refined (bench69): ~17.7 pF per pin and ~11.9 pF for the jumper (~48 pF the pair): 150k edges on a bare pin
+      (timed by its neighbour's comparator listening to it as its adjacent pin) and on the jumpered pair are ~2.55x
+      apart and both fit with these. While a node moves the current drives give a little less than their static
+      currents: 100 uA ~104 uA (static ~111), 10 uA ~10.3 uA (static ~10.5); 1 mA its static 1.08 mA. A P_LOGIC_B_FB
+      repeater driving its pin through its 1k5 / 15k acts ~20% stronger than the same resistor driven from OUT.
+    source: "bench-measured, bench59 (each drive's edge into P10 and the jumpered P0-P2, streamer-timed, 20 / 80 / 200 MHz),
+      with bench48 and bench54; bench69 (150k / 15k / 100 uA / 10 uA edges through levels 64 / 128 / 192 on bare P10 with
+      P11 in P_LEVEL_B_FBP, DIR low, and on P0-P2 with P1 the same way or P2 in P_LEVEL_A; 200 MHz); bench53 / bench66
+      (the repeater rows)"
+
+  dac_modes_resistance_and_full_scale:
+    kb_target: electrical characteristics (pins) / smart pins DAC modes
+    effect: >-
+      Open-circuit full scale and output resistance of the four DAC modes (level 255, read by a 1x ADC through a
+      jumper; resistance from P2's 1k5 / 15k / 100 uA drives pulling the node, relative to the 990R mode): 990R/3.3V
+      990 ohms, 3.300 V; 600R/2.0V 573 ohms, 1.884 V; 124R/3.3V 110 ohms, 3.300 V; 75R/2.0V 67 ohms, 1.992 V. Each is
+      linear in the level within a few mV. The 2 V modes behave as the 3.3 V ladders with a shunt to GND (990 || 1.32k,
+      110 || 168), which is why the 600R mode reaches only ~1.88 V unloaded.
+    source: "bench-measured, bench60 (P0 the DAC at 11 levels per mode, P2 SINC2 1x, 20 / 80 / 200 MHz, same within 30 counts)"
+
+  dac_step_into_jumpered_pin:
+    kb_target: electrical characteristics (pins)
+    effect: >-
+      A BIT_DAC step reaches a jumpered pin's logic input as an RC curve: output resistance x ~45-50 pF (990R ~50 ns,
+      600R ~28 ns, 124R ~5 ns, 75R ~3 ns) crossing the 1.545 V threshold, with no extra fixed delay over a logic
+      output's edge. A 600R level of 204 (1.51 V) never reads high.
+    source: "bench-measured, bench60 (streamer capturing INA every clock from the DRVH / DRVL, 3-4 levels per mode)"
+
+  dac_pin_own_adc:
+    kb_target: smart pins / DAC modes (OUT enables the ADC)
+    effect: >-
+      A DAC-mode pin with OUT high runs its own ADC at 1x on the pin itself (not on the DAC's internal level): pulling
+      the node with another pin's 1k5 drive moves its readings exactly as the other pin's ADC sees the node. Its
+      offset / gain are the pin's own (P0: ~+10 counts at GND, ~+65 at VIO against P2, as its GIO / VIO references).
+    source: "bench-measured, bench60 (P1 SINC2 on P0's bitstream via P_MINUS1_A, beside P2's ADC on the node)"
+
+  one_ma_drive_static:
+    kb_target: electrical characteristics (pins)
+    effect: >-
+      Measured statically against the DAC modes' low resistances, the "1 mA" drive gives ~1.06 mA at ~1.5 V of
+      headroom, ~1.08 at 1.7 V, ~1.11 at 2.2 V, and ~1.2k-ohm behaviour below ~1.3 V (0.56 mA at 0.62 V, 0.77 at 0.89
+      V). (bench59's edge timing into the pad's capacitance had fitted ~1.38 mA: not yet reconciled.)
+    source: "bench-measured, bench60 load lines"
+
+  drive_strengths_logic_mode:
+    kb_target: electrical characteristics (pins)
+    effect: >-
+      The HHH / LLL drive strengths are the same in the logic modes as in ADC mode, every strength, high and low
+      (1k5 ~1.3k, 15k ~13k, 150k ~140k ohms, 10 uA ~9.7 uA; 100 uA ~111 uA, behaving like ~7.4k within ~0.8 V of its
+      rail: 0.055 mA at 0.35 V of headroom, 0.096 at 0.73 V). The "1 mA" drive is ~1.08 mA (high and
+      low alike) while it has more than ~1.3 V of headroom, then behaves like ~1.2k to its rail (0.34 mA at 0.36 V,
+      0.64 at 0.74 V, 0.90 at 1.13 V, 1.04 at 1.53 V, 1.09-1.11 from ~1.8 V up). That also fits bench59's 1 mA edges
+      into the pad capacitance exactly at 200 MHz (the ~1.38 mA once fitted from them alone was wrong; resolves
+      one_ma_drive_static).
+    source: "bench-measured, bench61 (P2 driving a 990R / 124R DAC on P0 at 9 levels, P0's own ADC counted by P1; logic mode and ADC mode; 20 / 80 / 200 MHz)"
+
+  pin_threshold_spread:
+    kb_target: electrical characteristics (pins)
+    effect: >-
+      Input thresholds differ a little pin to pin: logic 1.540 / 1.540 / 1.565 / 1.568 V (P2, P3, P0, P1), Schmitt
+      rising 2.050 .. 2.064 V, Schmitt falling 1.121 V on all four (within 0.5 mV), the level comparator within
+      -1 .. +5 mV of D x 3.3 / 256. No hysteresis on the logic receiver (up and down within 1 mV).
+    source: "bench-measured, bench62 (each of P0..P3's receivers against its jumpered partner's 16-bit dithered DAC, bisection, 200 MHz)"
+
+  dac_level_spread:
+    kb_target: electrical characteristics (pins) / DAC modes
+    effect: >-
+      Every pin's 990R DAC (P0..P55, levels 16 / 128 / 240, read by the pin's own ADC and referred to that pin's GIO / VIO)
+      agrees with the others within ~4 mV sd once each pin's ADC offset and gain are taken out: the DAC ladders are
+      uniform; pin-to-pin differences in such readings are the ADCs'. A DAC pin's own IN never follows its DAC level
+      (it can't measure its own logic threshold).
+    source: "bench-measured, bench62 (all 56 pins, a neighbour's SINC2 counting each pin's bitstream, 200 MHz)"
+
+  level_comparator_recovery:
+    kb_target: electrical characteristics (pins) / input modes
+    effect: >-
+      The level comparator's "rise / fall asymmetry" is recovery: its delay past the logic receiver's grows with how
+      far the input was past the threshold the other way before the step. A 0 <-> 3.3 V step through level 64 (0.82 V)
+      rises ~13 ns and falls ~27 ns past plain logic; level 192 the reverse; levels 96 / 160 ~14 / ~22 ns; level 128
+      ~18 ns both ways. Fits 6.6 + 5.9 E + 6.4 / od ns (E: volts past the threshold the other way, od: volts past it
+      after the step) within ~1 ns. Same on the pin's own input (A) and through B. With P_SYNC_IO a comparator's IN
+      is one clock later less ~2.5 ns (its register takes the comparator output before the unclocked path reaches
+      IN): at 200 MHz level 128 reads the same count with and without it.
+    source: "bench-measured, bench66 (P0 -> P2 and P1 -> P3 jumpers; levels 64 / 96 / 128 / 160 / 192, compare, logic; 8 edges each at 16 clock rates 100..250 MHz)"
+
+  pin_comparator_reference_kick:
+    kb_target: electrical characteristics (pins) / input modes
+    effect: >-
+      The pin comparator (P_COMPARE_AB: pin > adjacent pin) has the level comparator's delay when the adjacent pin
+      is held stiffly, and is slower when the reference there is a high-resistance DAC: against a 990R or 600R DAC
+      a 0 <-> 3.3 V step takes ~2.5 ns longer at mid scale and with the threshold near the rail the edge ends at,
+      ~0.5 ns with it near the rail the edge leaves; against a 124R or 75R DAC it is within 0.3 ns of the level
+      comparator at the same threshold. A slow edge (1k5 drive, ~70 ns) is ~4 ns later against 990R. The same with
+      the DAC on either pin of the jumpered reference node. The pin's edge couples into the adjacent node (about a
+      tenth of the swing: ~5 pF between the neighbouring pins / jumpers against the node's ~48 pF) and moves the
+      reference the same way until the DAC restores it through R x C (~47 ns at 990R, ~6 ns at 124R). Fits
+      0.105 x tau x tau / (tau + 3 ns) x (1 - exp(-t / tau)) ns, t from the edge's start to the decision. For a fast
+      comparison against a pin-level reference use a 124R / 75R DAC.
+    source: "bench-measured, bench76 (P0 -> P2 and P1 -> P3 jumpers; P2 comparing its pin with P1's / P3's DAC at 990R / 124R (64, 128, 192) and 600R / 75R (105, 210), level 64 / 128 / 192 beside them, fast and 1k5 edges; 8 edges each at 16 clock rates 100..250 MHz)"
+
+  weak_current_drive_10ua:
+    kb_target: electrical characteristics (pins) / drive strengths
+    effect: >-
+      The 10 uA drive (P_HIGH_10UA / P_LOW_10UA) gives ~10.4 uA with 1.8 V of headroom and ~11.1 uA with 3.1 V (a few
+      megohms of output resistance), and like the 1 mA and 100 uA drives turns resistive near its rail: ~48k within
+      ~0.5 V of it. Charging a jumpered pair of pins (~45 pF with a level comparator listening) it ramps linearly to
+      ~2.5 V in ~11.5 us, then slows: the last 0.4 V (to 3.2 V) takes another ~6 us. Unloaded it sits ~0.14 V off the
+      rail when a 1x ADC input is on the node.
+    source: "bench-measured, bench67 (P0 -> P2: edges through P2's level comparator at 9 levels, static points read by P2's ADC against its 150k / 15k / 1k5 drives; 20 / 80 / 200 MHz)"
+
+  adc_input_resistance:
+    kb_target: architecture/smart-pins / ADC (pad ADC modes)
+    effect: >-
+      A pin in 1x ADC mode loads its own node like ~540k to VIO / 2 (the modulator's input resistor): the pin's own
+      150k drive to GND reads ~0.33 V, its 15k ~40 mV, nothing else on the node. A weak drive or a high-impedance
+      source read by the ADC is pulled toward VIO / 2 accordingly. Higher gains load the node much harder: ~380k at
+      3x, ~46k at 10x, ~17.5k at 30x, ~5.6k at 100x (about 550k / gain from 10x up), each to within a few mV of
+      VIO / 2. So a 100x reading through a 990R DAC is ~15% low in gain against one through 124R; drive a high-gain ADC
+      pin from a low impedance, or calibrate through the same source. P_ADC_GIO / VIO / FLOAT don't connect the pin:
+      a drive on it doesn't move them.
+    source: "bench-measured, bench67 (P2 in P_ADC_1X with its own 150k / 15k drives high and low, 20 / 80 / 200 MHz);
+      bench68 (P0 a 16-bit PWM-dithered DAC near VIO / 2 through 990R / 124R / 600R / 75R, jumpered to P2 in each ADC
+      gain, 7 levels inside each gain's range; the 990R / 124R slope ratio is (Rin + 990) / (Rin + 124); 200 MHz)"
+
+  adc_1x_bow_near_gnd:
+    kb_target: architecture/smart-pins / ADC (pad ADC modes)
+    effect: >-
+      The 1x ADC's transfer is not quite straight near GND: from GND up to ~0.6 V a pin reads as if its input were ~5 mV
+      higher than a straight line through mid scale and VIO predicts (~18 counts of an 8192-clock SINC2 conversion),
+      fading out by ~1.25 V. Seen alike on two pins, through a DAC and through a 1k5 drive to GND, so it is the ADC's.
+      Its GIO reference reads where the straight line puts 0 V, so a GIO / VIO calibration reads ~5 mV high near GND.
+      Separately: the gains bench48 measured through a 990R DAC (3.17 / 9.72 / 29.6 / 80.9) include the input load
+      (adc_input_resistance); without it the amplifier's gains are ~3.18 / 9.93 / 31.3 / 95.2.
+    source: "bench-measured, bench70 (P0 / P1 a 16-bit PWM-dithered 124R DAC swept over 21 levels 0 .. 65535 into P2 / P3
+      in P_ADC_1X through the jumpers, four 8192-clock SINC2 conversions each, with P0..P3's GIO / VIO; 200 MHz), bench67"
+
+  streamer_idle_xzero_xcont_start:
+    kb_target: language/pasm2/xzero.yaml, language/pasm2/xcont.yaml
+    refines: "XCONT: 'continue, maintain phase'; XZERO: 'continue, reset phase'"
+    effect: >-
+      Given to an idle streamer (nothing running, the buffer empty), XZERO and XCONT start a clock after the
+      instruction, exactly as XINIT does. An idle XCONT keeps the NCO's leftover phase from the last command (the NCO
+      holds nco[30:0] while idle and goes on with {0, nco[30:0]} + frq), so its first rollover can come sooner than
+      after an XINIT or XZERO; XZERO restarts from frq. Both match cog_xfr.sv (go is high while cnt = 0).
+    source: "bench-measured, bench71 (XINIT / XZERO / XCONT of 1 and 8 samples at four NCO frequencies, each given to an
+      idle streamer: clocks to the first XRO and to XFI; 20 and 200 MHz); cog_xfr.sv go / xcont_go / nco"
+
+  streamer_imm_past_long_repeats_top_group:
+    kb_target: architecture/streamer (immediate modes)
+    effect: >-
+      An immediate mode (imm 32 x 1, 16 x 2, 8 x 4, 4 x 8 -> pins / DACs) given more samples than its long holds keeps
+      outputting the long's top group: imm2 is shifted down a group each sample with its top group kept
+      ({imm2[31:28], imm2[31:04]} for 4 bits), so the last group repeats (not a sign fill: S = $7421_C3A5 in 4-bit mode
+      gives 5 A 3 C 1 2 4 7 7 7 ..., S = $8421_C3A5 gives ... 4 8 8 8). Useful for a pattern that ends on a level held
+      for the rest of the count.
+    source: "bench-measured, bench72 (4-bit, 2-bit and 8-bit immediate modes on P40..P47 with counts past the long,
+      read back with INB mid-sample; 200 MHz); cog_xfr.sv imm2x"
+
+  streamer_scope_capture_modes:
+    kb_target: architecture/streamer (WFxxxx scope / ADC modes), language/pasm2/getscp.yaml, language/pasm2/setscp.yaml
+    effect: >-
+      The five scope / ADC capture modes (1-ADC8 WFBYTE, 1-ADC8 + 8-pin WFWORD, 2-ADC8 WFWORD, 2-ADC8 + 16-pin WFLONG,
+      4-ADC8 WFLONG; D = %1111_dddd_wppp_0010 .. _0110) write the cog's scope bus - the same bus GETSCP reads: the four
+      pins SETSCP picks, each pin's smart-pin result byte, pin +0 in [7:0] - and S[1:0] picks the byte (S[1] the word).
+      A scope pin (%11010) gives a new filtered sample every clock; a SINC2 pin its last conversion, held between
+      conversions; a pin that never ran a smart mode reads 0. Each sample takes the bus at the same clock as the pins
+      the mode also captures, and GETSCP sees it at its own clock: one register for both. SETSCP takes effect 3 clocks
+      after the instruction (a GETSCP right after a SETSCP still reads the old group), and SETSCP with D[6] = 0 does not
+      clear the bus: it holds the last bytes (hub.sv loads scp_sigx only while D[6] is set).
+    source: "bench-measured, bench73 (scope pins with 70-tap and 30-tap filters and SINC2 pins of 16 / 32 clocks on logic
+      inputs from a cog's counter, all five modes at 1, ~6 and 16 clocks a sample into hub, GETSCP two clocks apart from
+      two phases, every byte compared; 200 MHz); hub.sv scp_sigx, cog_xfr.sv wflx"
+
+  sinc3_integrators_never_clear:
+    kb_target: architecture/smart-pins (SINC modes %11000 / %11001)
+    effect: >-
+      In the SINC3 and SINC2-filtering periodic modes (X[5:4] = %10 / %01) the first integrators (and SINC3's second)
+      never clear - not even while DIR holds the pin in reset - so each report depends on every input edge since the
+      mode was set with WRPIN (pin_snc.sv: inta_new / intb_new have no reset term, and the registers clock in reset).
+      Only differences of successive reports are meaningful; a SINC2 full conversion (X[5:4] = %00) is the difference
+      already and repeats exactly for the same input.
+    source: "bench-measured, bench73 (a SINC3 pin on a cog's counter gave different bytes in runs that restarted the pin
+      and the counter identically); pin_snc.sv"
+
+  setxfrq_takes_effect_mid_command:
+    kb_target: language/pasm2/setxfrq.yaml, language/pasm2/xcont.yaml, language/pasm2/pollxro.yaml, architecture/streamer
+    effect: >-
+      SETXFRQ changes the running command's rate at once: frq is written directly and the streamer's NCO adds frq
+      every clock (nco = {0, nco[30:0]} + frq), so the NCO steps by the new value from 2 clocks after SETXFRQ on,
+      keeping its phase; the remaining samples come at the new rate (the count is untouched), and the command's end,
+      XFI and a buffered XZERO / XCONT's start (XMT) move with it. A buffered XZERO / XCONT without SETQ runs at frq
+      as it starts (including a SETXFRQ given after it was buffered). SETQ + XZERO / XCONT keeps Q in the buffer and
+      loads frq from it only when that command starts, so the running command is not affected. POLLXRO clears only
+      rollovers up to its own clock: one seen the clock after POLLXRO stays pending for WAITXRO.
+    source: "bench-measured, bench74 (XINIT / XINIT + buffered XCONT / XZERO of 3 samples at $0200_0000, SETXFRQ to 4
+      rates at 40 offsets, SETQ + buffered XCONT / XZERO; WAITXRO / WAITXMT / WAITXFI clocks, 488 lines; 200 MHz);
+      cog_xfr.sv frq / nco"
+
+  pollxmt_keeps_next_clock_event:
+    kb_target: language/pasm2/pollxmt.yaml, language/pasm2/jxmt.yaml, language/pasm2/pollxro.yaml, architecture/events
+    effect: >-
+      POLLXMT and JXMT (like POLLXRO) clear the streamer's event only up to their own clock: an XMT that arrives on the
+      clock after the instruction stays pending for the next poll. A loop that keeps the one-command buffer full
+      (XCONT, then POLLXMT / JXMT until the buffer empties, then XCONT again) never misses a handover, whatever the
+      rate and the loop's period.
+    source: "bench-measured, bench75 (POLLXMT WC and JXMT loops, 300 commands of 4 samples at 8 XFRQs and 4 loop
+      periods: none stalled; 200 MHz)"
+
+  pulse_transition_wypin_timing:
+    kb_target: architecture/smart-pins (modes %00100 pulse / cycle, %00101 transition), language/pasm2/wypin.yaml
+    effect: >-
+      In the pulse and transition output modes WYPIN only loads the count (Z); the base-period counter runs on from
+      DIRH. On the pin the new count takes effect from the first base period that starts 10 or more clocks after the
+      WYPIN instruction, so a train's first pulse comes 10 .. 9 + X[15:0] clocks after it. A WYPIN while a train runs
+      replaces the remaining count: the periods already begun stay and the new count follows seamlessly; that includes
+      a WYPIN arriving during the base period right after the train's last pulse (the train ends only at the next
+      period trigger). A WYPIN after that trigger starts a new train one base period later, leaving a gap. WYPIN (as
+      any smart-pin command) acknowledges IN: IN reads low from 4 clocks after the instruction; if the train ends on
+      that same clock IN stays high. Transitions behave identically (IN rises with the last transition of a count).
+    source: "bench-measured, bench77 (P40 captured every clock through P41's A input and its own IN flag: WYPIN swept
+      across the base period for X = 3, 4, 5, 7, 12; a second WYPIN swept from inside a train to past its end, with
+      counts left, and after WAITCT1; 190 lines at 20 / 80 / 200 MHz, all identical in clocks); pin_mod.sv tra / trig,
+      pin.sv ack"
+
+  hub_fifo_has_priority_over_rdlong:
+    kb_target: architecture/hub-memory, architecture/hubexec, language/pasm2/rdfast.yaml, language/pasm2/rdlong.yaml,
+      language/pasm2/wrlong.yaml
+    effect: >-
+      The FIFO's own hub reads have priority over RDxxxx / WRxxxx (cog_mem.sv: slow_rd = !fast_rw && slow_slot ...).
+      In read mode (RDFAST, and hub-exec, which fetches through the FIFO) the FIFO reads the next long whenever its
+      slot comes round and it is not full; the long after has the next clock's slot, so it reads on consecutive
+      clocks: 19 longs on 19 clocks after a RDFAST or any branch into hub code (full = 14 longs, counted 6 clocks
+      behind the reads), then about 6 more each time the program has used 6. A random access whose slot falls on a
+      FIFO read waits 8 clocks more. Measured: RDFAST takes 10 .. 17 clocks by the start address's slot (the same
+      for an unaligned address); a RDLONG right after it 15 .. 22 instead of 9 .. 16, back to normal 8 clocks
+      later; after 6 RFLONGs nothing, after 7 the top-up run is in the way; in hub-exec a RDLONG / WRLONG / SETQ block
+      up to 9 instructions after the branch is 8 or 16 clocks longer, and of nine RDLONGs in a row about every third
+      takes 8 more. Hub-exec RDLONG is otherwise the same 9 + wait as in cog-exec.
+    source: "bench-measured, bench79 (GETCT around each instruction, the data long at each of the 8 slots; 129 lines,
+      identical at 20 and 200 MHz); bench78 (clocks from a Spin2 PINSTART's DIRH to inline PASM, 13 statement sequences
+      at 8 hub phases); cog_mem.sv, cog_mem_fifo.sv"
+
+  ret_on_slow_instruction_into_hub:
+    kb_target: architecture/hubexec, language/pasm2 (_RET_ condition)
+    effect: >-
+      _RET_ on an instruction that takes more than 2 clocks (RDLONG, WRLONG, a SETQ block) returning to hub code: the
+      branch into hub (13 .. 20 clocks) starts as the instruction ends; the two do not overlap. The Spin2
+      interpreter's LONGFILL returns into its hub-exec loop this way.
+    source: "bench-measured, bench79 (retblk / retwr / retrd: a cog routine ending in _RET_ WRLONG block / WRLONG /
+      RDLONG, called from hub code, at 8 slots)"
+
+  block_read_unaligned_one_more_clock:
+    kb_target: language/pasm2/setq.yaml, language/pasm2/rdlong.yaml
+    effect: >-
+      SETQ + RDLONG from an address that is not long-aligned takes one clock more than from an aligned one (each long
+      spans two hub longs: one more read). The Spin2 interpreter loads inline PASM this way.
+    source: "bench-measured, bench78 (inline PASM blocks at different alignments); cog_mem.sv slow_spread"
+
+  cordic_waits_for_hub_slot:
+    kb_target: architecture/cordic, language/pasm2/qmul.yaml, qdiv.yaml, getqx.yaml
+    effect: >-
+      A CORDIC command (QMUL .. QEXP) takes 2 clocks plus 0 .. 7 for the cog's hub slot, and its result is ready 58
+      clocks after the slot: QDIV + GETQX back to back take 60 .. 67 clocks depending on the hub phase.
+    source: "bench-measured, bench79 (qdiv / qrep / qabs / qmul: GETCT around QDIV + GETQX started 0 .. 7 clocks after a
+      hub-aligned RDLONG)"
+
+  level_counter_first_clock:
+    kb_target: architecture/smart-pins (mode %01111 count A highs)
+    effect: >-
+      A level-counting smart pin (%01111, X = 0) whose A input is already high counts from one clock sooner than a
+      rise-timed start suggests: read by RDPIN 2 clocks after DIRH it already holds 1, after DIRH + WAITX #100 + RDPIN
+      it holds 100.
+    source: "bench-measured, bench78 rows 6 and 7 (P40 counting P43 held high)"
+
+  # ═════ EVERYTHING BELOW IS NEW SINCE THE FILE OF 13 NOV 2026 (54 findings, above, unchanged) ═════
+
+  # ───── 14 findings from bench107 .. bench114 (17 .. 21 Nov) ─────
+
+  cordic_result_survives_cog_restart:
+    kb_target: architecture/cordic (GETQX / GETQY, cog start)
+    effect: >-
+      A cog's CORDIC result pair is not cleared when the cog is restarted or stopped and started again: only the
+      chip's reset clears it. A QMUL 2 x 3 left unread, then COGINIT of the same cog: the new program's first GETQX
+      returns 6 at once (2 clocks). A command still in the pipeline at the restart delivers its result to the new
+      program (QMUL 6 x 7, restart, GETQX returns 42 after the remaining wait).
+    source: "bench-measured, bench107 (kept / late / early / mixed / stopped); cog.sv qx_czr, qx_got"
+
+  hubexec_cog_start_waits_for_address_slot:
+    kb_target: architecture/hub (COGINIT timing, hub-exec)
+    effect: >-
+      A cog started in hub-exec (COGINIT %1x_xxxx) runs its first instruction after a fixed lead plus the wait for
+      the hub slot of its start address (address >> 2, as a branch into hub code waits): eight start addresses 7
+      longs apart give eight start times a clock apart. A start address between two longs (A + 1 .. A + 3) costs
+      exactly what the long's own address A does - a branch to such an address costs a clock more.
+    source: "bench-measured, bench107 (self-slot), bench111 (unal 0 .. 3)"
+
+  streamer_xcont_keeps_nco_phase:
+    kb_target: architecture/streamer (XINIT / XZERO / XCONT, SETXFRQ); guides/video (HDMI, VGA drivers)
+    effect: >-
+      XINIT and XZERO set the streamer's NCO to the frequency (the phase starts again); XCONT keeps the phase.
+      SETXFRQ ##$0CCC_CCCD ("a sample every 10 clocks", as HDMI drivers have it) times 10 is $8000_0002: 2 parts in
+      2^31 fast. With XCONT only, the left-over phase grows by 2 a sample and one sample in 107,374,182 comes after 9
+      clocks instead of 10 - every 4.3 s at 250 MHz; in HDMI mode that is a 9-bit character on all three colour
+      channels and the clock. 120 million samples took 1,200,001,007 clocks with XCONT and 1,200,001,008 with XZERO.
+      A video driver must start each scan line with XZERO (it does not move the command boundary).
+    source: "bench-measured, bench108 (real-cont / fast-one / fast-cont / fast-zero / mixed) and a 120-million-sample
+      run; cog_xfr.sv nco"
+
+  pixel_mixer_confirmed:
+    kb_target: architecture/pixel-mixer (ADDPIX / MULPIX / BLNPIX / MIXPIX, SETPIV / SETPIX)
+    effect: >-
+      Each byte of D becomes (D * DMIX + S * SMIX + $FF) >> 8, held at $FF. ADDPIX: DMIX = SMIX = $FF. MULPIX: DMIX =
+      S, SMIX = 0. BLNPIX: DMIX = !V, SMIX = V. MIXPIX: SETPIX's bits 5:3 pick DMIX and 2:0 SMIX from $00, $FF, V,
+      !V, S, !S, D, !D. All 64 modes and 4000 pseudo-random runs of each instruction agree with that. Each of the
+      four takes 7 clocks and leaves C and Z alone; SETPIV keeps 8 bits of its operand, SETPIX 6.
+    source: "bench-measured, bench109; cog_pix.sv"
+
+  rep_counts_instructions_that_run:
+    kb_target: instructions/rep.yaml (with SKIPF)
+    effect: >-
+      REP's block is a count of instructions that go through the pipeline, not an address range. Instructions that
+      SKIPF steps over in cog code are not counted: REP #4, #3 over SKIPF #%1100, ADD a, ADD b, ADD c, with ADD d,
+      ADD e, ADD f behind it, ran them 3, 3, 0, 0, 3, 1 times - each pass is SKIPF, a, b and then e, the fourth
+      instruction that ran, and the block loops from there. Instructions cancelled by SKIP (2 clocks each) do count.
+    source: "bench-measured, bench110 (rep-skipf / rep-skipf2 / rep-skip); cog.sv repi"
+
+  rfxxxx_in_hub_code:
+    kb_target: architecture/hub-exec (the FIFO is the instruction stream)
+    effect: >-
+      In hub-exec code RFLONG returns the long behind the next instruction, and that long is not executed. RFBYTE /
+      RFWORD return the byte / word there, and execution goes on right behind it - at an address between two longs.
+      (RFBYTE x / OR r,#1 / BYTE $A5 / OR r,#2 / OR r,#4 / RET: x = $A5 and all three ORs ran.) WFBYTE in hub code
+      writes nothing and the code runs on.
+    source: "bench-measured, bench102 (hub-rf), bench110 (hub-rfbyte / hub-rfword), bench112 (hub-wfbyte)"
+
+  interrupt_never_splits_ret_from_xbyte:
+    kb_target: architecture/interrupts (what holds an interrupt off); architecture/xbyte
+    effect: >-
+      With $1FF on top of the stack (XBYTE running), an interrupt is never taken between a RET / _RET_ and the
+      bytecode fetch it starts. TRGINT1 then RET: the interrupt comes at the next bytecode's routine (IRET1 = its
+      first instruction, the FIFO already a byte on). TRGINT1, NOP, RET: it is taken in place of the RET itself
+      (IRET1 = the RET's address) and the RET runs when the routine returns.
+    source: "bench-measured, bench110 (ret-xb); cog.sv xbytex = retx && stk_xbyte || xbyte_rdlut || xbyte_execf"
+
+  rfvar_rfvars_encodings:
+    kb_target: instructions/rfvar.yaml, rfvars.yaml
+    effect: >-
+      Seven bits a byte, low first, bit 7 = another byte follows; a fourth byte gives all 8 of its bits (29 bits in
+      all: $80 $80 $80 $FF reads $1FE0_0000). RFVARS extends the sign from bit 6 of the last byte (bit 7 of a fourth):
+      $40 and $C0 $7F both read $FFFF_FFC0. C is the result's bit 31 (always 0 for RFVAR), Z is set for a zero
+      result, also for the two-byte $80 $00. The FIFO moves on by the bytes used.
+    source: "bench-measured, bench110 (rfvar / rfvars, ten encodings with GETPTR after each); cog_mem.sv rsiz, get_q"
+
+  # -- v130 (18 Nov 2026): bench112 --
+
+  smart_pin_mode_change_keeps_registers:
+    kb_target: architecture/smart-pins (WRPIN with DIR high)
+    effect: >-
+      WRPIN to another smart mode while DIR is high resets nothing: the new mode goes on with the X, Y, Z and state
+      registers the old one left, read its own way. A sawtooth PWM (30 of 100 steps) rewritten to transition mode
+      leaves the pin high for good; rewritten to NCO frequency, NCO duty or pulse mode the pin drops after a few
+      clocks and stays low, RDPIN reading $0064_0064; an NCO rewritten to sawtooth PWM goes high and stays (RDPIN
+      $F800_0000); sawtooth to triangle and back run on from the frame counter as it stood. Lower DIR before
+      changing the mode to start the new one clean.
+    source: "bench-measured, bench112 (chg: the pin's level every 4 clocks for 512 clocks, IN, RDPIN), bench99
+      (mode-change); pin.sv (only DIR resets)"
+
+  timeout_timer_x0_in_always_high:
+    kb_target: architecture/smart-pins/smart-pin-10010 (timeout form, Y[2] = 1)
+    effect: >-
+      In mode %10010 with Y[2] set (timeout on A high / rise / edge) and X = 0, every clock is a timeout: IN is high
+      and comes back up right behind any AKPIN / RDPIN. With X > 0 timeouts repeat X + 1 clocks apart.
+    source: "bench-measured, bench112 (tmo / tmo-ack), bench89; pin_mtr.sv tmh_done = yz"
+
+  rfvar_in_hub_code_takes_length_from_next_instruction:
+    kb_target: architecture/hub-exec (the FIFO is the instruction stream)
+    effect: >-
+      RFVAR / RFVARS executed in hub code return a value from the bytes behind the next instruction, but the number
+      of bytes and RFVARS's sign come from the next instruction's own first bytes: behind OR r,#1 (low byte $01, so
+      one byte, sign 0) the data $85 $01 read $5 and $C0 $7F read $40, and execution went on one byte into the data.
+      Not useful - use RFBYTE / RFWORD / RFLONG for inline data in hub code.
+    source: "bench-measured, bench112 (hub-rfvar / hub-rfvars); reading of cog_mem.sv rsiz / rsgn, registered a clock
+      before get_q; bench113 confirmed it with 2-, 3- and 4-byte lengths, 6 of 6 lines at 20 and 200 MHz"
+
+  # -- v136 (21 Nov 2026): bench18, bench113, bench114 --
+
+  goertzel_sinc2_integrates_from_first_term:
+    kb_target: architecture/streamer (DDS / Goertzel, SINC2 mode)
+    effect: >-
+      In SINC2 Goertzel mode the cosine / sine sums are running integrators that a new command does not clear: a
+      SINC2 command starts from whatever the previous command left in them (in SINC1 mode, its last term). The mode
+      takes effect from the command's first term - there is no clock of the old mode first.
+    source: "bench-measured, bench18 (sinc2 after a SINC1 run, and the SINC1 run after it); cog_xfr.sv dds_snc /
+      dds_in registered together, acca / accb never cleared"
+
+  smart_pin_mode_change_any_family:
+    kb_target: architecture/smart-pins (WRPIN with DIR high)
+    effect: >-
+      The stale-register rule holds across families: a sawtooth PWM rewritten to SMPS keeps its frame and
+      runs on in another phase; rewritten to async TX it idles high with RDPIN reading $0064_0003; rewritten to
+      count A rises the pin drops to OUT a few clocks after the WRPIN (the output follows the cog's OUT as soon as
+      the new mode does not drive). Lower DIR before changing the mode to start the new one clean.
+    source: "bench-measured, bench114 (chg: saw-smps, saw-atx, saw-cnt and back); pin.sv pad_po"
+
+  wfxxxx_in_hub_code_does_nothing:
+    kb_target: architecture/hub-exec (the FIFO is the instruction stream)
+    effect: >-
+      WFBYTE / WFWORD / WFLONG executed in hub code write nothing to hub RAM and the code after them runs on
+      normally. RFLONG in hub code reads the long behind the next instruction (as RFBYTE / RFWORD do).
+    source: "bench-measured, bench112 (hub-wfbyte), bench114 (hub-wfword / hub-wflong / hub-rflong)"
+
+  # ───── 85 findings from the benches the file had not covered (written into this form on 24 Nov) ─────
+  # The first 19 (bench1 .. 6, 12, 17, 19, 26, 32 .. 34, 63 .. 65) are from the project's audit notes of those runs and
+  # the simulator's own notes; each names its bench. The other 66 are the project's two pages of findings for
+  # bench80 .. bench106 and its two pages of Verilog details confirmed by bench81 / bench82, one finding a paragraph
+  # as written there: their "source" names the RANGE of benches, not the one bench (tests/silicon/benchN-<MHz>.txt
+  # has each bench's output), and their kb_target was chosen by keyword - a suggestion only.
+  # Benches with no finding of their own here: 7 .. 9, 23 .. 25, 27 .. 31, 35 .. 39, 43 .. 45 (cog-to-cog timing through
+  # hub RAM and the cost of DEBUG statements, measured to fit the simulator's debugger; what they showed of the chip
+  # is in cog_to_cog_hub_latency and debug_statement_cost above).
+
+  pulse_mode_is_high_first:
+    kb_target: architecture/smart-pins (pulse / cycle output, %00100)
+    effect: >-
+      Pulse mode's output is HIGH FIRST in each base period: the period counter runs from the base period down
+      to 1 and the pin is high while it is above X[31:16], as the documentation's text says. The documentation's
+      0-0-1 example shows it the other way round.
+    source: >-
+      bench-measured, bench1 (16 smart-pin output set-ups on P0, watched by P1 every 4 clocks), P2 Edge, 20 and
+      200 MHz
+
+  nco_frequency_output_is_registered:
+    kb_target: architecture/smart-pins (NCO frequency, %00110)
+    effect: >-
+      An NCO frequency pin's output is registered at each add: it stays low until the first add. The first add
+      lands 10 clocks after DIRH whatever the base period.
+    source: >-
+      bench-measured, bench1 and bench6 (the same set-ups recorded every clock by a streamer; 20, 80, 120, 160
+      and 200 MHz)
+
+  output_modes_in_leads_the_pin:
+    kb_target: "architecture/smart-pins (pulse, transition, NCO, PWM: IN timing)"
+    effect: >-
+      IN rises ahead of the waveform another pin can see: 5 clocks ahead in the pulse and transition modes, 5
+      ahead in the PWM modes, and together with it in the NCO modes.
+    source: >-
+      bench-measured, bench2 (IN and RQPIN clock by clock) and bench6 (every clock, by a streamer; PWM's lead
+      corrected from 4 to 5 there), 20 to 200 MHz
+
+  output_modes_rdpin_result_register:
+    kb_target: "architecture/smart-pins (pulse, NCO, PWM: what RDPIN reads)"
+    effect: >-
+      RDPIN / RQPIN in the waveform output modes read a result register that is loaded only when IN is raised
+      and that keeps its value through a reset of the pin. NCO modes: Z as it was before the add that overflowed
+      (with a base period of 1, Z a clock later: after that add). PWM modes: X[31:16], in both halves of the
+      frame. Pulse mode: 0. The first overflow after DIR rises loads the register a clock sooner than the later
+      ones.
+    source: >-
+      bench-measured, bench2 (run twice, identical) and bench32 (an NCO's result register against where the
+      reset fell, base periods 1 and 6), P2 Edge, 20 and 200 MHz; pin_mod.sv
+
+  own_pin_read_back_delay:
+    kb_target: architecture/io_pin_timing.yaml
+    refines: "io_pin_timing: the pad delay figures are in pad_input_delays (bench53)"
+    effect: >-
+      A cog's DRVH / DRVL shows in INA 8 clocks later (plus the pad's delay: one more clock at 200 MHz). A
+      register read of INA / INB samples one clock ahead of TESTP. The same holds for the pin's own level,
+      another pin read through the A-input selector, and a jumpered pin.
+    source: >-
+      bench-measured, bench3 (loop-back through jumpers P0-P2 and P1-P3) and bench6 (every clock, 20 / 80 / 120
+      / 160 / 200 MHz)
+
+  counter_modes_start_and_report_timing:
+    kb_target: architecture/smart-pins (the 13 input modes %01011 .. %10111)
+    effect: >-
+      The counter and timer modes start 4 clocks after DIRH. IN and Z show an event 1 clock after it, and a live
+      count is read one clock later still. Quadrature's periodic Z shows 4 clocks before its IN. 'Count states'
+      (%01111) samples a clock later than the edge modes. A timeout raises IN a clock after X is reached, and a
+      timeout due on the same clock as an input event still raises IN.
+    source: >-
+      bench-measured, bench3 (two identical runs) and bench6, 20 to 200 MHz: the simulator matches them line for
+      line with these
+
+  streamer_first_sample_two_clocks_after_xinit:
+    kb_target: architecture/streamer (timing)
+    effect: >-
+      The streamer takes its first sample (or puts out its first value) 2 clocks after XINIT.
+    source: >-
+      bench-measured, bench6 (an 8-pin capture every clock, SETXFRQ $8000_0000), 20 to 200 MHz
+
+  usb_undriven_line_keeps_its_level:
+    kb_target: architecture/smart-pins/smart-pin-11011-usb.yaml
+    effect: >-
+      A USB line nothing drives keeps the level it was left at. A host / device pair re-enabled after sitting at
+      J showed no error bit, while the first enable after boot did (the lines had never been driven).
+    source: >-
+      bench-measured, bench4 and bench5 (two USB pairs jumpered DM-DM and DP-DP, packets both ways, low speed at
+      20 MHz, low and full speed at 200 MHz, every clock recorded: the simulator matches bench5 on every line)
+
+  streamer_pin_output_ored_with_out:
+    kb_target: architecture/streamer (pin output modes)
+    effect: >-
+      The streamer's pin output is ORed with the cog's OUT and gated by its DIR. A sample's data is on the pins
+      for exactly its sample period and the pins clear on the clock the last sample period ends. Two
+      streamer-driven pins wired together read high if either drives high. The XRL event fires when a LUT mode
+      reads $1FF.
+    source: >-
+      bench-measured, bench12 (P8..P15 driven by one cog's streamer and recorded every clock by another's: imm,
+      imm -> LUT, RFLONG -> LUT, RFBYTE / RFWORD / RFLONG and the RGB modes, alternate bit order, the pin shift
+      and the port rotate), P2 Edge, 20 and 200 MHz; cog_xfr.sv, cog.sv
+
+  streamer_luma8_and_rgbi8_colours:
+    kb_target: architecture/streamer (RFBYTE LUMA8 / RGBI8)
+    effect: >-
+      LUMA8 takes its colour from S[2:0], where 0 is orange (R = Y, G = Y / 2). RGBI8 takes the colour from the
+      byte's top three bits with a 5-bit intensity below them (0 = orange again).
+    source: >-
+      bench-measured, bench17 (each mode byte by byte on P8..P15, the port rotation picking R, G or B, RGB8
+      beside it), P2 Edge, 20 and 200 MHz; cog_xfr.sv
+
+  cordic_and_xoro32_are_the_verilogs:
+    kb_target: architecture/cordic and language/pasm2/xoro32.yaml, seussf.yaml, seussr.yaml
+    effect: >-
+      Every CORDIC result (QMUL, QDIV, QFRAC, QSQRT, QROTATE, QVECTOR, QLOG, QEXP - division by zero included)
+      and XORO32 / SEUSSF / SEUSSR are bit for bit what hub_cor*.sv (40-bit lanes) and cog_alu_log.sv compute: a
+      model ported from them gave all 89 of the bench's results. The pipeline is 55 clocks. Only GETRND cannot
+      be compared (the hub's generator runs from power-up).
+    source: >-
+      bench-measured, bench19 (scrambles, an XORO32 chain, every CORDIC command over a table of awkward inputs),
+      200 MHz
+
+  async_tx_busy_ends_three_clocks_early:
+    kb_target: architecture/smart-pins (async serial transmit, %11110)
+    effect: >-
+      RDPIN / RQPIN WC on an async transmit pin (C = busy): the cog sees busy end 3 clocks before the frame's
+      last bit time has run out.
+    source: >-
+      bench-measured, bench26 (RDPIN WC polled clock by clock after WYPIN, bit periods of 10, 13, 40 and 100
+      clocks), P2 Edge, 20 and 200 MHz
+
+  setq_block_transfer_cost:
+    kb_target: language/pasm2/setq.yaml, rdlong.yaml, wrlong.yaml (block transfers, timing)
+    effect: >-
+      A SETQ block transfer costs what the single access costs plus one clock for each further long: RDLONG 8 +
+      n + (0..7 for the hub slot) clocks, WRLONG 2 + n + (0..7), n longs (the SETQ's own 2 clocks not counted).
+    source: >-
+      bench-measured, bench34 (1, 2, 16 and 488 longs at every hub phase), P2 Edge, 20 and 200 MHz
+
+  hub_control_instructions_wait_for_sys_slot:
+    kb_target: architecture/hub.yaml (timing of COGINIT, COGSTOP, COGID, LOCKNEW / LOCKRET / LOCKTRY / LOCKREL, HUBSET)
+    effect: >-
+      The hub-control instructions wait for the cog's turn on the hub's sys counter, as COGINIT does: 2..9
+      clocks, and 2 more when they return a result (a register, or C / Z). HUBSET is one of them (2..9). COGATN
+      does not wait.
+    source: >-
+      bench-measured, bench33 (every phase) and bench88 (HUBSET), P2 Edge, 20 and 200 MHz; hub.sv sys_s
+
+  async_tx_rdpin_reads_the_shifter:
+    kb_target: architecture/smart-pins (async serial transmit, %11110)
+    effect: >-
+      RDPIN / RQPIN on an async transmit pin returns the shifter (the word being sent, as it moves out), not 0.
+    source: >-
+      bench-measured, bench63 (idle, mid byte and after a byte, $A5 then $5A), P2 Edge, 20 and 200 MHz; pin.sv /
+      pin_ser.sv
+
+  async_tx_in_stays_low_after_an_acknowledge:
+    kb_target: architecture/smart-pins (async serial transmit, %11110)
+    effect: >-
+      On an async transmit pin an acknowledge (RDPIN, AKPIN) lowers IN and IN rises again only at the NEXT
+      buffer-empty event - not by itself. A driver that polls with RDPIN (which acknowledges) and then waits for
+      IN waits for ever; poll with RQPIN, as Spin2 drivers do.
+    source: >-
+      bench-measured, bench63 (1000 polls after the acknowledge: IN never rose), P2 Edge, 20 and 200 MHz; pin.sv
+
+  long_repository_wxpin_while_in_reset:
+    kb_target: architecture/smart-pins (long repository, %00001 without a DAC)
+    effect: >-
+      A WXPIN to a long repository pin that is held in reset (DIR low) is taken by the pin's register but RDPIN
+      keeps returning the long written before, and IN stays low, until a WXPIN with DIR high.
+    source: >-
+      bench-measured, bench63, P2 Edge, 20 and 200 MHz; pin.sv
+
+  bit_dac_switches_through_its_rc:
+    kb_target: architecture/pin-drive-configuration.yaml (BIT_DAC)
+    effect: >-
+      A BIT_DAC pin (the two 4-bit levels of M[15:12] and M[11:8], x 17) switched by the pin's own smart output
+      (an NCO or a PWM) moves between its levels through the DAC mode's output resistance and the node's
+      capacitance, as an OUT-stepped DAC does: through 990 ohms at 200 MHz a jumpered logic input sees the rise
+      2 to 16 clocks after the logic edge, depending on the two levels, and a 10-clock PWM pulse between $5 and
+      $C (or $8 and $3) never crosses the threshold at all; through 124 or 75 ohms about 1 clock. Static levels
+      are right to about 15 ADC counts.
+    source: >-
+      bench-measured, bench64 (P0 a BIT_DAC jumpered to P2: static levels by P2's ADC, OUT-stepped settles, its
+      own NCO and PWM, OTHER), 20, 80 and 200 MHz
+
+  neighbour_edge_shifts_a_slow_dac_node:
+    kb_target: architecture/pin-drive-configuration.yaml (DAC modes) and electrical characteristics (crosstalk)
+    effect: >-
+      A logic edge on a neighbouring pin kicks a slowly moving DAC node its own way. A BIT_DAC on P1 stepped
+      through OTHER (by P0's edge) crosses a jumpered input's threshold later than the same step made through
+      its own OUT when P0's edge goes against the node's movement - by up to 3 clocks at 200 MHz, 1 at 80, 0 at
+      20 - and earlier, by up to 4 clocks, when it goes with it. The static levels are the same through OUT and
+      OTHER.
+    source: >-
+      bench-measured, bench65 (P1 -> P3: OUT, OTHER and plain OTHER as the digital reference), 20, 80 and 200
+      MHz
+
+  cog_0_does_not_start_clean_the:
+    kb_target: architecture/boot (what the boot ROM leaves) and architecture/event_system.yaml
+    effect: >-
+      Cog 0 does not start clean: the boot ROM ran in it. Its CT1 target is still about 2 million clocks ahead,
+      so POLLCT1 reads 0 until then and a WAITCT1 with no ADDCT1 waits that long; after it, CT1 is a level (set
+      again every clock, POLLCT1 keeps reading 1) until an ADDCT1. The ROM also leaves the SE1 flag set: the
+      first POLLSE1 reads 1 and a WAITSE1 returns at once. Do an ADDCT1 / SETSE1 (or a POLL) before you rely on
+      them. Other cogs: CT1..3 read 1 from their start. DEBUG does not touch any of it.
+    source: >-
+      bench-measured, bench80 .. bench92 on a P2 Edge, 20 and 200 MHz (Propeller Bench v109 / v110: each line
+      run on the chip, then the simulator made to give the same)
+
+  waitxxx_with_a_setq_timeout_c_z:
+    kb_target: architecture/interrupts.yaml, event_system.yaml
+    effect: >-
+      WAITxxx with a SETQ timeout: C = Z = 1 on the timeout, 0 on the event; it returns 3 clocks past the
+      target.
+    source: >-
+      bench-measured, bench80 .. bench92 on a P2 Edge, 20 and 200 MHz (Propeller Bench v109 / v110: each line
+      run on the chip, then the simulator made to give the same)
+
+  waitint_the_instruction_after_it_still_runs:
+    kb_target: architecture/interrupts.yaml, event_system.yaml
+    effect: >-
+      WAITINT: the instruction after it still runs before the interrupt is entered.
+    source: >-
+      bench-measured, bench80 .. bench92 on a P2 Edge, 20 and 200 MHz (Propeller Bench v109 / v110: each line
+      run on the chip, then the simulator made to give the same)
+
+  every_wxpin_wypin_rdpin_and_akpin_lowers:
+    kb_target: architecture/smart_pins.yaml
+    effect: >-
+      Every WXPIN, WYPIN, RDPIN and AKPIN lowers a smart pin's IN - in the counter, SINC and SMPS modes too.
+    source: >-
+      bench-measured, bench80 .. bench92 on a P2 Edge, 20 and 200 MHz (Propeller Bench v109 / v110: each line
+      run on the chip, then the simulator made to give the same)
+
+  smps_a_high_stalls_the_frame_b:
+    kb_target: architecture/smart-pins/smart-pin-01010-pwm-smps.yaml
+    effect: >-
+      SMPS (%01010): A high stalls the frame (no IN), B high cancels the pulse.
+    source: >-
+      bench-measured, bench80 .. bench92 on a P2 Edge, 20 and 200 MHz (Propeller Bench v109 / v110: each line
+      run on the chip, then the simulator made to give the same)
+
+  async_transmit_has_one_word_of_buffer:
+    kb_target: architecture/smart-pins (async serial, %11110 / %11111)
+    effect: >-
+      Async transmit has ONE word of buffer. A WYPIN while a word is still waiting replaces it: three WYPINs in
+      a row send the first and the third. Wait for IN (or poll RDPIN's C) before each WYPIN.
+    source: >-
+      bench-measured, bench80 .. bench92 on a P2 Edge, 20 and 200 MHz (Propeller Bench v109 / v110: each line
+      run on the chip, then the simulator made to give the same)
+
+  async_receive_a_word_arriving_before_the:
+    kb_target: architecture/smart-pins (async serial, %11110 / %11111)
+    effect: >-
+      Async receive: a word arriving before the last was read replaces it.
+    source: >-
+      bench-measured, bench80 .. bench92 on a P2 Edge, 20 and 200 MHz (Propeller Bench v109 / v110: each line
+      run on the chip, then the simulator made to give the same)
+
+  a_smart_pin_that_is_off_or:
+    kb_target: architecture/smart_pins.yaml
+    effect: >-
+      A smart pin that is off (WRPIN #0) or held in reset drops WXPIN / WYPIN.
+    source: >-
+      bench-measured, bench80 .. bench92 on a P2 Edge, 20 and 200 MHz (Propeller Bench v109 / v110: each line
+      run on the chip, then the simulator made to give the same)
+
+  nco_frequency_and_nco_duty_keep_z:
+    kb_target: architecture/smart-pins (pulse, transition, NCO, PWM)
+    effect: >-
+      NCO frequency and NCO duty keep Z[31:16] over DIRL; WXPIN loads Z[31:16] from X[31:16] (the phase).
+    source: >-
+      bench-measured, bench80 .. bench92 on a P2 Edge, 20 and 200 MHz (Propeller Bench v109 / v110: each line
+      run on the chip, then the simulator made to give the same)
+
+  smart_dac_modes_in_rises_at_each:
+    kb_target: architecture/smart-pins (smart DAC modes) and DAC pads
+    effect: >-
+      Smart DAC modes (%00001..%00011 on a DAC pad): IN rises at each sample period's end, period + 1 clocks
+      after DIRH as a WAITX / TESTP sees it; RDPIN is the count of A highs in the last whole period, and keeps
+      that value after DIRL.
+    source: >-
+      bench-measured, bench80 .. bench92 on a P2 Edge, 20 and 200 MHz (Propeller Bench v109 / v110: each line
+      run on the chip, then the simulator made to give the same)
+
+  streamer_xstop_of_a_running_command_raises:
+    kb_target: architecture/streamer
+    effect: >-
+      Streamer: XSTOP of a running command raises XFI; no XRO after it. XINIT / XZERO / XCONT do not clear XRL.
+      An XINIT that throws away a buffered command raises XMT. SETXFRQ above $8000_0000 does not go faster:
+      $C000_0000 samples every 2nd clock ($1_0000_0000 - frq is the rate).
+    source: >-
+      bench-measured, bench80 .. bench92 on a P2 Edge, 20 and 200 MHz (Propeller Bench v109 / v110: each line
+      run on the chip, then the simulator made to give the same)
+
+  streamer_capture_the_data_is_in_hub:
+    kb_target: architecture/streamer
+    effect: >-
+      Streamer capture (WFBYTE / WFWORD / WFLONG modes): the data is in hub RAM a few clocks after each sample,
+      GETPTR moves with it, and WRFAST's block count wraps it (FBW is raised).
+    source: >-
+      bench-measured, bench80 .. bench92 on a P2 Edge, 20 and 200 MHz (Propeller Bench v109 / v110: each line
+      run on the chip, then the simulator made to give the same)
+
+  a_streamer_command_that_hands_over_to:
+    kb_target: architecture/streamer
+    effect: >-
+      A streamer command that hands over to one with no pin output clears the pins at the hand-over. A pin
+      capture mode with DAC channels selected drives them with each sample; XSTOP returns them to the SETDACS
+      levels. SETDACS reaches the channels a running command does not drive at once. A stopped cog's SETDACS
+      levels are cleared.
+    source: >-
+      bench-measured, bench80 .. bench92 on a P2 Edge, 20 and 200 MHz (Propeller Bench v109 / v110: each line
+      run on the chip, then the simulator made to give the same)
+
+  hubset_takes_2_9_clocks_wrfast_with:
+    kb_target: language/pasm2/hubset.yaml
+    effect: >-
+      HUBSET takes 2..9 clocks (it waits for the cog's hub slot). WRFAST with D[31] set is 2 clocks. RDFAST with
+      D[31] set returns at once, and an RFxxxx before the first long has arrived (10..17 clocks) reads 0 and
+      takes nothing.
+    source: >-
+      bench-measured, bench80 .. bench92 on a P2 Edge, 20 and 200 MHz (Propeller Bench v109 / v110: each line
+      run on the chip, then the simulator made to give the same)
+
+  smart_pins_an_acknowledge_reaches_in_3:
+    kb_target: architecture/smart_pins.yaml
+    effect: >-
+      Smart pins: an acknowledge (RDPIN / AKPIN / WXPIN / WYPIN) reaches IN 3 clocks on in every mode - a TESTP
+      right after an RDPIN still reads 1. A WXPIN on a running counter (%01100..%01111 with a period) takes
+      effect at the next period. %10010's repeated timeouts are X + 1 clocks apart. %01100 / %01101 take B one
+      clock before A's rise. An A / B selector of %0100 (the pin's own OUT bit) reads DIR AND OUT.
+    source: >-
+      bench-measured, bench80 .. bench92 on a P2 Edge, 20 and 200 MHz (Propeller Bench v109 / v110: each line
+      run on the chip, then the simulator made to give the same)
+
+  the_input_filters_the_filtered_input_takes:
+    kb_target: architecture/pin-drive-configuration.yaml (the input filters, FFF)
+    effect: >-
+      The input filters (WRPIN FFF = %100..%111, P_FILT0_AB .. P_FILT3_AB): the filtered input takes a sample at
+      each filter step and changes when the last 2 / 3 / 5 / 8 samples agree. The steps come every clock
+      (filt0), every 32 clocks (filt1), every 524288 (filt2) and every 4194304 clocks (filt3), tied to CT, so a
+      change takes from (samples - 1) steps to (samples) steps to show: about 2 clocks, 64..96 clocks, 2.1..2.6
+      M clocks, 29..34 M clocks. A pulse shorter than (samples - 1) steps never shows. HUBSET $4000_0000 +
+      filter << 7 + length << 5 + CT bit changes one (length 0..3 = 2 / 3 / 5 / 8 samples).
+    source: >-
+      bench-measured, bench80 .. bench92 on a P2 Edge, 20 and 200 MHz (Propeller Bench v109 / v110: each line
+      run on the chip, then the simulator made to give the same)
+
+  altr_redirects_the_result_of_loc_calld:
+    kb_target: language/pasm2/altr.yaml, augs.yaml, augd.yaml
+    effect: >-
+      ALTR redirects the result of LOC, CALLD and CALLPA / CALLPB too. "ALTR D" with no S uses D's VALUE as the
+      register number: write ALTR index,#base. SCA / SCAS / XORO32 / GETXACC's value replaces the S of whatever
+      instruction comes next (a RDLONG then reads hub at that address). An ALTx or SETQ before an instruction
+      that SKIP cancels is used up by it (SKIPF in cog RAM jumps over the instruction, so there it carries on).
+    source: >-
+      bench-measured, bench80 .. bench92 on a P2 Edge, 20 and 200 MHz (Propeller Bench v109 / v110: each line
+      run on the chip, then the simulator made to give the same)
+
+  getptr_with_a_block_wrap_is_the:
+    kb_target: architecture/fifo.yaml and hub execution
+    effect: >-
+      GETPTR with a block wrap is the start + the bytes used, not the wrapped address.
+    source: >-
+      bench-measured, bench80 .. bench92 on a P2 Edge, 20 and 200 MHz (Propeller Bench v109 / v110: each line
+      run on the chip, then the simulator made to give the same)
+
+  rdfast_wrfast_at_an_address_that_is:
+    kb_target: architecture/fifo.yaml and hub execution
+    effect: >-
+      RDFAST / WRFAST at an address that is not long-aligned: the first pass ends at the aligned block's end and
+      the wrap goes to the aligned base (RDFAST #1,$1001 reads $1001..$103F, then $1000..).
+    source: >-
+      bench-measured, bench80 .. bench92 on a P2 Edge, 20 and 200 MHz (Propeller Bench v109 / v110: each line
+      run on the chip, then the simulator made to give the same)
+
+  self_modifying_code_the_pipeline_is_two:
+    kb_target: architecture/cog (the pipeline, SKIP patterns)
+    effect: >-
+      Self-modifying code: the pipeline is two ahead. A write into the NEXT instruction or the one AFTER it
+      still runs the old one; three or more on, the new one runs. (ALTx is how to change the next instruction.)
+    source: >-
+      bench-measured, bench93 .. bench106 on a P2 Edge, 20 and 200 MHz (Propeller Bench v113 .. v117: each line
+      run on the chip first)
+
+  skipf_execf_xbyte_skipped_instructions_are_free:
+    kb_target: architecture/cog (the pipeline, SKIP patterns)
+    effect: >-
+      SKIPF / EXECF / XBYTE: skipped instructions are free only behind an instruction that went through the
+      pipeline, up to 7 in a row. The first instruction after SKIPF (or at the EXECF / XBYTE target, or at a
+      branch's target) costs 2 clocks if its bit is set, and so does the 8th skipped in a row.
+    source: >-
+      bench-measured, bench93 .. bench106 on a P2 Edge, 20 and 200 MHz (Propeller Bench v113 .. v117: each line
+      run on the chip first)
+
+  augs_before_altx_d_s_the_altx:
+    kb_target: language/pasm2/altr.yaml, augs.yaml, augd.yaml
+    effect: >-
+      AUGS before ALTx D,#S: the ALTx gets the 32-bit S (bits 17:9 are its index step, so the index moves by
+      them) AND the AUGS is still there for the next instruction's #S. Write ALTx's S without ##, or put the
+      AUGS after the ALTx.
+    source: >-
+      bench-measured, bench93 .. bench106 on a P2 Edge, 20 and 200 MHz (Propeller Bench v113 .. v117: each line
+      run on the chip first)
+
+  a_ct_target_more_than_2_31:
+    kb_target: architecture/event_system.yaml (CT events), language/pasm2/getct.yaml
+    effect: >-
+      A CT target more than 2^31 clocks ahead counts as passed at once (WAITCT1 returns): wait in steps under
+      2^31. GETCT WC's high long steps 2 clocks before the low long rolls over.
+    source: >-
+      bench-measured, bench93 .. bench106 on a P2 Edge, 20 and 200 MHz (Propeller Bench v113 .. v117: each line
+      run on the chip first)
+
+  running_off_the_end_of_the_lut:
+    kb_target: architecture/cog (LUT)
+    effect: >-
+      Running off the end of the LUT ($3FF) is not a defined thing on silicon: it neither wraps cleanly to $000
+      nor runs hub $400.
+    source: >-
+      bench-measured, bench93 .. bench106 on a P2 Edge, 20 and 200 MHz (Propeller Bench v113 .. v117: each line
+      run on the chip first)
+
+  no_interrupt_is_entered_right_behind_crcnib:
+    kb_target: architecture/interrupts.yaml, event_system.yaml
+    effect: >-
+      No interrupt is entered right behind CRCNIB or GETCT WC (as behind SETQ, ALTx, AUGx): one more instruction
+      runs.
+    source: >-
+      bench-measured, bench93 .. bench106 on a P2 Edge, 20 and 200 MHz (Propeller Bench v113 .. v117: each line
+      run on the chip first)
+
+  getbrk_d_wcz_in_normal_code_d:
+    kb_target: language/pasm2/getbrk.yaml
+    effect: >-
+      GETBRK D WCZ in normal code: D[19:8] = the three SETINT sources (INT3 on top), D[7:2] = their states (%10
+      waiting, %11 in its routine), D[1] and C = STALLI, D[20] = the FIFO is in write mode, D[21] = the streamer
+      runs, D[22] = the colour converter is on. D[0] and Z read 0 in hub code too.
+    source: >-
+      bench-measured, bench93 .. bench106 on a P2 Edge, 20 and 200 MHz (Propeller Bench v113 .. v117: each line
+      run on the chip first)
+
+  ptra_ptrb_wrap_inside_20_bits_and:
+    kb_target: language/pasm2 (PTRA / PTRB expressions)
+    effect: >-
+      PTRA / PTRB: ++ / -- wrap inside 20 bits and leave bits 31:20 alone ($123F_FFFC ++ is $1230_0000).
+    source: >-
+      bench-measured, bench93 .. bench106 on a P2 Edge, 20 and 200 MHz (Propeller Bench v113 .. v117: each line
+      run on the chip first)
+
+  setq2_rdbyte_rdword_does_not_write_d:
+    kb_target: language/pasm2/setq.yaml, setq2.yaml (block transfers)
+    effect: >-
+      SETQ2 + RDBYTE / RDWORD does not write D.
+    source: >-
+      bench-measured, bench93 .. bench106 on a P2 Edge, 20 and 200 MHz (Propeller Bench v113 .. v117: each line
+      run on the chip first)
+
+  rdpin_d_pin_addpins_n_acknowledges_every:
+    kb_target: architecture/smart_pins.yaml
+    effect: >-
+      RDPIN D, #pin ADDPINS n acknowledges every pin of the span; D comes from the first.
+    source: >-
+      bench-measured, bench93 .. bench106 on a P2 Edge, 20 and 200 MHz (Propeller Bench v113 .. v117: each line
+      run on the chip first)
+
+  hub_code_is_fetched_through_the_fifo:
+    kb_target: architecture/fifo.yaml and hub execution
+    effect: >-
+      Hub code is fetched through the FIFO, so they are one thing: GETPTR in hub code gives its own address + 4;
+      after a CALL into hub code a cog routine's RFxxxx reads hub CODE (two longs past the last hub instruction)
+      - do RDFAST again after any hub call. RDFAST executed in hub code is a strange jump: one more instruction
+      runs, then the code comes from RDFAST's address.
+    source: >-
+      bench-measured, bench93 .. bench106 on a P2 Edge, 20 and 200 MHz (Propeller Bench v113 .. v117: each line
+      run on the chip first)
+
+  the_fifo_reads_ahead_after_rdfast_the:
+    kb_target: architecture/fifo.yaml and hub execution
+    effect: >-
+      The FIFO reads ahead: after RDFAST the next 19 longs are already in it. A long rewritten after that still
+      comes out OLD.
+    source: >-
+      bench-measured, bench93 .. bench106 on a P2 Edge, 20 and 200 MHz (Propeller Bench v113 .. v117: each line
+      run on the chip first)
+
+  a_setq_wrlong_block_lands_one_long:
+    kb_target: language/pasm2/setq.yaml, setq2.yaml (block transfers)
+    effect: >-
+      A SETQ + WRLONG block lands one long a clock: another cog reading its 150th long finds the old value for
+      150 clocks.
+    source: >-
+      bench-measured, bench93 .. bench106 on a P2 Edge, 20 and 200 MHz (Propeller Bench v113 .. v117: each line
+      run on the chip first)
+
+  two_cogs_writing_one_long_the_write:
+    kb_target: architecture/hub.yaml (hub RAM between cogs)
+    effect: >-
+      Two cogs writing one long: the write whose hub slot comes later stays, not the instruction that started
+      later.
+    source: >-
+      bench-measured, bench93 .. bench106 on a P2 Edge, 20 and 200 MHz (Propeller Bench v113 .. v117: each line
+      run on the chip first)
+
+  a_setq_rdlong_block_samples_one_long:
+    kb_target: language/pasm2/setq.yaml, setq2.yaml (block transfers)
+    effect: >-
+      A SETQ + RDLONG block samples one long a clock too: a long takes another cog's write that lands before its
+      turn.
+    source: >-
+      bench-measured, bench93 .. bench106 on a P2 Edge, 20 and 200 MHz (Propeller Bench v113 .. v117: each line
+      run on the chip first)
+
+  the_boot_rom_a_program_built_without:
+    kb_target: architecture/boot (what the boot ROM leaves) and architecture/event_system.yaml
+    effect: >-
+      The boot ROM: a program built without DEBUG finds the whole 16 KB ROM image at $FC000 .. $FFFFF (the same
+      RAM as $7C000), as the booter left it; the simulator loads it there. A DEBUG program has the debugger
+      there instead.
+    source: >-
+      bench-measured, bench93 .. bench106 on a P2 Edge, 20 and 200 MHz (Propeller Bench v113 .. v117: each line
+      run on the chip first)
+
+  a_cog_s_setse_settings_are_not:
+    kb_target: architecture/interrupts.yaml, event_system.yaml
+    effect: >-
+      A cog's SETSE settings are not cleared when the cog is started again. Q is $F after any DEBUG statement or
+      break.
+    source: >-
+      bench-measured, bench93 .. bench106 on a P2 Edge, 20 and 200 MHz (Propeller Bench v113 .. v117: each line
+      run on the chip first)
+
+  the_streamer_and_the_fifo_s_mode:
+    kb_target: architecture/streamer
+    effect: >-
+      The streamer and the FIFO's mode: a capture command writes only after WRFAST (after RDFAST nothing is
+      written and GETPTR does not move); the RFBYTE / RFWORD / RFLONG modes take data only after RDFAST (after
+      WRFAST they stream zeros and take nothing). A command with a count of 0 on an idle streamer raises no XFI.
+    source: >-
+      bench-measured, bench93 .. bench106 on a P2 Edge, 20 and 200 MHz (Propeller Bench v113 .. v117: each line
+      run on the chip first)
+
+  self_modifying_hub_code_the_fifo_has:
+    kb_target: architecture/fifo.yaml and hub execution
+    effect: >-
+      Self-modifying HUB code: the FIFO has the next 20-odd longs already, so a new instruction written 1 .. 20
+      longs ahead of the WRLONG that writes it does not run (the old one does); 24 longs ahead it runs. A branch
+      reloads.
+    source: >-
+      bench-measured, bench93 .. bench106 on a P2 Edge, 20 and 200 MHz (Propeller Bench v113 .. v117: each line
+      run on the chip first)
+
+  any_calld_d_iretx_wcz_ends_intx:
+    kb_target: architecture/interrupts.yaml, event_system.yaml
+    effect: >-
+      Any CALLD D,IRETx WCZ ends INTx's routine, as RETIx does (whatever D is).
+    source: >-
+      bench-measured, bench93 .. bench106 on a P2 Edge, 20 and 200 MHz (Propeller Bench v113 .. v117: each line
+      run on the chip first)
+
+  a_setq2_wrlong_block_out_of_lut:
+    kb_target: language/pasm2/setq.yaml, setq2.yaml (block transfers)
+    effect: >-
+      A SETQ2 + WRLONG block out of LUT $1FC..$1FF raises the LUT-read events, as RDLUT does.
+    source: >-
+      bench-measured, bench93 .. bench106 on a P2 Edge, 20 and 200 MHz (Propeller Bench v113 .. v117: each line
+      run on the chip first)
+
+  locks_a_lock_no_locknew_has_given:
+    kb_target: architecture/locks.yaml
+    effect: >-
+      Locks: a lock no LOCKNEW has given out cannot be taken (LOCKTRY returns C = 0). Of two cogs' LOCKTRYs
+      within a few clocks, the one whose hub slot comes first wins, even if its instruction started a clock or
+      two later.
+    source: >-
+      bench-measured, bench93 .. bench106 on a P2 Edge, 20 and 200 MHz (Propeller Bench v113 .. v117: each line
+      run on the chip first)
+
+  hubset_0010_with_d_17_set_locks:
+    kb_target: language/pasm2/hubset.yaml
+    effect: >-
+      HUBSET %0010 with D[17] set locks the debug enables and the write protect: later HUBSET %0010s do nothing.
+    source: >-
+      bench-measured, bench93 .. bench106 on a P2 Edge, 20 and 200 MHz (Propeller Bench v113 .. v117: each line
+      run on the chip first)
+
+  wrpin_of_the_mode_a_pin_is:
+    kb_target: architecture/smart_pins.yaml
+    effect: >-
+      WRPIN of the mode a pin is already running in (another pad setting or input) does not restart it: only DIR
+      does.
+    source: >-
+      bench-measured, bench93 .. bench106 on a P2 Edge, 20 and 200 MHz (Propeller Bench v113 .. v117: each line
+      run on the chip first)
+
+  the_counters_and_timers_keep_wypin_s:
+    kb_target: architecture/smart-pins (counter and timer modes)
+    effect: >-
+      The counters and timers (%01011 .. %10111) keep WYPIN's option bits apart from Y: they stay over DIRL and
+      WRPIN #0, and any other kind of smart mode clears them.
+    source: >-
+      bench-measured, bench93 .. bench106 on a P2 Edge, 20 and 200 MHz (Propeller Bench v113 .. v117: each line
+      run on the chip first)
+
+  sawtooth_pwm_wxpin_with_a_new_frame:
+    kb_target: architecture/smart-pins (pulse, transition, NCO, PWM)
+    effect: >-
+      Sawtooth PWM, WXPIN with a new frame while running: the frame ends where the counter EQUALS the new
+      length. A length below the count makes one frame of up to 65536 steps first. A frame of 0 is 65536 steps
+      and is high for one step even at Y = 0.
+    source: >-
+      bench-measured, bench93 .. bench106 on a P2 Edge, 20 and 200 MHz (Propeller Bench v113 .. v117: each line
+      run on the chip first)
+
+  nco_wxpin_while_running_the_base_period:
+    kb_target: architecture/smart-pins (pulse, transition, NCO, PWM)
+    effect: >-
+      NCO, WXPIN while running: the base period under way finishes first.
+    source: >-
+      bench-measured, bench93 .. bench106 on a P2 Edge, 20 and 200 MHz (Propeller Bench v113 .. v117: each line
+      run on the chip first)
+
+  the_input_filters_act_on_a_smart:
+    kb_target: architecture/pin-drive-configuration.yaml (the input filters, FFF)
+    effect: >-
+      The input filters (P_FILTn_AB) act on a smart mode's A and B: a rise counter behind filt1 does not see
+      40-clock pulses.
+    source: >-
+      bench-measured, bench93 .. bench106 on a P2 Edge, 20 and 200 MHz (Propeller Bench v113 .. v117: each line
+      run on the chip first)
+
+  p_sync_io_adds_2_clocks_to:
+    kb_target: architecture/io_pin_timing.yaml
+    effect: >-
+      P_SYNC_IO adds 2 clocks to a pin read back at 20 MHz and 1 at 200 MHz.
+    source: >-
+      bench-measured, bench93 .. bench106 on a P2 Edge, 20 and 200 MHz (Propeller Bench v113 .. v117: each line
+      run on the chip first)
+
+  sinc_raw_bitstream_pins_the_first_window:
+    kb_target: architecture/smart-pins (SINC / ADC modes)
+    effect: >-
+      SINC / raw bitstream pins: the first window starts 5 clocks after DIRH. A command's acknowledge (RDPIN,
+      AKPIN, WXPIN, WYPIN, WRPIN) lands 4 clocks after the instruction; a window whose flag rises just before it
+      lands is lost - so a WRPIN (say, to switch the ADC's input) issued right before a window ends can drop
+      that window's result.
+    source: >-
+      bench-measured, bench93 .. bench106 on a P2 Edge, 20 and 200 MHz (Propeller Bench v113 .. v117: each line
+      run on the chip first)
+
+  p_logic_a_and_b_or_xor:
+    kb_target: architecture/pin-drive-configuration.yaml (A / B input selectors and logic)
+    effect: >-
+      P_LOGIC_A_AND_B / _OR_ / _XOR_ act on a smart mode's A input: a rise counter on A AND B counts nothing
+      while B is low.
+    source: >-
+      bench-measured, bench93 .. bench106 on a P2 Edge, 20 and 200 MHz (Propeller Bench v113 .. v117: each line
+      run on the chip first)
+
+  wxpin_with_a_new_period_on_running:
+    kb_target: architecture/smart-pins (pulse, transition, NCO, PWM)
+    effect: >-
+      WXPIN with a new period on running pulses, transitions or NCO: the base period under way finishes, the
+      rest goes by the new one. On an async transmit pin mid-word: the bit under way keeps its length, the bits
+      after take the new one.
+    source: >-
+      bench-measured, bench93 .. bench106 on a P2 Edge, 20 and 200 MHz (Propeller Bench v113 .. v117: each line
+      run on the chip first)
+
+  p_count_highs_read_while_dir_is:
+    kb_target: architecture/smart-pins (counter and timer modes)
+    effect: >-
+      P_COUNT_HIGHS read while DIR is low, or right after DIRH, shows 1 if A is high: the reset value, not a
+      count.
+    source: >-
+      bench-measured, bench93 .. bench106 on a P2 Edge, 20 and 200 MHz (Propeller Bench v113 .. v117: each line
+      run on the chip first)
+
+  coginit_with_new_the_hub_picks_the:
+    kb_target: language/pasm2/coginit.yaml, cogid.yaml
+    effect: >-
+      COGINIT with "new" (D[4]): the hub picks the free cog of the lowest pair that has one cog running; if no
+      pair is half used, the even cog of the lowest empty pair. With cogs 0, 1 and 4 running the next new cog is
+      5, not 2. D[0] with D[4] asks for an empty pair and starts both.
+    source: >-
+      read from hub.sv / cog.sv / cog_mem.sv / pin.sv / CORE.sv and confirmed on a P2 Edge with bench82 (every
+      line, 20 and 200 MHz)
+
+  coginit_writes_d_only_with_wc_and:
+    kb_target: language/pasm2/coginit.yaml, cogid.yaml
+    effect: >-
+      COGINIT writes D only with WC and D a register: the cog started ($F if none was free), or D[3:0] for an
+      explicit cog. Without WC, D keeps its value. C = 1 means "none free" by the same search - for an explicit
+      cog too, where D[0] selects the pair search: COGINIT of an explicit odd cog gives C = 1 when no pair is
+      free, though it starts.
+    source: >-
+      read from hub.sv / cog.sv / cog_mem.sv / pin.sv / CORE.sv and confirmed on a P2 Edge with bench82 (every
+      line, 20 and 200 MHz)
+
+  cogid_n_wc_c_1_if_cog:
+    kb_target: language/pasm2/coginit.yaml, cogid.yaml
+    effect: >-
+      COGID #n WC: C = 1 if cog n runs; 0 for n = 8..15. LOCKNEW with all 16 allocated: D = 15 and C = 1.
+    source: >-
+      read from hub.sv / cog.sv / cog_mem.sv / pin.sv / CORE.sv and confirmed on a P2 Edge with bench82 (every
+      line, 20 and 200 MHz)
+
+  lockrel_d_wc_d_the_lock_s:
+    kb_target: architecture/locks.yaml
+    effect: >-
+      LOCKREL D WC: D = the lock's current or last owner, C = the lock's state after this LOCKREL - 0 when you
+      released your own lock, 1 when another cog still holds it.
+    source: >-
+      read from hub.sv / cog.sv / cog_mem.sv / pin.sv / CORE.sv and confirmed on a P2 Edge with bench82 (every
+      line, 20 and 200 MHz)
+
+  cordic_a_cog_has_one_x_y:
+    kb_target: architecture/cordic
+    effect: >-
+      CORDIC: a cog has ONE X / Y result pair. Every result that arrives overwrites it. GETQX / GETQY take it if
+      it has not been read; else they wait for the next result in the pipeline; with nothing in the pipeline
+      they return the old value at once and set the QMT event. Issue commands and read them back to back
+      (results come in order), or read each before the next finishes: three QMULs left to finish all read as the
+      third.
+    source: >-
+      read from hub.sv / cog.sv / cog_mem.sv / pin.sv / CORE.sv and confirmed on a P2 Edge with bench82 (every
+      line, 20 and 200 MHz)
+
+  rfbyte_rfword_rflong_rfvar_after_a_wrfast:
+    kb_target: architecture/fifo.yaml and hub execution
+    effect: >-
+      RFBYTE / RFWORD / RFLONG / RFVAR after a WRFAST read 0 (Z = 1) and use nothing up; WFBYTE / WFWORD /
+      WFLONG after a RDFAST, or with no WRFAST, write nothing. FBLOCK #0,S means 16384 blocks.
+    source: >-
+      read from hub.sv / cog.sv / cog_mem.sv / pin.sv / CORE.sv and confirmed on a P2 Edge with bench82 (every
+      line, 20 and 200 MHz)
+
+  a_pin_with_no_smart_mode_and:
+    kb_target: architecture/pin-drive-configuration.yaml (A / B input selectors and logic)
+    effect: >-
+      A pin with no smart mode and FFF = %001 / %010 / %011 reads A AND B / A OR B / A XOR B on IN
+      (P_LOGIC_A_AND_B ...).
+    source: >-
+      read from hub.sv / cog.sv / cog_mem.sv / pin.sv / CORE.sv and confirmed on a P2 Edge with bench82 (every
+      line, 20 and 200 MHz)
+
+  p_transition_rdpin_reads_1_after_any:
+    kb_target: architecture/smart-pins (pulse, transition, NCO, PWM)
+    effect: >-
+      P_TRANSITION: RDPIN reads 1 after any finished train, not the pin's level.
+    source: >-
+      read from hub.sv / cog.sv / cog_mem.sv / pin.sv / CORE.sv and confirmed on a P2 Edge with bench82 (every
+      line, 20 and 200 MHz)
+
+  sca_scas_wz_z_is_set_when:
+    kb_target: language/pasm2 (Q; SCA / SCAS; XORO32)
+    effect: >-
+      SCA / SCAS ... WZ: Z is set when either 16-bit input is zero (cog_alu_mul.sv), not when the scaled result
+      is zero. SCA of $100 by $80 gives 0 with Z = 0.
+    source: >-
+      read from cog.sv / pin.sv; bench81 was run on a P2 Edge (20 and 200 MHz) for these and agreed on all but
+      the CT1 / SE1 state of cog 0 at its start and WAITINT, which are given as measured in their own findings
+
+  augs_augd_wait_for_the_next_executed:
+    kb_target: language/pasm2/altr.yaml, augs.yaml, augd.yaml
+    effect: >-
+      AUGS / AUGD wait for the next EXECUTED instruction with #S / #D: an instruction whose condition is false
+      (or that SKIP cancels) does not use them up. "AUGS #x / IF_C MOV a,#1 (C = 0) / MOV b,#2" gives b the
+      augmented value.
+    source: >-
+      read from cog.sv / pin.sv; bench81 was run on a P2 Edge (20 and 200 MHz) for these and agreed on all but
+      the CT1 / SE1 state of cog 0 at its start and WAITINT, which are given as measured in their own findings
+
+  q_qdiv_qfrac_qrotate_without_a_setq:
+    kb_target: language/pasm2 (Q; SCA / SCAS; XORO32)
+    effect: >-
+      Q: QDIV / QFRAC / QROTATE without a SETQ before them leave Q = 0; XORO32 and GETXACC leave in Q the value
+      they hand to the next instruction's S. A later MUXQ / CRCNIB / block move with no new SETQ sees that.
+    source: >-
+      read from cog.sv / pin.sv; bench81 was run on a P2 Edge (20 and 200 MHz) for these and agreed on all but
+      the CT1 / SE1 state of cog 0 at its start and WAITINT, which are given as measured in their own findings
+
+  calla_callb_are_a_wrlong_of_the:
+    kb_target: "language/pasm2 (CALLA / RETA: timing)"
+    effect: >-
+      CALLA / CALLB are a WRLONG of the return long at PTRx++ followed by the branch, RETA / RETB a RDLONG at
+      --PTRx followed by the branch: like WRLONG / RDLONG they wait for the stack address's hub slot. To cog
+      code: CALLA 5..12 clocks, RETA 11..18. Into hub code the branch starts as the access ends.
+    source: >-
+      read from cog.sv / pin.sv; bench81 was run on a P2 Edge (20 and 200 MHz) for these and agreed on all but
+      the CT1 / SE1 state of cog 0 at its start and WAITINT, which are given as measured in their own findings
+
+  wrpin_with_d_0_1_only_acknowledges:
+    kb_target: architecture/smart_pins.yaml
+    effect: >-
+      WRPIN with D[0] = 1 only acknowledges the pin (lowers IN); the mode is not written. AKPIN is WRPIN #1.
+    source: >-
+      read from cog.sv / pin.sv; bench81 was run on a P2 Edge (20 and 200 MHz) for these and agreed on all but
+      the CT1 / SE1 state of cog 0 at its start and WAITINT, which are given as measured in their own findings
+
+  rdpin_rqpin_wc_in_10000_c_is:
+    kb_target: architecture/smart_pins.yaml
+    effect: >-
+      RDPIN / RQPIN ... WC: in %10000 (time A states, P_STATE_TICKS) C is the state that was timed (1 = the high
+      state that just ended); in the SINC modes C = 0; async transmit: busy; otherwise the result's top bit.
+    source: >-
+      read from cog.sv / pin.sv; bench81 was run on a P2 Edge (20 and 200 MHz) for these and agreed on all but
+      the CT1 / SE1 state of cog 0 at its start and WAITINT, which are given as measured in their own findings
+
+  # ---- 5 Dec 2026: from the interrupt and skip benches of Propeller Bench v234 (tests/tq/tqx9 .. tqx42, each with the
+  # chip's output beside it as tqxN.p2.txt; docs/P2-NIXINT-hazard.md has the NIXINT item in full) ----
+
+  nixint_before_calld_does_not_cancel:
+    kb_target: language/pasm2/nixint1.yaml, nixint2.yaml, nixint3.yaml, architecture/interrupts.yaml
+    refines: "NIXINT1 description: 'NIXINT1 is only useful in main code after STALLI executes, or in the ISR of a higher-level interrupt'"
+    effect: >-
+      HAZARD (silicon). If NIXINTx is the one instruction that executes between the interrupt becoming pending and
+      its CALLD, the interrupt is NOT cancelled: the routine is entered anyway, and the interrupt's state is idle
+      (00) while it runs - GETBRK WCZ inside it shows the state bits clear. The routine is then unprotected: its own
+      interrupt can be entered again inside it, a lower-priority interrupt is not held off, RETIx changes nothing.
+      If the source is still asserted (CT1 passed, a pin level), the second entry comes in the slot behind the first
+      CALLD, IRETx then holds the routine's own first address, and RETIx returns to the routine's start for ever:
+      the cog runs but never gets back to the interrupted code. With a one-shot source (TRGINTx, a pin's rise) the
+      routine just runs once and returns. The window is the instruction in front of the NIXINT: 2 clocks for a
+      2-clock instruction, 22 clocks for a WAITX #20. Safe ways to nix: STALLI / NIXINTx / ALLOWI; or SETINTx #0,
+      one instruction, NIXINTx. Unsafe: NIXINTx alone with the interrupt enabled; SETINTx #0 directly followed by
+      NIXINTx; turning the source off inside the routine (too late).
+    source: >-
+      bench-measured on a P2 Edge at 200 MHz, tqx11 .. tqx21: INT1, INT2, INT3; cog and hub code; CT1 passed, SE1
+      pin rise, SE1 pin high, TRGINT; the event at each of 40 clocks (3,600 rows); cog.sv int_statex gives int_nix
+      priority over the 10 -> 11 transition while the CALLD has already been fetched
+
+  nixint_last_in_rep_block_is_not_protected:
+    kb_target: language/pasm2/nixint1.yaml, language/pasm2/rep.yaml
+    effect: >-
+      A REP block holds an interrupt's CALLD off, but not behind the block's LAST instruction. A NIXINTx that is
+      last in a REP block (REP #1,#1 / NIXINTx, or REP #2,#1 / instr / NIXINTx) is therefore in the NIXINT hazard
+      again, and the window is WIDER (4 and 6 clocks: the instruction in front of the REP, the REP itself and the
+      block's instructions in front of the NIXINT all leave the interrupt pending). With one more instruction in
+      the block behind it (REP #2,#1 / NIXINTx / instr) the NIXINT cancels cleanly at every clock.
+    source: "bench-measured, tqx22 .. tqx33, INT1 .. INT3, cog and hub code, three sources x 40 clocks (2,880 rows)"
+
+  interrupt_entry_is_counted_in_instruction_cycles:
+    kb_target: architecture/interrupts.yaml, language/pasm2/setint1.yaml
+    effect: >-
+      When an interrupt's CALLD comes is a matter of instruction cycles, not of clocks: the signal is taken up at
+      the last clock of the instruction during which it arrives, the NEXT instruction then runs whole - however long
+      it is (a WAITX, a hub read or write, GETQX waiting) - and the CALLD follows it. So an interrupt that arrives
+      during a WAITX is entered one instruction AFTER the WAITX, not at its end. A taken branch is two cycles (the
+      branch and the flushed slot behind it), and the CALLD can take the place of that flushed slot if the signal
+      was in before the branch began - but not behind a branch out of a REP block, nor behind an instruction that
+      carries _RET_ while the top of the stack is $1FF (XBYTE pending), taken or not.
+    source: "bench-measured, tqx9, tqx10 and tq152 .. tq188 (an interrupt landing at every clock of PASM and of Spin2 loops), 200 MHz; cog.sv int_state, interruptx, xbytex"
+
+  interrupt_source_left_asserted_reenters_after_one_instruction:
+    kb_target: architecture/interrupts.yaml, language/pasm2/reti1.yaml, language/pasm2/setint1.yaml
+    effect: >-
+      If an interrupt's source is still asserted when its routine returns (a CT event whose ADDCT was not done, a
+      pin level), the interrupt is entered again after exactly ONE instruction of the interrupted code - also when
+      that instruction is cancelled by a SKIP pattern. SETINTx naming a source that is already asserted lets TWO
+      more instructions run before the CALLD; and an event on SETINTx's own last clock still counts for the source
+      that was selected before. A one-clock event (a pin edge) counts from the clock after the last clock of
+      SETINTx, NIXINTx and RETIx.
+    source: "bench-measured, tqx9, tqx10, tqx15, 200 MHz"
+
+  interrupt_priority_is_decided_per_cycle:
+    kb_target: architecture/interrupts.yaml
+    effect: >-
+      A higher-priority interrupt holds a lower one off while it is in its routine, or pending with its signal
+      already in before the last instruction began. If the higher one's signal arrives only during that last
+      instruction, the LOWER interrupt's CALLD goes ahead, and the higher one then takes the slot directly behind
+      that CALLD - its IRET is the lower routine's first address, so the lower routine runs after the higher one
+      returns. The slot behind a RETIx is not open to a lower interrupt: it is entered after the flushed slot.
+      The same at the debug interrupt's exit: an interrupt that waited through it is entered at the end of RETI0.
+    source: "bench-measured, tqx11 (two interrupts), tqx35 (three, each swept across the other two), tqx39 (DEBUG against INT1), 200 MHz"
+
+  skip_pattern_waits_unshifted_during_an_interrupt:
+    kb_target: language/pasm2/skipf.yaml, language/pasm2/concepts/skipf_branching.yaml, architecture/interrupts.yaml
+    effect: >-
+      A SKIP / SKIPF / EXECF / XBYTE pattern does not shift on a taken branch but on the flushed slot behind it, so
+      the bit after the branch's own bit applies to the branch's target - in cog code and on every way into and
+      around hub code (hub to hub by JMP, CALL / RET, _RET_, DJNZ; hub to a cog routine and back; hub to cog; cog to
+      hub). Under SKIPF in cog RAM the instructions stepped over behind a CALL are stepped over at the CALL: the
+      return address is already past them. While an interrupt routine runs the pattern waits unshifted, from the
+      instruction before the CALLD to the slot behind the RETI. In hub code every skipped instruction is cancelled
+      (2 clocks), never stepped over.
+    source: "bench-measured, tqx1 .. tqx8, tqx34 (896 rows), tqx9 and tqx38 (with interrupts), 200 MHz; cog.sv skipb / skip_cancel / skips / isr_busy"
+
+  lock_events_need_locknew_and_come_six_clocks_after_the_hub_slot:
+    kb_target: language/pasm2/locktry.yaml, language/pasm2/lockrel.yaml, language/pasm2/locknew.yaml
+    effect: >-
+      LOCKTRY on a lock that was not handed out by LOCKNEW fails (C = 0) and raises no lock event. For a lock from
+      LOCKNEW the SE 'lock owned / freed / changed' event comes 6 clocks after the cog's hub slot in which the
+      LOCKTRY / LOCKREL acted - as an interrupt's source that is one instruction behind a LOCKTRY ... WC and two
+      behind a LOCKREL before the CALLD.
+    source: "bench-measured, tqx40, tqx41, 200 MHz"
+
+  xrl_event_is_one_clock_behind_xro:
+    kb_target: language/pasm2/waitxrl.yaml
+    effect: >-
+      For the same streamer sample the XRL event (the streamer read LUT $1FF) comes one clock after the XRO event
+      (NCO rollover); as an interrupt's source it lets one more 2-clock instruction run at every other NCO period.
+      A LUT WRITE's event (SE: this cog's LUT write of $1FC .. $1FF) likewise comes a clock later than a LUT read's.
+    source: "bench-measured, tqx42 (48 NCO periods), tqx37, 200 MHz"

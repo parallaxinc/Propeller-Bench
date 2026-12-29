@@ -1,0 +1,279 @@
+' tqx12 (gen-x11.js): two interrupts, STALLI / ALLOWI, NIXINT1 with a CT1 interrupt landing at every clock; TRGINT1 - in cog 5.
+' A row: section, the offset, c0 .. c7 less the first GETCT, INT1's GETCT (c8, in "pri"), the other routine's (c9).
+CON _clkfreq = 200_000_000
+
+PUB go()
+  coginit(5, @bench, @hubbase)
+  repeat
+
+DAT             org
+bench           mov     ptrb, ptra
+                mov     ijmp2, #isr2
+                mov     q, #0
+prlp            call    #clear
+                mov     ijmp1, #isr1
+                getct   t0
+                mov     tt, t0
+                add     tt, #10
+                add     tt, q
+                addct1  tt, #0
+                mov     tt, t0
+                add     tt, #32
+                addct2  tt, #0
+                setint1 #1
+                setint2 #2
+                getct   c0
+                getct   c1
+                getct   c2
+                getct   c3
+                getct   c4
+                getct   c5
+                waitx   #10
+                getct   c6
+                getct   c7
+                waitx   #60
+                setint1 #0
+                setint2 #0
+                allowi
+                call    #fixup
+                debug("TQX12 pri ", udec_(q), " :: ", udec_reg_array_(#c0, #10))
+                add     q, #1
+                cmp     q, #64                wc
+        if_c    jmp     #prlp
+                mov     q, #0
+stlp            call    #clear
+                mov     ijmp1, #isrA
+                getct   t0
+                mov     tt, t0
+                add     tt, #6
+                add     tt, q
+                addct1  tt, #0
+                setint1 #1
+                getct   c0
+                stalli
+                getct   c1
+                getct   c2
+                allowi
+                getct   c3
+                getct   c4
+                getct   c5
+                waitx   #40
+                setint1 #0
+                setint2 #0
+                allowi
+                call    #fixup
+                debug("TQX12 stl ", udec_(q), " :: ", udec_reg_array_(#c0, #10))
+                add     q, #1
+                cmp     q, #40                wc
+        if_c    jmp     #stlp
+                mov     q, #0
+nxlp            call    #clear
+                mov     ijmp1, #isrA
+                getct   t0
+                mov     tt, t0
+                add     tt, #6
+                add     tt, q
+                addct1  tt, #0
+                setint1 #1
+                getct   c0
+                getct   c1
+                nixint1
+                getct   c2
+                getct   c3
+                getct   c4
+                getct   c5
+                waitx   #40
+                setint1 #0
+                setint2 #0
+                allowi
+                call    #fixup
+                debug("TQX12 nix ", udec_(q), " :: ", udec_reg_array_(#c0, #10))
+                add     q, #1
+                cmp     q, #40                wc
+        if_c    jmp     #nxlp
+                mov     q, #0
+                call    #clear
+                mov     ijmp1, #isrB
+                getct   t0
+                mov     q, #0
+                getct   c0
+                trgint1
+                getct   c1
+                getct   c2
+                getct   c3
+                waitx   #40
+                setint1 #0
+                setint2 #0
+                allowi
+                call    #fixup
+                debug("TQX12 trg ", udec_(q), " :: ", udec_reg_array_(#c0, #10))
+                mov     q, #0
+                call    #clear
+                mov     ijmp1, #isrB
+                getct   t0
+                mov     q, #1
+                getct   c0
+                trgint1
+                jmp     #tj1
+                nop
+tj1             getct   c1
+                getct   c2
+                waitx   #40
+                setint1 #0
+                setint2 #0
+                allowi
+                call    #fixup
+                debug("TQX12 trg ", udec_(q), " :: ", udec_reg_array_(#c0, #10))
+                mov     q, #0
+                call    #clear
+                mov     ijmp1, #isrB
+                getct   t0
+                mov     q, #2
+                getct   c0
+                trgint1
+                waitx   #9
+                getct   c1
+                getct   c2
+                waitx   #40
+                setint1 #0
+                setint2 #0
+                allowi
+                call    #fixup
+                debug("TQX12 trg ", udec_(q), " :: ", udec_reg_array_(#c0, #10))
+                mov     q, #0
+                call    #clear
+                mov     ijmp1, #isrB
+                getct   t0
+                mov     q, #3
+                getct   c0
+                stalli
+                trgint1
+                getct   c1
+                allowi
+                getct   c2
+                getct   c3
+                getct   c4
+                waitx   #40
+                setint1 #0
+                setint2 #0
+                allowi
+                call    #fixup
+                debug("TQX12 trg ", udec_(q), " :: ", udec_reg_array_(#c0, #10))
+                mov     q, #0
+                call    #clear
+                mov     ijmp1, #isrB
+                getct   t0
+                mov     q, #4
+                getct   c0
+                trgint1
+                nixint1
+                getct   c1
+                getct   c2
+                waitx   #40
+                setint1 #0
+                setint2 #0
+                allowi
+                call    #fixup
+                debug("TQX12 trg ", udec_(q), " :: ", udec_reg_array_(#c0, #10))
+                mov     q, #0
+                call    #clear
+                mov     ijmp1, #isrB
+                getct   t0
+                mov     q, #5
+                getct   c0
+                trgint1
+                rdlong  x, ptrb
+                getct   c1
+                getct   c2
+                waitx   #40
+                setint1 #0
+                setint2 #0
+                allowi
+                call    #fixup
+                debug("TQX12 trg ", udec_(q), " :: ", udec_reg_array_(#c0, #10))
+                mov     q, #0
+                call    #clear
+                mov     ijmp1, #isrB
+                getct   t0
+                mov     q, #6
+                getct   c0
+                trgint1
+                stalli
+                getct   c1
+                getct   c2
+                allowi
+                getct   c3
+                getct   c4
+                waitx   #40
+                setint1 #0
+                setint2 #0
+                allowi
+                call    #fixup
+                debug("TQX12 trg ", udec_(q), " :: ", udec_reg_array_(#c0, #10))
+                mov     q, #0
+                call    #clear
+                mov     ijmp1, #isrB
+                getct   t0
+                mov     q, #7
+                getct   c0
+                setq    #0
+                trgint1
+                getct   c1
+                getct   c2
+                getct   c3
+                waitx   #40
+                setint1 #0
+                setint2 #0
+                allowi
+                call    #fixup
+                debug("TQX12 trg ", udec_(q), " :: ", udec_reg_array_(#c0, #10))
+                mov     q, #0
+                debug("BENCH DONE")
+done            jmp     #done
+isr1            setint1 #0
+                getct   c8
+                reti1
+isr2            getct   c9
+                nop
+                nop
+                nop
+                nop
+                setint2 #0
+                reti2
+isrA            setint1 #0
+                getct   c9
+                reti1
+isrB            getct   c9
+                reti1
+clear           mov     n, #9
+clr             altd    n, #c0
+                mov     0-0, #0
+                djnf    n, #clr
+                ret
+fixup           mov     n, #0
+fix             alts    n, #c0
+                mov     t, 0-0                  wz
+        if_nz   sub     t, t0
+                altd    n, #c0
+                mov     0-0, t
+                incmod  n, #9                   wc
+        if_nc   jmp     #fix
+                ret
+q               long    0
+n               long    0
+t               long    0
+t0              long    0
+tt              long    0
+x               long    0
+c0              long    0
+c1              long    0
+c2              long    0
+c3              long    0
+c4              long    0
+c5              long    0
+c6              long    0
+c7              long    0
+c8              long    0
+c9              long    0
+                orgh
+hubbase         long    $0123_4567, 0

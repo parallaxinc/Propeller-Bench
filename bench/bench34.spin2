@@ -1,0 +1,176 @@
+' P2 bench batch 34: SETQ block transfers, at every hub phase: SETQ #n-1 then WRLONG/RDLONG of n longs (n = 1, 2,
+' 16, 488: the sizes the debugger moves), after WAITX k (k = 0..7), CT before and after (the clocks + 2, SETQ included).
+' BENCH-CLOCKS 20_000_000 200_000_000
+'
+'   wrN / rdN :: n longs from/to cog $buf0 at a hub buffer        wr16o / rd16o :: 16 longs from one long further on
+CON _clkfreq = 200_000_000
+
+VAR long hb[600]
+
+PUB go()
+  coginit(0, @bench, @hb)
+
+DAT             org
+bench           debug("BENCH 34 START")
+                mov     bp, ptra
+                add     bp, #63
+                andn    bp, #63                     ' a 16-long-aligned buffer
+                mov     bp1, bp
+                add     bp1, #4
+                mov     k, #0
+.wr1k           waitx   ##1000
+                waitx   k
+                getct   a
+                setq    #0
+                wrlong  buf0, bp
+                getct   b
+                sub     b, a
+                altd    k, #res0
+                mov     0-0, b
+                add     k, #1
+                cmp     k, #8                       wc
+        if_c    jmp     #.wr1k
+                debug("BENCH34 wr1 :: ", udec_(res0), " ", udec_(res1), " ", udec_(res2), " ", udec_(res3), " ", udec_(res4), " ", udec_(res5), " ", udec_(res6), " ", udec_(res7))
+                mov     k, #0
+.rd1k           waitx   ##1000
+                waitx   k
+                getct   a
+                setq    #0
+                rdlong  buf0, bp
+                getct   b
+                sub     b, a
+                altd    k, #res0
+                mov     0-0, b
+                add     k, #1
+                cmp     k, #8                       wc
+        if_c    jmp     #.rd1k
+                debug("BENCH34 rd1 :: ", udec_(res0), " ", udec_(res1), " ", udec_(res2), " ", udec_(res3), " ", udec_(res4), " ", udec_(res5), " ", udec_(res6), " ", udec_(res7))
+                mov     k, #0
+.wr2k           waitx   ##1000
+                waitx   k
+                getct   a
+                setq    #1
+                wrlong  buf0, bp
+                getct   b
+                sub     b, a
+                altd    k, #res0
+                mov     0-0, b
+                add     k, #1
+                cmp     k, #8                       wc
+        if_c    jmp     #.wr2k
+                debug("BENCH34 wr2 :: ", udec_(res0), " ", udec_(res1), " ", udec_(res2), " ", udec_(res3), " ", udec_(res4), " ", udec_(res5), " ", udec_(res6), " ", udec_(res7))
+                mov     k, #0
+.rd2k           waitx   ##1000
+                waitx   k
+                getct   a
+                setq    #1
+                rdlong  buf0, bp
+                getct   b
+                sub     b, a
+                altd    k, #res0
+                mov     0-0, b
+                add     k, #1
+                cmp     k, #8                       wc
+        if_c    jmp     #.rd2k
+                debug("BENCH34 rd2 :: ", udec_(res0), " ", udec_(res1), " ", udec_(res2), " ", udec_(res3), " ", udec_(res4), " ", udec_(res5), " ", udec_(res6), " ", udec_(res7))
+                mov     k, #0
+.wr16k          waitx   ##1000
+                waitx   k
+                getct   a
+                setq    #15
+                wrlong  buf0, bp
+                getct   b
+                sub     b, a
+                altd    k, #res0
+                mov     0-0, b
+                add     k, #1
+                cmp     k, #8                       wc
+        if_c    jmp     #.wr16k
+                debug("BENCH34 wr16 :: ", udec_(res0), " ", udec_(res1), " ", udec_(res2), " ", udec_(res3), " ", udec_(res4), " ", udec_(res5), " ", udec_(res6), " ", udec_(res7))
+                mov     k, #0
+.rd16k          waitx   ##1000
+                waitx   k
+                getct   a
+                setq    #15
+                rdlong  buf0, bp
+                getct   b
+                sub     b, a
+                altd    k, #res0
+                mov     0-0, b
+                add     k, #1
+                cmp     k, #8                       wc
+        if_c    jmp     #.rd16k
+                debug("BENCH34 rd16 :: ", udec_(res0), " ", udec_(res1), " ", udec_(res2), " ", udec_(res3), " ", udec_(res4), " ", udec_(res5), " ", udec_(res6), " ", udec_(res7))
+                mov     k, #0
+.wr488k         waitx   ##1000
+                waitx   k
+                getct   a
+                setq    #487
+                wrlong  buf0, bp
+                getct   b
+                sub     b, a
+                altd    k, #res0
+                mov     0-0, b
+                add     k, #1
+                cmp     k, #8                       wc
+        if_c    jmp     #.wr488k
+                debug("BENCH34 wr488 :: ", udec_(res0), " ", udec_(res1), " ", udec_(res2), " ", udec_(res3), " ", udec_(res4), " ", udec_(res5), " ", udec_(res6), " ", udec_(res7))
+                mov     k, #0
+.rd488k         waitx   ##1000
+                waitx   k
+                getct   a
+                setq    #487
+                rdlong  buf0, bp
+                getct   b
+                sub     b, a
+                altd    k, #res0
+                mov     0-0, b
+                add     k, #1
+                cmp     k, #8                       wc
+        if_c    jmp     #.rd488k
+                debug("BENCH34 rd488 :: ", udec_(res0), " ", udec_(res1), " ", udec_(res2), " ", udec_(res3), " ", udec_(res4), " ", udec_(res5), " ", udec_(res6), " ", udec_(res7))
+                mov     k, #0
+.wr16ok         waitx   ##1000
+                waitx   k
+                getct   a
+                setq    #15
+                wrlong  buf0, bp1
+                getct   b
+                sub     b, a
+                altd    k, #res0
+                mov     0-0, b
+                add     k, #1
+                cmp     k, #8                       wc
+        if_c    jmp     #.wr16ok
+                debug("BENCH34 wr16o :: ", udec_(res0), " ", udec_(res1), " ", udec_(res2), " ", udec_(res3), " ", udec_(res4), " ", udec_(res5), " ", udec_(res6), " ", udec_(res7))
+                mov     k, #0
+.rd16ok         waitx   ##1000
+                waitx   k
+                getct   a
+                setq    #15
+                rdlong  buf0, bp1
+                getct   b
+                sub     b, a
+                altd    k, #res0
+                mov     0-0, b
+                add     k, #1
+                cmp     k, #8                       wc
+        if_c    jmp     #.rd16ok
+                debug("BENCH34 rd16o :: ", udec_(res0), " ", udec_(res1), " ", udec_(res2), " ", udec_(res3), " ", udec_(res4), " ", udec_(res5), " ", udec_(res6), " ", udec_(res7))
+                debug("BENCH DONE")
+                jmp     #$
+
+bp              long    0
+bp1             long    0
+k               long    0
+a               long    0
+b               long    0
+res0            long    0
+res1            long    0
+res2            long    0
+res3            long    0
+res4            long    0
+res5            long    0
+res6            long    0
+res7            long    0
+buf0            long    0[1]

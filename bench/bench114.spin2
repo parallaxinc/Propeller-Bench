@@ -1,0 +1,159 @@
+' P2 bench batch 114 (v136): the rows bench112 / 113 left - a pin WRPINed under DIR into a mode outside the
+' waveform family, the SMPS mode, and the rest of the FIFO in hub code.
+'   chg NAME :: (part 4 rows 8 / 10) P40 runs mode m1 for 1000 clocks, then WRPIN to mode m2 with DIR high and no
+'            WXPIN / WYPIN: P40's level through P41 (A = P40) every 4 clocks, 4 x 32 samples (the first in bit 31),
+'            then IN and RDPIN (as bench112's chg). saw = PWM sawtooth 30 of 100 steps of 2 clocks, smps = PWM SMPS
+'            (%01010, A / B = its own pin), atx = async TX (%11110), cnt = count A rises (%01111, A = own pin);
+'            atx sends $A5 at 64 clocks a bit, 8 bits, and is idle by the switch
+'   hub-wfword / hub-wflong :: WFWORD / WFLONG #$5A in hub code, OR #1, OR #2, OR #4, RET: which ORs ran, the sum of
+'            the four longs behind the WFxxxx before and after (bench112's hub-wfbyte for the other sizes)
+'   hub-rflong :: RFLONG in hub code, OR #1, a long $1234_5678, OR #2, OR #4, RET: the value, C, Z, which ORs ran
+' No jumpers.
+' BENCH-CLOCKS 20_000_000 200_000_000
+CON _clkfreq = 200_000_000
+
+PUB go()
+  coginit(0, @bench, @hub)
+
+DAT             org
+bench           mov     hb, ptra
+                debug("BENCH 114 START")
+                wrpin   ##%0111 << 28, #41                  ' P41: plain, A = P40
+
+                mov     m1, msaw
+                mov     x1, xpwm
+                mov     y1, #30
+                mov     m2, msmps
+                call    #chg
+                debug("BENCH114 chg saw-smps :: ", uhex_reg_array_(#ra, #4), " ", udec_(c), " ", uhex_(v))
+                mov     m2, matx
+                call    #chg
+                debug("BENCH114 chg saw-atx :: ", uhex_reg_array_(#ra, #4), " ", udec_(c), " ", uhex_(v))
+                mov     m2, mcnt
+                call    #chg
+                debug("BENCH114 chg saw-cnt :: ", uhex_reg_array_(#ra, #4), " ", udec_(c), " ", uhex_(v))
+                mov     m1, msmps
+                mov     m2, msaw
+                call    #chg
+                debug("BENCH114 chg smps-saw :: ", uhex_reg_array_(#ra, #4), " ", udec_(c), " ", uhex_(v))
+                mov     m1, matx
+                mov     x1, xatx
+                mov     y1, #$A5
+                mov     m2, msaw
+                call    #chg
+                debug("BENCH114 chg atx-saw :: ", uhex_reg_array_(#ra, #4), " ", udec_(c), " ", uhex_(v))
+                mov     m2, mcnt
+                call    #chg
+                debug("BENCH114 chg atx-cnt :: ", uhex_reg_array_(#ra, #4), " ", udec_(c), " ", uhex_(v))
+                mov     m1, mcnt
+                mov     x1, #0
+                mov     y1, #0
+                mov     m2, msaw
+                call    #chg
+                debug("BENCH114 chg cnt-saw :: ", uhex_reg_array_(#ra, #4), " ", udec_(c), " ", uhex_(v))
+                wrpin   #0, #41
+
+                mov     adr, hb
+                add     adr, ##(@hww - @hub)
+                call    #sum4
+                mov     ra, v
+                call    #hrun
+                call    #sum4
+                debug("BENCH114 hub-wfword :: ", uhex_(r), " ", uhex_(ra), " ", uhex_(v))
+                mov     adr, hb
+                add     adr, ##(@hwl - @hub)
+                call    #sum4
+                mov     ra, v
+                call    #hrun
+                call    #sum4
+                debug("BENCH114 hub-wflong :: ", uhex_(r), " ", uhex_(ra), " ", uhex_(v))
+                mov     adr, hb
+                add     adr, ##(@hrl - @hub)
+                call    #hrun
+                debug("BENCH114 hub-rflong :: ", uhex_(x), " ", udec_(c), " ", udec_(z), " ", uhex_(r))
+                debug("BENCH DONE")
+done            jmp     #done
+
+' P40: mode m1 with x1 / y1 for 1000 clocks, then WRPIN m2 with DIR high; 128 samples of its level, IN, RDPIN
+chg             dirl    #40
+                wrpin   m1, #40
+                wxpin   x1, #40
+                wypin   y1, #40
+                dirh    #40
+                waitx   ##1000
+                wrpin   m2, #40
+                mov     k, #0
+cg              rep     #2, #32
+                testp   #41                     wc
+                rcl     acc, #1
+                altd    k, #ra
+                mov     0-0, acc
+                incmod  k, #3                   wc
+        if_nc   jmp     #cg
+                testp   #40                     wc
+                wrc     c
+                rdpin   v, #40
+                dirl    #40
+                wrpin   #0, #40
+                ret
+
+' the hub routine at adr: x, C, Z, r as it leaves them
+hrun            mov     r, #0
+                mov     x, #0
+                call    adr
+                wrc     c
+                wrz     z
+                ret
+
+' v = the sum of the four longs behind adr's first
+sum4            mov     pp, adr
+                mov     v, #0
+                mov     k, #4
+s4              add     pp, #4
+                rdlong  x, pp
+                add     v, x
+                djnz    k, #s4
+                ret
+
+msaw            long    %01001_0 | %01 << 6
+msmps           long    %01010_0 | %01 << 6
+matx            long    %11110_0 | %01 << 6
+mcnt            long    %01111_0 | %01 << 6
+xpwm            long    100 << 16 | 2
+xatx            long    64 << 16 | 7
+hb              res     1
+m1              res     1
+x1              res     1
+y1              res     1
+m2              res     1
+adr             res     1
+pp              res     1
+acc             res     1
+c               res     1
+z               res     1
+v               res     1
+x               res     1
+r               res     1
+k               res     1
+ra              res     4
+
+                orgh
+hub
+hww             wfword  #$5A
+                or      r, #1
+                or      r, #2
+                or      r, #4
+                ret
+                alignl
+hwl             wflong  #$5A
+                or      r, #1
+                or      r, #2
+                or      r, #4
+                ret
+                alignl
+hrl             rflong  x                       wcz
+                or      r, #1
+                long    $1234_5678
+                or      r, #2
+                or      r, #4
+                ret

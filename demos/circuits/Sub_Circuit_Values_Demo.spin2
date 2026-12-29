@@ -1,0 +1,50 @@
+{
+  ONE DRAWING, TWO USES, EACH WITH ITS OWN VALUE.
+
+  The first schematic, led_cell, is the INSIDE of a sub-circuit: a resistor and an LED to ground.
+  Its resistor's value is not a number but a NAME, r. The breadboard block says what r is unless
+  a use says otherwise:   sub LED_DRV in r=1k from led_cell
+
+  The second schematic, two_leds, uses it twice. Each box gives its own r under the name:
+  r=220 in the first box, r=2k2 in the second. So the first LED is bright and the second dim.
+
+  Press Run P2. The cell's drawing shows the inside of the use whose box glows, with the value
+  that use was given written after the r. CLICK THE OTHER BOX to look inside that one.
+  View, Live currents shows each part's current: about 6 mA in one use, under 1 mA in the other.
+}
+{{ schematic led_cell
+
+           R1      LED1
+    in ───────────────┐
+            r       red   │
+                          
+
+
+}}
+
+{{ schematic two_leds
+
+                  ┌────────────┐
+    P0 ───┳──────┤ in         │
+           │      │  LED_DRV   │
+           │      │  r=220     │
+           │      └────────────┘
+           │
+           │      ┌────────────┐
+           └──────┤ in         │
+                  │  LED_DRV   │
+                  │  r=2k2     │
+                  └────────────┘
+
+}}
+
+{ breadboard from two_leds
+  sub LED_DRV in r=1k from led_cell
+}
+
+CON _clkfreq = 10_000_000
+
+PUB go()
+  repeat
+    pintoggle(0)
+    waitms(500)

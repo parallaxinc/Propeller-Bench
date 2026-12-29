@@ -1,0 +1,275 @@
+' tqx9 (gen-x9.js): skip patterns with a CT1 interrupt landing at every clock.
+' A row: section, the interrupt's offset, c0 .. c8 less the first GETCT (0 = did not run), the ISR's first GETCT; zz = times the ISR ran.
+CON _clkfreq = 200_000_000
+
+PUB go()
+  coginit(0, @bench, 0)
+
+DAT             org
+bench
+                mov     ijmp1, #isr
+                mov     q, #0
+s0lp            call    #clear
+                mov     zz, #0
+                getct   t0
+                mov     tt, t0
+                add     tt, #6
+                add     tt, q
+                addct1  tt, #0
+                setint1 #1
+                skipf   s0pat
+                getct   c0
+                getct   c1
+                getct   c2
+                getct   c3
+                getct   c4
+                getct   c5
+                getct   c6
+                getct   c7
+                getct   c8
+                skipf   #0
+                waitx   #80
+                setint1 #0
+                call    #fixup
+                debug("TQX9 sf1 ", udec_(q), " :: ", udec_reg_array_(#c0, #10), udec_(zz))
+                add     q, #1
+                cmp     q, #36                 wc
+        if_c    jmp     #s0lp
+                mov     q, #0
+s1lp            call    #clear
+                mov     zz, #0
+                getct   t0
+                mov     tt, t0
+                add     tt, #6
+                add     tt, q
+                addct1  tt, #0
+                setint1 #1
+                skipf   s1pat
+                getct   c0
+                getct   c1
+                getct   c2
+                getct   c3
+                getct   c4
+                getct   c5
+                getct   c6
+                getct   c7
+                getct   c8
+                skipf   #0
+                waitx   #80
+                setint1 #0
+                call    #fixup
+                debug("TQX9 sf2 ", udec_(q), " :: ", udec_reg_array_(#c0, #10), udec_(zz))
+                add     q, #1
+                cmp     q, #36                 wc
+        if_c    jmp     #s1lp
+                mov     q, #0
+s2lp            call    #clear
+                mov     zz, #0
+                getct   t0
+                mov     tt, t0
+                add     tt, #6
+                add     tt, q
+                addct1  tt, #0
+                setint1 #1
+                skip    s2pat
+                getct   c0
+                getct   c1
+                getct   c2
+                getct   c3
+                getct   c4
+                getct   c5
+                getct   c6
+                getct   c7
+                getct   c8
+                skipf   #0
+                waitx   #80
+                setint1 #0
+                call    #fixup
+                debug("TQX9 sl1 ", udec_(q), " :: ", udec_reg_array_(#c0, #10), udec_(zz))
+                add     q, #1
+                cmp     q, #36                 wc
+        if_c    jmp     #s2lp
+                mov     q, #0
+s3lp            call    #clear
+                mov     zz, #0
+                getct   t0
+                mov     tt, t0
+                add     tt, #6
+                add     tt, q
+                addct1  tt, #0
+                setint1 #1
+                skip    s3pat
+                getct   c0
+                getct   c1
+                getct   c2
+                getct   c3
+                getct   c4
+                getct   c5
+                getct   c6
+                getct   c7
+                getct   c8
+                skipf   #0
+                waitx   #80
+                setint1 #0
+                call    #fixup
+                debug("TQX9 sl2 ", udec_(q), " :: ", udec_reg_array_(#c0, #10), udec_(zz))
+                add     q, #1
+                cmp     q, #36                 wc
+        if_c    jmp     #s3lp
+                mov     q, #0
+s4lp            call    #clear
+                mov     zz, #0
+                getct   t0
+                mov     tt, t0
+                add     tt, #6
+                add     tt, q
+                addct1  tt, #0
+                setint1 #1
+                call    #s4do
+                skipf   #0
+                waitx   #80
+                setint1 #0
+                call    #fixup
+                debug("TQX9 ex1 ", udec_(q), " :: ", udec_reg_array_(#c0, #10), udec_(zz))
+                add     q, #1
+                cmp     q, #36                 wc
+        if_c    jmp     #s4lp
+                mov     q, #0
+s5lp            call    #clear
+                mov     zz, #0
+                getct   t0
+                mov     tt, t0
+                add     tt, #6
+                add     tt, q
+                addct1  tt, #0
+                setint1 #1
+                call    #s5do
+                skipf   #0
+                waitx   #80
+                setint1 #0
+                call    #fixup
+                debug("TQX9 ex2 ", udec_(q), " :: ", udec_reg_array_(#c0, #10), udec_(zz))
+                add     q, #1
+                cmp     q, #36                 wc
+        if_c    jmp     #s5lp
+                mov     q, #0
+s6lp            call    #clear
+                mov     zz, #0
+                getct   t0
+                mov     tt, t0
+                add     tt, #6
+                add     tt, q
+                addct1  tt, #0
+                setint1 #1
+                skipf   s6pat
+                getct   c0
+                call    #\sbr
+                getct   c3
+                getct   c4
+                getct   c5
+                getct   c6
+                getct   c7
+                getct   c8
+                skipf   #0
+                waitx   #80
+                setint1 #0
+                call    #fixup
+                debug("TQX9 cl1 ", udec_(q), " :: ", udec_reg_array_(#c0, #10), udec_(zz))
+                add     q, #1
+                cmp     q, #36                 wc
+        if_c    jmp     #s6lp
+                mov     q, #0
+s7lp            call    #clear
+                mov     zz, #0
+                getct   t0
+                mov     tt, t0
+                add     tt, #6
+                add     tt, q
+                addct1  tt, #0
+                setint1 #1
+                skipf   s7pat
+                getct   c0
+                jmp     #\KJ
+                getct   c1
+                getct   c2
+KJ              getct   c3
+                getct   c4
+                getct   c5
+                getct   c6
+                getct   c8
+                skipf   #0
+                waitx   #80
+                setint1 #0
+                call    #fixup
+                debug("TQX9 jm1 ", udec_(q), " :: ", udec_reg_array_(#c0, #10), udec_(zz))
+                add     q, #1
+                cmp     q, #36                 wc
+        if_c    jmp     #s7lp
+                mov     q, #0
+                debug("BENCH DONE")
+done            jmp     #done
+isr             cmp     c9, #0                  wz
+        if_z    getct   c9
+                add     zz, #1
+                reti1
+sbr             getct   c1
+                getct   c2
+                ret
+clear           mov     n, #9
+clr             altd    n, #c0
+                mov     0-0, #0
+                djnf    n, #clr
+                ret
+fixup           mov     n, #0
+fix             alts    n, #c0
+                mov     t, 0-0                  wz
+        if_nz   sub     t, t0
+                altd    n, #c0
+                mov     0-0, t
+                incmod  n, #9                   wc
+        if_nc   jmp     #fix
+                ret
+s4do            execf   s4pat
+s4seq           getct   c0
+                getct   c1
+                getct   c2
+                getct   c3
+                getct   c4
+                getct   c5
+                getct   c6
+                getct   c7
+        _ret_   getct   c8
+s5do            execf   s5pat
+s5seq           getct   c0
+                getct   c1
+                getct   c2
+                getct   c3
+                getct   c4
+                getct   c5
+                getct   c6
+                getct   c7
+        _ret_   getct   c8
+s0pat           long    214
+s1pat           long    41
+s2pat           long    214
+s3pat           long    41
+s4pat           long    214 << 10 | s4seq
+s5pat           long    41 << 10 | s5seq
+s6pat           long    90
+s7pat           long    52
+q               long    0
+n               long    0
+t               long    0
+t0              long    0
+tt              long    0
+zz              long    0
+c0              long    0
+c1              long    0
+c2              long    0
+c3              long    0
+c4              long    0
+c5              long    0
+c6              long    0
+c7              long    0
+c8              long    0
+c9              long    0

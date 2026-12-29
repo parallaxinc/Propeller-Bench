@@ -1,0 +1,5 @@
+CON _clkfreq = 200_000_000
+PUB go() | i
+  repeat
+    i++
+    pinwrite(56, i)

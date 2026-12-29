@@ -1,0 +1,96 @@
+' P2 bench batch 23: when a USB receiver's start of packet shows to RQPIN. Same jumpers as batch 4: P0-P2 and P1-P3.
+' BENCH-WIRES 0-2 1-3
+' BENCH-FLOAT-HIGH 0-7
+' BENCH-CLOCKS 20_000_000 200_000_000
+'
+' P0/P1 are a USB host pair, P2/P3 a device pair, joined DM-DM and DP-DP (as in batch 4). Each run starts from a fresh
+' setup (both pairs off, NCOs zeroed, on, a quiet while), waits for room in the host's FIFO, takes CT, waits d more
+' clocks (WAITX d: d + 2), and has the host send a start of packet (WYPIN $80). Cog 0 then polls RQPIN on one
+' receiver in a 10-clock loop and prints the clock it first sees the SOP bit (status bit 4), counted from that CT:
+'   sop  speed side d :: clocks   (speed 1 = full, 0 = low; side 0 = the host's own receiver P0, 2 = the device's P2;
+'                                  d = 0..9, so the 10-clock loop's every phase is covered)
+' Batch 4's logger polls both receivers in one ~50-clock loop, which blurs this; here one receiver, one clock at a time.
+' Full speed needs a clock above 48 MHz, so at 20 MHz only low speed runs.
+CON _clkfreq = 200_000_000
+
+PUB go() | fs, ls
+  fs := (12_000_000 frac clkfreq) >> 16      ' baud fractions for WXPIN (must stay under clkfreq / 4)
+  ls := (1_500_000 frac clkfreq) >> 16
+  coginit(0, @bench, @fs)                    ' PTRA = @fs: fs, ls (locals sit in a row)
+
+DAT             org
+bench           rdlong  fsb, ptra++
+                rdlong  lsb, ptra++
+                debug("BENCH 23 START")
+                cmp     fsb, ##$4000                wc
+        if_nc   jmp     #.low
+                mov     mode_h, ##$C000             ' host, full speed
+                or      mode_h, fsb
+                mov     mode_d, ##$4000             ' device, full speed
+                or      mode_d, fsb
+                mov     spd, #1
+                call    #sweep
+.low            mov     mode_h, ##$8000             ' host, low speed
+                or      mode_h, lsb
+                mov     mode_d, lsb                 ' device, low speed
+                mov     spd, #0
+                call    #sweep
+                fltl    #0 addpins 3
+                wrpin   #0, #0 addpins 3
+                debug("BENCH DONE")
+                jmp     #$
+
+' every side and d at this speed
+sweep           mov     side, #0
+.s              mov     d, #0
+.d              call    #setup
+                call    #room
+                getct   t0
+                waitx   d
+                wypin   #$80, #%001_000000          ' the host pair (P0, P1) sends a start of packet
+                mov     tw, ##100_000               ' (give up after a while: 0 is printed)
+.p              rqpin   s, side
+                getct   t
+                test    s, #$10                     wz
+        if_z    djnz    tw, #.p
+                sub     t, t0
+        if_z    mov     t, #0
+                debug("BENCH23 sop :: ", udec_(spd), " ", udec_(side), " ", udec_(d), " ", udec_(t))
+                waitx   ##40_000                    ' the rest of the packet and quiet
+                add     d, #1
+                cmp     d, #10                      wc
+        if_c    jmp     #.d
+                add     side, #2
+                cmp     side, #4                    wc
+        if_c    jmp     #.s
+                ret
+
+' both pairs off, NCOs zeroed, set up, on, then a while of nothing (each run starts from the same state)
+setup           fltl    #0 addpins 3
+                wrpin   #%00110_0, #0 addpins 3     ' zero the USB NCO (X[31:16]): NCO mode in reset loads it from X[15:0]
+                wxpin   #0, #0 addpins 3
+                waitx   #8
+                wrpin   ##%1_11011_0, #0 addpins 3
+                wxpin   mode_h, #0
+                wxpin   mode_d, #2
+                dirh    #0 addpins 3
+        _ret_   waitx   ##20_000
+
+' wait (at most ~80k clocks) for room in the host's transmit FIFO: P1's IN
+room            mov     tw, ##10_000
+.w              testp   #1                          wc
+        if_c    ret
+                djnz    tw, #.w
+                ret
+
+fsb             long    0
+lsb             long    0
+mode_h          long    0
+mode_d          long    0
+spd             long    0
+side            long    0
+d               long    0
+t0              long    0
+t               long    0
+s               long    0
+tw              long    0

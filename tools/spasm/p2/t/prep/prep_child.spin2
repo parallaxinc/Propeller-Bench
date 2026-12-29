@@ -1,0 +1,6 @@
+PUB which() : r
+#ifdef FASTQ
+  r := 11
+#else
+  r := 12
+#endif

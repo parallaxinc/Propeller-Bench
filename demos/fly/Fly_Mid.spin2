@@ -1,0 +1,13 @@
+' Fly_Mid.spin2 - the second level: it keeps a running total, and uses the leaf for its sums
+' (used by Fly_Top.spin2)
+
+OBJ leaf : "Fly_Leaf"
+
+VAR long total
+
+PUB put(n) : r
+  total += leaf.square(n)
+  r := leaf.limit(total, 0, 255)
+
+PUB clear()
+  total := 0

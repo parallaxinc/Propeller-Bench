@@ -1,0 +1,112 @@
+' Flash test: the W25Q128JV on P61 CS#, P60 CLK, P59 DI, P58 DO, bit-banged from Spin2 (SPI mode 0)
+CON _clkfreq = 200_000_000
+  FCS = 61, FCK = 60, FDI = 59, FDO = 58, R = $7F000
+
+PUB go() | i, v
+  pinhigh(FCS)
+  pinlow(FCK)
+  pinfloat(FDO)
+  pinlow(FCS)                                   ' JEDEC ID
+  tx($9F)
+  v := rx() << 16
+  v |= rx() << 8
+  v |= rx()
+  pinhigh(FCS)
+  long[R] := v
+  pinlow(FCS)                                   ' MFR / DEVICE ID
+  tx($90)
+  addr(0)
+  v := rx() << 8
+  v |= rx()
+  pinhigh(FCS)
+  long[R + 4] := v
+  cmd($06)                                      ' SECTOR ERASE $10_0000, then poll BUSY
+  pinlow(FCS)
+  tx($20)
+  addr($10_0000)
+  pinhigh(FCS)
+  long[R + 8] := status()
+  i := 0
+  repeat
+    i++
+  while status() & 1
+  long[R + 12] := i
+  pinlow(FCS)                                   ' PAGE PROGRAM without WRITE ENABLE: ignored
+  tx($02)
+  addr($10_0000)
+  tx($11)
+  pinhigh(FCS)
+  cmd($06)                                      ' PAGE PROGRAM 8 bytes $A0..$A7 at $10_0000
+  pinlow(FCS)
+  tx($02)
+  addr($10_0000)
+  repeat i from 0 to 7
+    tx($A0 + i)
+  pinhigh(FCS)
+  repeat while status() & 1
+  pinlow(FCS)                                   ' READ 10 bytes
+  tx($03)
+  addr($10_0000)
+  repeat i from 0 to 9
+    byte[R + 16 + i] := rx()
+  pinhigh(FCS)
+  pinlow(FCS)                                   ' FAST READ 4 bytes from $10_0004 (one dummy byte)
+  tx($0B)
+  addr($10_0004)
+  tx(0)
+  repeat i from 0 to 3
+    byte[R + 32 + i] := rx()
+  pinhigh(FCS)
+  pinlow(FCS)                                   ' UNIQUE ID (four dummy bytes)
+  tx($4B)
+  repeat 4
+    tx(0)
+  repeat i from 0 to 7
+    byte[R + 40 + i] := rx()
+  pinhigh(FCS)
+  cmd($06)                                      ' PAGE PROGRAM across the page end: 4 bytes at $10_01FE wrap to $10_0100
+  pinlow(FCS)
+  tx($02)
+  addr($10_01FE)
+  repeat i from 0 to 3
+    tx($C0 + i)
+  pinhigh(FCS)
+  repeat while status() & 1
+  pinlow(FCS)
+  tx($03)
+  addr($10_0100)
+  repeat i from 0 to 1
+    byte[R + 48 + i] := rx()
+  pinhigh(FCS)
+  long[R + 60] := $600D
+  repeat
+
+PRI clk()
+  pinhigh(FCK)
+  pinlow(FCK)
+
+PRI tx(b) | i
+  repeat i from 7 to 0
+    pinwrite(FDI, (b >> i) & 1)
+    clk()
+
+PRI rx() : rv
+  repeat 8
+    rv := rv << 1 | pinread(FDO)
+    clk()
+
+PRI addr(a)
+  tx(a >> 16)
+  tx(a >> 8)
+  tx(a)
+
+PRI cmd(c)
+  pinlow(FCS)
+  tx(c)
+  pinhigh(FCS)
+
+PRI status() : s
+  pinlow(FCS)
+  tx($05)
+  s := rx()
+  pinhigh(FCS)

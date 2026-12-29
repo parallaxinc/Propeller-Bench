@@ -1,0 +1,126 @@
+{Spin2_v47}
+' Three serial receivers and a worker in ONE cog, and nothing in it ever waits.
+' Two tasks, one for each baud rate, look at their ports once in SHARE percent of a character
+' time - never sooner - and give their turn away at once when it is not their time.
+' A third task does other work with every clock that is left over.
+' Three sender cogs stand in for the outside world: each sends its bytes back to back,
+' and each receiver listens to the pin below it, so no wire is needed.
+'   P0 -> P1 and P4 -> P5 at FAST baud, P6 -> P7 at SLOW baud. P2 and P3 are not used.
+' MODE 0  look when due, the test done by POLLCT (the way of this page)
+' MODE 1  look on every turn
+' MODE 2  as 0, but the worker waits 1 ms on every pass before it yields
+' MODE 3  as 0, but the test is GETCT, subtract and compare
+' Compile with DEBUG: one line is printed at the end.
+CON
+  _clkfreq = 200_000_000
+  MODE     = 0
+  FAST     = 115_200
+  SLOW     = 9_600
+  NFAST    = 500                                ' bytes sent to each fast port
+  NSLOW    = 40                                 ' bytes sent to the slow port
+  FRAME    = 10                                 ' bit times a character: start, 8 data, stop
+  SHARE    = 75                                 ' a look every SHARE percent of a character time
+VAR
+  long got[3], gaps[3], want[3], looks[3], worst[2], worked, done[3]
+  long stackF[64], stackS[64], stackW[64], stackTx[3 * 64]
+PUB main() | t0, t1
+  ' the outside world
+  cogspin(NEWCOG, sender(0, FAST, NFAST, 0), @stackTx[0])
+  cogspin(NEWCOG, sender(4, FAST, NFAST, 1), @stackTx[64])
+  cogspin(NEWCOG, sender(6, SLOW, NSLOW, 2), @stackTx[128])
+  ' this cog: the ports are opened first, so that no task's first turn is a long one
+  rxOpen(1, FAST)
+  rxOpen(5, FAST)
+  rxOpen(7, SLOW)
+  ' three tasks beside main. Both fast ports are served by one task: one task for a baud rate
+  case MODE
+    0, 2:
+      taskspin(NEWTASK, receiver(FAST, 1, 5, 0), @stackF)
+      taskspin(NEWTASK, receiver(SLOW, 7, -1, 2), @stackS)
+    1:
+      taskspin(NEWTASK, everyTurn(1, 5, 0), @stackF)
+      taskspin(NEWTASK, everyTurn(7, -1, 2), @stackS)
+    3:
+      taskspin(NEWTASK, receiverGetct(FAST, 1, 5, 0), @stackF)
+      taskspin(NEWTASK, receiverGetct(SLOW, 7, -1, 2), @stackS)
+  if MODE == 2
+    taskspin(NEWTASK, workerThatWaits(), @stackW)
+  else
+    taskspin(NEWTASK, worker(), @stackW)
+  t0 := getct()
+  repeat until done[0] and done[1] and done[2]  ' main is a task too: test, then yield
+    tasknext()
+  t1 := getct() - t0
+  debug(udec(MODE), udec_long_array(@got, 3), udec_long_array(@gaps, 3), udec_long_array(@looks, 3), udec_long_array(@worst, 2), udec(worked), udec(t1))
+  repeat
+
+PRI receiver(baud, pinA, pinB, slot) | period, due
+  period := clkfreq / baud * FRAME * SHARE / 100          ' less than a character time: room to be late in
+  due := getct()
+  repeat
+    repeat until pollct(due)                    ' not my time yet:
+      tasknext()                                '   give the turn away AT ONCE
+    worst[slot >> 1] #>= getct() - due          ' (for the report: the latest a look has come, fast and slow)
+    due += period                               ' the next time a character can need me
+    if pollct(due)                              ' a whole period behind: start again from now
+      due := getct() + period
+    rxLook(pinA, slot)
+    if pinB >= 0
+      rxLook(pinB, slot + 1)
+    tasknext()
+
+PRI receiverGetct(baud, pinA, pinB, slot) | period, due, now       ' MODE 3: the same without POLLCT
+  period := clkfreq / baud * FRAME * SHARE / 100
+  due := getct()
+  repeat
+    now := getct()
+    if now - due < 0
+      tasknext()
+      next
+    worst[slot >> 1] #>= now - due
+    due += period
+    if now - due >= 0
+      due := now + period
+    rxLook(pinA, slot)
+    if pinB >= 0
+      rxLook(pinB, slot + 1)
+    tasknext()
+
+PRI everyTurn(pinA, pinB, slot)                 ' MODE 1: no schedule, a look on every turn
+  repeat
+    rxLook(pinA, slot)
+    if pinB >= 0
+      rxLook(pinB, slot + 1)
+    tasknext()
+
+PRI rxOpen(pin, baud)
+  pinstart(pin, P_ASYNC_RX | P_MINUS1_A, (clkfreq / baud) << 16 | 7, 0)     ' listens to the pin below
+
+PRI rxLook(pin, slot) | b
+  looks[slot]++
+  if pinread(pin)                               ' a character is waiting
+    b := rdpin(pin) >> 24
+    if b <> want[slot]                          ' the senders count 0, 1, 2 ... so a lost character shows
+      gaps[slot]++
+    want[slot] := (b + 1) & $FF
+    got[slot]++
+
+PRI worker()
+  repeat
+    worked++                                    ' a small piece of other work
+    tasknext()
+
+PRI workerThatWaits()                           ' MODE 2
+  repeat
+    worked++
+    waitms(1)                                   ' THE MISTAKE: nothing else in this cog runs for 1 ms
+    tasknext()
+
+PRI sender(pin, baud, count, slot) | i
+  pinstart(pin, P_ASYNC_TX | P_OE, (clkfreq / baud) << 16 | 7, 0)
+  waitms(1)                                     ' (its own cog: it may wait) let the receivers open
+  repeat i from 0 to count - 1
+    wypin(pin, i & $FF)
+    repeat until pinread(pin)                   ' the word has moved on: the next one can be written
+  waitms(2)                                     ' the last character out
+  done[slot] := 1

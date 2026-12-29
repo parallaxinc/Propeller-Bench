@@ -1,0 +1,214 @@
+' Smart pin mode explorer: every smart pin mode, one after another, on P8. Run it in the Virtual P2, open "Smart pin…"
+' (it opens on P8), and click P0 (toggle its input) to go on to the next mode (either edge; after 36, 0 again).
+' MODE is the first one. The mode's number shows in binary on P56..P63 (the P2 Edge's LEDs); its name, its WRPIN value
+' field by field, its registers and its pad are in the Smart pin window. To watch it move, set the speed to 1/100k or so.
+'
+'   the pin:  P8 (even: the USB mode takes P8 and P9 as a pair). Each mode: DIRL, WRPIN, WXPIN, WYPIN, DIRH.
+'   inputs:   P10 and P11 are a quadrature pair made by cog 1 (each a square wave, 320 clocks a period, P11 a quarter
+'             period after P10; every 64 periods the direction turns round): A = P10 (+2), B = P11 (+3) for the
+'             counting, timing, quadrature, SMPS and sync serial modes (P10 the clock, P11 the data).
+'             P6 is a bit stream (an NCO-duty smart pin whose duty cog 1 sweeps up and down between 1/8 and 7/8):
+'             A = P6 (-2) for the SINC and scope modes, as an ADC's modulator would feed them.
+'             P7 sends async serial bytes, "A" "B" "C" …, 64 clocks a bit (an async-transmit smart pin, cog 1 keeps
+'             it fed): A = P7 (-1) for the async receive mode.
+'   service:  cog 0 reads the pin every few clocks (RQPIN into `rd`: stop the run and hover it, or look at the
+'             Smart pin window's R). When the mode raises IN it is acknowledged (RDPIN) and, by the mode's kind: the
+'             next count of pulses / transitions, the next byte to send, the next DAC level or PWM duty (a ramp), or -
+'             the long repository - the next long (WXPIN).
+'
+' Try other X / Y values and WRPIN bits in the table: P_INVERT_OUTPUT, the drive strengths, P_SYNC_IO, the filters.
+
+CON
+  _clkfreq = 200_000_000
+
+  MODE     = 0              ' the first mode (a line of the table, 0..36); P0 steps on from it
+  LAST     = 36             ' the table's last line
+  TP       = 8              ' the pin under test
+
+  ' kinds (what the service loop does when the mode raises IN, after acknowledging it)
+  K_NONE = 0, K_COUNT = 1, K_BYTE = 2, K_LEVEL = 3, K_LONG = 4, K_USB = 5, K_DUTY = 6
+
+  IN_AB    = P_PLUS2_A | P_PLUS3_B          ' A = P10, B = P11 (the quadrature pair)
+  IN_BITS  = P_MINUS2_A | P_PLUS2_B         ' A = P6 (the bit stream), B = P10 (a clock)
+  IN_SER   = P_PLUS3_A | P_PLUS2_B          ' A = P11 (data), B = P10 (clock)
+  IN_SRX   = P_MINUS1_A | P_PLUS2_B         ' A = P7 (its serial bytes as data), B = P10 (clock)
+  IN_ASYNC = P_MINUS1_A                     ' A = P7 (async serial bytes)
+  BAUD     = 64 << 16 | 7                   ' async serial: 64 clocks a bit, 8 bits
+
+DAT     org
+        dirh    #56 addpins 7                       ' the mode number's LEDs
+        coginit #1, ##@stim                         ' cog 1: the inputs
+        mov     cur, #MODE
+        testp   #0 wc                               ' (P0 as it is now: a change steps the mode)
+        wrc     p0was
+
+        ' -- start this mode: its line of the table (WRPIN, X, Y, kind) --
+start   dirl    #TP addpins 1                       ' the last mode off: reset, then no mode (the USB mode's P9 too)
+        wrpin   #0, #TP addpins 1
+        setbyte outb, cur, #3                      ' the mode's number on P56..P63
+        mov     ad, cur
+        shl     ad, #4
+        add     ad, ##@modes
+        rdlong  wr, ad
+        add     ad, #4
+        rdlong  xx, ad
+        add     ad, #4
+        rdlong  yy, ad
+        add     ad, #4
+        rdlong  kk, ad
+        mov     lvl, yy
+        mov     ch, #"a"
+        cmp     kk, #K_USB wz                       ' USB: P9 is the pair's other pin
+ if_z   wrpin   wr, #TP + 1
+        wrpin   wr, #TP
+        wxpin   xx, #TP
+        wypin   yy, #TP                             ' (X and Y as the mode's settings, before it starts)
+        dirh    #TP                                 ' DIR high: out of reset, the mode runs
+ if_z   dirh    #TP + 1
+        cmp     kk, #K_COUNT wz                     ' what a mode in reset ignores, given again now it runs:
+ if_z   wypin   yy, #TP                             '   the first train of pulses / transitions
+        cmp     kk, #K_BYTE wz
+ if_z   wypin   yy, #TP                             '   the first byte to send
+        cmp     kk, #K_LONG wz
+ if_z   wxpin   xx, #TP                             '   the long repository's first long
+        mov     events, #0
+        mov     rd, #0
+        cmp     wr, #0 wz                           ' (line 0: no smart mode - the pin is a plain output, toggled below)
+        wrz     plain
+
+        ' -- service it until P0 changes --
+.svc    call    #p0chk
+        tjz     plain, #.smart
+        outnot  #TP                                 ' smart pin off: OUT toggles the pin, every ~200 clocks
+        waitx   #190
+        jmp     #.svc
+.smart  rqpin   rd, #TP                             ' what RDPIN would read, without acknowledging
+        testp   #TP wc                              ' IN raised?
+ if_nc  jmp     #.svc
+        rdpin   rd, #TP                             ' acknowledge it (IN falls), then feed the mode by its kind
+        add     events, #1
+        cmp     kk, #K_COUNT wz
+ if_z   wypin   yy, #TP                             ' another train of pulses / transitions
+        cmp     kk, #K_BYTE wz
+ if_z   wypin   ch, #TP                             ' the next byte to send
+ if_z   incmod  ch, #"z"
+ if_z   fge     ch, #"a"
+        cmp     kk, #K_LEVEL wz
+ if_z   add     lvl, lstep                          ' the next DAC level: a ramp, wrapping in 16 bits
+ if_z   zerox   lvl, #15
+ if_z   wypin   lvl, #TP
+        cmp     kk, #K_DUTY wz
+ if_z   incmod  lvl, #100                           ' the next PWM duty: 0 .. 100 of the frame's 100, a step a frame
+ if_z   wypin   lvl, #TP
+        cmp     kk, #K_LONG wz
+ if_nz  jmp     #.svc
+        waitx   ##1000                              ' the long repository: a new long every ~1000 clocks
+        add     lvl, ##$0101_0101
+        wxpin   lvl, #TP
+        jmp     #.svc
+
+        ' P0 changed? then the next mode
+p0chk   testp   #0 wc
+        wrc     p0now
+        cmp     p0now, p0was wz
+ if_z   ret
+        mov     p0was, p0now
+        incmod  cur, #LAST
+        pop     ad                                  ' (drop the return address)
+        jmp     #start
+
+lstep   long    $0123
+
+'       WRPIN                                              X                    Y            kind       #  %SSSSS  the mode
+modes   long    0,                                         0,                   0,           K_NONE   '  0  00000  smart pin off: a plain pin, OUT toggling it
+        long    P_REPOSITORY,                              $1234_5678,          0,           K_LONG   '  1  00001  long repository (not a DAC pad): WXPIN writes a long, RDPIN reads it
+        long    P_DAC_990R_3V | P_DAC_NOISE | P_OE | IN_BITS,      100,         0,           K_NONE   '  2  00001  DAC noise (a DAC pad): a random level every clock; IN every X = 100 clocks, RDPIN = A's (P6) highs in them
+        long    P_DAC_990R_3V | P_DAC_DITHER_RND | P_OE | IN_BITS, 100,         $4000,       K_LEVEL  '  3  00010  DAC 16-bit, dithered with noise: Y = the level, the next at each IN (a ramp)
+        long    P_DAC_990R_3V | P_DAC_DITHER_PWM | P_OE | IN_BITS, 256,         $4000,       K_LEVEL  '  4  00011  DAC 16-bit, dithered with PWM (X = 256: a PWM period)
+        long    P_PULSE | P_OE,                            40 << 16 | 100,      5,           K_COUNT  '  5  00100  pulses: 100 clocks a period, high while its counter is above 40; Y = 5 at a time
+        long    P_TRANSITION | P_OE,                       50,                  7,           K_COUNT  '  6  00101  transitions: one every 50 clocks, Y = 7 at a time
+        long    P_NCO_FREQ | P_OE,                         10,                  $0800_0000,  K_NONE   '  7  00110  NCO frequency: Z += Y every 10 clocks, OUT = Z[31]
+        long    P_NCO_DUTY | P_OE,                         1,                   $4000_0000,  K_NONE   '  8  00111  NCO duty: OUT = the carry of Z += Y: high a quarter of the clocks
+        long    P_PWM_TRIANGLE | P_OE,                     100 << 16 | 4,       20,          K_DUTY   '  9  01000  PWM triangle: frame 100 x 4 clocks up and down; Y = the duty, a ramp
+        long    P_PWM_SAWTOOTH | P_OE,                     100 << 16 | 4,       20,          K_DUTY   ' 10  01001  PWM sawtooth: frame 100 x 4 clocks
+        long    P_PWM_SMPS | P_OE | IN_AB,                 100 << 16 | 4,       60,          K_NONE   ' 11  01010  PWM for a switch-mode supply: A (P10) / B (P11) end the pulse early
+        long    P_QUADRATURE | IN_AB,                      0,                   0,           K_NONE   ' 12  01011  A-B quadrature encoder: Z goes up, then down as the pair turns round
+        long    P_REG_UP | IN_AB,                          0,                   0,           K_NONE   ' 13  01100  +1 on an A rise while B is high
+        long    P_REG_UP_DOWN | IN_AB,                     0,                   0,           K_NONE   ' 14  01101  +1 on an A rise with B high, -1 with B low
+        long    P_COUNT_RISES | IN_AB,                     4000,                0,           K_NONE   ' 15  01110  counts A rises over X = 4000 clocks: a result (IN) each period
+        long    P_COUNT_RISES | IN_AB,                     0,                   1,           K_NONE   ' 16  01110  Y = 1: +1 on an A rise, -1 on a B rise; X = 0: a running total
+        long    P_COUNT_HIGHS | IN_AB,                     4000,                0,           K_NONE   ' 17  01111  counts the clocks A is high over 4000 clocks
+        long    P_STATE_TICKS | IN_AB,                     0,                   0,           K_NONE   ' 18  10000  times A's states: each edge sends the clocks it stayed (C = the state)
+        long    P_HIGH_TICKS | IN_AB,                      0,                   0,           K_NONE   ' 19  10001  times A's highs
+        long    P_EVENTS_TICKS | IN_AB,                    4,                   %01,         K_NONE   ' 20  10010  the clocks 4 A rises take (Y: %00 highs, %01 rises, %1x edges)
+        long    P_PERIODS_TICKS | IN_AB,                   3,                   0,           K_NONE   ' 21  10011  over X = 3 periods of A, counts the clocks
+        long    P_PERIODS_HIGHS | IN_AB,                   3,                   0,           K_NONE   ' 22  10100  over 3 periods of A, counts A's high clocks
+        long    P_COUNTER_TICKS | IN_AB,                   1000,                0,           K_NONE   ' 23  10101  over the whole periods that fill X = 1000 clocks, counts the clocks
+        long    P_COUNTER_HIGHS | IN_AB,                   1000,                0,           K_NONE   ' 24  10110  ... counts A's high clocks
+        long    P_COUNTER_PERIODS | IN_AB,                 1000,                0,           K_NONE   ' 25  10111  ... counts the periods
+        long    P_ADC | IN_BITS,                           %00_0110,            0,           K_NONE   ' 26  11000  SINC2 sampling of A's bit stream (P6), a sample every 64 clocks
+        long    P_ADC | IN_BITS,                           %01_0110,            64,          K_NONE   ' 27  11000  SINC2 filtering (X[5:4] = %01; Y = the period, 64 clocks): the differences, for the cog to finish
+        long    P_ADC | IN_BITS,                           %10_0110,            64,          K_NONE   ' 28  11000  SINC3 filtering (%10)
+        long    P_ADC | IN_BITS,                           %11_0110,            64,          K_NONE   ' 29  11000  the raw bit stream (%11): RDPIN reads the last 32 bits
+        long    P_ADC_EXT | IN_BITS,                       %00_0110,            0,           K_NONE   ' 30  11001  SINC2 sampling, clocked by B's rises (P10)
+        long    P_ADC_SCOPE | IN_BITS,                     0,                   0,           K_NONE   ' 31  11010  scope: A's last 70 bits through a window, a sample (0..255) every clock
+        long    P_USB_PAIR,                                1 << 15 | 123,       0,           K_USB    ' 32  11011  USB: a host at low speed on P8 / P9 (nothing attached: the line idles)
+        long    P_SYNC_TX | P_OE | IN_SER,                 %1_00111,            $A5,         K_BYTE   ' 33  11100  sync serial transmit: 8 bits, a bit each B (P10) clock
+        long    P_SYNC_RX | IN_SRX,                        %0_00111,            0,           K_NONE   ' 34  11101  sync serial receive: A (P7's bytes) sampled on B's (P10) rises, 8 bits a word
+        long    P_ASYNC_TX | P_OE,                         BAUD,                $55,         K_BYTE   ' 35  11110  async serial transmit: 64 clocks a bit, start + 8 + stop
+        long    P_ASYNC_RX | IN_ASYNC,                     BAUD,                0,           K_NONE   ' 36  11111  async serial receive: P7's bytes
+
+cur     res     1
+p0was   res     1
+p0now   res     1
+ad      res     1
+wr      res     1
+xx      res     1
+yy      res     1
+kk      res     1
+lvl     res     1
+ch      res     1
+plain   res     1
+rd      res     1               ' what RDPIN reads now (RQPIN every pass)
+events  res     1               ' how many times the mode has raised IN
+
+' cog 1: the inputs. P10 / P11 a quadrature pair, turning round every 64 periods; P6 a bit stream whose duty sweeps;
+' P7 async serial bytes
+        org
+stim    dirh    #10 addpins 1
+        wrpin   ##P_ASYNC_TX | P_OE, #7
+        wxpin   ##BAUD, #7
+        dirh    #7
+        wypin   byt, #7
+        wrpin   ##P_NCO_DUTY | P_OE, #6
+        wxpin   #1, #6
+        wypin   duty, #6
+        dirh    #6
+.l      outnot  first                               ' the leading pin's edge
+        waitx   #72
+        outnot  second                              ' the other's, a quarter period later
+        waitx   #72
+        testp   #7 wc                               ' the serial pin took its byte: the next, "A" .. "Z"
+ if_c   incmod  byt, #"Z"
+ if_c   fge     byt, #"A"
+ if_c   wypin   byt, #7
+        add     duty, dstep                         ' the bit stream's duty: up and down between 1/8 and 7/8
+        cmp     duty, dhi wc
+ if_nc  mov     dstep, ddn
+        cmp     duty, dlo wc
+ if_c   mov     dstep, dup
+        wypin   duty, #6
+        incmod  turns, #127 wc                      ' every 64 periods (128 passes) the pair turns round
+ if_c   xor     first, #1
+ if_c   xor     second, #1
+        jmp     #.l
+first   long    10
+second  long    11
+byt     long    "A"
+duty    long    $2000_0000
+dstep   long    $0040_0000
+dup     long    $0040_0000
+ddn     long    -$0040_0000
+dhi     long    $E000_0000
+dlo     long    $2000_0000
+turns   long    0

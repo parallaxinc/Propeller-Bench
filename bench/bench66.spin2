@@ -1,0 +1,97 @@
+' P2 bench batch 66: the level comparator's rise / fall (NEXT 7), resolved below a clock by sweeping the clock.
+' bench53's edges (a cog drives a pin with DRVC; a WAITSE1 on the listening pin's IN edge ends it: clocks from the
+' GETCT before the drive to the GETCT after), each repeated 8 times (min and max printed: silicon's spread), at 16
+' clock rates: where a line's count steps from one rate to the next gives its delay in ns.
+' Jumpers P0-P2 and P1-P3. P2 is the pad under test.
+' BENCH-WIRES 0-2 1-3
+' BENCH-CLOCKS 100_000_000 110_000_000 120_000_000 130_000_000 140_000_000 150_000_000 160_000_000 170_000_000 180_000_000 190_000_000 200_000_000 210_000_000 220_000_000 230_000_000 240_000_000 250_000_000
+'
+'   NAME rise|fall :: min max (clocks)
+'   a: P0 drives, P2 listens on its own pin (through the jumper); b: P1 drives P3, P2 listens to P3 (B input);
+'   rep: P1 drives P3, P2 repeats P3 onto its pin (DIR high), P0 listens (plain logic) through the jumper.
+CON _clkfreq = 200_000_000
+
+PUB go()
+  debug("BENCH 66 START")
+  wrpin(1, P_DAC_990R_3V | 128 << 8)                       ' (P1 a DAC at mid scale, for the comparator's other side)
+  pinh(1)
+  a(P_LOGIC_A, string("a logic"))
+  a(P_COMPARE_AB, string("a compare"))
+  a(P_LEVEL_A | 128 << 8, string("a level128"))
+  a(P_LEVEL_A | P_SYNC_IO | 128 << 8, string("a level128-sync"))
+  a(P_LEVEL_A | 64 << 8, string("a level64"))
+  a(P_LEVEL_A | 96 << 8, string("a level96"))
+  a(P_LEVEL_A | 160 << 8, string("a level160"))
+  a(P_LEVEL_A | 192 << 8, string("a level192"))
+  pinclear(1)
+  b(P_LOGIC_B_FB, string("b logic"))
+  b(P_LEVEL_B_FBP | 128 << 8, string("b level128"))
+  b(P_LEVEL_B_FBP | P_SYNC_IO | 128 << 8, string("b level128-sync"))
+  b(P_LEVEL_B_FBP | 64 << 8, string("b level64"))
+  b(P_LEVEL_B_FBP | 192 << 8, string("b level192"))
+  rpt(P_LOGIC_B_FB, string("rep logic"))
+  rpt(P_LOGIC_B_FB | P_HIGH_1K5 | P_LOW_1K5, string("rep logic-1k5"))
+  rpt(P_LOGIC_B_FB | P_HIGH_15K | P_LOW_15K, string("rep logic-15k"))
+  rpt(P_LEVEL_B_FBP | 128 << 8, string("rep level128-fbp"))
+  rpt(P_LEVEL_B_FBN | 128 << 8, string("rep level128-fbn"))
+  debug("BENCH DONE")
+  repeat
+
+PRI a(mode, name)
+  wrpin(0, 0)
+  wrpin(2, mode)
+  both(0, 2, name)
+  pinclear(2)
+  pinfloat(0)
+
+PRI b(mode, name)
+  wrpin(1, 0)
+  wrpin(2, mode)
+  both(1, 2, name)
+  pinclear(2)
+  pinfloat(1)
+
+PRI rpt(mode, name)
+  wrpin(1, 0)
+  wrpin(0, 0)
+  wrpin(2, mode)
+  pinlow(1)
+  pinhigh(2)                                   ' (DIR high: the pad drives what its input path gives)
+  both(1, 0, name)
+  pinclear(2)
+  pinfloat(1)
+
+PRI both(dp, lp, name) | i, r, f, r0, r1, f0, f1
+  pinlow(dp)
+  r0 := f0 := posx
+  r1 := f1 := negx
+  repeat i from 1 to 8
+    waitus(30)
+    r := edge(dp, lp, 1)
+    waitus(30)
+    f := edge(dp, lp, 0)
+    r0 <#= r
+    r1 #>= r
+    f0 <#= f
+    f1 #>= f
+  debug("BENCH66 ", zstr_(name), " rise :: ", sdec_(r0), " ", sdec_(r1))
+  debug("BENCH66 ", zstr_(name), " fall :: ", sdec_(f0), " ", sdec_(f1))
+
+PRI edge(dp, lp, lv) : n | sel, t0, t1, tmo
+  sel := %011 << 6 | lp
+  org
+                setse1  sel
+                waitx   #20
+                pollse1                         wc
+                getct   tmo
+                add     tmo, ##4_000_000
+                testb   lv, #0                  wc
+                getct   t0
+                drvc    dp
+                setq    tmo
+                waitse1                         wc
+                getct   t1
+        if_c    neg     t1, #1
+        if_c    mov     t0, #0
+  end
+  n := t1 - t0

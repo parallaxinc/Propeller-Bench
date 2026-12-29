@@ -1,0 +1,279 @@
+' USB keyboard demo for the Virtual P2 (Propeller Bench)
+'
+' TO TRY IT:  VIRTUAL > Board > Chips...  >  USB: keyboard on P16 (D-), P17 (D+).  Run.  Open the Terminal and
+' USB keyboard... - click the box in the USB keyboard window and type. What you type shows in the Terminal;
+' Caps Lock and Num Lock light their lamps in the window (the program sets them, as a PC does).
+'
+' WHAT IT IS: a small low-speed USB host on two pins, using the smart pins' USB mode. It waits for something to be
+' plugged in, resets the bus, reads the device descriptor, gives the device address 1, reads its configuration,
+' configures it, asks for reports only on a change (SET_IDLE 0) and then polls endpoint 1 each millisecond for the
+' keyboard's 8-byte report: modifiers, 0, six keys. The transactions are PASM in hub (txn); the sequence is Spin2.
+' It takes one keyboard: no hub, no mouse. It is a demonstration, not a driver - there is no retry or unplug handling.
+CON _clkfreq = 180_000_000
+    DM = 16                                      ' D-: the even pin of the pair; D+ is the next
+    DP = 17
+    NCO = 546                                    ' 1.5 Mbit/s at 180 MHz: 1_500_000 / 180_000_000 * 65536
+    IPD = 480                                    ' four low-speed bit times
+    P_SETUP = $2D, P_IN = $69, P_OUT = $E1, P_DATA0 = $C3, P_DATA1 = $4B, P_ACK = $D2, P_NAK = $5A, P_STALL = $1E
+    TXPIN = 62
+
+VAR byte tx[16], rx[32], adr, buf[80], old[8], leds, caps
+
+PUB go() | n, k, got, t, u, c
+  pinstart(TXPIN, P_ASYNC_TX | P_OE, (clkfreq / 115_200) << 16 | 7, 0)
+  waitms(200)
+  str(string("USB keyboard demo. Waiting for a keyboard on P16 / P17 (Chips..., USB)", 13, 10))
+  wrpin(DM addpins 1, %1_11011_0 + 1 << 16)
+  wxpin(DM, %10 << 14 + NCO)                     ' host, low speed
+  pinl(DM addpins 1)
+  wypin(DM, 0)                                   ' idle: the two 15 k pull-downs
+  repeat until rqpin(DM) & 3                     ' J or K: something is plugged in
+  waitms(2)
+  wypin(DM, 1)                                   ' SE0: the bus reset
+  waitms(10)
+  wypin(DM, 0)
+  waitms(2)
+  if control($80, 6, $0100, 0, 8, @buf) <> 8     ' the first 8 bytes of the device descriptor, at address 0
+    str(string("No answer from the device.", 13, 10))
+    repeat
+  control($00, 5, 1, 0, 0, 0)                    ' SET_ADDRESS 1
+  adr := 1
+  waitms(2)
+  control($80, 6, $0100, 0, 18, @buf)
+  str(string("Found a device: vendor $"))
+  hex(buf[9] << 8 | buf[8], 4)
+  str(string(", product $"))
+  hex(buf[11] << 8 | buf[10], 4)
+  n := control($80, 6, $0302, $0409, 80, @buf)   ' its product string (UTF-16)
+  if n > 2
+    str(string(" - "))
+    repeat k from 2 to n - 1 step 2
+      out(buf[k])
+  str(string(13, 10))
+  control($80, 6, $0200, 0, 34, @buf)            ' the configuration: is its interface a HID boot keyboard?
+  if buf[14] <> 3 or buf[16] <> 1
+    str(string("It is not a keyboard.", 13, 10))
+    repeat
+  control($00, 9, 1, 0, 0, 0)                    ' SET_CONFIGURATION 1
+  control($21, 10, 0, 0, 0, 0)                   ' SET_IDLE 0: a report only when a key changes
+  leds := 1                                      ' Num Lock on, as a PC starts
+  setleds()
+  str(string("Ready. Type on it:", 13, 10))
+  t := getct()
+  repeat
+    got := xact(token(P_IN, adr, 1), 0, 0)
+    if got == 11 and crc16(@rx + 1, 8) == rx[9] | rx[10] << 8
+      repeat k from 3 to 8                       ' a key in this report that was not in the last one was just pressed
+        u := rx[k]
+        if u > 3 and not held(u)
+          pressed(u, rx[1])
+      bytemove(@old, @rx + 1, 8)
+    waitct(t += clkfreq / 1000)
+
+PRI held(u) : yes | k
+  repeat k from 2 to 7
+    if old[k] == u
+      return true
+
+PRI pressed(u, mods) | sh, c
+  sh := mods & $22 <> 0                          ' either Shift
+  case u
+    4..29:
+      c := "a" + u - 4
+      if sh ^^ caps
+        c -= 32
+      out(c)
+    30..39: out(sh ? byte[@shifted][u - 30] : byte[@digits][u - 30])
+    40: str(string(13, 10))
+    42: out(8)
+    44: out(" ")
+    45..56: out(sh ? byte[@punct2][u - 45] : byte[@punct1][u - 45])
+    57:                                          ' Caps Lock
+      caps := not caps
+      leds ^= 2
+      setleds()
+    83:                                          ' Num Lock
+      leds ^= 1
+      setleds()
+    other:
+      str(string("<key $"))
+      hex(u, 2)
+      out(">")
+
+PRI setleds()
+  buf[0] := leds
+  control($21, 9, $0200, 0, 1, @buf)             ' SET_REPORT, an output report: the lamps
+
+PRI out(c)
+  wypin(TXPIN, c)
+  waitus(20)
+  repeat until pinr(TXPIN)
+
+PRI str(p)
+  repeat while byte[p]
+    out(byte[p++])
+
+PRI hex(v, n)
+  repeat n
+    out(byte[@hexd][v >> (n-- * 4 - 4) & 15])
+
+DAT
+digits          byte    "1234567890"
+shifted         byte    "!@#$%^&*()"
+punct1          byte    "-=[]\#;'`,./"
+punct2          byte    "_+{}|~:", 34, "~<>?"
+hexd            byte    "0123456789ABCDEF"
+
+PRI control(bm, rq, val, idx, len, pdata) : n | got, k, tries
+  tx[0] := P_DATA0
+  tx[1] := bm
+  tx[2] := rq
+  tx[3] := val
+  tx[4] := val >> 8
+  tx[5] := idx
+  tx[6] := idx >> 8
+  tx[7] := len
+  tx[8] := len >> 8
+  got := xact(token(P_SETUP, adr, 0), @tx, 8)
+  if got <> 1 or rx[0] <> P_ACK
+    return -1
+  if len and bm & $80
+    k := P_DATA1
+    repeat
+      got := xact(token(P_IN, adr, 0), 0, 0)
+      if got == 1 and rx[0] == P_NAK
+        if ++tries > 100
+          return -3
+        next
+      if got == 1 and rx[0] == P_STALL
+        return -9
+      if got < 3 or rx[0] <> k or crc16(@rx + 1, got - 3) <> rx[got - 2] | rx[got - 1] << 8
+        return -2
+      bytemove(pdata + n, @rx + 1, got - 3)
+      n += got - 3
+      k ^= P_DATA0 ^ P_DATA1
+    until got - 3 < 8 or n >= len
+    tx[0] := P_DATA1
+    got := xact(token(P_OUT, adr, 0), @tx, 0)
+    if got <> 1 or rx[0] <> P_ACK
+      return -4
+    return
+  if len
+    tx[0] := P_DATA1
+    bytemove(@tx + 1, pdata, len)
+    got := xact(token(P_OUT, adr, 0), @tx, len)
+    if got <> 1 or rx[0] <> P_ACK
+      return -5
+  repeat
+    got := xact(token(P_IN, adr, 0), 0, 0)
+    if got == 1 and rx[0] == P_STALL
+      return -9
+    if got == 3 and rx[0] == P_DATA1
+      return len
+  until ++tries > 100
+  return -6
+
+PRI token(pid, a, ep) : t | v, c, i, b
+  v := a | ep << 7
+  c := $1F
+  repeat i from 0 to 10
+    b := (v >> i ^ c) & 1
+    c >>= 1
+    if b
+      c ^= $14
+  c := !c & $1F
+  return pid | v << 8 | c << 19
+
+PRI crc16(p, n) : c | i
+  c := $FFFF
+  if n > 0
+    repeat i from 0 to n - 1
+      c ^= byte[p][i]
+      repeat 8
+        c := c & 1 ? c >> 1 ^ $A001 : c >> 1
+  return !c & $FFFF
+
+' a token, then (pd <> 0) a data packet of pd[0] = its PID and n bytes (the CRC16 is put after them here); the answer
+' is left in rx and its length returned (0 = nothing came). A data packet that comes is ACKed.
+PRI xact(tk, pd, n) : got | c
+  pr2 := 0
+  if pd
+    c := crc16(pd + 1, n)
+    byte[pd][n + 1] := c
+    byte[pd][n + 2] := c >> 8
+    pr2 := n + 3
+  pr0 := tk
+  pr1 := pd
+  pr3 := @rx
+  call(@txn)
+  return pr4
+
+DAT             orgh
+txn
+.idle           rqpin   pr5, #DM
+                testb   pr5, #0         wc
+        if_nc   jmp     #.idle
+                mov     pr6, #$80
+                call    #txb
+                mov     pb, #3
+.tk             getbyte pr6, pr0, #0
+                shr     pr0, #8
+                call    #txb
+                djnz    pb, #.tk
+                call    #txend
+                tjz     pr2, #.rx
+                waitx   ##IPD
+                mov     pr6, #$80
+                call    #txb
+                mov     ptra, pr1
+.dt             rdbyte  pr6, ptra++
+                call    #txb
+                djnz    pr2, #.dt
+                call    #txend
+.rx             mov     pr4, #0
+                mov     ptrb, pr3
+                mov     pb, ##600
+.sop            rqpin   pr5, #DM
+                testb   pr5, #4         wc
+        if_c    jmp     #.in
+                djnz    pb, #.sop
+                ret
+.in             mov     pr7, #0
+                mov     pb, ##20000
+.nx             rqpin   pr5, #DM
+                mov     pa, pr5
+                and     pa, #$80
+                cmp     pa, pr7         wz
+        if_z    jmp     #.noby
+                xor     pr7, #$80
+                getbyte pa, pr5, #1
+                wrbyte  pa, ptrb++
+                add     pr4, #1
+                jmp     #.nx
+.noby           testb   pr5, #5         wc
+        if_c    jmp     #.end
+                djnz    pb, #.nx
+                ret
+.end            rdbyte  pa, pr3
+                cmp     pa, #P_DATA0    wz
+        if_nz   cmp     pa, #P_DATA1    wz
+        if_nz   ret
+                waitx   ##IPD
+                mov     pr6, #$80
+                call    #txb
+                mov     pr6, #P_ACK
+                call    #txb
+                call    #txend
+                ret
+
+txb             testp   #DP             wc
+        if_nc   jmp     #txb
+                akpin   #DP
+        _ret_   wypin   pr6, #DM
+
+txend           testp   #DP             wc
+        if_nc   jmp     #txend
+.e              rqpin   pr5, #DM
+                testb   pr5, #5         wc
+        if_nc   jmp     #.e
+                ret

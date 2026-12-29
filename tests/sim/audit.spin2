@@ -1,0 +1,77 @@
+' Behaviours checked against the P2 documentation v35 (Rev B/C silicon)
+CON _clkfreq = 20_000_000
+PUB go()
+  repeat 7
+    coginit(NEWCOG, @park, 0)                  ' fill cogs 1-7, so cog 0 finds none free
+  coginit(0, @start, 0)
+
+DAT             org
+start
+' SETS/SETD/MUXQ/MOVBYTS don't touch the flags (bits 20/19 are part of their opcodes)
+                modcz   _set, _set      wcz
+                sets    a, #5
+                setd    a, #6
+                movbyts a, #%%0123
+        if_c_and_z mov  f1, #1
+' MIXPIX by the SETPIX mode: DMIX = $FF, SMIX = $FF gives a saturating add
+                setpix  #%001_001
+                mov     m, ##$10101010
+                mixpix  m, ##$10101010
+' SETQ overrides the pin span of DRVH
+                setq    #7
+                drvh    #0
+                mov     dr, dira
+                fltl    #0 addpins 7
+' XORO32 leaves its result in Q (read back with MUXQ)
+                mov     x, #1
+                xoro32  x
+                mov     xq, #0
+                muxq    xq, ##$FFFFFFFF
+' ALTI %111_111: next D and S fields from ptrs, then both fields increment
+                mov     ptrs, #r2
+                setd    ptrs, #r1
+                alti    ptrs, #%111_111
+                mov     0-0, 0-0        ' becomes mov r1, r2
+' _RET_ SKIPF in a subroutine skips in the caller after the return
+                call    #skipsub
+                mov     s1, #1          ' skipped
+                mov     s2, #2          ' runs
+' COGINIT with no free cog: D = $F and C = 1
+                mov     cg, #%1_0000
+                coginit cg, #0          wc
+        if_c    mov     cgc, #1
+                cogid   z0
+' LOCKTRY on a lock that was never allocated fails
+                locktry #9              wc
+        if_c    mov     lk, #1
+' SCA's Z: either 16-bit input is zero (cog_alu_mul.sv; v104) - not the value passed on, which is 0 here
+                sca     one, one        wz
+                mov     scav, 0-0       ' the next instruction's S is SCA's result
+        if_z    mov     sz, #1
+                debug("audit ", uhex_long(f1), uhex_long(m), uhex_long(dr), uhex_long(xq), uhex_long(ptrs), uhex_long(r1), uhex_long(s1), uhex_long(s2), uhex_long(cg), uhex_long(cgc), uhex_long(lk), uhex_long(sz))
+                jmp     #$
+skipsub _ret_   skipf   #%01
+
+a       long    0
+f1      long    0
+m       long    0
+dr      long    0
+x       long    0
+xq      long    0
+ptrs    long    0
+s1      long    0
+s2      long    0
+cg      long    0
+cgc     long    0
+z0      long    0
+lk      long    0
+sz      long    0
+one     long    1
+scav    long    0
+r1      long    0
+r2      long    $55
+r3      long    0
+ptrs0   long    0
+
+DAT             org
+park            jmp     #$

@@ -1,0 +1,296 @@
+' P2 bench batch 81 (v104, item 6): cog-core behaviours read from the Verilog and changed in the simulator without
+' silicon - this bench settles them. SCA / SCAS WZ (Z = either 16-bit input zero); AUGS kept past an instruction whose
+' condition is false; CT1 before any ADDCT1 (true from reset); WAITxx WCZ on timeout and on the event; Q after
+' QDIV / XORO32; CALLA / RETA clocks at 8 hub phases x 8 stack addresses, an unaligned stack, and into / out of hub
+' code; REP in hub-exec (a branch each pass) beside straight code and cog REP; WAITINT under STALLI; WRPIN with
+' D[0] = 1 (an acknowledge only); RDPIN WC in %10000 (the state that was timed).
+' BENCH-CLOCKS 20_000_000 200_000_000
+CON _clkfreq = 200_000_000
+
+PUB go()
+  coginit(0, @bench, @hub)
+
+DAT             org
+bench           pollct1                         wc
+                wrc     r0
+                getct   a
+                add     a, ##100_000
+                setq    a
+                waitct1                         wc
+                getct   b
+                sub     b, a
+                wrc     r1
+                mov     hubbase, ptra
+                debug("BENCH 81 START")
+                debug("BENCH81 ct-fresh :: ", udec_(r0), " ", udec_(r1), " ", sdec_(b))
+
+                mov     a, ##$100
+                sca     a, #$80                 wz
+                mov     r1, #0
+                wrz     r0
+                mov     a, #0
+                sca     a, #5                   wz
+                mov     r3, #0
+                wrz     r2
+                mov     a, #1
+                sca     a, #1                   wz
+                mov     r5, #0
+                wrz     r4
+                mov     a, ##$FFFF
+                scas    a, ##$4000              wz
+                mov     r7, #0
+                wrz     r6
+                debug("BENCH81 sca :: ", udec_(r0), " ", udec_(r1), " ", udec_(r2), " ", udec_(r3), " ", udec_(r4), " ", udec_(r5), " ", udec_(r6), " ", uhex_(r7))
+
+                modcz   _clr, _clr              wcz
+                augs    #$12345
+        if_c    mov     r0, #1
+                mov     r0, #2
+                mov     r1, #3
+                modcz   _clr, _clr              wcz
+                augd    #$54321
+        if_c    wrpin   #1, #40
+                setq    #2
+                mov     r2, ##-1
+                muxq    r2, #0
+                not     r2
+                debug("BENCH81 aug :: ", uhex_(r0), " ", uhex_(r1), " ", uhex_(r2))
+
+                getct   a
+                add     a, #100
+                setq    a
+                waitse1                         wcz
+                wrc     r0
+                wrz     r1
+                modcz   _set, _set              wcz
+                getct   a
+                addct1  a, #100
+                waitct1                         wcz
+                wrc     r2
+                wrz     r3
+                debug("BENCH81 wait-flags :: ", udec_(r0), " ", udec_(r1), " ", udec_(r2), " ", udec_(r3))
+
+                setq    ##$DEADBEEF
+                nop
+                qdiv    a, #3
+                mov     r0, ##-1
+                muxq    r0, #0
+                not     r0
+                mov     a, #1
+                xoro32  a
+                mov     r1, #0
+                mov     r2, ##-1
+                muxq    r2, #0
+                not     r2
+                debug("BENCH81 q :: ", uhex_(r0), " ", uhex_(r1), " ", uhex_(r2))
+
+                mov     u, #0
+c0              mov     k, #0
+c1              mov     ptra, u
+                shl     ptra, #2
+                add     ptra, ##$7_0000
+                waitx   ##1000
+                waitx   k
+                getct   t0
+                calla   #rtn
+                getct   t2
+                sub     t2, t1
+                sub     t1, t0
+                altd    k, #rsl
+                mov     0-0, t1
+                altd    k, #rsm
+                mov     0-0, t2
+                incmod  k, #7                   wc
+        if_nc   jmp     #c1
+                debug("BENCH81 calla ", udec_(u), " :: ", udec_reg_array_(#rsl, #8))
+                debug("BENCH81 reta ", udec_(u), " :: ", udec_reg_array_(#rsm, #8))
+                incmod  u, #7                   wc
+        if_nc   jmp     #c0
+
+                mov     k, #0
+c2              mov     ptra, ##$7_0001
+                waitx   ##1000
+                waitx   k
+                getct   t0
+                calla   #rtn
+                getct   t2
+                sub     t2, t1
+                sub     t1, t0
+                altd    k, #rsl
+                mov     0-0, t1
+                altd    k, #rsm
+                mov     0-0, t2
+                incmod  k, #7                   wc
+        if_nc   jmp     #c2
+                debug("BENCH81 calla-odd :: ", udec_reg_array_(#rsl, #8))
+                debug("BENCH81 reta-odd :: ", udec_reg_array_(#rsm, #8))
+
+                mov     k, #0
+c3              mov     ptra, ##$7_0000
+                mov     pb, #(@hubC - @hub)
+                add     pb, hubbase
+                waitx   ##1000
+                waitx   k
+                getct   t0
+                calla   pb
+                getct   t2
+                sub     t2, t1
+                sub     t1, t0
+                altd    k, #rsl
+                mov     0-0, t1
+                altd    k, #rsm
+                mov     0-0, t2
+                incmod  k, #7                   wc
+        if_nc   jmp     #c3
+                debug("BENCH81 calla-hub :: ", udec_reg_array_(#rsl, #8))
+                debug("BENCH81 reta-hub :: ", udec_reg_array_(#rsm, #8))
+
+                mov     u, #0
+p0              mov     k, #0
+p1              mov     pb, u
+                shl     pb, #2
+                add     pb, #(@hubT - @hub)
+                add     pb, hubbase
+                rdlong  pb, pb
+                add     pb, hubbase
+                waitx   ##1000
+                waitx   k
+                call    pb
+                sub     t1, t0
+                altd    k, #rsl
+                mov     0-0, t1
+                incmod  k, #7                   wc
+        if_nc   jmp     #p1
+                debug("BENCH81 rep ", udec_(u), " :: ", udec_reg_array_(#rsl, #8))
+                incmod  u, #3                   wc
+        if_nc   jmp     #p0
+                mov     k, #0
+p2              waitx   ##1000
+                waitx   k
+                getct   t0
+                rep     #2, #4
+                nop
+                nop
+                getct   t1
+                sub     t1, t0
+                altd    k, #rsl
+                mov     0-0, t1
+                incmod  k, #7                   wc
+        if_nc   jmp     #p2
+                debug("BENCH81 rep-cog :: ", udec_reg_array_(#rsl, #8))
+
+                mov     isrcnt, #0
+                stalli
+                mov     ijmp1, #isr
+                getct   a
+                addct1  a, #200
+                setint1 #1
+                waitint
+                getct   r0
+                sub     r0, a
+                mov     r1, isrcnt
+                allowi
+                nop
+                nop
+                mov     r2, isrcnt
+                getct   a
+                addct1  a, #200
+                waitint
+                getct   r3
+                sub     r3, a
+                mov     r4, isrcnt
+                setint1 #0
+                debug("BENCH81 waitint :: ", sdec_(r0), " ", udec_(r1), " ", udec_(r2), " ", sdec_(r3), " ", udec_(r4))
+
+                wrpin   #%00001_0, #40
+                dirh    #40
+                wxpin   #123, #40
+                wrpin   #1, #40
+                rdpin   r0, #40
+                wrpin   #%00010_0 | 1, #40
+                rdpin   r1, #40
+                dirl    #40
+                wrpin   #0, #40
+                debug("BENCH81 wrpin-odd :: ", udec_(r0), " ", udec_(r1))
+
+                wrpin   #%01_10000_0, #41
+                dirh    #41
+                outh    #41
+                waitx   #50
+                outl    #41
+                waitx   #20
+                rdpin   r0, #41                 wc
+                wrc     r1
+                outh    #41
+                waitx   #20
+                rdpin   r2, #41                 wc
+                wrc     r3
+                dirl    #41
+                wrpin   #0, #41
+                outl    #41
+                debug("BENCH81 state-c :: ", udec_(r0), " ", udec_(r1), " ", udec_(r2), " ", udec_(r3))
+                debug("BENCH 81 DONE")
+.done           jmp     #.done
+
+rtn             getct   t1
+                reta
+isr             add     isrcnt, #1
+                getct   ia
+                addct1  ia, ##1_000_000_000
+                reti1
+
+isrcnt          long    0
+ia              long    0
+hubbase         long    0
+r0              long    0
+r1              long    0
+r2              long    0
+r3              long    0
+r4              long    0
+r5              long    0
+r6              long    0
+r7              long    0
+a               long    0
+b               long    0
+k               long    0
+u               long    0
+t0              long    0
+t1              long    0
+t2              long    0
+rsl             long    0[8]
+rsm             long    0[8]
+
+                orgh
+hub
+hubC            getct   t1
+                reta
+hubT            long    @hubP0 - @hub, @hubP1 - @hub, @hubP2 - @hub, @hubP3 - @hub
+hubP0           getct   t0
+                rep     #2, #4
+                nop
+                nop
+                getct   t1
+                ret
+hubP1           getct   t0
+                nop
+                nop
+                nop
+                nop
+                nop
+                nop
+                nop
+                nop
+                getct   t1
+                ret
+hubP2           getct   t0
+                rep     #1, #8
+                nop
+                getct   t1
+                ret
+hubP3           getct   t0
+                rep     #3, #3
+                rdlong  b, ptra
+                nop
+                nop
+                getct   t1
+                ret

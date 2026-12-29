@@ -1,0 +1,19 @@
+' the colour-space converter's pipeline across SETCMOD off / on, and a cog stop clearing the converter
+CON _clkfreq = 20_000_000
+PUB go()
+  coginit(1, @e, 0)
+DAT org
+e     wrpin   ##$0014_0140, #11     ' DAC pin, cog 1's DAC channel 3 (Y in VGA mode)
+      drvl    #11
+      setcy   ##$2040_0C00
+      setci   ##$3D59_DE80
+      setcq   ##$0AD2_3A80
+      setdacs ##$FF00_0000
+      setcmod #%01_0_000_0          ' VGA mode on (the pipeline held zero)
+      waitx   #100
+      setcmod #0                    ' off: the pin gets dac_in at once; the pipeline keeps $FF00_0000
+      setdacs ##$0000_0000
+      waitx   #100
+      setcmod #%01_0_000_0          ' on again: the held word's output first, the new one 5 clocks on
+      waitx   #100
+      cogstop #1                    ' the converter's settings clear with the cog

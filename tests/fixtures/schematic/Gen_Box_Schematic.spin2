@@ -1,0 +1,21 @@
+{{ schematic genbox
+
+    ┌─────────────────────┐  R7
+    │ GEN1 gen        out ├─────┳── sig
+    │ sine 1.65V ±1V 1kHz │  1k   │
+    └─────────────────────┘   C1  ELKO100
+                                  │
+                                  
+
+
+
+}}
+
+{ breadboard from genbox
+  part ELKO100 c 100u esr=0.1 v0=0
+}
+
+CON _clkfreq = 10_000_000
+
+PUB go()
+  repeat

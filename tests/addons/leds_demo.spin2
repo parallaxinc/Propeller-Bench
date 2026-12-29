@@ -1,0 +1,75 @@
+{ addon leds A
+  DIN=P0
+  ring 12, line 8
+}
+{ addon leds B
+  DIN=P2
+  matrix 8x8
+}
+' Two strings of addressable LEDs on the Virtual P2 (the leds add-on: Tools, Add-ons...): string A on P0 - a ring of 12 then a line of 8 -
+' and string B on P2 - an 8x8 matrix wired zig-zag. A WS2812B driver in inline PASM: each bit a high of 0.4 us (a 0) or
+' 0.8 us (a 1), 1.25 us a bit, G R B most significant first, then a low of 300 us to show the frame. The first 20 ms
+' hold a test frame (string A: LED k red 10k, green 255-10k, blue k; string B: the diagonal white, the rest dim blue),
+' then a rainbow turns round the ring and a dot runs through the matrix.
+CON
+  _clkfreq = 200_000_000
+  PIN_A = 0
+  PIN_B = 2
+  NA = 20
+  NB = 64
+VAR
+  long a[NA], b[NB]
+PUB main() | f, k
+  repeat k from 0 to NA - 1
+    a[k] := grb((k * 10) << 16 | (255 - k * 10) << 8 | k)
+  repeat k from 0 to NB - 1
+    b[k] := grb(k // 9 == 0 ? $FFFFFF : $000010)
+  show(PIN_A, @a, NA)
+  show(PIN_B, @b, NB)
+  waitms(20)
+  f := 0
+  repeat
+    repeat k from 0 to NA - 1
+      a[k] := grb(wheel((k * 256 / NA + f * 6) & 255))
+    repeat k from 0 to NB - 1
+      b[k] := grb(k == f // NB ? $FF8000 : $000004)
+    show(PIN_A, @a, NA)
+    show(PIN_B, @b, NB)
+    f++
+    waitms(10)
+
+' $RRGGBB to G R B in the top 24 bits, the order the bits go out
+PRI grb(c) : v
+  v := (c >> 8 & $FF) << 24 | (c >> 16 & $FF) << 16 | (c & $FF) << 8
+
+PRI wheel(p) : c
+  if p < 85
+    c := (255 - p * 3) << 16 | (p * 3) << 8
+  elseif p < 170
+    p -= 85
+    c := (255 - p * 3) << 8 | p * 3
+  else
+    p -= 170
+    c := (p * 3) << 16 | (255 - p * 3)
+
+PRI show(pin, p, n) | t0h, t1h, t0l, t1l, c, bits
+  t0h := clkfreq / 2_500_000 - 6                ' 0.4 us high for a 0 (less the instructions around it)
+  t1h := clkfreq / 1_250_000 - 6                ' 0.8 us high for a 1
+  t0l := clkfreq / 1_176_470 - 10               ' 0.85 us low after a 0
+  t1l := clkfreq / 2_222_222 - 10               ' 0.45 us low after a 1
+  org
+        drvl    pin
+.pix    rdlong  c, p
+        add     p, #4
+        mov     bits, #24
+.bit    shl     c, #1   wc
+        drvh    pin
+  if_c  waitx   t1h
+  if_nc waitx   t0h
+        drvl    pin
+  if_c  waitx   t1l
+  if_nc waitx   t0l
+        djnz    bits, #.bit
+        djnz    n, #.pix
+  end
+  waitus(300)                                   ' the reset: the frame shows

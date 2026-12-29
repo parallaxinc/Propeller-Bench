@@ -1,0 +1,105 @@
+' P2 bench batch 115 (v246): WHERE A WAVEFORM'S BASE PERIOD BEGINS - after a DIRH, and after a WRPIN with DIR already
+' high. (A user's PSRAM report, v245: the simulator starts the base period a clock sooner when the mode is set by
+' WRPIN under DIR; that was read from pin.sv and fitted to bench93's sync-io, which mixed it with P_SYNC_IO. Chip,
+' 11 Dec 2026: "I wasn't really thinking about that possibility during the design process, but if it is an
+' exploitable thing, we should cover it. Let's make a P2 test.")
+'   P41 is a transition output (%00101) with a base period of 8 clocks; P40 is plain and reads it (A = P41).
+'   The pin is STARTED, then after 8 + d clocks WYPIN #1 asks for one transition, which comes at the next base
+'   period; each number is the clocks from just before the WYPIN to P40's IN rising, for d = 0 .. 7. As d grows by
+'   one the number falls by one, until the WYPIN crosses a base period and it jumps up by 8: WHERE IT JUMPS IS THE
+'   BASE PERIOD'S PHASE against the start.
+'   dirh :: WRPIN and WXPIN with DIR low; the start is DIRH (the usual order)
+'   wrpin x-first :: WXPIN #8 in mode 0 with DIR low, then DIR high; the start is the WRPIN
+'   wrpin x-after :: DIR high in mode 0; the start is the WRPIN, and WXPIN #8 follows it at once (bench93's order)
+'   dirh sync / wrpin x-first sync / wrpin x-after sync :: the same with P_SYNC_IO on P41
+' From the start to the WYPIN the instructions are the same in every row (2 clocks of WXPIN or NOP, the JMP, WAITX d).
+' No jumpers.
+' BENCH-CLOCKS 20_000_000 200_000_000
+CON _clkfreq = 200_000_000
+
+PUB go()
+  coginit(0, @bench, 0)
+
+DAT             org
+bench           debug("BENCH 115 START")
+                drvl    #41
+                setse1  #%001_000000 | 40
+                wrpin   ##%0001 << 28, #40                  ' P40 plain, A = P41
+                mov     wr, ##%00101_0 | %01 << 6           ' transition output
+                mov     kind, #0
+                call    #row
+                debug("BENCH115 dirh :: ", udec_(ra), " ", udec_(ra+1), " ", udec_(ra+2), " ", udec_(ra+3), " ", udec_(ra+4), " ", udec_(ra+5), " ", udec_(ra+6), " ", udec_(ra+7))
+                mov     kind, #1
+                call    #row
+                debug("BENCH115 wrpin x-first :: ", udec_(ra), " ", udec_(ra+1), " ", udec_(ra+2), " ", udec_(ra+3), " ", udec_(ra+4), " ", udec_(ra+5), " ", udec_(ra+6), " ", udec_(ra+7))
+                mov     kind, #2
+                call    #row
+                debug("BENCH115 wrpin x-after :: ", udec_(ra), " ", udec_(ra+1), " ", udec_(ra+2), " ", udec_(ra+3), " ", udec_(ra+4), " ", udec_(ra+5), " ", udec_(ra+6), " ", udec_(ra+7))
+                mov     wr, ##%00101_0 | %01 << 6 | 1 << 16 ' the same with P_SYNC_IO
+                mov     kind, #0
+                call    #row
+                debug("BENCH115 dirh sync :: ", udec_(ra), " ", udec_(ra+1), " ", udec_(ra+2), " ", udec_(ra+3), " ", udec_(ra+4), " ", udec_(ra+5), " ", udec_(ra+6), " ", udec_(ra+7))
+                mov     kind, #1
+                call    #row
+                debug("BENCH115 wrpin x-first sync :: ", udec_(ra), " ", udec_(ra+1), " ", udec_(ra+2), " ", udec_(ra+3), " ", udec_(ra+4), " ", udec_(ra+5), " ", udec_(ra+6), " ", udec_(ra+7))
+                mov     kind, #2
+                call    #row
+                debug("BENCH115 wrpin x-after sync :: ", udec_(ra), " ", udec_(ra+1), " ", udec_(ra+2), " ", udec_(ra+3), " ", udec_(ra+4), " ", udec_(ra+5), " ", udec_(ra+6), " ", udec_(ra+7))
+                dirl    #41
+                wrpin   #0, #41
+                wrpin   #0, #40
+                debug("BENCH DONE")
+                jmp     #$
+
+' eight starts, d = 0 .. 7, into ra .. ra+7
+row             mov     d, #0
+.lp             call    #one
+                altd    d, #ra
+                mov     0-0, a
+                add     d, #1
+                cmp     d, #8                   wz
+        if_ne   jmp     #.lp
+                ret
+
+' one start of kind 'kind', the WYPIN 8 + d clocks after it; a = the clocks from before the WYPIN to P40's IN rising
+one             dirl    #41                                 ' the pin low, mode 0, DIR low
+                wrpin   #0, #41
+                drvl    #41
+                waitx   #100
+                dirl    #41
+                waitx   #20
+                cmp     kind, #1                wcz
+        if_b    jmp     #.k0
+        if_e    jmp     #.k1
+.k2             dirh    #41                                 ' DIR high in mode 0
+                waitx   #100
+                wrpin   wr, #41                             ' THE START
+                wxpin   #8, #41
+                jmp     #.go
+.k1             wxpin   #8, #41                             ' X while mode 0 and DIR low
+                dirh    #41
+                waitx   #100
+                wrpin   wr, #41                             ' THE START
+                nop
+                jmp     #.go
+.k0             wrpin   wr, #41
+                wxpin   #8, #41
+                waitx   #100
+                dirh    #41                                 ' THE START
+                nop
+                jmp     #.go
+.go             waitx   d
+                pollse1
+                getct   t0
+                wypin   #1, #41
+                waitse1
+                getct   a
+                sub     a, t0
+                ret
+
+wr              res     1
+kind            res     1
+d               res     1
+a               res     1
+t0              res     1
+ra              res     8

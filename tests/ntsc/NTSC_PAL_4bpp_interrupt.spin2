@@ -1,0 +1,387 @@
+'******************************
+'*  NTSC/PAL Driver 4bpp-LUT  *
+'******************************
+
+
+VAR md, cb, cy, ci, cq, ca, cf, xf, bs, ds, bc, dc, ac, bv, av
+    db, hf, hl, hh, ll, lh, vs, bl, dl, al, pm, px, pl, bm, pn
+
+
+PUB start(pal, interlaced, x_total, x_pixels, x_tweak, y_pixels, y_tweak, palette, bitmap, pin) | dotf, dotps, i
+
+''        pal = 0 for NTSC, 1 for 312/625-line PAL (standard), 2 for 310/621-line PAL (faster)
+'' interlaced = 0 for progressive scan, 1 for interlaced scan
+''    x_total = total pixel periods in a scan line, must be even and at least x_pixels * 1.25
+''   x_pixels = number of visible x pixels, must be a multiple of 16
+''    x_tweak = +/- value for visible x shift, use to center image, start with 0
+''   y_pixels = number of visible y pixels, internally doubled if interlaced
+''    y_tweak = +/- value for visible y shift, use to center image, start with 0
+''    palette = pointer to 256-long palette of $RR_GG_BB_00 color values
+''     bitmap = pointer to bitmap of x_pixels * y_pixels bytes, double if interlaced
+''        pin = pin(s) to output video, may use ADDPINS for more than one pin
+
+  dotf := muldiv64(x_total, pal ? pal_cf * 4 * 128 : ntsc_cf * 4 * 128, pal ? pal_cc : ntsc_cc) 'compute pixel clock * 128
+  dotps := muldiv64(1_000_000, 128_000_000, dotf)       'compute ps per pixel clock
+
+  'debug(udec(dotf,dotps))
+
+  md := (pal <> 0) & %100 | (interlaced <> 0) & %010    'set modal data
+  cb := pal ? pal_cb : ntsc_cb
+  cy := pal ? pal_cy : ntsc_cy
+  ci := pal ? pal_ci : ntsc_ci
+  cq := pal ? pal_cq : ntsc_cq
+  ca := pal ? pal_ca : ntsc_cq
+  cf := (pal ? pal_cf : ntsc_cf) frac clkfreq
+
+  i := 31 - encod clkfreq                               'compute very accurate streamer frequency to stop dot-crawl
+  xf := ((dotf >> (7-i)) frac (clkfreq << i) + 1) >> 1
+
+  debug(udec(i),ubin_long(clkfreq))
+
+  bs := (pal ? pal_bs : ntsc_bs)                        'compute horizontal sync timing
+  ds := (pal ? pal_ds : ntsc_ds) + bs
+  bc := (pal ? pal_bc : ntsc_bc) + ds
+  dc := (pal ? pal_dc : ntsc_dc) + bc
+  ac := (pal ? pal_ac : ntsc_ac) + dc
+
+  bs := (bs << 1 / dotps + 1) >> 1
+  ds := (ds << 1 / dotps + 1) >> 1 - bs
+  bc := (bc << 1 / dotps + 1) >> 1 - bs - ds
+  dc := (dc << 1 / dotps + 1) >> 1 - bs - ds - bc
+  ac := (ac << 1 / dotps + 1) >> 1 - bs - ds - bc - dc
+
+  i  := bs + ds + bc + dc + ac                          'compute visible timing
+  bv := (x_total - x_pixels - i) / 2 + x_tweak
+  av := x_total - x_pixels - i - bv
+  db := bv + x_pixels + av
+
+  debug(udec(bv,av,i))
+
+  hf := x_total / 2                                     'compute vertical sync timing
+  hl := ((pal ? pal_hl : ntsc_hl) << 1 / dotps + 1) >> 1
+  hh := hf - hl - bs
+  ll := ((pal ? pal_ll : ntsc_ll) << 1 / dotps + 1) >> 1
+  lh := hf - ll - bs
+  vs := pal ? pal_vs : ntsc_vs
+
+  repeat i from @bs to @lh step 4                       'turn bs..lh into streamer commands
+    long[i] |= $7F01_0000
+
+  i  := pal ? pal_dl : ntsc_dl                          'compute vertical lines
+  bl := (i - y_pixels) / 2 + y_tweak
+  dl := y_pixels - 1                                    '-1 for INCMOD usage
+  al := i - y_pixels - bl
+  bl += lookupz(pal : 10, 16, 14)                       'set before-visible blank lines
+
+  pm := x_pixels >> 1
+  px := x_pixels >> 3 - 1                               '-1 for SETQ+RDLONG and CMP usage
+  pl := palette
+  bm := bitmap
+  pn := pin
+
+  debug(udec(pm,px),uhex(#pn_))
+
+  pr0 := @md
+  regexec(@regexec_)
+
+
+DAT             orgh
+regexec_        word    pal_ntsc, dv_ - pal_ntsc
+                org     $030
+'
+' Setup
+'
+pal_ntsc        setq    #pn_ - md_              'load parameters
+                rdlong  md_,pr0
+
+                setcmod #%11_1_0000             'set colorspace converter to YIQ mode (composite)
+                setcy   cy_                     'set colorspace converter y coefficients
+                setci   ci_                     'set colorspace converter i coefficients
+                setcfrq cf_                     'set colorspace converter frequency
+                setxfrq xf_                     'set streamer frequency
+
+                cogid   y                       'install cogid into dacmode
+                setnib  dacmode,y,#2
+                wrpin   dacmode,pn_             'enable dac mode in pin(s)
+                drvl    pn_                     'enable dac output(s)
+
+                mov     ijmp1,#field_            'set up streamer-empty interrupt
+                setint1 #10
+
+        _ret_   xcont   #10,#0                  'do streamer instruction to start interrupt sequence
+'
+'
+' Field loop
+'
+' pal=0, int=0  NTSC progressive:       7H, 6L, 6H, half, B(10), F0(243)      263 lines x 227.50 cycles =  59,832.50 cycles (59.83 Hz)
+'
+' pal=0, int=1  NTSC interlaced field0: 6H, 6L, 6H, B(10), F0(243)            525 lines x 227.50 cycles = 119,437.50 cycles (29.97 Hz)
+'               NTSC interlaced field1: 7H, 6L, 6H, half, B(10), F1(243)
+'
+' pal=1, int=0  PAL progressive:        5H, 5L, 5H, half, B(16), F0(288)      312 lines x 283.75 cycles =  88,530.00 cycles (50.08 Hz)
+'
+' pal=1, int=1  PAL interlaced field0:  5H, 5L, 5H, half, B(16), F0(288)      625 lines x 283.75 cycles = 177,343.75 cycles (25.00 Hz)
+'               PAL interlaced field1:  6H, 5L, 5H, B(17), F1(288)
+'
+' pal=2, int=0  PAL progressive:        5H, 5L, 5H, half, B(14), F0(288)      310 lines x 283.75 cycles =  87,962.50 cycles (50.40 Hz)
+'
+' pal=2, int=1  PAL interlaced field0:  5H, 5L, 5H, half, B(14), F0(288)      621 lines x 283.75 cycles = 176,208.75 cycles (25.16 Hz)
+'               PAL interlaced field1:  6H, 5L, 5H, B(15), F1(288)
+'
+'
+field_           test    x,#%1000_0000   wc      'before-visible blank lines
+                addx    y,bl_                   'if pal/field1, +1
+                calld   blank_ret,#blank
+
+
+                mov     y,#0                    'during-visible lines
+line            mov     x,y                     'get line number
+                test    md_,#%010       wz      'nz=interlaced
+                test    md_,#%001       wc      'c=field
+        if_nz   rcl     x,#1                    'handle interlacing
+                mul     x,pm_                   'get bitmap offset
+                add     x,bm_                   'add bitmap base
+                calld   hsync_ret,#hsync        'do horizontal sync and load pixels
+
+                xcont   bv_,#0                  'before-visible spacer
+                resi1
+
+                mov     x,#0                    'during-visible pixels (most time-critical loop)
+
+chunk           alts    x,pindex                '2     do 8 pixels
+                xcont   dv_,0-0                 '2
+                cmp     x,px_           wz      '2     done?
+                resi1                           '4
+
+                alts    x,pindex                '2     do 8 pixels
+                xcont   dv_,0-0                 '2
+        if_nz   mov     ijmp1,#chunk            '2     if not done, loop
+        if_nz   reti1                           '4
+
+                resi1                           'done
+
+                xcont   av_,#0                  'after-visible spacer
+                resi1
+
+                incmod  y,dl_                   'another line?
+                tjnz    y,#line
+
+
+                mov     y,al_           wz      'after-visible blank lines
+        if_nz   calld   blank_ret,#blank
+
+                setq2   #$10 - 1                'load palette into lut
+                rdlong  0,pl_
+
+                test    md_,#%010       wc      'toggle field?
+        if_c    xor     md_,#%001
+
+                decod   x,md_                   'decode mode for easy testing
+
+                test    x,#%1000_1001   wc      'initial high vertical syncs
+                addx    y,vs_                   'if ntsc/non-interlaced, ntsc/field1, or pal/field1, +1
+vhigh           xcont   bs_,#1
+                resi1
+                xcont   hl_,#2
+                resi1
+                xcont   hh_,#1
+                resi1
+                djnz    y,#vhigh
+
+                mov     y,vs_                   'low vertical syncs
+vlow            xcont   bs_,#1
+                resi1
+                xcont   ll_,#2
+                resi1
+                xcont   lh_,#1
+                resi1
+                djnz    y,#vlow
+
+                mov     y,vs_                   'final high vertical syncs
+vhigh2          xcont   bs_,#1
+                resi1
+                xcont   hl_,#2
+                resi1
+                xcont   hh_,#1
+                resi1
+                djnz    y,#vhigh2
+
+                test    x,#%0101_1001   wc      'if ntsc/non-interlaced, ntsc/field1, or pal/field0, do half line
+        if_c    xcont   hf_,#1
+        if_c    resi1
+                jmp     #field_                  'next field
+'
+'
+' Blank line(s)
+'
+blank           calld   hsync_ret,#hsync
+                xcont   db_,#1
+                resi1
+                djnz    y,#blank
+
+                jmp     blank_ret
+'
+'
+' Horizontal sync
+'
+hsync           xcont   bs_,#1                  'before sync
+                resi1
+
+                xcont   ds_,#2                  'during sync
+                resi1
+
+                xcont   bc_,#1                  'before colorburst
+
+                cmp     x,#$100         wc      'if visible line, load pixels during sync (4.7us)
+       if_nc    setq    px_
+       if_nc    rdlong  pixels,x
+                resi1
+
+                xcont   dc_,cb_                 'during colorburst
+                resi1
+
+                xcont   ac_,#1                  'after colorburst
+
+                bitnot  md_,#31         wcz     'if pal, alternate phase on each line
+       if_nc    setcq   cq_
+       if_c     setcq   ca_
+                resi1
+
+                jmp     hsync_ret
+'
+'
+' Data
+'
+dacmode         long    p_dac_75r_2v + p_channel        '%0000_0000_000_101110000xxxx_01_00000_0
+pindex          long    1<<9 + pixels                   'ALTS increment pixel pointer
+dv_             long    $2F00_0008                      'streamer command: before-visible
+
+x               res     1
+y               res     1
+
+blank_ret       res     1
+hsync_ret       res     1
+
+pixels          res     832 / 8 'nibble pixel buffer
+
+md_             res     1       'mode (bits 2/1/0 : pal/interlace/field)
+cb_             res     1       'colorburst reference color
+cy_             res     1       'colorspace y coefficients
+ci_             res     1       'colorspace i coefficients
+cq_             res     1       'colorspace q coefficients
+ca_             res     1       'colorspace q coefficients, alt for pal
+cf_             res     1       'colorspace frequency setting
+xf_             res     1       'streamer frequency setting
+bs_             res     1       'streamer command: before-sync
+ds_             res     1       'streamer command: during-sync
+bc_             res     1       'streamer command: before-colorburst
+dc_             res     1       'streamer command: during-colorburst
+ac_             res     1       'streamer command: after-colorburst
+bv_             res     1       'streamer command: before-visible
+av_             res     1       'streamer command: after-visible
+db_             res     1       'streamer command: during-blank
+hf_             res     1       'streamer command: half-line
+hl_             res     1       'streamer command: high-vsync-low
+hh_             res     1       'streamer command: high-vsync-high
+ll_             res     1       'streamer command: low-vsync-low
+lh_             res     1       'streamer command: low-vsync-high
+vs_             res     1       'vertical sync pulses
+bl_             res     1       'before-visible lines
+dl_             res     1       'during-visible lines
+al_             res     1       'after-visible lines
+pm_             res     1       'pixel line multiplier
+px_             res     1       'visible x longs minus 1
+pl_             res     1       'palette pointer
+bm_             res     1       'bitmap pointer
+pn_             res     1       'pin(s)
+
+
+CON
+
+'============================================================================================= NTSC metrics
+
+ntsc_blank_lev  = 40.0                                  'levels
+ntsc_black_lev  = ntsc_blank_lev + 7.5
+ntsc_peak_lev   = ntsc_blank_lev + 140.0
+ntsc_scale      = 127.0 / ntsc_peak_lev * 128.0
+ntsc_scale_cor  = ntsc_scale / 1.646                    'CORDIC prescale for IQ modulator
+
+ntsc_blank      = round(ntsc_scale * 2.0 * ntsc_blank_lev / ntsc_peak_lev)
+ntsc_black      = round(ntsc_scale * 2.0 * ntsc_black_lev / ntsc_peak_lev)
+
+ntsc_yr         = round(ntsc_scale     *  0.299)        'Y sums to 1
+ntsc_yg         = round(ntsc_scale     *  0.587)
+ntsc_yb         = round(ntsc_scale     *  0.114)
+
+ntsc_ir         = round(ntsc_scale_cor *  0.596)        'I sums to 0
+ntsc_ig         = round(ntsc_scale_cor * -0.274)
+ntsc_ib         = round(ntsc_scale_cor * -0.322)
+
+ntsc_qr         = round(ntsc_scale_cor *  0.212)        'Q sums to 0
+ntsc_qg         = round(ntsc_scale_cor * -0.523)
+ntsc_qb         = round(ntsc_scale_cor *  0.311)
+
+ntsc_cy         = (ntsc_yr & $FF) << 24 + (ntsc_yg & $FF) << 16 + (ntsc_yb & $FF) << 8 + ntsc_black
+ntsc_ci         = (ntsc_ir & $FF) << 24 + (ntsc_ig & $FF) << 16 + (ntsc_ib & $FF) << 8 + ntsc_blank
+ntsc_cq         = (ntsc_qr & $FF) << 24 + (ntsc_qg & $FF) << 16 + (ntsc_qb & $FF) << 8 + 128
+
+ntsc_cb         = $809000_01                            'colorburst reference color
+
+ntsc_cf         = 3_579_545                             'colorburst frequency
+ntsc_cc         = round(227.5 * 4.0)                    'color cycles per line * 4 to preserve fraction
+
+ntsc_bs         =  1_600_000                            'ps before sync
+ntsc_ds         =  4_700_000                            'ps during sync
+ntsc_bc         =    600_000                            'ps before colorburst
+ntsc_dc         =  2_500_000                            'ps during colorburst
+ntsc_ac         =  1_500_000                            'ps after colorburst
+ntsc_hl         =  2_300_000                            'ps during high vsync
+ntsc_ll         = 27_100_000                            'ps during low vsync
+ntsc_vs         = 6                                     'vsync pulses
+ntsc_dl         = 243                                   'display lines
+
+'============================================================================================= PAL metrics
+
+pal_blank_lev   = 43.0                                  'levels
+pal_black_lev   = pal_blank_lev + 0.0
+pal_peak_lev    = pal_blank_lev + 140.0
+pal_scale       = 127.0 / pal_peak_lev * 128.0
+pal_scale_cor   = pal_scale / 1.646                     'CORDIC prescale for IQ modulator
+
+pal_blank       = round(pal_scale * 2.0 * pal_blank_lev / pal_peak_lev)
+pal_black       = round(pal_scale * 2.0 * pal_black_lev / pal_peak_lev)
+
+pal_yr          = round(pal_scale     *  0.299)         'Y sums to 1
+pal_yg          = round(pal_scale     *  0.587)
+pal_yb          = round(pal_scale     *  0.114)
+
+pal_ur          = round(pal_scale_cor * -0.147)         'I sums to 0
+pal_ug          = round(pal_scale_cor * -0.289)
+pal_ub          = round(pal_scale_cor *  0.436)
+
+pal_vr          = round(pal_scale_cor *  0.615)         'Q sums to 0
+pal_vg          = round(pal_scale_cor * -0.515)
+pal_vb          = round(pal_scale_cor * -0.100)
+
+pal_cy          = ( pal_yr & $FF) << 24 + ( pal_yg & $FF) << 16 + ( pal_yb & $FF) << 8 + pal_black
+pal_ci          = ( pal_ur & $FF) << 24 + ( pal_ug & $FF) << 16 + ( pal_ub & $FF) << 8 + pal_blank
+pal_cq          = ( pal_vr & $FF) << 24 + ( pal_vg & $FF) << 16 + ( pal_vb & $FF) << 8 + 128
+pal_ca          = (-pal_vr & $FF) << 24 + (-pal_vg & $FF) << 16 + (-pal_vb & $FF) << 8 + 128
+
+pal_cb          = $FFC060_01                            'colorburst reference color
+
+pal_cf          = 4_433_618                             'colorburst frequency
+pal_cc          = round(283.75 * 4.0)                   'color cycles per line * 4 to preserve fraction
+
+pal_bs          =  1_500_000                            'ps before sync
+pal_ds          =  4_700_000                            'ps during sync
+pal_bc          =    900_000                            'ps before colorburst
+pal_dc          =  2_300_000                            'ps during colorburst
+pal_ac          =  2_600_000                            'ps after colorburst
+pal_hl          =  2_350_000                            'ps during high vsync
+pal_ll          = 27_300_000                            'ps during low vsync
+pal_vs          = 5                                     'vsync pulses
+pal_dl          = 288                                   'display lines
+
+'http://www.kolumbus.fi/pami1/video/pal_ntsc.html
+'http://martin.hinner.info/vga/pal.html

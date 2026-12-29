@@ -1,0 +1,86 @@
+{Spin2_v53}
+' FIELD[ ] and ^@, structures compared whole, a structure by value into COGSPIN, the preprocessor
+CON _clkfreq = 20_000_000
+  STRUCT PAIR(a, b)
+  STRUCT ODD(byte x, word w, byte y[3])
+#DEFINE alpha
+VAR long oi, fp, fq, done
+  byte bits[40]
+  word wd[10]
+  long ld[12]
+  long stk[40]
+  PAIR gp
+  ODD o1, o2
+PUB go() | i, x, PAIR p, PAIR q, k, t0
+  t0 := getct()
+  fp := ^@bits.[0]
+  repeat i from 0 to 70 step 3
+    FIELD[fp][i]~~
+  FIELD[fp][9]~
+  out(long[@bits] ^ long[@bits + 4] ^ bits[8] << 3)
+  fq := ^@bits[12].[1..0]
+  repeat i from 0 to 30
+    FIELD[fq][i] := i * 7
+  repeat i from 0 to 30
+    x := x * 3 + FIELD[fq][i]
+  out(x)
+  fp := ^@ld.[11..0]
+  repeat i from 0 to 24
+    FIELD[fp][i] := $ABC + i * 257
+  FIELD[fp][5]++
+  FIELD[fp][6] += 100
+  x := 0
+  repeat i from 0 to 24
+    x := x rol 5 ^ FIELD[fp][i]
+  out(x ^ ld[3] ^ ld[9])
+  k := 5
+  fp := ^@wd[2].[k + 4..k]
+  FIELD[fp] := $1F
+  FIELD[fp][3] := $15
+  out(wd[2] + wd[3] << 16 + FIELD[fp][3] << 8)
+  fp := ^@x
+  FIELD[fp] := $12345678
+  out(x)
+  p := 3, 4
+  q := 3, 4
+  out((p == q) & 1 + (p <> q) & 2)
+  q.b++
+  out((p == q) & 1 + (p <> q) & 2)
+  if p == q
+    out(111)
+  else
+    out(222)
+  o1.x := 5
+  o1.w := 600
+  o1.y[2] := 7
+  o2 := o1
+  out((o1 == o2) & 1)
+  o2.y[1] := 1
+  out((o1 == o2) & 1 + (o1 <> o2) & 2)
+  cogspin(newcog, side(p, 10, q), @stk)
+  repeat until done
+  out(gp.a + gp.b << 8)
+#IFDEF alpha
+  out($A1)
+#ELSEIFDEF beta
+  out($B1)
+#ELSE
+  out($C1)
+#ENDIF
+#UNDEF alpha
+#IFNDEF alpha
+  out($D1)
+#IFDEF gamma
+  out($E1)
+#ENDIF
+#ENDIF
+  long[$40FF4] := getct() - t0
+  long[$40FF0] := $600D
+  repeat
+PRI out(v)
+  long[$40000][oi++] := v
+PRI side(PAIR m, k, PAIR n)
+  gp.a := m.a * k + n.a
+  gp.b := m.b * k + n.b
+  done := 1
+  repeat

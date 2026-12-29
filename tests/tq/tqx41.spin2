@@ -1,0 +1,516 @@
+' tqx41 (gen-x40.js): the hub-lock events, and the streamer's XMT and XRO, as INT1's source.
+' A row: section, q :: c0 .. c7 less the first GETCT, 0, the routine's GETCT; its entries.
+CON _clkfreq = 200_000_000
+
+PUB go()
+  coginit(0, @bench, @hubbase)
+
+DAT             org
+bench           mov     ijmp1, #isr
+                mov     ptrb, ptra
+                mov     lk, #5
+                lockrel lk
+                mov     x, lk
+                or      x, #%000_01_0000
+                setse2  x
+                nop
+                nop
+                pollse2
+                locktry lk                      wc
+                wrc     x
+                nop
+                nop
+                pollse2                         wc
+                wrc     y
+                locktry lk                      wc
+                wrc     t
+                debug("TQX41 say-plain :: ", udec_(x), udec_(y), udec_(t))
+                mov     q, #0
+lplain0         call    #clear
+                mov     zz, #0
+                xstop
+                lockrel lk
+                mov     x, lk
+                or      x, #%000_01_0000
+                setse2  x
+                rdlong  t, ptrb
+                getct   t0
+                setint1 #5
+                getct   c0
+                locktry lk                      wc
+                getct   c1
+                getct   c2
+                getct   c3
+                getct   c4
+                getct   c5
+                getct   c6
+                getct   c7
+                waitx   #200
+                setint1 #0
+                call    #fixup
+                debug("TQX41 lk-own-plain ", udec_(q), " :: ", udec_reg_array_(#c0, #10), udec_(zz))
+                mov     q, #0
+lplain1         call    #clear
+                mov     zz, #0
+                xstop
+                locktry lk                      wc
+                mov     x, lk
+                or      x, #%000_10_0000
+                setse2  x
+                rdlong  t, ptrb
+                getct   t0
+                setint1 #5
+                getct   c0
+                lockrel lk
+                getct   c1
+                getct   c2
+                getct   c3
+                getct   c4
+                getct   c5
+                getct   c6
+                getct   c7
+                waitx   #200
+                setint1 #0
+                call    #fixup
+                debug("TQX41 lk-free-plain ", udec_(q), " :: ", udec_reg_array_(#c0, #10), udec_(zz))
+                mov     q, #0
+lplain2         call    #clear
+                mov     zz, #0
+                xstop
+                lockrel lk
+                mov     x, lk
+                or      x, #%000_11_0000
+                setse2  x
+                rdlong  t, ptrb
+                getct   t0
+                setint1 #5
+                getct   c0
+                locktry lk                      wc
+                getct   c1
+                getct   c2
+                lockrel lk
+                getct   c3
+                getct   c4
+                getct   c5
+                getct   c6
+                getct   c7
+                waitx   #200
+                setint1 #0
+                call    #fixup
+                debug("TQX41 lk-chg-plain ", udec_(q), " :: ", udec_reg_array_(#c0, #10), udec_(zz))
+                mov     q, #0
+lplain3         call    #clear
+                mov     zz, #0
+                xstop
+                lockrel lk
+                mov     x, lk
+                or      x, #%000_01_0000
+                setse2  x
+                rdlong  t, ptrb
+                getct   t0
+                setint1 #5
+                getct   c0
+                locktry lk                      wc
+                rdlut   x, a1fc
+                getct   c1
+                getct   c2
+                getct   c3
+                getct   c4
+                getct   c5
+                getct   c6
+                getct   c7
+                waitx   #200
+                setint1 #0
+                call    #fixup
+                debug("TQX41 lk-own3-plain ", udec_(q), " :: ", udec_reg_array_(#c0, #10), udec_(zz))
+                mov     q, #0
+lplain4         call    #clear
+                mov     zz, #0
+                xstop
+                locktry lk                      wc
+                mov     x, lk
+                or      x, #%000_10_0000
+                setse2  x
+                rdlong  t, ptrb
+                getct   t0
+                setint1 #5
+                getct   c0
+                lockrel lk
+                rdlut   x, a1fc
+                getct   c1
+                getct   c2
+                getct   c3
+                getct   c4
+                getct   c5
+                getct   c6
+                getct   c7
+                waitx   #200
+                setint1 #0
+                call    #fixup
+                debug("TQX41 lk-free3-plain ", udec_(q), " :: ", udec_reg_array_(#c0, #10), udec_(zz))
+                mov     q, #0
+lplain5         call    #clear
+                mov     zz, #0
+                xstop
+                locktry lk                      wc
+                mov     x, lk
+                or      x, #%000_10_0000
+                setse2  x
+                rdlong  t, ptrb
+                getct   t0
+                setint1 #5
+                getct   c0
+                lockrel lk
+                getct   c1
+                rdlut   x, a1fc
+                getct   c2
+                getct   c3
+                getct   c4
+                getct   c5
+                getct   c6
+                getct   c7
+                waitx   #200
+                setint1 #0
+                call    #fixup
+                debug("TQX41 lk-free4-plain ", udec_(q), " :: ", udec_reg_array_(#c0, #10), udec_(zz))
+                locknew lk                      wc
+                mov     x, #0
+                wrc     x
+                debug("TQX41 locknew :: ", udec_(lk), udec_(x))
+                lockrel lk
+                mov     x, lk
+                or      x, #%000_01_0000
+                setse2  x
+                nop
+                nop
+                pollse2
+                locktry lk                      wc
+                wrc     x
+                nop
+                nop
+                pollse2                         wc
+                wrc     y
+                locktry lk                      wc
+                wrc     t
+                debug("TQX41 say-new :: ", udec_(x), udec_(y), udec_(t))
+                mov     q, #0
+lnew0           call    #clear
+                mov     zz, #0
+                xstop
+                lockrel lk
+                mov     x, lk
+                or      x, #%000_01_0000
+                setse2  x
+                rdlong  t, ptrb
+                getct   t0
+                setint1 #5
+                getct   c0
+                locktry lk                      wc
+                getct   c1
+                getct   c2
+                getct   c3
+                getct   c4
+                getct   c5
+                getct   c6
+                getct   c7
+                waitx   #200
+                setint1 #0
+                call    #fixup
+                debug("TQX41 lk-own-new ", udec_(q), " :: ", udec_reg_array_(#c0, #10), udec_(zz))
+                mov     q, #0
+lnew1           call    #clear
+                mov     zz, #0
+                xstop
+                locktry lk                      wc
+                mov     x, lk
+                or      x, #%000_10_0000
+                setse2  x
+                rdlong  t, ptrb
+                getct   t0
+                setint1 #5
+                getct   c0
+                lockrel lk
+                getct   c1
+                getct   c2
+                getct   c3
+                getct   c4
+                getct   c5
+                getct   c6
+                getct   c7
+                waitx   #200
+                setint1 #0
+                call    #fixup
+                debug("TQX41 lk-free-new ", udec_(q), " :: ", udec_reg_array_(#c0, #10), udec_(zz))
+                mov     q, #0
+lnew2           call    #clear
+                mov     zz, #0
+                xstop
+                lockrel lk
+                mov     x, lk
+                or      x, #%000_11_0000
+                setse2  x
+                rdlong  t, ptrb
+                getct   t0
+                setint1 #5
+                getct   c0
+                locktry lk                      wc
+                getct   c1
+                getct   c2
+                lockrel lk
+                getct   c3
+                getct   c4
+                getct   c5
+                getct   c6
+                getct   c7
+                waitx   #200
+                setint1 #0
+                call    #fixup
+                debug("TQX41 lk-chg-new ", udec_(q), " :: ", udec_reg_array_(#c0, #10), udec_(zz))
+                mov     q, #0
+lnew3           call    #clear
+                mov     zz, #0
+                xstop
+                lockrel lk
+                mov     x, lk
+                or      x, #%000_01_0000
+                setse2  x
+                rdlong  t, ptrb
+                getct   t0
+                setint1 #5
+                getct   c0
+                locktry lk                      wc
+                rdlut   x, a1fc
+                getct   c1
+                getct   c2
+                getct   c3
+                getct   c4
+                getct   c5
+                getct   c6
+                getct   c7
+                waitx   #200
+                setint1 #0
+                call    #fixup
+                debug("TQX41 lk-own3-new ", udec_(q), " :: ", udec_reg_array_(#c0, #10), udec_(zz))
+                mov     q, #0
+lnew4           call    #clear
+                mov     zz, #0
+                xstop
+                locktry lk                      wc
+                mov     x, lk
+                or      x, #%000_10_0000
+                setse2  x
+                rdlong  t, ptrb
+                getct   t0
+                setint1 #5
+                getct   c0
+                lockrel lk
+                rdlut   x, a1fc
+                getct   c1
+                getct   c2
+                getct   c3
+                getct   c4
+                getct   c5
+                getct   c6
+                getct   c7
+                waitx   #200
+                setint1 #0
+                call    #fixup
+                debug("TQX41 lk-free3-new ", udec_(q), " :: ", udec_reg_array_(#c0, #10), udec_(zz))
+                mov     q, #0
+lnew5           call    #clear
+                mov     zz, #0
+                xstop
+                locktry lk                      wc
+                mov     x, lk
+                or      x, #%000_10_0000
+                setse2  x
+                rdlong  t, ptrb
+                getct   t0
+                setint1 #5
+                getct   c0
+                lockrel lk
+                getct   c1
+                rdlut   x, a1fc
+                getct   c2
+                getct   c3
+                getct   c4
+                getct   c5
+                getct   c6
+                getct   c7
+                waitx   #200
+                setint1 #0
+                call    #fixup
+                debug("TQX41 lk-free4-new ", udec_(q), " :: ", udec_reg_array_(#c0, #10), udec_(zz))
+                mov     q, #0
+lx0             call    #clear
+                mov     zz, #0
+                xstop
+                setxfrq xf1
+                mov     x, xcmd
+                add     x, #10
+                add     x, q
+                mov     y, xcmd
+                add     y, #40
+                rdlong  t, ptrb
+                getct   t0
+                setint1 #10
+                getct   c0
+                xinit   x, #0
+                xcont   y, #0
+                getct   c1
+                getct   c2
+                getct   c3
+                waitx   #9
+                getct   c4
+                getct   c5
+                getct   c6
+                getct   c7
+                rdlong  y, ptrb
+                nop
+                nop
+                waitx   #200
+                setint1 #0
+                call    #fixup
+                debug("TQX41 xmt ", udec_(q), " :: ", udec_reg_array_(#c0, #10), udec_(zz))
+                add     q, #1
+                cmp     q, #60                  wc
+        if_c    jmp     #lx0
+                mov     q, #0
+lx1             call    #clear
+                mov     zz, #0
+                xstop
+                mov     y, q
+                shl     y, #2
+                add     y, ptrb
+                rdlong  x, y
+                setxfrq x
+                mov     x, xcmd
+                add     x, #4
+                rdlong  t, ptrb
+                getct   t0
+                setint1 #12
+                getct   c0
+                xinit   x, #0
+                getct   c1
+                getct   c2
+                getct   c3
+                waitx   #9
+                getct   c4
+                getct   c5
+                getct   c6
+                getct   c7
+                rdlong  y, ptrb
+                nop
+                nop
+                waitx   #200
+                setint1 #0
+                call    #fixup
+                debug("TQX41 xro ", udec_(q), " :: ", udec_reg_array_(#c0, #10), udec_(zz))
+                add     q, #1
+                cmp     q, #60                  wc
+        if_c    jmp     #lx1
+                debug("BENCH DONE")
+done            jmp     #done
+isr             setint1 #0
+                getct   c9
+                add     zz, #1
+                reti1
+clear           mov     n, #9
+clr             altd    n, #c0
+                mov     0-0, #0
+                djnf    n, #clr
+                ret
+fixup           mov     n, #0
+fix             alts    n, #c0
+                mov     t, 0-0                  wz
+        if_nz   sub     t, t0
+                altd    n, #c0
+                mov     0-0, t
+                incmod  n, #9                   wc
+        if_nc   jmp     #fix
+                ret
+xcmd            long    X_IMM_32X1_1DAC1 | X_DACS_OFF
+xf1             long    $8000_0000
+a1fc            long    $1F0
+lk              long    0
+q               long    0
+n               long    0
+t               long    0
+t0              long    0
+x               long    0
+y               long    0
+zz              long    0
+c0              long    0
+c1              long    0
+c2              long    0
+c3              long    0
+c4              long    0
+c5              long    0
+c6              long    0
+c7              long    0
+c8              long    0
+c9              long    0
+
+                orgh
+hubbase
+                long    71582788
+                long    69273666
+                long    67108864
+                long    65075262
+                long    63161283
+                long    61356675
+                long    59652323
+                long    58040098
+                long    56512727
+                long    55063683
+                long    53687091
+                long    52377649
+                long    51130563
+                long    49941480
+                long    48806446
+                long    47721858
+                long    46684427
+                long    45691141
+                long    44739242
+                long    43826196
+                long    42949672
+                long    42107522
+                long    41297762
+                long    40518559
+                long    39768215
+                long    39045157
+                long    38347922
+                long    37675151
+                long    37025580
+                long    36398027
+                long    35791394
+                long    35204649
+                long    34636833
+                long    34087042
+                long    33554432
+                long    33038209
+                long    32537631
+                long    32051994
+                long    31580641
+                long    31122951
+                long    30678337
+                long    30246248
+                long    29826161
+                long    29417584
+                long    29020049
+                long    28633115
+                long    28256363
+                long    27889398
+                long    27531841
+                long    27183337
+                long    26843545
+                long    26512143
+                long    26188824
+                long    25873296
+                long    25565281
+                long    25264513
+                long    24970740
+                long    24683720
+                long    24403223
+                long    24129029
+                long    0[8]

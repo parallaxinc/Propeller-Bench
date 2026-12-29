@@ -1,0 +1,152 @@
+' P2 bench batch 42: what holds up bench33's "cogstop" starts? Cog 1's stub writes CT to hub as its first instruction
+' (after its DEBUG INIT line); cog 0 starts it, WAITXes 300k clocks (or polls pin 62's TX-busy with RQPIN, "poll"),
+' reads that CT and stops it. Printed: cog 1's CT minus the CT before COGINIT (0: it never got there).
+' BENCH-CLOCKS 20_000_000 200_000_000
+'
+'   plain :: a start with nothing before it (twice)
+'   b33 :: bench33's coginit loop (8 starts, each stopped at once), its DEBUG line, then the start at once
+'   b33wait :: the same with 400k clocks between the DEBUG line and the start
+'   afterdebug :: a DEBUG line from cog 0, then the start at once (twice: the second after a 400k pause)
+'   cut c :: cog 1 started and stopped c clocks later (c = 2500, 6000, 20000: mid-line), 100k clocks, then the start
+'   cutpoll :: as cut 2500, timing the next start's first TX character by polling RQPIN instead (as bench40)
+'   cut2 :: cut 2500 twice in a row (stops 100k apart, as bench33's loop), then the start
+CON _clkfreq = 200_000_000
+
+VAR long sp, ctv
+
+PUB go()
+  sp := @stub
+  coginit(0, @bench, @sp)
+
+DAT             org
+bench           debug("BENCH 42 START")
+                rdlong  stubp, ptra
+                mov     ctp, ptra
+                add     ctp, #4
+                locknew lk                  wc
+                waitx   ##400_000
+
+                call    #run1
+                mov     r0, rv
+                call    #run1
+                debug("BENCH42 plain :: ", udec_(r0), " ", udec_(rv))
+                waitx   ##400_000
+
+                mov     k, #8
+.c8             coginit #1, stubp
+                getct   a
+                cogstop #1
+                waitx   ##100_000
+                djnz    k, #.c8
+                debug("BENCH42 the DEBUG line before b33 :: 4 5 4 11 10 9 8 7")
+                call    #run1
+                mov     r0, rv
+                waitx   ##400_000
+                debug("BENCH42 b33 :: ", udec_(r0))
+                waitx   ##400_000
+
+                mov     k, #8
+.d8             coginit #1, stubp
+                getct   a
+                cogstop #1
+                waitx   ##100_000
+                djnz    k, #.d8
+                debug("BENCH42 the DEBUG line before b33wait :: 4 5 4 11 10 9 8 7")
+                waitx   ##400_000
+                call    #run1
+                debug("BENCH42 b33wait :: ", udec_(rv))
+                waitx   ##400_000
+
+                debug("BENCH42 a DEBUG line")
+                call    #run1
+                mov     r0, rv
+                waitx   ##400_000
+                debug("BENCH42 another DEBUG line")
+                waitx   ##400_000
+                call    #run1
+                debug("BENCH42 afterdebug :: ", udec_(r0), " ", udec_(rv))
+                waitx   ##400_000
+
+                mov     c, ##2500
+                call    #cut
+                call    #run1
+                debug("BENCH42 cut 2500 :: ", udec_(rv))
+                waitx   ##400_000
+                mov     c, ##6000
+                call    #cut
+                call    #run1
+                debug("BENCH42 cut 6000 :: ", udec_(rv))
+                waitx   ##400_000
+                mov     c, ##20_000
+                call    #cut
+                call    #run1
+                debug("BENCH42 cut 20000 :: ", udec_(rv))
+                waitx   ##400_000
+
+                mov     c, ##2500
+                call    #cut
+                call    #poll1
+                debug("BENCH42 cutpoll :: ", udec_(rv))
+                waitx   ##400_000
+
+                mov     c, ##2500
+                call    #cut
+                call    #cut
+                call    #run1
+                debug("BENCH42 cut2 :: ", udec_(rv))
+                waitx   ##400_000
+                debug("BENCH DONE")
+                jmp     #$
+
+' start cog 1, stop it c clocks later, then 100k clocks
+cut             setq    ctp
+                coginit #1, stubp
+                waitx   c
+                cogstop #1
+        _ret_   waitx   ##100_000
+
+' start cog 1 (stub: CT to hub), wait 300k, read it, stop it
+run1            wrlong  #0, ctp
+                getct   a
+                setq    ctp
+                coginit #1, stubp
+                waitx   ##300_000
+                rdlong  b, ctp
+                cogstop #1
+                tjz     b, #.z
+                sub     b, a
+.z      _ret_   mov     rv, b
+
+' start cog 1 and time its first TX character (RQPIN busy on pin 62), then let it finish and stop it
+poll1           getct   a
+                setq    ctp
+                coginit #1, stubp
+                mov     t, ##300_000
+.p              rqpin   x, #62              wc
+        if_c    jmp     #.g
+                djnz    t, #.p
+                mov     rv, #0
+                jmp     #.d
+.g              getct   b
+                sub     b, a
+                mov     rv, b
+.d              waitx   ##400_000
+        _ret_   cogstop #1
+
+stubp           long    0
+ctp             long    0
+lk              long    0
+k               long    0
+c               long    0
+a               long    0
+b               long    0
+t               long    0
+x               long    0
+rv              long    0
+r0              long    0
+
+                org
+stub            getct   sx
+                wrlong  sx, ptra
+                jmp     #$
+sx              long    0

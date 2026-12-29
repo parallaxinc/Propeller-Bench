@@ -1,0 +1,125 @@
+' P2 bench batch 62: per-pin spread (NEXT item 6) of the logic threshold and the DAC levels on P0..P55, and of the
+' Schmitt / level thresholds on the jumpered pins P0..P3.
+' (A) every pin p, no jumper needed (q = p ^ 1, its neighbour, does the counting through its A input, +-1):
+'   ref Pp gio|vio :: q's SINC2 count of p's ADC on GIO / VIO (8192 clocks, the second conversion): p's ADC endpoints
+'   dac Pp L :: p a plain 990R DAC at level L with its own ADC on (OUT high), counted by q the same way
+'   thr Pp :: p a 16-bit PWM-dithered 990R DAC (smart %00011, X = 256): the DAC16 value where q, counting the highs of
+'     p's IN over W clocks (P_COUNT_HIGHS, A = p), first passes half of W (bisection from 0 / 65535 each probe).
+'     -1: never (the pad's input doesn't follow a DAC pin's own level).
+' (B) the jumpered pins (P0-P2, P1-P3): the pin under test t takes a mode, its partner is the 16-bit DAC, a free pin
+'   counts t's IN. pad Pt MODE up|dn :: the DAC16 value where the count passes half (up: probing from 0 each time,
+'   dn: from 65535), so the Schmitt's two thresholds come out separately.
+' BENCH-WIRES 0-2 1-3
+' BENCH-ADC-SPREAD chip
+' BENCH-CLOCKS 200_000_000
+CON _clkfreq = 200_000_000
+    W = 20000
+
+PUB go() | p, k
+  debug("BENCH 62 START")
+  repeat p from 0 to 55
+    refs(p)
+    repeat k from 0 to 2
+      dac(p, lookupz(k : 16, 128, 240))
+    thr(p)
+  repeat k from 0 to 3
+    p := lookupz(k : 2, 0, 3, 1)
+    pad(p, P_LOGIC_A, string("logic"))
+    pad(p, P_SCHMITT_A, string("schmitt"))
+    pad(p, P_LEVEL_A | 64 << 8, string("level064"))
+    pad(p, P_LEVEL_A | 128 << 8, string("level128"))
+    pad(p, P_LEVEL_A | 192 << 8, string("level192"))
+  debug("BENCH DONE")
+  repeat
+
+' the neighbour q of p and q's A-input select for p
+PRI nb(p) : q, a
+  q := p ^ 1
+  a := p & 1 ? P_PLUS1_A : P_MINUS1_A
+
+PRI refs(p) | q, a, g, v
+  q, a := nb(p)
+  g := conv(p, P_ADC_GIO, q, a)                  ' (pad modes only; q's SINC2 counts p's bits)
+  v := conv(p, P_ADC_VIO, q, a)
+  debug("BENCH62 ref P", udec_(p), " gio :: ", udec_(g))
+  debug("BENCH62 ref P", udec_(p), " vio :: ", udec_(v))
+
+PRI dac(p, l) | q, a, r
+  q, a := nb(p)
+  pinclear(p)
+  wrpin(p, P_DAC_990R_3V | l << 8)
+  pinh(p)                                        ' OUT high: p's own ADC runs, its bits on IN
+  r := count(q, a)
+  debug("BENCH62 dac P", udec_(p), " ", udec_(l), " :: ", udec_(r))
+  pinclear(p)
+
+PRI conv(p, m, q, a) : r
+  pinclear(p)
+  wrpin(p, m)
+  r := count(q, a)
+  pinclear(p)
+
+' q's SINC2 count of its A input (p's IN)
+PRI count(q, a) : r
+  pinstart(q, a | P_ADC, %00_1101, 0)
+  waitus(100)
+  akpin(q)
+  repeat until pinr(q)
+  akpin(q)
+  repeat until pinr(q)
+  akpin(q)
+  repeat until pinr(q)
+  r := rdpin(q)
+  pinclear(q)
+
+PRI thr(p) | q, a, v
+  q, a := nb(p)
+  pinclear(p)
+  pinclear(q)
+  pinstart(p, P_DAC_990R_3V | P_DAC_DITHER_PWM | P_OE, 256, 0)
+  pinstart(q, a | P_COUNT_HIGHS, 0, 0)
+  v := bisect(p, q, 1)
+  debug("BENCH62 thr P", udec_(p), " :: ", sdec_(v))
+  pinclear(p)
+  pinclear(q)
+
+' t under test (mode m), its jumpered partner d the DAC, c counting t's IN
+PRI pad(t, m, name) | d, c, a, u, n
+  d := t ^ 2
+  c, a := lookupz(t : 1, 4, 4, 5), lookupz(t : P_MINUS1_A, P_MINUS3_A, P_MINUS2_A, P_MINUS2_A)
+  pinclear(0 addpins 5)
+  pinstart(d, P_DAC_990R_3V | P_DAC_DITHER_PWM | P_OE, 256, 0)
+  wrpin(t, m)
+  pinstart(c, a | P_COUNT_HIGHS, 0, 0)
+  u := bisect(d, c, 1)
+  n := bisect(d, c, 0)
+  debug("BENCH62 pad P", udec_(t), " ", zstr_(name), " up :: ", sdec_(u))
+  debug("BENCH62 pad P", udec_(t), " ", zstr_(name), " dn :: ", sdec_(n))
+  pinclear(0 addpins 5)
+
+' the lowest DAC16 value on d at which t's IN is mostly high (c's count over W clocks past W / 2); each probe starts
+' from 0 (up) or 65535 (dn), so a receiver with hysteresis is approached from one side. -1: IN isn't low at 0 and
+' high at 65535 (it doesn't follow the DAC).
+PRI bisect(d, c, up) : v | lo, hi, mid
+  if high(d, c, up, 65535) == 0 or high(d, c, up, 0) == 1
+    return -1
+  lo, hi := 0, 65535
+  repeat while hi - lo > 1
+    mid := (lo + hi) >> 1
+    if high(d, c, up, mid)
+      hi := mid
+    else
+      lo := mid
+  v := hi
+
+' 1 when t's IN is high for more than half of W clocks at DAC16 value v (reached from 0 for up, 65535 for dn)
+PRI high(d, c, up, v) : b | t, n
+  wypin(d, up ? 0 : 65535)
+  waitus(10)
+  wypin(d, v)
+  waitus(10)
+  t := getct()
+  n := rdpin(c)
+  waitct(t + W)
+  n := rdpin(c) - n
+  b := n > W / 2 ? 1 : 0

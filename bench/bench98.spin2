@@ -1,0 +1,202 @@
+' P2 bench batch 98 (v113, item 6): hub / cog rows of docs/verilog-vs-simulator.md still open, measured before any
+' change. Cog 1 works with cog 0 by a CT target T that cog 0 leaves in hub.
+'   block-read :: (part 1 row 5) cog 0 reads 200 longs with a SETQ + RDLONG at T; cog 1 writes long 150 at T + 100,
+'                 + 110 .. + 250: a 1 where cog 0 got cog 1's value (bit 0 = + 100)
+'   locktry :: (row 48) cog 0's LOCKTRY at T, cog 1's at T - 8 .. T + 7: a 1 where cog 1 got the lock (bit 0 = T - 8)
+'   wf-lands :: (row 16) WRFAST, WFLONG, then WAITX #0 .. #7 and a RDLONG of that long: a 1 where it read the new value
+'   altd-block :: (part 2 row 17) SETQ #3, ALTD, RDLONG 0-0, PTRA++: how far PTRA moved, and the four registers
+'   nixint :: (row 34) INT1's routine does TRGINT1 and then NIXINT1 before RETI1: how often it ran; and with no NIXINT1
+'   restart :: (row 43) cog 1 does SETQ ##$1234_5678 and SETSE1 on P40 rising, and is started again with other code:
+'              Q as MUXQ shows it, and POLLSE1 after P40 rose
+' No jumpers.
+' BENCH-CLOCKS 20_000_000 200_000_000
+CON _clkfreq = 200_000_000
+
+PUB go()
+  coginit(0, @bench, @c1)
+
+DAT             org
+bench           mov     hb, ptra
+                debug("BENCH 98 START")
+                coginit #1, hb
+                waitx   ##3_000_000                         ' (cog 1's DEBUG start-up message comes first)
+                mov     i, #0
+                mov     m, #0
+                mov     m2, #0
+.it             setq    #199                                ' 200 longs of 0
+                wrlong  #0, p50
+                getct   tg
+                add     tg, ##20000
+                andn    tg, #7
+                wrlong  tg, p4f00
+                mov     x, i
+                add     x, #1
+                wrlong  x, p4f04
+                addct1  tg, #0
+                waitct1
+                cmp     i, #16          wc
+        if_nc   jmp     #.lk
+                setq2   #199
+                rdlong  0, p50
+                waitx   ##5000
+                rdlut   x, #150         wz
+        if_nz   bith    m, i
+                jmp     #.nx
+.lk             locktry #5              wc
+                waitx   ##5000
+                mov     x, i
+                sub     x, #16
+        if_nc   bith    m2, x
+                lockrel #5
+                waitx   ##2000
+.nx             incmod  i, #31          wc
+        if_nc   jmp     #.it
+                cogstop #1
+                debug("BENCH98 block-read :: ", ubin_word_(m))
+                debug("BENCH98 locktry :: ", ubin_word_(m2))
+
+                mov     i, #0
+                mov     m, #0
+.wf             wrlong  #0, p51
+                wrfast  #0, p51
+                wflong  allf
+                waitx   i
+                rdlong  x, p51          wz
+        if_nz   bith    m, i
+                rdfast  #0, p50
+                waitx   #50
+                incmod  i, #7           wc
+        if_nc   jmp     #.wf
+                debug("BENCH98 wf-lands :: ", ubin_byte_(m))
+
+                mov     ad, p50
+                mov     x, #$11
+                mov     k, #8
+.f              wrlong  x, ad
+                add     x, #$11
+                add     ad, #4
+                djnz    k, #.f
+                mov     ra, #0
+                mov     ra+1, #0
+                mov     ra+2, #0
+                mov     ra+3, #0
+                mov     ptra, p50
+                mov     ix, #0
+                setq    #3
+                altd    ix, #ra
+                rdlong  0-0, ptra++
+                mov     x, ptra
+                sub     x, p50
+                debug("BENCH98 altd-block :: ", udec_(x), " ", uhex_reg_array_(#ra, #4))
+
+                mov     ijmp1, #isr
+                mov     n, #0
+                mov     nix, #1
+                trgint1
+                waitx   #100
+                mov     ra, n
+                mov     n, #0
+                mov     nix, #0
+                trgint1
+                waitx   #100
+                mov     nix, #2
+                debug("BENCH98 nixint :: ", udec_(ra), " ", udec_(n))
+
+                drvl    #40
+                mov     pb, hb
+                add     pb, #(@c2 - @c1)
+                coginit #1, pb
+                waitx   ##3_000_000
+                mov     pb, hb
+                add     pb, #(@c3 - @c1)
+                coginit #1, pb
+                waitx   ##3_000_000
+                rdlong  ra, p4f04
+                drvh    #40
+                waitx   ##300_000
+                rdlong  ra+1, p4f00
+                cogstop #1
+                dirl    #40
+                debug("BENCH98 restart :: ", uhex_(ra), " ", udec_(ra+1))
+                debug("BENCH DONE")
+.l              jmp     #.l
+
+isr             add     n, #1
+                cmp     n, #3           wc
+        if_nc   reti1
+                trgint1
+                tjz     nix, #.r
+                nixint1
+.r              reti1
+
+allf            long    $FFFF_FFFF
+p50             long    $5000
+p51             long    $5800
+p4f00           long    $4F00
+p4f04           long    $4F04
+hb              res     1
+ad              res     1
+x               res     1
+k               res     1
+ix              res     1
+i               res     1
+m               res     1
+m2              res     1
+n               res     1
+nix             res     1
+tg              res     1
+ra              res     8
+
+                org
+c1              mov     nxt, #1
+.w              rdlong  cx, c4f04
+                cmp     cx, nxt         wz
+        if_nz   jmp     #.w
+                rdlong  ctg, c4f00
+                mov     ci, nxt
+                sub     ci, #1
+                cmp     ci, #16         wc
+        if_nc   jmp     #.lk
+                mul     ci, #10
+                add     ci, #100
+                add     ctg, ci
+                addct1  ctg, #0
+                waitct1
+                wrlong  bbbb, c150
+                jmp     #.st
+.lk             sub     ci, #16
+                add     ctg, ci
+                sub     ctg, #8
+                addct1  ctg, #0
+                waitct1
+                locktry #5              wc
+                waitx   ##4000
+        if_c    lockrel #5
+.st             add     nxt, #1
+                jmp     #.w
+c4f00           long    $4F00
+c4f04           long    $4F04
+c150            long    $5000 + 150 * 4
+bbbb            long    $BBBB_BBBB
+nxt             res     1
+cx              res     1
+ctg             res     1
+ci              res     1
+
+                org
+c2              setse1  #%001_000000 | 40
+                setq    ##$1234_5678
+.l              jmp     #.l
+
+                org
+c3              mov     cy, #0
+                muxq    cy, ##$FFFF_FFFF
+                wrlong  cy, d4f04
+                waitx   ##3_050_000
+                pollse1                 wc
+                wrc     cy
+                wrlong  cy, d4f00
+.l              jmp     #.l
+d4f00           long    $4F00
+d4f04           long    $4F04
+cy              res     1

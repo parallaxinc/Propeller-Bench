@@ -1,0 +1,7 @@
+#define LOCALQ 40
+PUB which() : r
+#ifdef QSIZE
+  r := 1
+#else
+  r := LOCALQ + 2
+#endif

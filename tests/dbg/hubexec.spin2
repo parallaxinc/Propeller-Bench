@@ -1,0 +1,10 @@
+DAT       org
+          jmp     #\hubcode
+x         long    0
+
+          orgh    $400
+hubcode   mov     x, #0
+loop      add     x, #1
+          drvnot  #56
+          waitx   #200
+          jmp     #loop

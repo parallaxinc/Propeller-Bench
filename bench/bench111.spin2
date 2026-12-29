@@ -1,0 +1,135 @@
+' P2 bench batch 111 (v129): a hub-exec start at an address that is not a multiple of 4 (bench107's self-hub, which
+' found that a hub-exec start waits for its address's hub slot: what does an address between two longs wait for?).
+' Built WITHOUT DEBUG (a restarted cog's DEBUG start-up would come first); it prints through P62 (2 Mbaud), as bench107.
+' Cog 1, in hub-exec: WAITX 0 .. 7, GETCT, WRLONG of it, COGINIT of itself in hub-exec at an address A, A + 1, A + 2,
+' A + 3 (A a multiple of 4): the clocks to the new program's first instruction, a GETCT.
+'   unal K :: the eight waits, the start address K bytes past a long's
+' No jumpers.
+' BENCH-NODEBUG
+' BENCH-CLOCKS 20_000_000 200_000_000
+CON _clkfreq = 200_000_000
+    QA = $1E0
+    QB = $1E1
+    QF = $1E5
+    QX = $1E6
+
+PUB go()
+  coginit(0, @bench, @msgs)
+
+DAT             org
+bench           wrpin   #%01_11110_0, #62                   ' async serial transmit, output on
+                wxpin   ##((_clkfreq / 2_000_000) << 16) | 7, #62
+                dirh    #62
+                waitx   ##_clkfreq / 10
+                mov     hb, ptra
+                call    #str
+                call    #str
+                mov     a2, ##(@u0 - @msgs)
+                call    #runs
+                mov     a2, ##(@u1 - @msgs)
+                call    #runs
+                mov     a2, ##(@u2 - @msgs)
+                call    #runs
+                mov     a2, ##(@u3 - @msgs)
+                call    #runs
+.l              jmp     #.l
+
+runs            mov     a1, ##(@sf1 - @msgs)
+                add     a1, hb
+                add     a2, hb
+                mov     q, #0
+.s              mov     pp, rsp
+                add     pp, #24
+                wrlong  q, pp
+                add     pp, #4
+                wrlong  a2, pp
+                setq    rsp
+                coginit #%10_0001, a1
+                waitx   ##20000
+                rdlong  v, rsp
+                call    #hex
+                incmod  q, #7           wc
+        if_nc   jmp     #.s
+                call    #str
+                ret
+
+str             rdbyte  ch, ptra++      wz
+        if_z    ret
+                call    #tx
+                jmp     #str
+
+hex             mov     ch, #" "
+                call    #tx
+                mov     ch, #"$"
+                call    #tx
+                mov     k, #8
+.h              rol     v, #4
+                mov     ch, v
+                and     ch, #15
+                cmp     ch, #10         wc
+        if_c    add     ch, #"0"
+        if_nc   add     ch, #"A" - 10
+                call    #tx
+                djnz    k, #.h
+                ret
+
+tx              wypin   ch, #62
+                waitx   #30
+.w              rdpin   x, #62          wc
+        if_c    jmp     #.w
+                ret
+
+rsp             long    $4F00
+hb              res     1
+a1              res     1
+a2              res     1
+pp              res     1
+q               res     1
+k               res     1
+x               res     1
+v               res     1
+ch              res     1
+
+                orgh
+msgs            byte    "BENCH 111 START", 13, 10, 0
+                byte    "BENCH111 unal 0 ::", 0
+                byte    13, 10, "BENCH111 unal 1 ::", 0
+                byte    13, 10, "BENCH111 unal 2 ::", 0
+                byte    13, 10, "BENCH111 unal 3 ::", 0
+                byte    13, 10, "BENCH DONE", 13, 10, 0
+                alignl
+sf1             rdlong  QF, ptra[6]
+                rdlong  QX, ptra[7]
+                waitx   QF
+                getct   QA
+                wrlong  QA, ptra[5]
+                setq    ptra
+                coginit #%10_0001, QX
+
+u0              getct   QB
+                rdlong  QA, ptra[5]
+                sub     QB, QA
+                wrlong  QB, ptra[0]
+                cogid   QX
+                cogstop QX
+                byte    0
+u1              getct   QB
+                rdlong  QA, ptra[5]
+                sub     QB, QA
+                wrlong  QB, ptra[0]
+                cogid   QX
+                cogstop QX
+                byte    0
+u2              getct   QB
+                rdlong  QA, ptra[5]
+                sub     QB, QA
+                wrlong  QB, ptra[0]
+                cogid   QX
+                cogstop QX
+                byte    0
+u3              getct   QB
+                rdlong  QA, ptra[5]
+                sub     QB, QA
+                wrlong  QB, ptra[0]
+                cogid   QX
+                cogstop QX

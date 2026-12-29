@@ -1,0 +1,125 @@
+' P2 bench batch 80: what a cog sees of two smart pin modes the simulator got a model of in v102 (found by
+' bench/smart-pin-modes.spin2; fitted to the pin.sv port, never yet seen on silicon).
+'   dac M X :: P40 a DAC pad in smart mode M (1 noise, 2 16-bit dithered with noise, 3 dithered with PWM), sample
+'              period X = 5 / 13 / 37 / 100 clocks, its A input P41 (a bit stream: an NCO-duty pin, 5 / 16 high).
+'              Eight passes, a wait of 7 k + 3 clocks each (it walks across the period), then TESTP (IN), a WYPIN
+'              before every other one (any command acknowledges IN), and RDPIN (the last whole period's count of A
+'              highs; acknowledges). The line: the eight IN bits (first = bit 7), then the eight RDPINs.
+'   rx B    :: P42 an async transmit pin, P43 an async receive pin whose A input is P42 (-1); the bit period B =
+'              40, 17, 33 + 21/64, 7 + 40/64 clocks, 8 bits. Eight bytes ($41, $54, $67 ...), one at a time: WYPIN,
+'              then TESTP P43 until IN is high (a loop of 6 clocks; gives up after 20000 passes: FFFFFF), RDPIN.
+'              Each long: the clocks from after the WYPIN to IN seen << 8 | the byte received (RDPIN >> 24).
+' No jumpers.
+' BENCH-CLOCKS 20_000_000 200_000_000
+CON _clkfreq = 200_000_000
+
+PUB go()
+  coginit(0, @bench, 0)
+
+DAT             org
+bench           debug("BENCH 80 START")
+                wrpin   ##P_NCO_DUTY | P_OE, #41            ' A's source for the DAC pin: 5 clocks of 16 high
+                wxpin   #1, #41
+                wypin   ##$5000_0000, #41
+                dirh    #41
+                mov     m, #1
+d0              mov     u, #0
+d1              alts    u, #xtab
+                mov     xx, 0-0
+                mov     wr, m
+                shl     wr, #1
+                or      wr, dacw                            ' P_DAC_990R_3V | P_OE | P_PLUS1_A + the mode
+                dirl    #40
+                dirl    #41                                 ' (v109: A's NCO from phase 0 again for every line: it ran on through
+                wxpin   #1, #41                             ' the DEBUG messages, whose length in clocks then set the counts'
+                dirh    #41                                 ' phase. DIRL clears only Z[15:0]; WXPIN loads Z[31:16] from X[31:16])
+                wrpin   wr, #40
+                wxpin   xx, #40
+                wypin   y4, #40
+                dirh    #40
+                mov     k, #0
+                mov     ibits, #0
+d2              mov     w, k                                ' a wait that walks across the period: 7 k + 3 clocks
+                mul     w, #7
+                add     w, #3
+                waitx   w
+                testp   #40                     wc          ' IN as the cog sees it
+                rcl     ibits, #1
+                test    k, #1                   wz          ' (a WYPIN before every other RDPIN)
+        if_nz   wypin   y8, #40
+                rdpin   v, #40                              ' the last whole period's count of A highs; acknowledges
+                altd    k, #rsl
+                mov     0-0, v
+                incmod  k, #7                   wc
+        if_nc   jmp     #d2
+                dirl    #40                                 ' (v109: stopped here, not after the DEBUG message: what RDPIN
+                                                            ' reads before the next run's first period ends is this run's last count)
+                debug("BENCH80 dac ", udec_(m), " ", udec_(xx), " :: ", uhex_byte_(ibits), " ", udec_reg_array_(#rsl, #8))
+                add     u, #1
+                cmp     u, #4                   wc
+        if_c    jmp     #d1
+                add     m, #1
+                cmp     m, #4                   wc
+        if_c    jmp     #d0
+                dirl    #40 addpins 1
+                wrpin   #0, #40 addpins 1
+
+                mov     u, #0
+r0              alts    u, #btab
+                mov     xx, 0-0                             ' the bit period (whole, or with a fraction), 8 bits
+                dirl    #42 addpins 1
+                wrpin   txw, #42
+                wxpin   xx, #42
+                wrpin   rxw, #43
+                wxpin   xx, #43
+                dirh    #42 addpins 1
+                waitx   #200
+                mov     k, #0
+                mov     ch, #$41
+r1              wypin   ch, #42
+                getct   t0
+                mov     lim, ##20000
+r2              testp   #43                     wc          ' IN: the word is in
+        if_c    jmp     #r3
+                djnz    lim, #r2
+                mov     t1, ##$FFFFFF
+                jmp     #r4
+r3              getct   t1
+                sub     t1, t0
+r4              rdpin   v, #43
+                shr     v, #24
+                shl     t1, #8
+                or      v, t1
+                altd    k, #rsl
+                mov     0-0, v
+                add     ch, #$13
+                waitx   #300                                ' (the transmitter idle again)
+                incmod  k, #7                   wc
+        if_nc   jmp     #r1
+                debug("BENCH80 rx ", udec_(u), " :: ", uhex_reg_array_(#rsl, #8))
+                add     u, #1
+                cmp     u, #4                   wc
+        if_c    jmp     #r0
+                debug("BENCH DONE")
+                jmp     #$
+
+xtab            long    5, 13, 37, 100
+btab            long    40 << 16 | 7, 17 << 16 | 7, 33 << 16 | 21 << 10 | 7, 7 << 16 | 40 << 10 | 7
+dacw            long    P_DAC_990R_3V | P_OE | P_PLUS1_A
+txw             long    P_ASYNC_TX | P_OE
+rxw             long    P_ASYNC_RX | P_MINUS1_A
+y4              long    $4000
+y8              long    $8000
+rsl             long    0[8]
+m               long    0
+u               long    0
+k               long    0
+xx              long    0
+wr              long    0
+w               long    0
+v               long    0
+ibits           long    0
+ch              long    0
+t0              long    0
+t1              long    0
+lim             long    0

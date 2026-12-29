@@ -1,0 +1,244 @@
+' P2 bench batch 6: batches 1-3 again, recorded every clock with the streamer. Jumpers: P0-P2 and P1-P3.
+' BENCH-WIRES 0-2 1-3
+' BENCH-CLOCKS 20_000_000 80_000_000 120_000_000 160_000_000 200_000_000
+'
+' The streamer records P0..P7 every clock (8-pin capture, WFBYTE, SETXFRQ $8000_0000). For a smart pin the bit is
+' its IN; for a plain pin it is the level it reads (with an A-input selector: another pin's level).
+' Printed per test: "rec" lines of changes, each $nnnnnn_vv = clock nnnnnn of the recording, new value vv (only the
+' bits named below), then "<test> :: n <count>". Recording starts two instructions before the instruction named.
+'
+' Part A, loop-back (recording starts before DRVH/DRVL):  bit 0 = P0 level, bit 1 = P1 (A = P0), bit 2 = P2 (jumper)
+' Part B, output modes on P0 (recording starts before DIRH): bit 0 = P0 IN, bit 1 = P1 (A = P0: the pin), bit 2 = P2
+' Part C, input modes on P2 (recording starts before the generators' DIRH):
+'         bit 2 = P2 IN, bit 4 = P4 (A = P1: the B signal), bit 5 = P5 (A = P2: the A signal at P2's pad)
+' The clock list runs the batch at five speeds, to find where the pad delay becomes a whole clock.
+CON _clkfreq = 200_000_000
+  CAPN = 600
+
+VAR byte cap[CAPN + 64]
+
+PUB go() | cp
+  cp := @cap
+  coginit(0, @bench, @cp)
+
+DAT             org
+bench           rdlong  capp, ptra
+                debug("BENCH 6 START")
+
+' ── part A: loop-back ──
+                fltl    #0 addpins 7
+                wrpin   #0, #0 addpins 7
+                wrpin   ##$7000_0000, #1            ' P1: A = P0
+                drvl    #3
+                drvl    #0
+                mov     mask, #%0000_0111
+                mov     n, #160
+                mov     act2, i_nop
+                waitx   #100
+                mov     act, i_p0h
+                call    #rec
+                debug("BENCH6 loop P0 rise :: n ", udec_(cnt))
+                waitx   #100
+                mov     act, i_p0l
+                call    #rec
+                debug("BENCH6 loop P0 fall :: n ", udec_(cnt))
+                fltl    #0
+                drvl    #2
+                waitx   #100
+                mov     act, i_p2h
+                call    #rec
+                debug("BENCH6 loop P2 rise :: n ", udec_(cnt))
+                waitx   #100
+                mov     act, i_p2l
+                call    #rec
+                debug("BENCH6 loop P2 fall :: n ", udec_(cnt))
+                fltl    #0 addpins 7
+                wrpin   #0, #0 addpins 7
+
+' ── part B: output modes on P0 ──
+                mov     tp, ptrb                    ' PTRB = this code's hub address
+                add     tp, ##@outs - @bench
+                mov     mask, #%0000_0111
+                mov     n, #200
+                mov     act2, i_wy
+.ob             rdlong  mode, tp
+                add     tp, #4
+                rdlong  xv, tp
+                add     tp, #4
+                rdlong  yv, tp
+                add     tp, #4
+                cmp     mode, ##$FFFF_FFFF          wz
+        if_z    jmp     #.partc
+                fltl    #0 addpins 2
+                wrpin   ##$7000_0000, #1            ' P1: A = P0
+                wrpin   mode, #0
+                wxpin   xv, #0
+                wypin   yv, #0
+                mov     act, i_dirh0
+                call    #rec                        ' records from just before DIRH #0 (then WYPIN again, below)
+                debug("BENCH6 out ", uhex_long_(mode), " ", uhex_long_(xv), " ", uhex_long_(yv), " :: n ", udec_(cnt))
+                fltl    #0
+                wrpin   #0, #0
+                jmp     #.ob
+
+' ── part C: input modes on P2, generators P0/P1 ──
+.partc          fltl    #0 addpins 7
+                wrpin   #0, #0 addpins 7
+                mov     tp, ptrb
+                add     tp, ##@ins - @bench
+                mov     mask, #%0011_0100
+                mov     n, ##CAPN
+                mov     act2, i_nop
+.ic             rdlong  mode, tp
+                add     tp, #4
+                rdlong  xv, tp
+                add     tp, #4
+                rdlong  yv, tp
+                add     tp, #4
+                rdlong  ph, tp
+                add     tp, #4
+                cmp     mode, ##$FFFF_FFFF          wz
+        if_z    jmp     #.done
+                fltl    #0 addpins 7
+                wrpin   #0, #3
+                wrpin   ##$5000_0000, #4            ' P4: A = pin-3 = P1 (B)
+                wrpin   ##$5000_0000, #5            ' P5: A = pin-3 = P2 (A, at P2's pad)
+                wrpin   gmode, #0
+                wxpin   gx, #0
+                wypin   gy, #0
+                wrpin   gmode, #1
+                mov     t, ph
+                shl     t, #16
+                or      t, gx
+                wxpin   t, #1
+                wypin   gy, #1
+                wrpin   mode, #2
+                wxpin   xv, #2
+                wypin   yv, #2
+                dirh    #2
+                mov     act, i_dirg
+                call    #rec
+                debug("BENCH6 in ", uhex_long_(mode), " ", uhex_long_(xv), " ", uhex_long_(yv), " ", uhex_long_(ph), " :: n ", udec_(cnt))
+                jmp     #.ic
+
+.done           fltl    #0 addpins 7
+                wrpin   #0, #0 addpins 7
+                debug("BENCH DONE")
+                jmp     #$
+
+' record n clocks of P0..P7 around the instruction in 'act', then print the changes of the bits in 'mask'
+rec             mov     slot, act
+                mov     slot2, act2
+                wrfast  #0, capp
+                setxfrq ##$8000_0000
+                xinit   xm, #0
+slot            nop                                 ' the action (DRVH, DIRH, ...)
+slot2           nop                                 ' part B: WYPIN again (pulse/transition need Y after DIRH)
+                waitxfi
+                rdfast  #0, capp
+                mov     cnt, #0
+                mov     i, #0
+                mov     j, #0
+                mov     prev, #$100
+.w              rfbyte  t
+                and     t, mask
+                cmp     t, prev                     wz
+        if_z    jmp     #.s
+                mov     prev, t
+                mov     e, i
+                shl     e, #8
+                or      e, t
+                altd    j, #r0
+                mov     0-0, e
+                add     cnt, #1
+                add     j, #1
+                cmp     j, #8                       wz
+        if_z    call    #flush
+.s              add     i, #1
+                cmp     i, n                        wc
+        if_c    jmp     #.w
+                tjz     j, #.r
+.f              cmp     j, #8                       wz
+        if_nz   altd    j, #r0
+        if_nz   mov     0-0, #0
+        if_nz   add     j, #1
+        if_nz   jmp     #.f
+                call    #flush
+.r              ret
+
+flush           debug("BENCH6 rec :: r ", uhex_long_(r0), " ", uhex_long_(r1), " ", uhex_long_(r2), " ", uhex_long_(r3), " ", uhex_long_(r4), " ", uhex_long_(r5), " ", uhex_long_(r6), " ", uhex_long_(r7))
+        _ret_   mov     j, #0
+
+i_p0h           drvh    #0
+i_p0l           drvl    #0
+i_p2h           drvh    #2
+i_p2l           drvl    #2
+i_dirh0         dirh    #0
+i_dirg          dirh    #0 addpins 1
+i_wy            wypin   yv, #0
+i_nop           nop
+act2            long    0
+xm              long    $E08E_0000 | CAPN
+gmode           long    %01_00110_0
+gx              long    5
+gy              long    $1000_0000
+capp            long    0
+mask            long    0
+n               long    0
+act             long    0
+tp              long    0
+mode            long    0
+xv              long    0
+yv              long    0
+ph              long    0
+t               long    0
+cnt             long    0
+i               long    0
+j               long    0
+e               long    0
+prev            long    0
+r0              long    0
+r1              long    0
+r2              long    0
+r3              long    0
+r4              long    0
+r5              long    0
+r6              long    0
+r7              long    0
+
+                orgh
+outs            long    %01_00100_0, (2<<16) | 4, 3
+                long    %01_00101_0, 4, 5
+                long    %01_00110_0, 4, $4000_0000
+                long    %01_00111_0, 4, $4000_0000
+                long    %01_00110_0, $8000_0004, $1000_0000
+                long    %01_01001_0, (4<<16) | 4, 2
+                long    %01_01000_0, (4<<16) | 4, 2
+                long    %01_01001_0, (8<<16) | 2, 3
+                long    %01_00100_0, (0<<16) | 8, 2
+                long    %01_00100_0, (2<<16) | 5, 6
+                long    %01_00100_0, (3<<16) | 5, 6
+                long    %01_00101_0, 5, 7
+                long    %01_00110_0, 5, $4000_0000
+                long    %01_00111_0, 5, $4000_0000
+                long    %01_01001_0, (4<<16) | 5, 1
+                long    %01_01000_0, (3<<16) | 5, 1
+                long    -1, 0, 0
+
+ins             long    $0100_0000 | %01011_0, 0,      0,     $4000
+                long    $0100_0000 | %01011_0, 200,    0,     $4000
+                long    $0100_0000 | %01100_0, 160,    0,     $4000
+                long    $0100_0000 | %01101_0, 0,      0,     $4000
+                long    $0100_0000 | %01110_0, 0,      1,     $4000
+                long    $0100_0000 | %01111_0, 100,    0,     $4000
+                long    $0100_0000 | %10000_0, 0,      0,     $4000
+                long    $0100_0000 | %10001_0, 0,      0,     $4000
+                long    $0100_0000 | %10010_0, 3,      %001,  $4000
+                long    $0100_0000 | %10010_0, 60,     %101,  $4000
+                long    $0100_0000 | %10011_0, 2,      %00,   $4000
+                long    $0100_0000 | %10100_0, 2,      %00,   $4000
+                long    $0000_0000 | %10011_0, 1,      %00,   $4000
+                long    $0100_0000 | %10101_0, 200,    %00,   $4000
+                long    $0100_0000 | %10110_0, 200,    %00,   $4000
+                long    $0100_0000 | %10111_0, 200,    %00,   $4000
+                long    -1, 0, 0, 0

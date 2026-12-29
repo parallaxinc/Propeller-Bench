@@ -1,0 +1,19 @@
+' ADC input select %010 is FLOAT on Rev C silicon (the B pin was disconnected): it reads the ADC's own midpoint,
+' whatever the neighbouring pins do. SINC2 conversions of 8192 clocks; results to hub $7F000..
+CON _clkfreq = 20_000_000
+    ADC_FLOAT = P_ADC | P_ADC_FLOAT
+    ADC_1X = P_ADC | P_ADC_1X
+PUB go() | a, b
+  pinhigh(11)                                   ' (the pin that was B, with P_PLUS1_B: driven high)
+  pinhigh(13)
+  pinstart(10, ADC_FLOAT | P_PLUS1_B, %00_1101, 0)
+  pinstart(12, ADC_1X, %00_1101, 0)             ' a floating pin at 1x: VIO/2 here
+  repeat 3
+    repeat until pinr(10)
+    a := rdpin(10)
+    repeat until pinr(12)
+    b := rdpin(12)
+  long[$7F000] := a
+  long[$7F004] := b
+  long[$7F008] := 1
+  repeat

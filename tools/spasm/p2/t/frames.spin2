@@ -1,0 +1,104 @@
+{Spin2_v47}
+' A method that calls itself, or that a task waits in, keeps its arrays, structures and address-taken variables on the
+' stack: each call and each task its own - also when a deeper call reaches an outer call's variable through a pointer
+CON _clkfreq = 20_000_000
+    STRUCT pt(long x, long y, byte tag)
+VAR long stk[3 * 150], logp, done
+    long outp
+PUB go() | i, a, b
+  outp := $40000
+  put(down(5, 0))                    ' an array in each call
+  put(sumup(6))                      ' its address taken
+  put(chain(4, 0))                   ' a pointer to the outer call's array
+  put(strs(3))                       ' bytes
+  a, b := two(4)                     ' two results, a structure in each call
+  put(a)
+  put(b)
+  put(fact(10))                      ' plain registers still
+  put(mutA(5))
+  repeat i from 0 to 2
+    taskspin(NEWTASK, worker(i + 1, 4 + i), @stk[i * 150])
+  repeat until done == 3
+    tasknext()
+  repeat i from 0 to 5
+    put(long[$40800][i])
+  long[$40FF0] := $600D
+  repeat
+PRI put(v)
+  long[outp] := v
+  outp += 4
+PRI down(n, acc) : r | arr[4], i
+  repeat i from 0 to 3
+    arr[i] := n * 10 + i
+  if n > 0
+    acc := down(n - 1, acc + arr[n & 3])
+  repeat i from 0 to 3                ' the array is still this call's
+    acc += arr[i] - n * 10
+  return acc
+PRI sumup(n) : r | v, w
+  v := n
+  w := n * 2
+  bump(@v)
+  if n > 1
+    r := sumup(n - 1)
+  r += v + long[@v][1]
+PRI bump(p)
+  long[p] += 100
+PRI chain(n, p) : r | arr[3]
+  arr[0] := n
+  arr[1] := n * n
+  arr[2] := p ? long[p][1] : 7        ' the caller's array, through the pointer
+  if n > 1
+    r := chain(n - 1, @arr)
+  r := r * 3 + arr[0] + arr[1] + arr[2]
+PRI strs(n) : r | byte s[8], i
+  repeat i from 0 to 6
+    s[i] := "a" + n + i
+  s[7] := 0
+  if n
+    r := strs(n - 1)
+  r += strsize(@s) * s[n]
+PRI two(n) : p, q | pt k, word ws[3]
+  k.x := n
+  k.y := n * 3
+  k.tag := n + 1
+  ws[n // 3] := n * 7
+  if n
+    p, q := two(n - 1)
+  p += k.x + k.tag
+  q += k.y + ws[n // 3]
+PRI fact(n) : r
+  if n < 2
+    return 1
+  return n * fact(n - 1)
+PRI mutA(n) : r | a[2]
+  a[0] := n
+  a[1] := n + 1
+  if n
+    r := mutB(n - 1)
+  r += a[0] * a[1]
+PRI mutB(n) : r | byte b[5]
+  b[n // 5] := n
+  if n
+    r := mutA(n - 1)
+  r += b[n // 5]
+PRI worker(id, turns) | arr[5], i, t, pt k
+  k.x := id * 1000
+  repeat i from 0 to 4
+    arr[i] := id * 100 + i
+  repeat t from 1 to turns
+    arr[t // 5] += t
+    k.y += arr[t // 5]
+    tasknext()                        ' the other tasks are in this method too, with arrays of their own
+  i := 0
+  repeat t from 0 to 4
+    i += arr[t]
+  long[$40800][id * 2 - 2] := i
+  long[$40800][id * 2 - 1] := k.x + k.y + rec(id + 2)
+  done++
+PRI rec(n) : r | a[2]
+  a[0] := n
+  tasknext()
+  if n
+    r := rec(n - 1)
+  r += a[0]

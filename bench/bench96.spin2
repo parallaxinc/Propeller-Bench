@@ -1,0 +1,171 @@
+' P2 bench batch 96 (v112, item 6): what bench93 .. bench95 left to settle.
+'   timer NAME :: (rows 36 - 40) P41 is a PWM of 60 clocks high in 200; P40 a timer mode with A = B = P41 for 3000
+'                 clocks: IN and RDPIN. (bench93's timer lines had B on P40 itself, so no period ever ended.)
+'   two-writers :: (row 6) cog 0's WRLONG at T, cog 1's WRLONG of the same long at T - 8 .. T + 23: a 1 where cog 1's
+'                  value is the one left (bit 0 = T - 8)
+'   selfmod :: (row 57) MOV into the instruction 1, 2, 3 and 4 places on: 1 = the old one ran, 2 = the new
+' No jumpers.
+' BENCH-CLOCKS 20_000_000 200_000_000
+CON _clkfreq = 200_000_000
+
+PUB go()
+  coginit(0, @bench, @c1)
+
+DAT             org
+bench           mov     hb, ptra
+                debug("BENCH 96 START")
+                dirl    #41
+                wrpin   ##%01001_0 | %01 << 6, #41          ' P41: 30 steps of 2 clocks high in 100
+                wxpin   ##100 << 16 | 2, #41
+                wypin   #30, #41
+                dirh    #41
+                mov     wr, ##%10011_0 | %0001 << 28 | %0001 << 24
+                mov     xv, #4
+                mov     yv, #0
+                call    #tm
+                debug("BENCH96 timer 10011-4 :: ", udec_(c), " ", udec_(v))
+                mov     yv, #%11
+                call    #tm
+                debug("BENCH96 timer 10011-4 y3 :: ", udec_(c), " ", udec_(v))
+                mov     wr, ##%10100_0 | %0001 << 28 | %0001 << 24
+                mov     yv, #0
+                call    #tm
+                debug("BENCH96 timer 10100-4 :: ", udec_(c), " ", udec_(v))
+                mov     yv, #%11
+                call    #tm
+                debug("BENCH96 timer 10100-4 y3 :: ", udec_(c), " ", udec_(v))
+                mov     yv, #%10
+                call    #tm
+                debug("BENCH96 timer 10100-4 y2 :: ", udec_(c), " ", udec_(v))
+                mov     wr, ##%10101_0 | %0001 << 28 | %0001 << 24
+                mov     xv, ##500
+                mov     yv, #0
+                call    #tm
+                debug("BENCH96 timer 10101-500 :: ", udec_(c), " ", udec_(v))
+                mov     wr, ##%10110_0 | %0001 << 28 | %0001 << 24
+                call    #tm
+                debug("BENCH96 timer 10110-500 :: ", udec_(c), " ", udec_(v))
+                mov     wr, ##%10111_0 | %0001 << 28 | %0001 << 24
+                call    #tm
+                debug("BENCH96 timer 10111-500 :: ", udec_(c), " ", udec_(v))
+                mov     wr, ##%10010_0 | %0001 << 28
+                mov     xv, #4
+                mov     yv, #%001
+                call    #tm
+                debug("BENCH96 timer 10010-4 rises :: ", udec_(c), " ", udec_(v))
+                mov     yv, #%000
+                call    #tm
+                debug("BENCH96 timer 10010-4 highs :: ", udec_(c), " ", udec_(v))
+                mov     yv, #%010
+                call    #tm
+                debug("BENCH96 timer 10010-4 edges :: ", udec_(c), " ", udec_(v))
+                mov     wr, ##%10000_0 | %0001 << 28
+                mov     xv, #0
+                mov     yv, #0
+                call    #tm
+                debug("BENCH96 timer 10000 :: ", udec_(c), " ", udec_(v))
+                mov     wr, ##%10001_0 | %0001 << 28
+                call    #tm
+                debug("BENCH96 timer 10001 :: ", udec_(c), " ", udec_(v))
+                dirl    #41
+                wrpin   #0, #41
+
+                coginit #1, hb
+                waitx   ##3_000_000                         ' (cog 1's DEBUG start-up message comes first)
+                mov     i, #0
+                mov     m, #0
+.it             wrlong  #0, p51
+                getct   tg
+                add     tg, ##20000
+                andn    tg, #7
+                wrlong  tg, p4f00
+                mov     x, i
+                add     x, #1
+                wrlong  x, p4f04
+                addct1  tg, #0
+                waitct1
+                wrlong  aaaa, p51
+                waitx   ##5000
+                rdlong  x, p51
+                cmp     x, aaaa         wz
+        if_nz   bith    m, i
+                incmod  i, #31          wc
+        if_nc   jmp     #.it
+                cogstop #1
+                debug("BENCH96 two-writers :: ", ubin_long_(m))
+
+                mov     ra, #0
+                mov     ra+1, #0
+                mov     ra+2, #0
+                mov     ra+3, #0
+                mov     sm1, new0
+sm1             mov     ra, #1
+                mov     sm2, new1
+                nop
+sm2             mov     ra+1, #1
+                mov     sm3, new2
+                nop
+                nop
+sm3             mov     ra+2, #1
+                mov     sm4, new3
+                nop
+                nop
+                nop
+sm4             mov     ra+3, #1
+                debug("BENCH96 selfmod :: ", udec_(ra), " ", udec_(ra+1), " ", udec_(ra+2), " ", udec_(ra+3))
+                debug("BENCH DONE")
+.l              jmp     #.l
+
+' P40 in mode wr with X = xv, Y = yv for 3000 clocks: c = IN, v = RDPIN
+tm              wrpin   wr, #40
+                wxpin   xv, #40
+                wypin   yv, #40
+                dirh    #40
+                waitx   ##3000
+                testp   #40             wc
+                wrc     c
+                rdpin   v, #40
+                dirl    #40
+                wrpin   #0, #40
+                ret
+
+new0            mov     ra, #2
+new1            mov     ra+1, #2
+new2            mov     ra+2, #2
+new3            mov     ra+3, #2
+aaaa            long    $AAAA_AAAA
+p51             long    $5800
+p4f00           long    $4F00
+p4f04           long    $4F04
+hb              res     1
+wr              res     1
+xv              res     1
+yv              res     1
+c               res     1
+v               res     1
+x               res     1
+i               res     1
+m               res     1
+tg              res     1
+ra              res     8
+
+                org
+c1              mov     nxt, #1
+.w              rdlong  cx, c4f04
+                cmp     cx, nxt         wz
+        if_nz   jmp     #.w
+                rdlong  ctg, c4f00
+                add     ctg, nxt
+                sub     ctg, #9
+                addct1  ctg, #0
+                waitct1
+                wrlong  bbbb, c51
+                add     nxt, #1
+                jmp     #.w
+c4f00           long    $4F00
+c4f04           long    $4F04
+c51             long    $5800
+bbbb            long    $BBBB_BBBB
+nxt             res     1
+cx              res     1
+ctg             res     1

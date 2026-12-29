@@ -1,0 +1,20 @@
+PUB  scan() | size, type, value
+
+  repeat
+    type, value := find_symbol(source_curr, size)
+    if type
+      enter_element(type, value)
+      quit
+    source_ptr--
+  while --size
+
+  repeat
+    size++
+  until size > 10
+  enter_element(0, 0)
+
+  if size
+    repeat
+      size--
+    while size
+    quit

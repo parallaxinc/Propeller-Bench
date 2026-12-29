@@ -1,0 +1,154 @@
+' P2 bench batch 90 (v111, item 6): streamer-to-DAC rows and instruction-sequencing rows of
+' docs/verilog-vs-simulator.md, measured before any change.
+' JUMPERS: P0 - P2 and P1 - P3 (as bench66 / bench76). P0 / P1 are 124-ohm 3.3 V DAC pads (channel X0 of cog 0, X1 of
+' cog 1); P2 / P3 read their level as logic: $FF is 1, $00 is 0.
+'   dac-check :: P2 with SETDACS $FF, then $00 (the jumper and the trick work: 1 0)
+'   setdacs-run :: a streamer command with no DAC channel (dddd = 0) running slowly (a sample every 512 clocks);
+'                  SETDACS $FF, P2 20 clocks on, P2 1000 clocks on, SETDACS $00, P2 20 clocks on
+'   capture-dac :: an 8-pin capture mode with one DAC (X0 = bit 0 of the sample, $00 / $FF): P8..P15 high, then low: P2;
+'                  then after XSTOP
+'   cog-stop :: cog 1 does SETDACS $FF00 (P1 its X1): P3 while it runs, and 100 clocks after COGSTOP
+'   altr :: ALTR r0 before LOC PA and before CALLD PB: r0 and PA after the first, r1 and PB's low bits after the second
+'           (does the result go to the ALTR register for these too?)
+'   sca-next :: SCA makes $2000; the next instruction is RDLONG v, #0 with $2000 holding a marker and $0 another:
+'               which long is read (the product replaces any next S)?
+'   skip-alt :: SKIP #%010, ALTD ix (-> ra), MOV 0-0, #1 (skipped), MOV x, #2: ra+ix and x after
+'   skip-ret :: a CALL to SKIP #%0110 / RET, then four MOVs to a, b, c, d: which run
+' BENCH-WIRES 0-2 1-3
+' BENCH-CLOCKS 20_000_000 200_000_000
+CON _clkfreq = 200_000_000
+
+PUB go()
+  coginit(0, @bench, @c1)
+
+DAT             org
+bench           mov     c1a, ptra
+                debug("BENCH 90 START")
+                wrpin   ##P_DAC_124R_3V | P_TT_01, #0       ' cog 0's X0
+                dirh    #0
+                setdacs #$FF
+                waitx   ##2000
+                testp   #2              wc
+                wrc     ra
+                setdacs #0
+                waitx   ##2000
+                testp   #2              wc
+                wrc     ra+1
+                debug("BENCH90 dac-check :: ", udec_(ra), " ", udec_(ra+1))
+
+                setxfrq ##$0040_0000                        ' a sample every 512 clocks
+                xinit   nodac, #0
+                waitx   #100
+                setdacs #$FF
+                waitx   #20
+                testp   #2              wc
+                wrc     ra
+                waitx   ##1000
+                testp   #2              wc
+                wrc     ra+1
+                setdacs #0
+                waitx   #20
+                testp   #2              wc
+                wrc     ra+2
+                xstop
+                debug("BENCH90 setdacs-run :: ", udec_(ra), " ", udec_(ra+1), " ", udec_(ra+2))
+
+                setxfrq ##$1000_0000                        ' a sample every 16 clocks
+                drvh    #8 addpins 7
+                wrfast  #0, ##$2000
+                xinit   capdac, #0
+                waitx   ##1000
+                testp   #2              wc
+                wrc     ra
+                drvl    #8 addpins 7
+                waitx   ##1000
+                testp   #2              wc
+                wrc     ra+1
+                drvh    #8 addpins 7
+                waitx   ##1000
+                xstop
+                waitx   ##1000
+                testp   #2              wc
+                wrc     ra+2
+                dirl    #8 addpins 7
+                debug("BENCH90 capture-dac :: ", udec_(ra), " ", udec_(ra+1), " ", udec_(ra+2))
+                dirl    #0
+                wrpin   #0, #0
+
+                wrpin   ##P_DAC_124R_3V | P_TT_01 | 1 << 8, #1      ' cog 1's X1
+                dirh    #1
+                coginit #1, c1a
+                waitx   ##3_000_000                         ' (cog 1's DEBUG start-up message comes first)
+                testp   #3              wc
+                wrc     ra
+                cogstop #1
+                waitx   ##2000
+                testp   #3              wc
+                wrc     ra+1
+                dirl    #1
+                wrpin   #0, #1
+                debug("BENCH90 cog-stop :: ", udec_(ra), " ", udec_(ra+1))
+
+                mov     ra, #0
+                mov     ra+1, #0
+                mov     pa, #0
+                mov     pb, #0
+                mov     ix, #0
+                altr    ix, #ra                             ' (ALTR D,#S: the register S + D; ALTR D alone takes D's VALUE)
+                loc     pa, #\$12345
+                mov     ra+2, pa
+                altr    ix, #ra+1
+                calld   pb, #.cd
+.cd             mov     ra+3, pb
+                and     ra+1, ##$FFFFF
+                and     ra+3, ##$FFFFF
+                cmp     ra+1, #0        wz
+                wrnz    ra+1                                ' (1: the return address went to the ALTR register)
+                cmp     ra+3, #0        wz
+                wrnz    ra+3
+                debug("BENCH90 altr :: ", uhex_(ra), " ", uhex_(ra+2), " ", udec_(ra+1), " ", udec_(ra+3))
+
+                wrlong  ##$AAAA_0000, #0 + $40
+                wrlong  ##$BBBB_2000, ##$2000
+                mov     x, ##$4000
+                sca     x, ##$8000
+                rdlong  v, #$40
+                debug("BENCH90 sca-next :: ", uhex_(v))
+
+                mov     ra, #0
+                mov     ra+1, #0
+                mov     x, #0
+                mov     ix, #1
+                skip    #%010
+                altd    ix, #ra
+                mov     0-0, #1
+                mov     x, #2
+                debug("BENCH90 skip-alt :: ", udec_(ra), " ", udec_(ra+1), " ", udec_(x))
+
+                mov     ra, #0
+                mov     ra+1, #0
+                mov     ra+2, #0
+                mov     ra+3, #0
+                call    #sk
+                mov     ra, #1
+                mov     ra+1, #1
+                mov     ra+2, #1
+                mov     ra+3, #1
+                debug("BENCH90 skip-ret :: ", udec_(ra), " ", udec_(ra+1), " ", udec_(ra+2), " ", udec_(ra+3))
+                debug("BENCH DONE")
+.l              jmp     #.l
+
+sk              skip    #%0110
+                ret
+
+nodac           long    $6006_0000 | 1000                   ' imm 8 pins, no DAC channel, no pin output
+capdac          long    $E40E_0000 | 9 << 20 | $FFFF        ' 8 pins from P8 -> WFBYTE, 1 DAC, for ever
+c1a             res     1
+ix              res     1
+x               res     1
+v               res     1
+ra              res     8
+
+                org
+c1              setdacs ##$FF00
+.l              jmp     #.l

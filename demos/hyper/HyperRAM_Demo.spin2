@@ -1,0 +1,258 @@
+' HyperRAM / HyperFlash demo for the Virtual P2 (Propeller Bench)
+'
+' TO TRY IT:  VIRTUAL > Board > Chips...  >  HyperRAM: HyperRAM + HyperFlash board on P16..P31.  Run.  Open the
+' Terminal and HyperRAM... (in the Tools list). Run it again and again: the flash remembers - each run adds a mark,
+' and after eight of them the sector is erased (about a second) and the count starts over.
+' ON PINS OF YOUR OWN: in Chips..., HyperRAM, choose "chips on pins you choose", set chip 1 (HyperRAM) and chip 2
+' (HyperFlash), and put the same pins in the constants below. Each chip's DQ0..7 may be the other's (one shared bus)
+' or eight other pins (a bus of its own), starting at P0, P8, P16 ... P56. RESET# -1: none. FLASH_CS -1: no flash.
+'
+' WHAT IT IS: HyperRAM (16 MB) and HyperFlash (32 MB) talk over an 8-bit bus. A transfer is: CS# low; six Command-
+' Address bytes, one on each clock edge; a latency (the chip needs time to fetch); then a byte on each edge. This
+' program does that with plain pin instructions (the method xfer, PASM in line), slowly and readably. It reads the
+' RAM's registers, writes and reads RAM in both of its dies, reads the flash's ID words, and keeps a little count in
+' the flash. It is a demonstration, not a driver: for real work use rogloh's hyperdrv / hypermemory, which the
+' simulated chips were tried with.
+'
+' THE BOARD (Parallax 64004) on its base pin:  DQ0..7 = base..base+7.  HyperRAM: CK base+8, RWDS base+10, CS# base+12.
+' HyperFlash: CK base+9, RWDS base+11, CS# base+13.  RESET# base+15, held LOW until the program drives it high.
+CON _clkfreq = 180_000_000
+    BASE = 16                                    ' the board's base pin: 0, 16, 32 or 48 - or set each pin below
+    RAM_DQ = BASE                                ' chip 1, the HyperRAM: DQ0..7 from here (P0, P8, P16 ... P56)
+    RAM_CK = BASE + 8
+    RAM_RWDS = BASE + 10
+    RAM_CS = BASE + 12
+    RAM_RST = BASE + 15                          ' -1: none (tied high)
+    FLASH_DQ = BASE                              ' chip 2, the HyperFlash (the same DQ as the RAM: a shared bus)
+    FLASH_CK = BASE + 9
+    FLASH_RWDS = BASE + 11
+    FLASH_CS = BASE + 13                         ' -1: no flash
+    FLASH_RST = BASE + 15
+    RAM = RAM_CK | RAM_CS << 8 | RAM_RWDS << 16 | RAM_DQ << 24        ' each chip's pins, as xfer takes them
+    FLASH = FLASH_CK | FLASH_CS << 8 | FLASH_RWDS << 16 | FLASH_DQ << 24
+    RAM_LATENCY = 6                              ' CR0's count at power-up (the RAM doubles it: see xfer)
+    FLASH_LATENCY = 16                           ' the flash's at power-up
+    MARKS = $04_0000                             ' where the run count is kept: the flash's second 256 KB sector
+    TXPIN = 62
+
+VAR byte buf[40]
+
+PUB go() | n, w, i
+  pinstart(TXPIN, P_ASYNC_TX | P_OE, (clkfreq / 115_200) << 16 | 7, 0)
+  waitms(200)
+  str(string("HyperRAM / HyperFlash demo. HyperRAM: DQ P"))
+  dec(RAM_DQ)
+  str(string("..P"))
+  dec(RAM_DQ + 7)
+  str(string(", CS# P"))
+  dec(RAM_CS)
+  if FLASH_CS >= 0
+    str(string("; HyperFlash: DQ P"))
+    dec(FLASH_DQ)
+    str(string("..P"))
+    dec(FLASH_DQ + 7)
+    str(string(", CS# P"))
+    dec(FLASH_CS)
+  str(string(" (Chips..., HyperRAM)", 13, 10))
+  pinh(RAM_CS)                                   ' the chips unselected, their clocks low
+  pinl(RAM_CK)
+  if FLASH_CS >= 0
+    pinh(FLASH_CS)
+    pinl(FLASH_CK)
+  if RAM_RST >= 0                                ' let the chips out of reset
+    pinh(RAM_RST)
+  if FLASH_CS >= 0 and FLASH_RST >= 0
+    pinh(FLASH_RST)
+  waitus(200)
+
+  ' ── the RAM's registers (register space; word addresses 0, 1, $800, $801; die 1 from word $400000) ──
+  w := ramReg(0)
+  if w.byte[0] <> $83                            ' $x83: ISSI. Nothing there reads 0
+    str(string("No answer from the HyperRAM. Are the chips fitted on these pins?", 13, 10))
+    repeat
+  str(string("HyperRAM: ID0 $"))
+  hex(w, 4)
+  str(string(" (die 0), $"))
+  hex(ramReg($40_0000), 4)
+  str(string(" (die 1); CR0 $"))
+  hex(ramReg($800), 4)
+  str(string(13, 10))
+
+  ' ── RAM: write a text and read it back; then the same in the second die ──
+  bytemove(@buf, string("Hello, HyperRAM!"), 16)
+  ramWrite($00_0100, @buf, 16)
+  bytefill(@buf, 0, 40)
+  ramRead($00_0100, @buf, 16)
+  str(string("  die 0 at $000100: "))
+  str(@buf)
+  str(string(13, 10))
+  repeat i from 0 to 15
+    buf[i] := "A" + i
+  buf[16] := 0
+  ramWrite($80_0000, @buf, 16)
+  bytefill(@buf, 0, 40)
+  ramRead($80_0000, @buf, 16)
+  str(string("  die 1 at $800000: "))
+  str(@buf)
+  str(string(13, 10))
+
+  if FLASH_CS < 0
+    str(string("Done (no flash).", 13, 10))
+    repeat
+
+  ' ── the flash: its ID words (after the command 98 at word $555), then back to reading the array (F0) ──
+  flashCmd($555, $98)
+  flashRead(2, @buf, 2)                          ' word 1
+  flashRead($1C, @buf + 2, 2)                    ' word $0E
+  flashCmd(0, $F0)
+  str(string("HyperFlash: device ID $"))
+  hex(buf[0] << 8 | buf[1], 4)
+  str(string(", $"))
+  hex(buf[2] << 8 | buf[3], 4)
+  str(string(" (256 Mbit, 3 V)", 13, 10))
+
+  ' ── a count that outlives the run: each run programs one more word to 0 in a sector of its own ──
+  flashRead(MARKS, @buf, 16)
+  n := 0
+  repeat while n < 8 and buf[2 * n] == 0
+    n++
+  if n == 8
+    str(string("  eight marks: erasing the sector (about a second) ..."))
+    flashCmd($555, $AA)                          ' unlock, erase set-up, unlock, erase this sector
+    flashCmd($2AA, $55)
+    flashCmd($555, $80)
+    flashCmd($555, $AA)
+    flashCmd($2AA, $55)
+    flashCmd(MARKS >> 1, $30)
+    flashWait()
+    str(string(" done", 13, 10))
+    n := 0
+  flashCmd($555, $AA)                            ' unlock, word program, then the word and where it goes
+  flashCmd($2AA, $55)
+  flashCmd($555, $A0)
+  flashCmd(MARKS >> 1 + n, $0000 + n)
+  flashWait()
+  flashRead(MARKS, @buf, 16)
+  str(string("  run number "))
+  dec(n + 1)
+  str(string(" since that sector was erased. Its first words: "))
+  repeat i from 0 to 7
+    hex(buf[2 * i] << 8 | buf[2 * i + 1], 4)
+    str(string(" "))
+  str(string(13, 10, "Done. Run it again: the flash keeps the count.", 13, 10))
+  repeat
+
+' ── the chips' transfers ──
+' Command-Address: bit 47 read, 46 register space (the RAM), 45 linear burst; then the WORD address.
+PRI cahi(cmd, a) : v
+  v := cmd << 29 | (a >> 3) & $1FFF_FFFF
+
+PRI calo(a) : v
+  v := (a & 7) << 16
+
+PRI ramRead(addr, p, n)                          ' addr and n in bytes, both even; n up to 16 at this pace (the RAM wants CS# low for 4 us at most)
+  xfer(cahi(%101, addr >> 1), calo(addr >> 1), RAM_LATENCY, n, p, 0, RAM)
+
+PRI ramWrite(addr, p, n)
+  xfer(cahi(%001, addr >> 1), calo(addr >> 1), RAM_LATENCY, n, p, 1, RAM)
+
+PRI ramReg(a) : w | b                            ' a register, by its word address
+  xfer(cahi(%111, a), calo(a), RAM_LATENCY, 2, @b, 0, RAM)
+  w := b.byte[0] << 8 | b.byte[1]
+
+PRI flashRead(addr, p, n)
+  xfer(cahi(%101, addr >> 1), calo(addr >> 1), FLASH_LATENCY, n, p, 0, FLASH)
+
+PRI flashCmd(a, w) | b                           ' a command: one word written to a word address, no latency
+  b := w.byte[1] | w.byte[0] << 8
+  xfer(cahi(%001, a), calo(a), 0, 2, @b, 2, FLASH)
+
+PRI flashWait() | b                              ' until the status word's bit 7 says ready
+  repeat
+    waitus(100)
+    flashCmd($555, $70)
+    flashRead(0, @b, 2)
+  until b.byte[1] & $80
+
+' One HyperBus transfer. mode 0 = read, 1 = write to the RAM (after the latency, RWDS driven low = write every
+' byte), 2 = write with no latency (a register, a flash command). Returns 1 if the chip asked for twice the latency.
+PRI xfer(ca_hi, ca_lo, lat, n, p, mode, pins) : twice | ck, cs, rw, x, i, lane
+  org
+                getbyte lane, pins, #3                  ' DQ's first pin / 8: which byte of DIRA / DIRB (OUT, IN) is the bus
+                shr     lane, #3
+                getbyte ck, pins, #0
+                getbyte cs, pins, #1
+                getbyte rw, pins, #2
+                drvl    cs                              ' the transfer begins
+                waitx   #20                             ' the chip's RWDS settles, and reaches IN through the pin ...
+                testp   rw wc                           ' ... high: it wants twice the latency (this RAM always does)
+                wrc     twice
+        if_c    shl     lat, #1
+                altsb   lane, #DIRA                     ' drive DQ
+                setbyte #$FF
+                mov     i, #6                           ' Command-Address: six bytes, one on each edge of CK
+.ca             rol     ca_hi, #8
+                altsb   lane, #OUTA                     ' (the data is set before the edge that clocks it in)
+                setbyte ca_hi
+                drvnot  ck
+                cmp     i, #3 wz                        ' after four bytes, the last two
+        if_z    mov     ca_hi, ca_lo
+                djnz    i, #.ca
+                cmp     mode, #2 wz                     ' no latency: the data follows at once
+        if_z    jmp     #.write
+                cmp     mode, #0 wz
+                altsb   lane, #DIRA                     ' a read: let go of DQ
+        if_z    setbyte #0
+                shl     lat, #1                         ' the latency's first clock was Command-Address's third:
+                sub     lat, #2                         ' 2 x latency - 2 more edges before the data's
+.wait           drvnot  ck
+                djnz    lat, #.wait
+                cmp     mode, #0 wz
+        if_z    jmp     #.read
+                drvl    rw                              ' a RAM write: RWDS low = no byte is masked
+.write          rdbyte  x, p
+                add     p, #1
+                altsb   lane, #OUTA
+                setbyte x
+                drvnot  ck
+                djnz    n, #.write
+                jmp     #.done
+.read           drvnot  ck                              ' each edge brings a byte
+                waitx   #6                              ' (out through the pin, the chip's few ns, and back in: about ten clocks)
+                altgb   lane, #INA
+                getbyte x
+                wrbyte  x, p
+                add     p, #1
+                djnz    n, #.read
+.done           waitx   #1
+                fltl    rw
+                altsb   lane, #DIRA
+                setbyte #0
+                drvh    cs                              ' the transfer ends
+                drvl    ck
+                waitx   #4
+  end
+
+' ── the terminal ──
+PRI out(c)
+  wypin(TXPIN, c)
+  waitus(20)
+  repeat until pinr(TXPIN)
+
+PRI str(p)
+  repeat while byte[p]
+    out(byte[p++])
+
+PRI hex(v, n)
+  repeat while n
+    out(lookupz((v >> (--n << 2)) & 15 : "0".."9", "A".."F"))
+
+PRI dec(v) | d, z
+  d := 1_000_000_000
+  z := 0
+  repeat while d
+    if v / d or z or d == 1
+      out("0" + v / d)
+      z := 1
+    v //= d
+    d /= 10

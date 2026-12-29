@@ -1,0 +1,82 @@
+' Registers $000..$11F are the program's own (the default): an inline block is loaded at the address its ORG line names
+' at each call, a register named by number keeps its value from one block to another, RES lies where PNut lays it,
+' a block's own data is fresh at each call, and a REGLOAD chunk and REG[ ] reach the same registers.
+CON _clkfreq = 20_000_000
+PUB go() | a
+  long[$40000] := t1(5)
+  long[$40004] := t2()
+  long[$40008] := t3()
+  long[$4000C] := t4()
+  long[$40010] := t5()
+  long[$40014] := t6()
+  long[$40018] := t6()
+  reg[$100] := $1234
+  long[$4001C] := t8()
+  regload(@chunk)
+  long[$40020] := reg[$C1]
+  long[$40024] := t9()
+  repeat a from 0 to 15
+    long[$40028] += t10(a)
+  long[$40FF0] := $600D
+  repeat
+PRI t1(x) : r
+  org
+        mov   r, x
+        add   r, #1
+        mov   $40, r
+        mov   buf, #7
+        ret
+buf     res   1
+  end
+PRI t2() : r
+  org $80
+        mov r, $40
+  end
+PRI t3() : r
+  org
+        mov r, #1
+buf     res 1
+  end
+PRI t4() : r
+  org
+        mov r, #buf
+        ret
+buf     res 1
+  end
+PRI t5() : r
+  org $60, $70
+me      mov r, #me
+  end
+PRI t6() : r
+  org
+        add cnt, #1
+        mov r, cnt
+        ret
+cnt     long 10
+  end
+PRI t8() : r
+  org
+        mov r, $100
+        add r, #1
+  end
+PRI t9() : r
+  org $20
+        mov r, $C0
+        add r, $C1
+  end
+PRI t10(i) : r | j
+  j := i * 3
+  org
+        mov r, j
+        add r, i
+        mov tmp+2, r
+        shl r, #1
+        add r, tmp+2
+        ret
+tmp     res 1
+  end
+DAT
+chunk   word $C0, 2 - 1
+        org $C0
+        long 111
+        long 222

@@ -1,0 +1,44 @@
+{{ schematic controls
+
+             3.3V         P1           3.3V            3.3V            3.3V            P5
+                                                                                   
+              │            │            │               │               │               │
+    P0 ───── SW1    R1   220    R2   10k     LDR1  40%       R4   10k       D1 
+              │            │            ┣── P2         ┣── P3         ┣── P4         │
+                    LED1  red   Q1  LED1      R3   10k           Q2        R6   1k
+                           │            │               │               │               │
+                                                                                    
+
+
+    3V3 ───── SW2
+              │
+    P6 ──────┫
+          R5   10k
+              
+
+
+}}
+
+{{ schematic genbox
+
+    ┌─────────────────────┐  R7
+    │ GEN1 gen        out ├─────┳── sig
+    │ sine 1.65V ±1V 1kHz │  1k   │
+    └─────────────────────┘   C1  ELKO100
+                                  │
+                                  
+
+
+
+}}
+
+{ breadboard from controls
+}
+
+CON _clkfreq = 10_000_000
+
+PUB go()
+  repeat
+    pintoggle(1)
+    pintoggle(5)
+    waitms(300)

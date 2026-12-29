@@ -1,0 +1,450 @@
+// leds: a string of addressable RGB LEDs (WS2812B family) on one data pin, drawn as it is laid out.
+// Its shape is the lines of its block that are not KEY=VALUE:  ring 12 / line 8 / arc 8 180 / matrix 8x8 ...
+// == BEHAVIOUR: the parts, and the protocol's times ==
+var TYPES = {
+  ws2812b: { name: 'WS2812B (G R B, 50 us reset)', order: 'grb', bits: 24, reset: 50e-6 },
+  ws2812b_new: { name: 'WS2812B-V5 / newer (G R B, 280 us reset)', order: 'grb', bits: 24, reset: 280e-6 },
+  ws2811: { name: 'WS2811 (R G B)', order: 'rgb', bits: 24, reset: 50e-6 },
+  sk6812: { name: 'SK6812 (G R B, 80 us reset)', order: 'grb', bits: 24, reset: 80e-6 },
+  sk6812rgbw: { name: 'SK6812 RGBW (G R B W, 80 us reset)', order: 'grbw', bits: 32, reset: 80e-6 },
+};
+var THR = 0.6e-6, GLITCH = 0.15e-6, GAP0 = 0.55e-6, GAP1 = 0.65e-6;   // a high under 0.6 us is a 0, over it a 1; under 0.15 us a glitch
+// == BEHAVIOUR: the layout - the segments in the order the data reaches them, and where each LED sits ==
+//   line 30 [right|left|down|up]     ring 12 [cw|ccw] [top|bottom|left|right]     arc 8 180 [..]     matrix 8x8 [rows|cols]
+//   each may end with @x,y (where it sits, in LED pitches) and rot <degrees>; a word alone - right, below, left, above -
+//   says where the segments after it go. Segments are parted by commas or new lines.
+function parseLayout(spec, count) {
+  var segs = [], errs = [], text = String(spec == null ? '' : spec).trim(), total;
+  if (!text) { if (count > 0) segs.push({ kind: 'line', n: count | 0, dir: 'right' }); return { segs: segs, total: count | 0, errs: errs }; }
+  var parts = text.replace(/@\s*(-?[\d.]+)\s*,\s*(-?[\d.]+)/g, '@$1|$2').split(/[,;\n]+/);
+  for (var i = 0; i < parts.length && segs.length < 400; i++) {
+    var part0 = parts[i].replace(/@(-?[\d.]+)\|(-?[\d.]+)/, '@$1,$2'), part = part0.trim().toLowerCase(); if (!part) continue;
+    var at = /@\s*(-?[\d.]+)\s*,\s*(-?[\d.]+)/.exec(part), rot = /\brot\s*(-?[\d.]+)/.exec(part);
+    var body = part.replace(/@\s*-?[\d.]+\s*,\s*-?[\d.]+/, '').replace(/\brot\s*-?[\d.]+/, '').trim(), m, s = null;
+    if ((m = /^(?:next\s+|then\s+)?(right|below|left|above|down|up)$/.exec(body))) { segs.push({ kind: 'flow', to: m[1] === 'down' ? 'below' : m[1] === 'up' ? 'above' : m[1], n: 0 }); continue; }
+    if ((m = /^(?:line\s+)?(\d+)(?:\s+(right|left|down|up))?$/.exec(body))) s = { kind: 'line', n: +m[1], dir: m[2] || 'right' };
+    else if ((m = /^(ring|arc)\s+(\d+)((?:\s+(?:-?[\d.]+|cw|ccw|top|bottom|left|right))*)$/.exec(body))) {
+      var w = m[3].trim().split(/\s+/).filter(Boolean), num0 = undefined, side = 'top';      // (set anew for each segment: var is the function's)
+      for (var j = 0; j < w.length; j++) { if (/^-?[\d.]+$/.test(w[j]) && num0 === undefined) num0 = w[j]; if (/^(top|bottom|left|right)$/.test(w[j])) side = w[j]; }
+      s = { kind: m[1], n: +m[2], ccw: w.indexOf('ccw') >= 0, start: side };
+      if (m[1] === 'arc') { if (num0 === undefined) s = null; else s.deg = +num0; } else if (num0 !== undefined) s = null;
+    } else if ((m = /^(?:matrix|zigzag|grid)\s+(\d+)\s*x\s*(\d+)(?:\s+(rows|cols|zigzag|zigzag-cols))?$/.exec(body))) {
+      var how = m[3] || 'zigzag';
+      s = { kind: 'matrix', w: +m[1], h: +m[2], n: +m[1] * +m[2], zig: how !== 'rows', cols: how === 'cols' || how === 'zigzag-cols' };
+    }
+    if (!s || !(s.n > 0)) { errs.push('"' + part0.trim() + '": not a segment (line N, ring N, arc N DEG, matrix WxH; or right / below / left / above alone)'); continue; }
+    if (at) { s.x = +at[1]; s.y = +at[2]; }
+    if (rot) s.rot = +rot[1];
+    segs.push(s);
+  }
+  total = 0; for (i = 0; i < segs.length; i++) total += segs[i].n;
+  if (count > total) { segs.push({ kind: 'line', n: count - total, dir: 'right' }); total = count; }
+  return { segs: segs, total: total, errs: errs };
+}
+// a segment back to its words (without where it sits and its turn)
+function segWords(s) {
+  return s.kind === 'line' ? 'line ' + s.n + (s.dir && s.dir !== 'right' ? ' ' + s.dir : '')
+    : s.kind === 'ring' ? 'ring ' + s.n + (s.ccw ? ' ccw' : '') + (s.start && s.start !== 'top' ? ' ' + s.start : '')
+    : s.kind === 'arc' ? 'arc ' + s.n + ' ' + s.deg + (s.ccw ? ' ccw' : '') + (s.start && s.start !== 'top' ? ' ' + s.start : '')
+    : 'matrix ' + s.w + 'x' + s.h + (!s.zig ? ' rows' : s.cols ? ' cols' : '');
+}
+// where each LED sits, in LED pitches: [x0, y0, x1, y1, ...], the drawing's width and height, each segment's words and
+// box (for the designer), and which segment each LED is in
+function positions(lay) {
+  var out = [], seg = [], boxes = [], flow = 'right', prev = null, SIDE = { top: 0, right: 90, bottom: 180, left: 270 };
+  for (var si = 0; si < lay.segs.length; si++) {
+    var s = lay.segs[si], pts = [], w, h, k, q;
+    if (s.kind === 'flow') { flow = s.to; continue; }
+    if (s.kind === 'line') {
+      for (k = 0; k < s.n; k++) pts.push(s.dir === 'left' ? [s.n - 1 - k, 0] : s.dir === 'down' ? [0, k] : s.dir === 'up' ? [0, s.n - 1 - k] : [k, 0]);
+      w = s.dir === 'down' || s.dir === 'up' ? 1 : s.n; h = s.dir === 'down' || s.dir === 'up' ? s.n : 1;
+    } else if (s.kind === 'ring' || s.kind === 'arc') {
+      var span = s.kind === 'ring' ? 360 : s.deg, r = Math.max(1, s.kind === 'ring' ? s.n / (2 * Math.PI) * 1.25 : s.n / (Math.abs(span) / 360 * 2 * Math.PI) * 1.25), sd = SIDE[s.start] || 0;
+      for (k = 0; k < s.n; k++) { var a = (sd + (s.kind === 'ring' ? k / s.n * 360 : (s.n > 1 ? k / (s.n - 1) : 0) * span) * (s.ccw ? -1 : 1)) * Math.PI / 180; pts.push([r + r * Math.sin(a), r - r * Math.cos(a)]); }
+      w = h = 2 * r + 1;
+      if (s.kind === 'arc' && Math.abs(span) < 360) { var bx = fit(pts); w = bx[0]; h = bx[1]; }
+    } else {
+      for (k = 0; k < s.n; k++) { var aa = Math.floor(k / (s.cols ? s.h : s.w)), bb = k % (s.cols ? s.h : s.w); if (s.zig && aa % 2) bb = (s.cols ? s.h : s.w) - 1 - bb; pts.push(s.cols ? [aa, bb] : [bb, aa]); }
+      w = s.w; h = s.h;
+    }
+    var ox, oy;
+    if (s.x !== undefined) { ox = s.x; oy = s.y; }
+    else if (!prev) { ox = 0; oy = 0; }
+    else if (flow === 'below') { ox = prev.x; oy = prev.y + prev.h + 1; }
+    else if (flow === 'above') { ox = prev.x; oy = prev.y - h - 1; }
+    else if (flow === 'left') { ox = prev.x - w - 1; oy = prev.y; }
+    else { ox = prev.x + prev.w + 1; oy = prev.y; }
+    if (s.rot) { var ra = s.rot * Math.PI / 180, c = Math.cos(ra), sn = Math.sin(ra), mx = (w - 1) / 2, my = (h - 1) / 2;
+      for (q = 0; q < pts.length; q++) { var dx = pts[q][0] - mx, dy = pts[q][1] - my; pts[q][0] = mx + dx * c - dy * sn; pts[q][1] = my + dx * sn + dy * c; }
+      if (pts.length) { var b2 = fit(pts); w = b2[0]; h = b2[1]; } }
+    for (q = 0; q < pts.length; q++) { out.push(ox + pts[q][0], oy + pts[q][1]); seg.push(boxes.length); }
+    prev = { x: ox, y: oy, w: w, h: h };
+    boxes.push({ t: segWords(s), x: ox, y: oy, w: w, h: h, rot: s.rot || 0, si: si });
+  }
+  var x0 = 0, y0 = 0, x1 = 0, y1 = 0;                // left or above can go below 0: all of it moved so the drawing starts at 0, 0
+  for (var p = 0; p < out.length; p += 2) { if (out[p] < x0) x0 = out[p]; if (out[p + 1] < y0) y0 = out[p + 1]; }
+  for (p = 0; p < out.length; p += 2) { out[p] -= x0; out[p + 1] -= y0; if (out[p] > x1) x1 = out[p]; if (out[p + 1] > y1) y1 = out[p + 1]; }
+  for (p = 0; p < boxes.length; p++) { boxes[p].x = Math.round((boxes[p].x - x0) * 100) / 100; boxes[p].y = Math.round((boxes[p].y - y0) * 100) / 100; boxes[p].w = Math.round(boxes[p].w * 100) / 100; boxes[p].h = Math.round(boxes[p].h * 100) / 100; }
+  return { xy: out, w: x1 + 1, h: y1 + 1, seg: seg, boxes: boxes, shift: [x0, y0] };      // (shift: what was added to every x and y; si: a box's place in the list)
+}
+function fit(pts) {                                  // a segment's points moved to start at 0, 0: its width and height
+  var x0 = Infinity, y0 = Infinity, x1 = 0, y1 = 0, q;
+  for (q = 0; q < pts.length; q++) { if (pts[q][0] < x0) x0 = pts[q][0]; if (pts[q][1] < y0) y0 = pts[q][1]; }
+  for (q = 0; q < pts.length; q++) { pts[q][0] -= x0; pts[q][1] -= y0; if (pts[q][0] > x1) x1 = pts[q][0]; if (pts[q][1] > y1) y1 = pts[q][1]; }
+  return [x1 + 1, y1 + 1];
+}
+addon({
+  // == WHAT IT IS ==
+  about: { name: 'leds', describes: 'a string of addressable RGB LEDs (WS2812B, WS2811, SK6812, SK6812 RGBW) on one data pin; the lines of its block that are not KEY=VALUE are its shape - ring 12, line 8, arc 8 180, matrix 8x8 - drawn and dragged into place in its window before a run (see the top of its code)',
+    from: 'the WS2812B data sheet (and the family\'s): 800 kHz, a high under 0.6 us a 0 and over it a 1, 24 bits an LED most significant first in the part\'s colour order, a low of the reset time shows the frame. Measured for a driver being written: each 0\'s and 1\'s high time, the bit period, highs in the 0.55..0.65 us gap, glitches under 0.15 us, lows of 9 us or more inside a frame. Left out: the data passed on past the last LED (counted only), the LEDs\' brightness curve and current.',
+    // how a program uses it: what an AI reads (addon use) before it writes for this add-on
+    use: `HOW A PROGRAM USES IT. ONE BLOCK A STRING, near the program's top - the add-on's name (leds), then the string's own name; DIN= its
+data pin; type= the part (ws2812b if not given); reset= (microseconds) when wanted. There is no count: the SHAPE says how many
+LEDs, as the block's other lines, a segment a line (a plain strip of 60 is the line "line 60"):
+  { addon leds Ring_and_bar
+    DIN=P0  type=ws2812b
+    ring 12 ccw bottom
+    below
+    line 8
+  }
+  { addon leds Panel
+    DIN=P2  type=sk6812rgbw
+    matrix 8x8 rows @0,12
+  }
+Any number of strings; two on one pin are wired in parallel (both show the same data). Up to 8192 LEDs a string. If the
+program already has such blocks, that arrangement is the person's: drive it as it is, and change a string's pin, part or
+shape only if they ask. An old { leds } block (before v239) is not read - it is only a comment: write it as { addon leds } blocks.
+PARTS (the type word; data in at 800 kHz, bits most significant first; a high under 0.6 us is a 0, over it a 1 - aim for
+0.4 / 0.8 us highs and a 1.25 us bit): ws2812b - G R B, 24 bits an LED, latches after a 50 us low (the default);
+ws2812b_new - the WS2812B-V5 and newer, G R B, 24 bits, 280 us reset; ws2811 - R G B, 24 bits, 50 us; sk6812 - G R B, 24
+bits, 80 us; sk6812rgbw - G R B W, 32 bits, 80 us. reset= overrides the part's. The first LED keeps the first 24 (32) bits
+and passes the rest on; the reset low shows every LED that got all its bits; LEDs a frame did not reach keep their colours.
+LAYOUT - segments along the string in the order the data reaches them, a line each (or by commas): line N [right|left|down|up]
+(a bare N is a line; right is the default); ring N [cw|ccw] [top|bottom|left|right] (clockwise from the top by default; the
+side word is where its first LED sits; words in any order); arc N DEG [cw|ccw] [top|bottom|left|right] (N LEDs spread over
+DEG degrees, first and last at the ends); matrix WxH [zigzag|rows|cols|zigzag-cols] (also written zigzag WxH or grid WxH;
+zigzag - the default - is serpentine rows, as most panels; rows is every row left to right; cols / zigzag-cols serpentine
+columns). After any segment: @X,Y puts it there (in LED pitches, the top-left of its box) and rot DEG turns it (clockwise
+about its centre). Segments without @ follow the one before, to its right - or where a word alone says, for it and those
+after it: right, below, left, above (down = below, up = above; "next" or "then" may come first: "next below").
+ITS WINDOW (Tools, Add-ons…; it opens by itself at Run): before a run it is the string's DESIGNER - the segments in a list
+with their numbers and choices, the string drawn with its data wire, segments dragged into place; every change is written
+into the block's lines. During a run it shows each LED lit as it is sent, the frames and the bit timing measured.
+ITS VIEW (the addon tool's read; test_program's addons): n (LEDs), type, colors (each LED's 0xRRGGBB as shown), frames,
+bits, lastFrameLeds, and the timing measured - t0us and t1us ([shortest, longest] high of a 0 and of a 1, in us), periodUs
+(the bit period) - with the warnings as counts: gap (highs between 0.55 and 0.65 us: a real part may read them either
+way), glitch (pulses under 0.15 us), midResets (a low of 9 us or more inside a frame that was not meant as a reset: some
+parts latch there), overflow (bits past the last LED); errs (what in the layout was not understood). ITS STATUS (followed
+through the run: inspect_run what addon; expect { addon, status, is }): phase (idle / receiving), frames, shown (LEDs
+the last frame set), first (the first LED's colour now, #RRGGBB: the quickest check of the colour order). ITS NOTES, one
+a frame at most of each kind: a frame with more bits than the string takes, one that is not a whole number of LEDs,
+pulses too short to be bits, a low inside the frame long enough that some parts would reset. Its action clear
+makes every LED dark.
+DEMOS (beside this file): leds_demo.spin2 (an inline-PASM driver, P2) and leds_demo.spin (a PASM cog, P1; its low between
+two LEDs runs long while it reads the next one - allowed, far short of the reset) drive a ring-and-bar string on P0 and an
+8x8 panel on P2.` },
+  // == PINS ==
+  pins: [{ name: 'DIN', dir: 'in' }],
+  // == SETTINGS ==
+  settings: [
+    { name: 'type', default: 'ws2812b', says: 'the part: ws2812b, ws2812b_new, ws2811, sk6812, sk6812rgbw' },
+    { name: 'reset', default: 0, min: 0, max: 5000, unit: 'us', says: 'the low time that shows a frame; 0: the part\'s own' },
+    { name: 'text', default: '', says: 'its shape: the lines of its block that are not KEY=VALUE (ring 12 / line 8 / arc 8 180 / matrix 8x8 ...)' },
+  ],
+  // == POWER-ON STATE ==
+  make(settings) {
+    var type = TYPES[String(settings.type).toLowerCase()] ? String(settings.type).toLowerCase() : 'ws2812b', T = TYPES[type];
+    // (the shape alone says how many LEDs there are: a plain strip of 60 is the line  line 60)
+    var lay = parseLayout(settings.text, 0), n = Math.max(0, Math.min(8192, lay.total)), P = positions(lay);
+    if (!n && !lay.errs.length) lay.errs.push('no LEDs: give its block a shape (a line such as  ring 12 ,  line 60  or  matrix 8x8)');
+    return { type: type, bits: T.bits, order: T.order, reset: +settings.reset > 0 ? +settings.reset * 1e-6 : T.reset, n: n, errs: lay.errs,
+      xy: P.xy.slice(0, n * 2).map(function (v) { return Math.round(v * 100) / 100; }), w: P.w, h: P.h, seg: P.seg.slice(0, n), segs: P.boxes,
+      show: new Uint32Array(n), recv: new Uint32Array(n),      // what each LED shows, and what each has taken in this frame (as sent: G R B ...)
+      level: 0, riseAt: -1, fallAt: -1, bit: 0,
+      frames: 0, nbits: 0, overflow: 0, gap: 0, glitch: 0, midResets: 0, lastFrame: -1, lastFrameLeds: 0,
+      msgs: [], fOver: 0, fGlitch: 0, fMid: 0, fMidMax: 0,      // its notes waiting to be handed over; this frame's bits past the string's end, its glitches, its lows that were nearly resets
+      t0lo: -1, t0hi: -1, t1lo: -1, t1hi: -1, plo: -1, phi: -1 };
+  },
+  // == STATUS: its internal state by name, for an AI to check a program against ==
+  // (a string takes thousands of bits a frame: the bits are not status - the frame is. Its notes say what was wrong with one.)
+  status: {
+    phase: { is: 'the frame in hand', values: ['idle', 'receiving'], get(s) { return s.bit ? 'receiving' : 'idle'; } },
+    frames: { is: 'frames shown so far (a frame is shown when the line has been low for the reset time)' },
+    shown: { is: 'LEDs the last frame set: those that got all their bits (fewer than the string: the frame was short)', get(s) { return s.lastFrameLeds; } },
+    first: { is: 'what the first LED shows now, as #RRGGBB (+W for an RGBW part): the quickest check of the colour order', get(s) { if (!s.n) return 'none'; var v = s.show[0] >>> 0, rgb, w = 0;
+        if (s.order === 'grbw') { rgb = (((v >>> 16) & 255) << 16) | (((v >>> 24) & 255) << 8) | ((v >>> 8) & 255); w = v & 255; } else if (s.order === 'rgb') rgb = v & 0xFFFFFF; else rgb = (((v >>> 8) & 255) << 16) | (((v >>> 16) & 255) << 8) | (v & 255);
+        return '#' + (rgb + 0x1000000).toString(16).toUpperCase().slice(1) + (w ? ' +W ' + w : ''); } },
+  },
+  // its notes, handed over with the next answer of edge or advance
+  say(s) { if (!s.msgs.length) return; var o = []; for (var k = 0; k < s.msgs.length; k++) o.push({ note: s.msgs[k] }); s.msgs = []; return o; },
+  // == BEHAVIOUR: the decoder ==
+  // a frame's end: every LED that took all its bits shows them
+  latch(s, t) {
+    if (!s.bit) return;
+    var full = Math.min(s.n, Math.floor(s.bit / s.bits));
+    for (var k = 0; k < full; k++) s.show[k] = s.recv[k];
+    // what was wrong with this frame, for its notes
+    if (s.fOver) s.msgs.push('a frame of ' + s.bit + ' bits: ' + s.fOver + ' more than the string\'s ' + s.n + ' LEDs take (' + s.bits + ' bits each) - the rest went nowhere');
+    else if (s.bit % s.bits) s.msgs.push('a frame of ' + s.bit + ' bits is not a whole number of LEDs (' + s.bits + ' bits each): the last ' + (s.bit % s.bits) + ' bits changed nothing');
+    if (s.fGlitch) s.msgs.push(s.fGlitch + ' pulse' + (s.fGlitch === 1 ? '' : 's') + ' in the frame too short to be a bit: ignored');
+    if (s.fMid) s.msgs.push('the line was low inside the frame for longer than a bit (9 us or more), short of the reset (' + (s.reset * 1e6).toFixed(0) + ' us): some parts take that for a reset');
+    s.fOver = 0; s.fGlitch = 0; s.fMid = 0; s.fMidMax = 0;
+    s.frames++; s.lastFrame = t; s.lastFrameLeds = full; s.bit = 0;
+  },
+  // == SIMULATOR INTERFACE: the data pin changed; the time has come ==
+  edge(s, t, pin, v) {
+    if (v === s.level) return;
+    if (v) {                                           // rising: the low before it may have been a reset
+      if (s.fallAt >= 0) {
+        var low = t - s.fallAt;
+        if (low >= s.reset) this.latch(s, s.fallAt + s.reset);
+        else if (low > 9e-6 && s.bit) { s.midResets++; s.fMid++; if (low > s.fMidMax) s.fMidMax = low; }
+        else if (s.riseAt >= 0 && s.bit) { var p = t - s.riseAt; if (s.plo < 0 || p < s.plo) s.plo = p; if (p > s.phi) s.phi = p; }
+      }
+      s.riseAt = t;
+    } else if (s.riseAt >= 0) {                        // falling: a bit, by how long it was high
+      var w = t - s.riseAt;
+      if (w < GLITCH) { s.glitch++; s.fGlitch++; }
+      else {
+        var one = w > THR ? 1 : 0;
+        if (one) { if (s.t1lo < 0 || w < s.t1lo) s.t1lo = w; if (w > s.t1hi) s.t1hi = w; } else { if (s.t0lo < 0 || w < s.t0lo) s.t0lo = w; if (w > s.t0hi) s.t0hi = w; }
+        if (w > GAP0 && w < GAP1) s.gap++;
+        var k = Math.floor(s.bit / s.bits);
+        if (k < s.n) { var j = s.bit % s.bits; s.recv[k] = j ? ((s.recv[k] << 1) | one) >>> 0 : one; } else { s.overflow++; s.fOver++; }
+        s.bit++; s.nbits++;
+      }
+      s.fallAt = t;
+    }
+    s.level = v;
+    return this.say(s);
+  },
+  // the time is t: a low held past the reset time shows the frame
+  advance(s, t) { if (!s.level && s.fallAt >= 0 && s.bit && t - s.fallAt >= s.reset) this.latch(s, s.fallAt + s.reset); return this.say(s); },
+  // == WHAT IT SHOWS ==
+  // LED k's colour as 0xRRGGBB (an RGBW part: [0xRRGGBB, W])
+  rgb(s, k) {
+    var v = s.show[k] >>> 0;
+    if (s.order === 'grbw') { var c = (((v >>> 16) & 255) << 16) | (((v >>> 24) & 255) << 8) | ((v >>> 8) & 255); return v & 255 ? [c, v & 255] : c; }
+    if (s.order === 'rgb') return v & 0xFFFFFF;
+    return (((v >>> 8) & 255) << 16) | (((v >>> 16) & 255) << 8) | (v & 255);
+  },
+  view(s) {
+    var cols = [], us = function (x) { return x < 0 ? null : Math.round(x * 1e9) / 1000; };
+    for (var k = 0; k < s.n; k++) cols.push(this.rgb(s, k));
+    return { type: s.type, n: s.n, errs: s.errs, colors: cols, xy: s.xy, w: s.w, h: s.h, seg: s.seg, segs: s.segs,
+      frames: s.frames, bits: s.nbits, pending: s.bit, lastFrame: s.lastFrame, lastFrameLeds: s.lastFrameLeds, overflow: s.overflow, gap: s.gap, glitch: s.glitch, midResets: s.midResets,
+      t0us: [us(s.t0lo), us(s.t0hi)], t1us: [us(s.t1lo), us(s.t1hi)], periodUs: [us(s.plo), us(s.phi)] };
+  },
+  // == CONTROLS ==
+  actions: [{ name: 'clear', says: 'every LED dark (as a power cycle of the string)' }],
+  act(s, action) {
+    if (action === 'clear') { s.show.fill(0); s.recv.fill(0); s.bit = 0; s.fOver = 0; s.fGlitch = 0; s.fMid = 0; s.fMidMax = 0; return { cleared: true }; }
+    return { error: 'no action ' + action };
+  },
+  // == WINDOW ==
+  // (The layout's own functions - parseLayout, segWords, positions, fit, above - are put into the page as they stand,
+  // so the designer works the shape out itself, at once, and the model and the page cannot disagree.)
+  window: String.raw`
+<style>
+  /* The lamps are its own (a SCREEN: it stays dark); the buttons, the drop-downs and the boxes of its setup face are the app's, the figures in the app's font. */
+  body { padding: 8px 10px; font-size: 12px; user-select: none; overflow: auto; }
+  #all { display: inline-block; }
+  #c { display: block; background: #07090c; border-radius: 6px; }
+  #st { font: 11px var(--mono); color: var(--dim); margin-top: 5px; white-space: pre-wrap; }
+  #bad, #err { color: #ffb3bb; font-size: 12px; }
+  .row { margin-top: 6px; display: flex; gap: 6px; align-items: center; }
+  .dim { color: var(--dim); }
+  #des { display: flex; align-items: flex-start; gap: 8px; }
+  #left { flex: none; }
+  .lr { display: flex; align-items: center; gap: 4px; white-space: nowrap; padding: 3px 2px; border-bottom: 1px solid #21262d; }
+  .lr.on { background: #18212e; }
+  .ln { width: 16px; color: #6b7484; text-align: right; }
+  .lf { display: inline-flex; align-items: center; gap: 4px; width: 268px; flex: none; }
+  .lb { margin-left: 6px; display: flex; gap: 2px; } .lb button { padding: 0 6px; }
+  #add { padding: 6px 2px; display: flex; gap: 4px; align-items: center; }
+  #pic { flex: none; touch-action: none; border-radius: 6px; overflow: hidden; line-height: 0; }
+  .box { fill: rgba(212,167,44,.06); stroke: #d4a72c; stroke-opacity: .45; stroke-dasharray: 4 3; cursor: grab; }
+  .box:hover, .box.on { fill: rgba(212,167,44,.14); stroke-opacity: .9; }
+  .led { cursor: grab; }
+  #words { flex: 1; min-width: 200px; }
+  input.n { width: 56px; }
+</style>
+<div id="all">
+<div id="su">
+  <div id="des">
+    <div id="left"><div id="list"></div>
+      <div id="add"><span class="dim">Add:</span> <button data-k="line" title="A straight run of LEDs (line N): right, left, down or up">line</button><button data-k="ring" title="A circle of LEDs (ring N): cw or ccw, its first LED at the top, bottom, left or right">ring</button><button data-k="arc" title="Part of a circle (arc N DEG): N LEDs over DEG degrees, cw or ccw, starting at a side">arc</button><button data-k="matrix" title="A panel (matrix WxH): zig-zag rows (the usual panel), rows all one way, or zig-zag columns">matrix</button><button data-k="flow" title="A placement word: where the segments after it go - right, below, left, above">place</button></div></div>
+    <div id="pic"></div>
+  </div>
+  <div class="row"><input id="words" spellcheck="false" title="The layout in words - type here too: line N [right|left|down|up] , ring N [cw|ccw] [top|bottom|left|right] , arc N DEG [the same] , matrix WxH [zigzag|rows|cols] ; after a segment @X,Y and rot DEG ; right / below / left / above alone: where the segments after it go"><span id="err"></span></div>
+  <div class="row">
+    <label title="The part: its colour order and the low time that shows a frame">part <select id="type"><option value="ws2812b">WS2812B</option><option value="ws2812b_new">WS2812B (280 us reset)</option><option value="ws2811">WS2811 (R G B)</option><option value="sk6812">SK6812</option><option value="sk6812rgbw">SK6812 RGBW</option></select></label>
+    <span class="dim">Drag a segment to place it. The mouse wheel over a field changes it (Shift: 5 steps).</span></div>
+</div>
+<div id="lvw"><canvas id="c" width="300" height="80"></canvas><div class="row"><button id="clr" title="Every LED dark">Clear</button></div></div>
+<div id="bad"></div>
+<div id="st"></div>
+</div>
+<script>
+  ${parseLayout}
+  ${segWords}
+  ${positions}
+  ${fit}
+  var setup = true, v = null, pins = {}, cv = document.getElementById('c'), cx = cv.getContext('2d'), sized = '';
+  var segs = [], known = null, sentAt = 0, sendT = 0, drag = null, geo = null, pick = -1;
+  function el(id) { return document.getElementById(id); }
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  // == WINDOW: SETUP FACE ==
+  // THE DESIGNER - the segments in a list (each with its numbers and choices), the string drawn with its wire, DIN and
+  // LED numbers; a box dragged places its segment. Every change is written into the block (Bench.text).
+  function r1(x) { return +(+x).toFixed(1); }
+  function segText(s) { return s.kind === 'flow' ? s.to : segWords(s) + (s.x !== undefined && s.x !== null ? ' @' + r1(s.x) + ',' + r1(s.y) : '') + (s.rot ? ' rot ' + r1(s.rot) : ''); }
+  function text(sep) { var o = []; for (var i = 0; i < segs.length; i++) o.push(segText(segs[i])); return o.join(sep); }
+  function norm(t) { var L = parseLayout(t || '', 0), o = []; for (var i = 0; i < L.segs.length; i++) o.push(segText(L.segs[i])); return o.join(', '); }
+  function send() { clearTimeout(sendT); sendT = 0; known = text(', '); sentAt = Date.now(); Bench.text(text('\n')); }
+  // (a wheel's notches come many a second: the block is written when they pause, the picture at once)
+  function changed(list, now) { if (list) drawList(); drawPic(); if (document.activeElement !== el('words')) el('words').value = text(', '); el('err').textContent = ''; clearTimeout(sendT); if (now) send(); else sendT = setTimeout(send, 140); }
+  function fresh(k) { return k === 'line' ? { kind: 'line', n: 8, dir: 'right' } : k === 'ring' ? { kind: 'ring', n: 12, ccw: false, start: 'top' } : k === 'arc' ? { kind: 'arc', n: 6, deg: 180, ccw: false, start: 'left' } : k === 'matrix' ? { kind: 'matrix', w: 8, h: 8, n: 64, zig: true, cols: false } : { kind: 'flow', to: 'below', n: 0 }; }
+  function sel(name, opts, val, title) { var h = '<select data-f="' + name + '" title="' + esc(title || '') + '">'; for (var i = 0; i < opts.length; i++) h += '<option value="' + opts[i][0] + '"' + (String(opts[i][0]) === String(val) ? ' selected' : '') + '>' + opts[i][1] + '</option>'; return h + '</select>'; }
+  function num(name, val, w, title, min) { return '<input type="number" data-f="' + name + '" value="' + esc(val === undefined || val === null ? '' : val) + '" style="width:' + w + 'px" min="' + (min === undefined ? 1 : min) + '" title="' + esc(title || '') + '">'; }
+  var CW = [['0', 'cw'], ['1', 'ccw']], SIDES = [['top', 'top'], ['bottom', 'bottom'], ['left', 'left'], ['right', 'right']];
+  function rowHtml(s, i) {
+    var f;
+    if (s.kind === 'line') f = num('n', s.n, 48, 'LEDs') + sel('dir', [['right', 'right'], ['left', 'left'], ['down', 'down'], ['up', 'up']], s.dir || 'right', 'which way the data runs along it');
+    else if (s.kind === 'ring') f = num('n', s.n, 48, 'LEDs') + sel('ccw', CW, s.ccw ? 1 : 0, 'clockwise or counter-clockwise') + sel('start', SIDES, s.start || 'top', 'where its first LED is');
+    else if (s.kind === 'arc') f = num('n', s.n, 44, 'LEDs') + num('deg', s.deg, 50, 'degrees it spans', -360) + '&deg;' + sel('ccw', CW, s.ccw ? 1 : 0, 'clockwise or counter-clockwise') + sel('start', SIDES, s.start || 'top', 'where its first LED is');
+    else if (s.kind === 'matrix') f = num('w', s.w, 40, 'columns') + '&times;' + num('h', s.h, 40, 'rows') + sel('wire', [['zig', 'zig-zag rows'], ['rows', 'rows one way'], ['cols', 'zig-zag columns']], !s.zig ? 'rows' : s.cols ? 'cols' : 'zig', 'how the data runs through it');
+    else f = '<span class="dim">the next ones go</span> ' + sel('to', [['right', 'right'], ['below', 'below'], ['left', 'left'], ['above', 'above']], s.to, 'where the segments after this go, from the one before');
+    var pos = s.kind === 'flow' ? '' : '<span class="dim" title="Where it sits, in LED pitches (empty: in the flow, after the one before; or drag its box)">@ ' + num('x', s.x, 50, 'x', -999) + num('y', s.y, 50, 'y', -999) + '</span><span class="dim" title="Turned, in degrees">rot ' + num('rot', s.rot || '', 46, 'degrees', -360) + '</span>';
+    return '<div class="lr' + (i === pick ? ' on' : '') + '" data-i="' + i + '"><span class="ln">' + (i + 1) + '</span>' + sel('kind', [['line', 'line'], ['ring', 'ring'], ['arc', 'arc'], ['matrix', 'matrix'], ['flow', 'place']], s.kind, 'what this segment is') + '<span class="lf">' + f + '</span>' + pos +
+      '<span class="lb"><button data-a="up" title="Earlier on the string"' + (i ? '' : ' disabled') + '>&uarr;</button><button data-a="down" title="Later on the string"' + (i < segs.length - 1 ? '' : ' disabled') + '>&darr;</button><button data-a="del" title="Take it out">&#10005;</button></span></div>';
+  }
+  function drawList() { var h = ''; for (var i = 0; i < segs.length; i++) h += rowHtml(segs[i], i); el('list').innerHTML = h || '<div class="dim" style="padding:6px 2px">No segments: add one.</div>'; }
+  function drawPic() {
+    var P = positions({ segs: segs }), B = P.boxes, n = P.xy.length / 2, mx = 1, my = 1, i, k;
+    for (i = 0; i < B.length; i++) { mx = Math.max(mx, B[i].x + B[i].w); my = Math.max(my, B[i].y + B[i].h); }
+    var pitch = drag ? geo.pitch : Math.max(7, Math.min(26, Math.floor(Math.min(600 / (mx + 2), 470 / (my + 2))))), r = pitch * 0.33;
+    function X(x) { return ((x + 1) * pitch).toFixed(1); } function Y(y) { return ((y + 1) * pitch).toFixed(1); }
+    geo = { pitch: pitch, shift: P.shift };
+    var W = Math.max(220, Math.floor((mx + 2) * pitch)), H = Math.max(120, Math.floor((my + 2) * pitch));
+    var s = '<svg width="' + W + '" height="' + H + '"><rect x="0" y="0" width="100%" height="100%" fill="#0b0d10"/>';
+    for (i = 0; i * pitch <= W + pitch; i++) s += '<line x1="' + X(i - 0.5) + '" y1="0" x2="' + X(i - 0.5) + '" y2="100%" stroke="#151a21"/>';
+    for (i = 0; i * pitch <= H + pitch; i++) s += '<line y1="' + Y(i - 0.5) + '" x1="0" y2="' + Y(i - 0.5) + '" x2="100%" stroke="#151a21"/>';
+    for (i = 0; i < B.length; i++) s += '<rect class="box' + (B[i].si === pick ? ' on' : '') + '" data-seg="' + B[i].si + '" x="' + X(B[i].x - 0.5) + '" y="' + Y(B[i].y - 0.5) + '" width="' + (B[i].w * pitch).toFixed(1) + '" height="' + (B[i].h * pitch).toFixed(1) + '" rx="3"><title>Segment ' + (B[i].si + 1) + ': drag to place it</title></rect>';
+    if (n) {
+      var d = ''; for (k = 0; k < n; k++) d += (k ? 'L' : 'M') + X(P.xy[2 * k]) + ',' + Y(P.xy[2 * k + 1]);                       // the data wire, LED to LED in the order the data runs
+      s += '<path d="' + d + '" fill="none" stroke="#4a5566" stroke-width="' + Math.max(1.2, pitch * 0.12).toFixed(1) + '" stroke-linejoin="round" opacity="0.9" pointer-events="none"/>';
+      var every = n > 120 ? 10 : n > 40 ? 5 : 1;
+      for (k = 0; k < n; k++) {
+        var si = B[P.seg[k]].si, hue = Math.round(si * 67 % 360), x = X(P.xy[2 * k]), y = Y(P.xy[2 * k + 1]);
+        s += '<circle class="led" data-seg="' + si + '" cx="' + x + '" cy="' + y + '" r="' + r.toFixed(1) + '" fill="hsl(' + hue + ' 60% ' + (k ? 42 : 62) + '%)" stroke="#0b0d10" stroke-width="1"><title>LED ' + k + ': segment ' + (si + 1) + '</title></circle>';
+        if (k % every === 0 && pitch >= 12) s += '<text x="' + x + '" y="' + (+y + r * 0.45).toFixed(1) + '" font-size="' + (r * 1.05).toFixed(1) + '" text-anchor="middle" fill="#e6edf3" font-family="Spin2Mono, monospace" pointer-events="none">' + k + '</text>';
+      }
+      s += '<text x="' + (+X(P.xy[0]) - r - 2).toFixed(1) + '" y="' + (+Y(P.xy[1]) - r - 2).toFixed(1) + '" font-size="' + Math.max(8, pitch * 0.42).toFixed(1) + '" fill="#8b95a5" text-anchor="end" font-family="Spin2Mono, monospace">DIN</text>';
+    }
+    el('pic').innerHTML = s + '</svg>';
+    if (!drag) resize();
+  }
+  function resize() { var a = el('all'), k = a.offsetWidth + 'x' + a.offsetHeight; if (k === sized) return; sized = k; Bench.size(a.offsetWidth + 22, a.offsetHeight + 18); }
+  el('add').onclick = function (e) { var k = e.target.getAttribute('data-k'); if (!k || !setup) return; segs.push(fresh(k)); pick = segs.length - 1; changed(true, true); };
+  el('list').addEventListener('click', function (e) {
+    var row = e.target.closest('.lr'); if (!row) return; var i = +row.getAttribute('data-i'), b = e.target.closest('button[data-a]');
+    if (!b) { if (pick !== i && !e.target.closest('select, input')) { pick = i; drawList(); drawPic(); } return; }
+    var a = b.getAttribute('data-a');
+    if (a === 'del') { segs.splice(i, 1); pick = -1; }
+    else { var j = a === 'up' ? i - 1 : i + 1; if (j < 0 || j >= segs.length) return; var t = segs[i]; segs[i] = segs[j]; segs[j] = t; pick = j; }
+    changed(true, true);
+  });
+  function edit(e, whole) {
+    var t = e.target, f = t.getAttribute('data-f'); if (!f) return; var row = t.closest('.lr'), i = +row.getAttribute('data-i'), s = segs[i], val = t.value;
+    if (f === 'kind') { var nw = fresh(val); if (s.x !== undefined && val !== 'flow') { nw.x = s.x; nw.y = s.y; } segs[i] = nw; return changed(true, true); }
+    if (f === 'n' || f === 'w' || f === 'h') { if (!(+val >= 1)) return; s[f] = Math.max(1, Math.min(1024, val | 0)); if (s.kind === 'matrix') s.n = s.w * s.h; }
+    else if (f === 'deg') { if (val === '' || isNaN(+val)) return; s.deg = +val; }
+    else if (f === 'ccw') s.ccw = val === '1';
+    else if (f === 'dir' || f === 'start' || f === 'to') s[f] = val;
+    else if (f === 'wire') { s.zig = val !== 'rows'; s.cols = val === 'cols'; }
+    else if (f === 'x' || f === 'y') { var xs = row.querySelector('[data-f="x"]').value, ys = row.querySelector('[data-f="y"]').value;
+      if (xs === '' && ys === '') { delete s.x; delete s.y; } else if (xs !== '' && ys !== '' && !isNaN(+xs) && !isNaN(+ys)) { s.x = +xs; s.y = +ys; } else return; }
+    else if (f === 'rot') { if (val === '' || +val === 0) delete s.rot; else if (!isNaN(+val)) s.rot = +val; }
+    changed(false, whole);
+  }
+  el('list').addEventListener('change', function (e) { edit(e, true); });
+  el('list').addEventListener('input', function (e) { if (e.target.type === 'number') edit(e, false); });
+  // the mouse wheel over a field, no click first: up = more; a list steps to its next choice; Shift = 5 steps
+  var wAcc = 0, wLast = null;
+  el('su').addEventListener('wheel', function (e) {
+    var t = e.target.closest('select, input[type="number"]'); if (!t || !setup) return;
+    e.preventDefault(); if (t !== wLast) { wAcc = 0; wLast = t; }
+    wAcc += e.deltaMode === 1 ? e.deltaY * 33 : e.deltaMode === 2 ? e.deltaY * 100 : e.deltaY; if (Math.abs(wAcc) < 40) return;
+    var notch = wAcc > 0 ? 1 : -1; wAcc = 0;
+    if (t.tagName === 'SELECT') { var i = Math.max(0, Math.min(t.options.length - 1, t.selectedIndex + notch)); if (i === t.selectedIndex) return; t.selectedIndex = i; t.dispatchEvent(new Event('change', { bubbles: true })); return; }
+    var f = t.getAttribute('data-f'), row = t.closest('.lr'), dir = -notch, big = e.shiftKey ? 5 : 1;
+    if (!row) return;
+    var si = +row.getAttribute('data-i');
+    if ((f === 'x' || f === 'y') && (row.querySelector('[data-f="x"]').value === '' || row.querySelector('[data-f="y"]').value === '')) {      // a segment that floats: start from where it is drawn
+      var P = positions({ segs: segs }), b = null; for (var q = 0; q < P.boxes.length; q++) if (P.boxes[q].si === si) b = P.boxes[q]; if (!b) return;
+      row.querySelector('[data-f="x"]').value = b.x + P.shift[0]; row.querySelector('[data-f="y"]').value = b.y + P.shift[1];
+    }
+    var step = { n: 1, w: 1, h: 1, deg: 5, x: 0.5, y: 0.5, rot: 15 }[f] || 1, v0 = t.value === '' ? 0 : +t.value; if (isNaN(v0)) return;
+    var nv = Math.round((v0 + dir * step * big) * 2) / 2;
+    if (f === 'n' || f === 'w' || f === 'h') nv = Math.max(1, Math.min(1024, Math.round(nv))); else if (f === 'deg') nv = Math.max(-360, Math.min(360, nv)); else if (f === 'rot') nv = ((nv % 360) + 360) % 360; else if (f === 'x' || f === 'y') nv = Math.max(0, nv);
+    t.value = nv; t.dispatchEvent(new Event('input', { bubbles: true }));
+  }, { passive: false });
+  el('words').addEventListener('input', function () { var L = parseLayout(el('words').value, 0); el('err').textContent = L.errs.join(' ; '); if (L.errs.length) return; segs = L.segs; pick = -1; drawList(); drawPic(); clearTimeout(sendT); sendT = setTimeout(send, 400); });
+  // dragging a box (or one of its LEDs) places its segment: @x,y, half a pitch at a time
+  var pic = el('pic');
+  pic.addEventListener('pointerdown', function (e) {
+    var r = e.target.closest('.box, .led'); if (!r || e.button !== 0 || !setup) return; e.preventDefault();
+    var si = +r.getAttribute('data-seg'), P = positions({ segs: segs }), b = null; for (var q = 0; q < P.boxes.length; q++) if (P.boxes[q].si === si) b = P.boxes[q]; if (!b) return;
+    drag = { si: si, x0: e.clientX, y0: e.clientY, bx: b.x + P.shift[0], by: b.y + P.shift[1], moved: false }; pick = si; drawList(); drawPic();
+    try { pic.setPointerCapture(e.pointerId); } catch (x) {}
+  });
+  pic.addEventListener('pointermove', function (e) {
+    if (!drag) return; var s = segs[drag.si], p = geo.pitch, nx = Math.round((drag.bx + (e.clientX - drag.x0) / p) * 2) / 2, ny = Math.round((drag.by + (e.clientY - drag.y0) / p) * 2) / 2;
+    if (!drag.moved && nx === drag.bx && ny === drag.by) return; if (s.x === nx && s.y === ny) return; s.x = nx; s.y = ny; drag.moved = true; drawPic(); el('words').value = text(', ');
+  });
+  function dragEnd() { if (!drag) return; var m = drag.moved; drag = null; if (m) changed(true, true); else drawPic(); }
+  pic.addEventListener('pointerup', dragEnd); pic.addEventListener('pointercancel', dragEnd);
+  el('type').addEventListener('change', function () { if (setup) Bench.set('type', el('type').value); });
+  // == WINDOW: LIVE FACE ==
+  // each LED where the shape puts it, in the colour it shows; Clear acts on the model
+  el('clr').onclick = function () { Bench.act('clear'); };
+  function fmt(a) { return a[0] === null ? '-' : a[0] === a[1] ? a[0] + ' us' : a[0] + '..' + a[1] + ' us'; }
+  // == WINDOW: DRAWING ==
+  function drawLive() {
+    var n = v.n, k, pitch = Math.max(7, Math.min(26, Math.floor(Math.min(860 / Math.max(1, v.w), 520 / Math.max(1, v.h))))), W = Math.max(200, Math.ceil(v.w * pitch) + 12), H = Math.max(40, Math.ceil(v.h * pitch) + 12);
+    if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+    cx.fillStyle = '#07090c'; cx.fillRect(0, 0, W, H);
+    var r = pitch * 0.36, o = 6;
+    for (k = 0; k < n; k++) {
+      var c = v.colors[k], w = 0; if (typeof c !== 'number') { w = c[1]; c = c[0]; }
+      var R = Math.min(255, (c >> 16 & 255) + w), G = Math.min(255, (c >> 8 & 255) + w), B = Math.min(255, (c & 255) + w), lit = R || G || B;
+      var x = o + (v.xy[k * 2] + 0.5) * pitch, y = o + (v.xy[k * 2 + 1] + 0.5) * pitch;
+      if (lit) {                                         // a lit LED: its colour brought up to be seen (a low value still shows), with a glow
+        var m = Math.max(R, G, B), gl = 0.35 + 0.65 * Math.sqrt(m / 255), f = gl * 255 / m, col = 'rgb(' + Math.round(R * f) + ',' + Math.round(G * f) + ',' + Math.round(B * f) + ')';
+        cx.globalAlpha = 0.28; cx.fillStyle = col; cx.beginPath(); cx.arc(x, y, r * 1.55, 0, 6.2832); cx.fill();
+        cx.globalAlpha = 1; cx.fillStyle = col; cx.beginPath(); cx.arc(x, y, r, 0, 6.2832); cx.fill();
+      } else { cx.fillStyle = '#1b212b'; cx.beginPath(); cx.arc(x, y, r, 0, 6.2832); cx.fill(); cx.strokeStyle = '#2c3440'; cx.lineWidth = 1; cx.stroke(); }
+      if (k === 0) { cx.strokeStyle = '#8fc3ff'; cx.lineWidth = 1.5; cx.beginPath(); cx.arc(x, y, r + 2, 0, 6.2832); cx.stroke(); }      // the first LED: where the data comes in
+    }
+  }
+  Bench.on(function (data) {
+    if (!data.view) return;
+    v = data.view; pins = data.pins || {};
+    var was = setup, s = data.settings || {}; setup = data.mode === 'setup';
+    el('su').style.display = setup ? 'block' : 'none'; el('lvw').style.display = setup ? 'none' : 'block';
+    if (setup) {
+      // the block's text is the truth - but what this page has just written (or is about to) is ahead of what it is told
+      var inn = norm(s.text);
+      if (known === null || (inn !== known && !drag && !sendT && Date.now() - sentAt > 2500)) { known = inn; segs = parseLayout(s.text || '', 0).segs; pick = -1; drawList(); drawPic(); if (document.activeElement !== el('words')) el('words').value = text(', '); }
+      else if (was !== setup) { drawList(); drawPic(); }
+      if (document.activeElement !== el('type')) el('type').value = s.type || 'ws2812b';
+    } else drawLive();
+    el('bad').textContent = v.errs && v.errs.length ? v.errs.join('; ') : '';
+    el('st').textContent = setup ? v.n + ' LEDs, ' + v.type + ' on ' + (pins.DIN || 'no pin yet (DIN=P0 in its block)')
+      : v.n + ' LEDs   ' + v.frames + ' frames   last ' + v.lastFrameLeds + ' LEDs' + (v.pending ? '   ' + v.pending + ' bits waiting' : '') +
+        '\n0: ' + fmt(v.t0us) + '   1: ' + fmt(v.t1us) + '   bit ' + fmt(v.periodUs) + (v.overflow ? '   ' + v.overflow + ' bits past the end' : '') + (v.gap ? '   ' + v.gap + ' in the 0.55..0.65 gap' : '') + (v.glitch ? '   ' + v.glitch + ' glitches' : '') + (v.midResets ? '   ' + v.midResets + ' lows of 9 us+ in a frame' : '');
+    resize();
+  });
+</script>`,
+});

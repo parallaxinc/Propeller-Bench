@@ -1,0 +1,373 @@
+{Spin2_v45}
+' GENERATED: do not edit. Source: JsonBoundedArrayRegression.spin2, STRUCT Batch
+CON
+  E_OK = 0
+  E_OVERFLOW = -1
+  E_SYNTAX = -2
+  E_RANGE = -3
+  E_UNKNOWN = -4
+  E_DUPLICATE = -5
+  E_MISSING = -6
+  E_MASK = -7
+  E_CONTEXT = -8
+  F_ITEMS = $00000001
+  F_VALUES = $00000002
+  F_TAG = $00000004
+  F_ALL = $00000007
+  STRUCT_BYTES = 33
+  SCRATCH_BYTES = STRUCT_BYTES
+
+OBJ
+  rt : "JsonRuntime"
+
+VAR
+  BYTE scratch[33]
+
+PUB Encode(pData, pOut, capacity, mask) : used
+  if capacity < 3
+    return E_OVERFLOW
+  used := EncodeAt0(pData, pOut, capacity-1, mask, 0)
+  if used < 0
+    return used
+  byte[pOut][used] := 0
+
+PUB Decode(pJSON, inputLength, pData) : result
+  return DecodeRequired(pJSON, inputLength, pData, 0)
+
+PUB DecodeRequired(pJSON, inputLength, pData, requiredMask) : result
+  return DecodeContext(pJSON, inputLength, pData, requiredMask, @scratch, SCRATCH_BYTES)
+
+PUB DecodeContext(pJSON, inputLength, pData, requiredMask, pScratch, scratchCapacity) : result | inputEnd, nextPos, seen
+  if requiredMask & !F_ALL
+    return E_MASK
+  if pJSON < 0 or inputLength < 0 or inputLength > $7FFF_FFFF - pJSON
+    return E_SYNTAX
+  if scratchCapacity < SCRATCH_BYTES or pScratch < 0 or pData < 0
+    return E_CONTEXT
+  if pScratch > $7FFF_FFFF - SCRATCH_BYTES or pData > $7FFF_FFFF - STRUCT_BYTES
+    return E_CONTEXT
+  inputEnd := pJSON + inputLength
+  if pScratch < pData + STRUCT_BYTES and pData < pScratch + SCRATCH_BYTES
+    return E_CONTEXT
+  if pScratch < inputEnd and pJSON < pScratch + SCRATCH_BYTES
+    return E_CONTEXT
+  if pData < inputEnd and pJSON < pData + STRUCT_BYTES
+    return E_CONTEXT
+  bytemove(pScratch, pData, STRUCT_BYTES)
+  nextPos, seen := DecodeAt0(pJSON, pScratch, inputEnd)
+  if nextPos < 0
+    return nextPos
+  if rt.SkipWS(inputEnd, nextPos) <> inputEnd
+    return E_SYNTAX
+  if (seen & requiredMask) <> requiredMask
+    return E_MISSING
+  bytemove(pData, pScratch, STRUCT_BYTES)
+  return E_OK
+
+PRI EncodeArray0_0(pData, pOut, capacity, pos) : nextPos | idx, activeCount
+  activeCount := word[pData+0]
+  if activeCount +> 2
+    return E_RANGE
+  pos := rt.PutChar(pOut, capacity, pos, 91)
+  idx := 0
+  repeat while idx < activeCount
+    if idx
+      pos := rt.PutChar(pOut, capacity, pos, 44)
+    if pos < 0
+      return pos
+    pos := EncodeAt1(pData+2+idx*11, pOut, capacity, $00000007, pos)
+    if pos < 0
+      return pos
+    idx++
+  return rt.PutChar(pOut, capacity, pos, 93)
+
+PRI DecodeArray0_0(p, pData, inputEnd) : nextPos | idx, value, itemErr
+  if rt.InputByte(inputEnd, p) <> 91
+    return E_SYNTAX
+  p := rt.SkipWS(inputEnd, p+1)
+  bytefill(pData+2, 0, 22)
+  idx := 0
+  if rt.InputByte(inputEnd, p) == 93
+    word[pData+0] := 0
+    return p+1
+  repeat
+    if idx == 2
+      return E_RANGE
+    p, value := DecodeAt1(p, pData+2+idx*11, inputEnd)
+    if p < 0
+      return p
+    idx++
+    p := rt.SkipWS(inputEnd, p)
+    if rt.InputByte(inputEnd, p) == 93
+      word[pData+0] := idx
+      return p+1
+    if rt.InputByte(inputEnd, p) <> 44
+      return E_SYNTAX
+    p := rt.SkipWS(inputEnd, p+1)
+    if rt.InputByte(inputEnd, p) == 93 or p == inputEnd
+      return E_SYNTAX
+
+
+PRI EncodeArray0_1(pData, pOut, capacity, pos) : nextPos | idx, activeCount
+  activeCount := byte[pData+28]
+  if activeCount +> 4
+    return E_RANGE
+  pos := rt.PutChar(pOut, capacity, pos, 91)
+  idx := 0
+  repeat while idx < activeCount
+    if idx
+      pos := rt.PutChar(pOut, capacity, pos, 44)
+    if pos < 0
+      return pos
+    pos := rt.PutNumber(pOut, capacity, pos, byte[pData+24+idx*1])
+    if pos < 0
+      return pos
+    idx++
+  return rt.PutChar(pOut, capacity, pos, 93)
+
+PRI DecodeArray0_1(p, pData, inputEnd) : nextPos | idx, value, itemErr
+  if rt.InputByte(inputEnd, p) <> 91
+    return E_SYNTAX
+  p := rt.SkipWS(inputEnd, p+1)
+  bytefill(pData+24, 0, 4)
+  idx := 0
+  if rt.InputByte(inputEnd, p) == 93
+    byte[pData+28] := 0
+    return p+1
+  repeat
+    if idx == 4
+      return E_RANGE
+    p, value, itemErr := rt.ParseInteger(inputEnd, p, 0, 255)
+    if itemErr <> E_OK
+      return itemErr
+    byte[pData+24+idx*1] := value
+    idx++
+    p := rt.SkipWS(inputEnd, p)
+    if rt.InputByte(inputEnd, p) == 93
+      byte[pData+28] := idx
+      return p+1
+    if rt.InputByte(inputEnd, p) <> 44
+      return E_SYNTAX
+    p := rt.SkipWS(inputEnd, p+1)
+    if rt.InputByte(inputEnd, p) == 93 or p == inputEnd
+      return E_SYNTAX
+
+
+PRI EncodeAt0(pData, pOut, capacity, mask, startPos) : used | pos, i, n, v
+  pos := rt.PutChar(pOut, capacity, startPos, 123)
+  if pos < 0
+    return pos
+  if mask & $00000001
+    if pos > startPos+1
+      if pos >= capacity
+        return E_OVERFLOW
+      byte[pOut][pos++] := 44
+    if (pos := rt.PutText(pOut, capacity, pos, string(34, 73, 116, 101, 109, 115, 34, 58))) < 0
+      return E_OVERFLOW
+    pos := EncodeArray0_0(pData, pOut, capacity, pos)
+    if pos < 0
+      return pos
+    if pos < 0
+      return E_OVERFLOW
+  if mask & $00000002
+    if pos > startPos+1
+      if pos >= capacity
+        return E_OVERFLOW
+      byte[pOut][pos++] := 44
+    if (pos := rt.PutText(pOut, capacity, pos, string(34, 86, 97, 108, 117, 101, 115, 34, 58))) < 0
+      return E_OVERFLOW
+    pos := EncodeArray0_1(pData, pOut, capacity, pos)
+    if pos < 0
+      return pos
+    if pos < 0
+      return E_OVERFLOW
+  if mask & $00000004
+    if pos > startPos+1
+      if pos >= capacity
+        return E_OVERFLOW
+      byte[pOut][pos++] := 44
+    if (pos := rt.PutText(pOut, capacity, pos, string(34, 84, 97, 103, 34, 58))) < 0
+      return E_OVERFLOW
+    v := long[pData+29]
+    pos := rt.PutNumber(pOut, capacity, pos, v)
+    if pos < 0
+      return E_OVERFLOW
+  return rt.PutChar(pOut, capacity, pos, 125)
+
+
+PRI DecodeAt0(pJSON, pData, inputEnd) : nextPos, seen | p, key, value, i, n, sign, v, j, parseErr
+  seen := 0
+  p := rt.SkipWS(inputEnd, pJSON)
+  if rt.InputByte(inputEnd, p) <> 123
+    return E_SYNTAX, 0
+  p++
+  repeat
+    p := rt.SkipWS(inputEnd, p)
+    if rt.InputByte(inputEnd, p) == 125
+      return p+1, seen
+    if rt.InputByte(inputEnd, p) <> 34
+      return E_SYNTAX, 0
+    p++
+    key := p
+    repeat while p < inputEnd and rt.InputByte(inputEnd, p) <> 34
+      if rt.InputByte(inputEnd, p) == 92 or rt.InputByte(inputEnd, p) < 32
+        return E_SYNTAX, 0   ' escaped keys not yet supported
+      p++
+    if rt.InputByte(inputEnd, p) <> 34
+      return E_SYNTAX, 0
+    n := p - key
+    p++
+    p := rt.SkipWS(inputEnd, p)
+    if rt.InputByte(inputEnd, p) <> 58
+      return E_SYNTAX, 0
+    p++
+    p := rt.SkipWS(inputEnd, p)
+    value := p
+    if 0
+      return E_UNKNOWN, 0
+    elseif rt.KeyEquals(key, n, string("Items"))
+      if seen & $00000001
+        return E_DUPLICATE, 0
+      seen |= $00000001
+      p := DecodeArray0_0(p, pData, inputEnd)
+      if p < 0
+        return p, 0
+    elseif rt.KeyEquals(key, n, string("Values"))
+      if seen & $00000002
+        return E_DUPLICATE, 0
+      seen |= $00000002
+      p := DecodeArray0_1(p, pData, inputEnd)
+      if p < 0
+        return p, 0
+    elseif rt.KeyEquals(key, n, string("Tag"))
+      if seen & $00000004
+        return E_DUPLICATE, 0
+      seen |= $00000004
+      p, v, parseErr := rt.ParseInteger(inputEnd, p, -2147483648, 2147483647)
+      if parseErr <> E_OK
+        return parseErr, 0
+      long[pData+29] := v
+    else
+      return E_UNKNOWN, 0
+    p := rt.SkipWS(inputEnd, p)
+    if rt.InputByte(inputEnd, p) == 44
+      p++
+      p := rt.SkipWS(inputEnd, p)
+      if rt.InputByte(inputEnd, p) == 125
+        return E_SYNTAX, 0
+    elseif rt.InputByte(inputEnd, p) == 125
+      return p+1, seen
+    else
+      return E_SYNTAX, 0
+
+
+PRI EncodeAt1(pData, pOut, capacity, mask, startPos) : used | pos, i, n, v
+  pos := rt.PutChar(pOut, capacity, startPos, 123)
+  if pos < 0
+    return pos
+  if mask & $00000001
+    if pos > startPos+1
+      if pos >= capacity
+        return E_OVERFLOW
+      byte[pOut][pos++] := 44
+    if (pos := rt.PutText(pOut, capacity, pos, string(34, 67, 111, 100, 101, 34, 58))) < 0
+      return E_OVERFLOW
+    v := byte[pData+0]
+    pos := rt.PutNumber(pOut, capacity, pos, v)
+    if pos < 0
+      return E_OVERFLOW
+  if mask & $00000002
+    if pos > startPos+1
+      if pos >= capacity
+        return E_OVERFLOW
+      byte[pOut][pos++] := 44
+    if (pos := rt.PutText(pOut, capacity, pos, string(34, 82, 101, 97, 100, 105, 110, 103, 34, 58))) < 0
+      return E_OVERFLOW
+    v := long[pData+1]
+    pos := rt.PutNumber(pOut, capacity, pos, v)
+    if pos < 0
+      return E_OVERFLOW
+  if mask & $00000004
+    if pos > startPos+1
+      if pos >= capacity
+        return E_OVERFLOW
+      byte[pOut][pos++] := 44
+    if (pos := rt.PutText(pOut, capacity, pos, string(34, 76, 97, 98, 101, 108, 34, 58))) < 0
+      return E_OVERFLOW
+    i := 0
+    repeat while i < 6 and byte[pData][5+i] <> 0
+      i++
+    if i == 6
+      return E_RANGE
+    pos := rt.PutQuoted(pOut, capacity, pos, pData+5, i)
+    if pos < 0
+      return E_OVERFLOW
+  return rt.PutChar(pOut, capacity, pos, 125)
+
+
+PRI DecodeAt1(pJSON, pData, inputEnd) : nextPos, seen | p, key, value, i, n, sign, v, j, parseErr
+  seen := 0
+  p := rt.SkipWS(inputEnd, pJSON)
+  if rt.InputByte(inputEnd, p) <> 123
+    return E_SYNTAX, 0
+  p++
+  repeat
+    p := rt.SkipWS(inputEnd, p)
+    if rt.InputByte(inputEnd, p) == 125
+      return p+1, seen
+    if rt.InputByte(inputEnd, p) <> 34
+      return E_SYNTAX, 0
+    p++
+    key := p
+    repeat while p < inputEnd and rt.InputByte(inputEnd, p) <> 34
+      if rt.InputByte(inputEnd, p) == 92 or rt.InputByte(inputEnd, p) < 32
+        return E_SYNTAX, 0   ' escaped keys not yet supported
+      p++
+    if rt.InputByte(inputEnd, p) <> 34
+      return E_SYNTAX, 0
+    n := p - key
+    p++
+    p := rt.SkipWS(inputEnd, p)
+    if rt.InputByte(inputEnd, p) <> 58
+      return E_SYNTAX, 0
+    p++
+    p := rt.SkipWS(inputEnd, p)
+    value := p
+    if 0
+      return E_UNKNOWN, 0
+    elseif rt.KeyEquals(key, n, string("Code"))
+      if seen & $00000001
+        return E_DUPLICATE, 0
+      seen |= $00000001
+      p, v, parseErr := rt.ParseInteger(inputEnd, p, 0, 255)
+      if parseErr <> E_OK
+        return parseErr, 0
+      byte[pData+0] := v
+    elseif rt.KeyEquals(key, n, string("Reading"))
+      if seen & $00000002
+        return E_DUPLICATE, 0
+      seen |= $00000002
+      p, v, parseErr := rt.ParseInteger(inputEnd, p, -2147483648, 2147483647)
+      if parseErr <> E_OK
+        return parseErr, 0
+      long[pData+1] := v
+    elseif rt.KeyEquals(key, n, string("Label"))
+      if seen & $00000004
+        return E_DUPLICATE, 0
+      seen |= $00000004
+      p, parseErr := rt.ReadString(inputEnd, p, pData+5, 6, 0)
+      if parseErr <> E_OK
+        return parseErr, 0
+    else
+      return E_UNKNOWN, 0
+    p := rt.SkipWS(inputEnd, p)
+    if rt.InputByte(inputEnd, p) == 44
+      p++
+      p := rt.SkipWS(inputEnd, p)
+      if rt.InputByte(inputEnd, p) == 125
+        return E_SYNTAX, 0
+    elseif rt.InputByte(inputEnd, p) == 125
+      return p+1, seen
+    else
+      return E_SYNTAX, 0
+

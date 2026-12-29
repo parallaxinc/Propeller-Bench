@@ -1,0 +1,5 @@
+[p2run 2026-12-04 14:15:01 port COM5]
+Cog0  INIT $0000_0000 $0000_0000 load
+Cog0  INIT $0000_0FA8 $0000_1BB4 jump
+Cog0  baselineCycles = 51_344, fillCycles = 315_536, moveCycles = 227_480, accessCycles = 131_208
+Cog0  BENCH DONE PASS

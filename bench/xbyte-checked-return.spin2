@@ -1,0 +1,70 @@
+{Spin2_v47}
+' What a checked return to XBYTE costs: every bytecode ends in a jump to one path that
+' re-derives the guest PC and checks the code window, the code bound and both stack bounds
+' (the shape of BenchLift's "advance"). P0 brackets the stream; P1 pulses on the right sum.
+CON
+  _clkfreq = 250_000_000
+VAR
+  long request
+PUB main() | worker
+  request := @program
+  worker := coginit(newcog,@engine,@request)
+  if worker < 0
+    return
+  repeat while request
+    tasknext()
+DAT
+        org 0
+engine  mov box,ptra
+        rdlong src,box
+        mov ptra,#$100                  ' a stand-in guest stack pointer, inside its bounds
+        wrlut #finish,#0
+        wrlut #addOne,#1
+        mov total,#0
+        rdfast #0,src
+        drvl #0
+        drvl #1
+        drvh #0
+        push #$1ff
+ _ret_  setq #0
+addOne  add total,#1
+        jmp #advance
+advance getptr zhere                    ' where the FIFO stands
+        mov vpc,zhere
+        add vpc,zbias                   ' guest PC = hub address + bias
+        cmp zhere,zlimit wc             ' past the staged window?
+ if_ae  jmp #fault
+        cmp vpc,upper0 wc               ' past the end of the code?
+ if_ae  jmp #fault
+        cmp ptra,low0 wc                ' guest stack under its floor?
+ if_b   jmp #fault
+        cmp ptra,high0 wcz              ' or over its roof?
+ if_a   jmp #fault
+        add zruns,#1                    ' count the instruction
+ _ret_  setq #0
+fault   pop op
+        jmp #done
+finish  drvl #0
+        pop op
+        cmp total,expect wz
+ if_z   drvh #1
+ if_z   drvl #1
+done    wrlong #0,box
+        cogid op
+        cogstop op
+zbias   long 0
+zlimit  long $F_FFFF
+upper0  long $F_FFFF
+low0    long 0
+high0   long $F_FFFF
+zruns   long 0
+expect  long 1024
+box     res 1
+src     res 1
+op      res 1
+total   res 1
+zhere   res 1
+vpc     res 1
+        fit 496
+        orgh
+program byte 1[1024],0

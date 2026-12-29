@@ -1,0 +1,25 @@
+// HALFBRIDGE: an N-channel and a P-channel MOSFET, their gates together behind one resistor (an add-on that is a CIRCUIT)
+addon({
+  // == WHAT IT IS ==
+  about: { name: 'HALFBRIDGE', describes: 'half bridge: an AO3400A to GND and an AO3401A to the supply, one input (a sub-circuit - no code)',
+    from: 'the two parts as the breadboard has them (their data sheets\' figures). Inverting: in high - out low. Left out: dead time (both conduct for a moment at each edge, through each other).',
+    // how a program uses it: what an AI reads (addon use) before it writes for this add-on
+    use: `HOW A PROGRAM USES IT. One block a half bridge, near the program's top - each of its nodes on a chip pin or on a node of
+the breadboard by its name:
+  { addon HALFBRIDGE U1  in=P8 out=m1 vm=3V3 }
+  { addon HALFBRIDGE U2  in=P9 out=m2 vm=3V3 r=47 }
+in: the input (a chip pin). out: its output - LOW while in is high, at vm while in is low. vm: its supply (3V3, or a node
+a "gen vm GND dc 5 r=0.1" line of the { breadboard } block makes - not above what the gate drive can switch off: with
+3.3 V logic on the gates keep vm at 3.3 V). r: the gate resistor, 100 ohms unless given. It is a circuit, not a device:
+it has no window and no view - its parts are in the Breadboard window as a box (U1; opened: U1.R1, U1.M1, U1.M2), its
+inner node is U1.g, and a breadboard reading or a scope channel names them so. Two of them make an H bridge: a load
+between m1 and m2 is driven one way with P8 low and P9 high, the other way with P8 high and P9 low.
+DEMO (beside this file): HALFBRIDGE_demo.spin2.` },
+  // == CIRCUIT ==
+  circuit: `
+    sub HALFBRIDGE in out vm r=100
+      r    in g $r               ' the gate resistor
+      nmos out g GND AO3400A     ' low side: on while in is high
+      pmos out g vm AO3401A      ' high side: on while in is low
+    end`,
+});

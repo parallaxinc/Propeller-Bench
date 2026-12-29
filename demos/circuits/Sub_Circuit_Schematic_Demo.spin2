@@ -1,0 +1,37 @@
+{
+  A SUB-CIRCUIT USED TWICE IN A SCHEMATIC.
+
+  The breadboard block defines a sub-circuit, INVERTER: an N-FET and a P-FET between 3.3 V and
+  ground. In the schematic each BOX WITH THAT NAME IN IT is one use of it. A wire that meets the
+  box's wall is a pin, named by the word just inside the wall there (in, out).
+
+  Press Run P2. P0 toggles twice a second. The first inverter turns it over, so LED1 is lit while
+  P0 is LOW; the second turns it back, so LED2 is lit while P0 is HIGH.
+
+  Open Breadboard... to see the two uses, U1 and U2, as boxes: click one to open it.
+}
+{{ schematic two_inverters
+
+            ┌─────────────┐               ┌─────────────┐
+  P0 ──────┤ in      out ├────┳──────────┤ in      out ├─────┐
+            │  INVERTER   │    │          │  INVERTER   │     │
+            └─────────────┘    │          └─────────────┘     │
+                               │       LED1                   │       LED2
+                               └─────────┐                └─────────┐
+                                  220  red   │                   220  green │
+                                                                           
+}}
+
+{ breadboard from two_inverters
+  sub INVERTER in out
+    nmos out in GND AO3400A
+    pmos out in 3V3 AO3401A
+  end
+}
+
+CON _clkfreq = 10_000_000
+
+PUB go()
+  repeat
+    pintoggle(0)
+    waitms(500)

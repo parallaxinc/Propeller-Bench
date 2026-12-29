@@ -1,0 +1,33 @@
+' tests/hyper-checks.js (v258-pre6): two chips of the same kind on one shared bus. Chip 1 and chip 2 are HyperRAMs (or,
+' with KIND = 1, HyperFlashes) on DQ P16..P23, CK P24 and RWDS P26 shared, CS# P28 / P30, RESET# P31 shared. Each gets
+' its own text and reads it back; the results go from $7F100 (chip 1) and $7F140 (chip 2), ID words at $7F004..
+' The transfer method is the demo's (demos/hyper/HyperRAM_Demo.spin2: xfer), put after this by the test.
+CON _clkfreq = 180_000_000
+  KIND = 0                  ' <kind>
+  C1 = 24 | 28 << 8 | 26 << 16 | 16 << 24
+  C2 = 24 | 30 << 8 | 26 << 16 | 16 << 24
+  R = $7F000
+VAR byte buf[40]
+PUB go() | b
+  pinh(28)
+  pinh(30)
+  pinl(24)
+  pinh(31)
+  waitus(200)
+  if KIND == 0
+    xfer(%111 << 29, 0, 6, 2, R + 4, 0, C1)                  ' ID0 of each
+    xfer(%111 << 29, 0, 6, 2, R + 8, 0, C2)
+    bytemove(@buf, string("chip one, RAM 1!"), 16)
+    xfer(%001 << 29 | ($100 >> 1 >> 3), 0, 6, 16, @buf, 1, C1)
+    bytemove(@buf, string("chip TWO, RAM 2!"), 16)
+    xfer(%001 << 29 | ($100 >> 1 >> 3), 0, 6, 16, @buf, 1, C2)
+    xfer(%101 << 29 | ($100 >> 1 >> 3), 0, 6, 16, R + $100, 0, C1)
+    xfer(%101 << 29 | ($100 >> 1 >> 3), 0, 6, 16, R + $140, 0, C2)
+  else
+    b := $98 << 8                                            ' CFI on each, then the device ID word
+    xfer(%001 << 29 | ($555 >> 3), ($555 & 7) << 16, 0, 2, @b, 2, C1)
+    xfer(%001 << 29 | ($555 >> 3), ($555 & 7) << 16, 0, 2, @b, 2, C2)
+    xfer(%101 << 29, 1 << 16, 16, 2, R + 4, 0, C1)
+    xfer(%101 << 29, 1 << 16, 16, 2, R + 8, 0, C2)
+  long[R] := $600D
+  repeat

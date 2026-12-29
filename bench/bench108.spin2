@@ -1,0 +1,87 @@
+' P2 bench batch 108 (v128): the streamer's NCO phase over XCONT and XZERO (cog_xfr.sv: XCONT keeps the phase, XINIT /
+' XZERO set it to the frequency). SETXFRQ ##$0CCCCCCC+1, "a sample every 10 clocks" as every HDMI driver has it, is
+' 2 parts in 2^31 fast: the phase left over grows by 2 a sample, and a sample of 9 clocks comes when it reaches the
+' frequency - after 107 million samples (4.3 s at 250 MHz). To see it in 60000 samples the bench also uses
+' $0CCD_0000 (left over: $2_0000 a sample, a 9-clock sample about every 1638).
+' Each line: the clocks from GETCT before an XINIT of 100 samples to WAITXFI's return after 60000 more (no pins).
+'   real-cont :: $0CCC_CCCD, 75 x XCONT of 800 samples
+'   fast-one  :: $0CCD_0000, one XCONT of 60000 samples
+'   fast-cont :: $0CCD_0000, 75 x XCONT of 800
+'   fast-zero :: $0CCD_0000, 75 x XZERO of 800 (the phase starts again every 800 samples: no 9-clock sample)
+'   mixed     :: $0CCD_0000, 75 x 800, an XZERO every third command, XCONT the others
+' No jumpers.
+' BENCH-CLOCKS 20_000_000 200_000_000
+CON _clkfreq = 200_000_000
+
+PUB go()
+  coginit(0, @bench, 0)
+
+DAT             org
+bench           debug("BENCH 108 START")
+                mov     fr, freal
+                mov     kind, #0
+                call    #lines
+                mov     ra, tt
+
+                mov     fr, ffast
+                setxfrq fr
+                getct   t0
+                xinit   m100, #0
+                xcont   m60k, #0
+                waitxfi
+                getct   rb
+                sub     rb, t0
+
+                mov     kind, #0
+                call    #lines
+                mov     rc, tt
+                mov     kind, #1
+                call    #lines
+                mov     rd, tt
+                mov     kind, #2
+                call    #lines
+                mov     re, tt
+                debug("BENCH108 real-cont :: ", udec_(ra))
+                debug("BENCH108 fast-one :: ", udec_(rb))
+                debug("BENCH108 fast-cont :: ", udec_(rc))
+                debug("BENCH108 fast-zero :: ", udec_(rd))
+                debug("BENCH108 mixed :: ", udec_(re))
+                debug("BENCH DONE")
+.l              jmp     #.l
+
+' 75 commands of 800 samples behind an XINIT of 100: kind 0 XCONT, 1 XZERO, 2 an XZERO every third
+lines           setxfrq fr
+                mov     n, #75
+                mov     k3, #0
+                getct   t0
+                xinit   m100, #0
+.c              cmp     kind, #1                wz
+        if_z    jmp     #.z
+                cmp     kind, #2                wz
+        if_nz   jmp     #.x
+                incmod  k3, #2                  wc
+        if_c    jmp     #.z
+.x              xcont   m800, #0
+                jmp     #.n
+.z              xzero   m800, #0
+.n              djnz    n, #.c
+                waitxfi
+                getct   tt
+        _ret_   sub     tt, t0
+
+freal           long    $0CCC_CCCD
+ffast           long    $0CCD_0000
+m100            long    $7000_0000 + 100
+m800            long    $7000_0000 + 800
+m60k            long    $7000_0000 + 60000
+fr              res     1
+kind            res     1
+n               res     1
+k3              res     1
+t0              res     1
+tt              res     1
+ra              res     1
+rb              res     1
+rc              res     1
+rd              res     1
+re              res     1

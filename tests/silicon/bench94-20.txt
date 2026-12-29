@@ -1,0 +1,14 @@
+Cog0  INIT $0000_0000 $0000_0000 load
+Cog0  INIT $0000_0FA8 $0000_1C08 jump
+Cog0  INIT $0000_1890 $0000_1B2C load
+Cog0  BENCH 94 START
+Cog0  BENCH94 fifo-call :: $1111_0000 $FD64_002D 20
+Cog0  BENCH94 fifo-hubptr :: 4
+Cog0  BENCH94 fifo-ahead :: $E7_FFFF $E7_FFFF
+Cog0  BENCH94 wrfast-pri L :: 18 18 17 16 15 14 13 12
+Cog0  BENCH94 wrfast-pri B :: 18 18 17 16 15 14 13 12
+Cog1  INIT $0000_1B6C $0000_0000 load
+Cog0  BENCH94 block-seen :: %00000000_00111111
+Cog0  BENCH94 two-writers :: %00000000_00000000
+Cog0  BENCH94 hub-rdfast :: $183
+Cog0  BENCH DONE

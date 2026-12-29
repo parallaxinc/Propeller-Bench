@@ -1,0 +1,84 @@
+' P2 bench batch 106 (v117, item 6): CT's high long at the 2^32 rollover (docs/verilog-vs-simulator.md part 1 row
+' 59) and a timer's count at $8000_0000 (part 4 row 41). CT takes 21.5 s to roll over at 200 MHz, so: one clock rate,
+' and a long wait.
+'   ct-high :: from CT = $FFFF_FFD8 on, GETCT lo and GETCT hi WC by turns, two clocks apart, sixteen of each: the
+'              first eight lo's as they are less $FFFF_FF00 ... printed as lo (hex) and hi, in order
+'   saturate :: P40 times its A input's state (%10000), held high since before the wait (over 2^31 clocks); A falls:
+'               RDPIN and its C
+' No jumpers.
+' BENCH-LIMIT 6_000_000_000
+' BENCH-CLOCKS 200_000_000
+CON _clkfreq = 200_000_000
+
+PUB go()
+  coginit(0, @bench, 0)
+
+DAT             org
+bench           debug("BENCH 106 START")
+                drvh    #41
+                wrpin   ##%10000_0 | %0001 << 28, #40       ' time A states, A = P41
+                wxpin   #0, #40
+                wypin   #0, #40
+                dirh    #40
+                getct   t
+                mov     tg, ##$8000_1000                    ' (a CT target more than 2^31 ahead counts as passed: two steps)
+                addct1  tg, #0
+                waitct1
+                mov     tg, ##$FFFF_FFD8
+                addct1  tg, #0
+                waitct1
+                getct   lo
+                getct   hi              wc
+                getct   lo+1
+                getct   hi+1            wc
+                getct   lo+2
+                getct   hi+2            wc
+                getct   lo+3
+                getct   hi+3            wc
+                getct   lo+4
+                getct   hi+4            wc
+                getct   lo+5
+                getct   hi+5            wc
+                getct   lo+6
+                getct   hi+6            wc
+                getct   lo+7
+                getct   hi+7            wc
+                getct   lo+8
+                getct   hi+8            wc
+                getct   lo+9
+                getct   hi+9            wc
+                getct   lo+10
+                getct   hi+10           wc
+                getct   lo+11
+                getct   hi+11           wc
+                sub     hi+1, hi
+                sub     hi+2, hi
+                sub     hi+3, hi
+                sub     hi+4, hi
+                sub     hi+5, hi
+                sub     hi+6, hi
+                sub     hi+7, hi
+                sub     hi+8, hi
+                sub     hi+9, hi
+                sub     hi+10, hi
+                sub     hi+11, hi
+                mov     hi, #0
+                debug("BENCH106 ct-high :: ", uhex_reg_array_(#lo, #12))
+                debug("BENCH106 ct-high hi :: ", udec_reg_array_(#hi, #12))
+                waitx   ##1000
+                drvl    #41
+                waitx   #50
+                rdpin   v, #40          wc
+                wrc     c
+                dirl    #40
+                wrpin   #0, #40
+                debug("BENCH106 saturate :: ", uhex_(v), " ", udec_(c))
+                debug("BENCH DONE")
+.l              jmp     #.l
+
+t               res     1
+tg              res     1
+v               res     1
+c               res     1
+lo              res     12
+hi              res     12

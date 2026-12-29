@@ -1,0 +1,108 @@
+' SD card test: the microSD socket on P60 CS, P61 CLK, P59 DI, P58 DO, bit-banged from Spin2 (SPI mode 0, ~0.3 MHz)
+' Results: $7F000 CMD0 R1, $7F004 CMD8 R1, $7F008 its echo, $7F00C ACMD41 tries, $7F010 OCR, $7F014 CMD17 R1,
+' $7F100.. block 0 (the MBR), $7F300.. the block whose number is at $7EFFC (a file's first sector), $7F500.. block
+' 100 after writing it ($7F018: the data response), $7F700.. the CSD (16 bytes). $600D at $7F03C when done.
+CON _clkfreq = 200_000_000
+  SCS = 60, SCK = 61, SDI = 59, SDO = 58, R = $7F000
+
+PUB go() | i, v
+  pinhigh(SCS)
+  pinlow(SCK)
+  pinhigh(SDI)
+  pinfloat(SDO)
+  repeat 80                                     ' 80 clocks with CS high
+    clk()
+  long[R] := cmd(0, 0, $95)
+  deselect()
+  long[R + 4] := cmd(8, $1AA, $87)
+  v := 0
+  repeat 4
+    v := v << 8 | rx()
+  long[R + 8] := v
+  deselect()
+  i := 0
+  repeat
+    cmd(55, 0, 1)
+    deselect()
+    v := cmd(41, $4000_0000, 1)
+    deselect()
+    i++
+  until v == 0 or i > 3000
+  long[R + 12] := i
+  cmd(58, 0, 1)
+  v := 0
+  repeat 4
+    v := v << 8 | rx()
+  long[R + 16] := v
+  deselect()
+  long[R + 20] := readblock(0, R + $100)
+  readblock(long[R - 4], R + $300)
+  repeat i from 0 to 511                        ' write block 100: i * 3
+    byte[R + $500 + i] := i * 3
+  long[R + 24] := writeblock(100, R + $500)
+  bytefill(R + $500, 0, 512)
+  readblock(100, R + $500)
+  cmd(9, 0, 1)                                  ' the CSD: a 16-byte data block
+  repeat while rx() <> $FE
+  repeat i from 0 to 15
+    byte[R + $700 + i] := rx()
+  rx()
+  rx()
+  deselect()
+  long[R + 60] := $600D
+  repeat
+
+PRI clk()
+  pinhigh(SCK)
+  pinlow(SCK)
+
+PRI tx(b) | i
+  repeat i from 7 to 0
+    pinwrite(SDI, (b >> i) & 1)
+    clk()
+
+PRI rx() : rv
+  pinhigh(SDI)
+  repeat 8
+    rv := rv << 1 | pinread(SDO)
+    clk()
+
+PRI deselect()
+  pinhigh(SCS)
+  rx()
+
+PRI cmd(idx, arg, crc) : r1 | i
+  pinlow(SCS)
+  tx($40 | idx)
+  tx(arg >> 24)
+  tx(arg >> 16)
+  tx(arg >> 8)
+  tx(arg)
+  tx(crc)
+  repeat 10
+    r1 := rx()
+    if r1 <> $FF
+      quit
+
+PRI readblock(lba, buf) : r1 | i
+  r1 := cmd(17, lba, 1)
+  repeat 5000
+    if rx() == $FE
+      quit
+  repeat i from 0 to 511
+    byte[buf + i] := rx()
+  rx()
+  rx()
+  deselect()
+
+PRI writeblock(lba, buf) : resp | i
+  cmd(24, lba, 1)
+  tx($FF)
+  tx($FE)
+  repeat i from 0 to 511
+    tx(byte[buf + i])
+  tx($FF)
+  tx($FF)
+  resp := rx() & $1F
+  repeat while rx() == 0
+  deselect()

@@ -1,0 +1,80 @@
+' P2 bench batch 39: does what the starting cog does next hold up a new cog's DEBUG start? Cog 0 starts cog 1 (whose
+' first instruction writes CT to hub, after its "Cog1 INIT" line), then either WAITX for w clocks or runs a DJNZ loop
+' of about w clocks, then waits for cog 1's CT. Printed: cog 1's CT minus the CT taken just before COGINIT.
+' BENCH-CLOCKS 20_000_000 200_000_000
+'
+'   waitx w :: w = 0, 20_000, 50_000          djnz w :: the same lengths as a DJNZ loop (4 clocks a turn)
+CON _clkfreq = 200_000_000
+
+VAR long ct1, sa
+
+PUB go()
+  sa := @starter
+  coginit(0, @bench, @ct1)
+
+DAT             org
+bench           debug("BENCH 39 START")
+                mov     cp, ptra
+                mov     t, ptra
+                add     t, #4
+                rdlong  sp, t
+                ' WAITX
+                mov     i, #0
+.wl             alts    i, #ws
+                mov     w, 0-0
+                wrlong  #0, cp
+                getct   t0
+                setq    cp
+                coginit #1, sp
+                waitx   w
+.w1             rdlong  t1, cp              wz
+        if_z    jmp     #.w1
+                sub     t1, t0
+                cogstop #1
+                altd    i, #r0
+                mov     0-0, t1
+                waitx   ##200_000
+                incmod  i, #2               wc
+        if_nc   jmp     #.wl
+                debug("BENCH39 waitx :: ", udec_(r0), " ", udec_(r1), " ", udec_(r2))
+                ' DJNZ
+                mov     i, #0
+.dl             alts    i, #ws
+                mov     w, 0-0
+                shr     w, #2
+                add     w, #1
+                wrlong  #0, cp
+                getct   t0
+                setq    cp
+                coginit #1, sp
+.dj             djnz    w, #.dj
+.w2             rdlong  t1, cp              wz
+        if_z    jmp     #.w2
+                sub     t1, t0
+                cogstop #1
+                altd    i, #r0
+                mov     0-0, t1
+                waitx   ##200_000
+                incmod  i, #2               wc
+        if_nc   jmp     #.dl
+                debug("BENCH39 djnz :: ", udec_(r0), " ", udec_(r1), " ", udec_(r2))
+                debug("BENCH DONE")
+                jmp     #$
+
+ws              long    0, 20_000, 50_000
+cp              long    0
+sp              long    0
+t               long    0
+i               long    0
+w               long    0
+t0              long    0
+t1              long    0
+r0              long    0
+r1              long    0
+r2              long    0
+
+                org
+starter         getct   st
+                wrlong  st, ptra
+                jmp     #$
+st              long    0

@@ -1,0 +1,142 @@
+' PSRAM test: four chips on a 16-bit bus (P40..P55), CLK P56, CSn P57, bit-banged from Spin2
+CON _clkfreq = 200_000_000
+  CS = 57, CK = 56, B = 40, R = $7F000
+
+PUB go() | i, c, k, v, w
+  pinhigh(CS)
+  pinlow(CK)
+  cmd1($66)
+  cmd1($99)
+  ' READ ID (SPI): 9F, 24 address bits, then MF ID and KGD on SO (SIO1) of every chip
+  pinlow(CS)
+  sbyte($9F)
+  repeat 3
+    sbyte(0)
+  pinfloat(B addpins 15)
+  repeat 16
+    v := v << 1 | pinread(B + 1)
+    clk()
+  pinhigh(CS)
+  long[R] := v
+  cmd1($35)                                     ' enter QPI
+  ' QUAD WRITE: 38, address $000100, 8 bytes - chip c (nibble c from the top) gets nibbles 2k ^ c, 2k + 1 ^ c
+  pinlow(CS)
+  qbyte($38)
+  qaddr($000100)
+  repeat k from 0 to 7
+    w := 0
+    repeat c from 0 to 3
+      w |= ((((2 * k) ^ c) << 4) | ((2 * k + 1) ^ c)) << ((3 - c) * 8)
+    qbus(w)
+  pinhigh(CS)
+  ' QUAD READ: EB, address $000100, 6 wait clocks, 16 nibbles
+  pinlow(CS)
+  qbyte($EB)
+  qaddr($000100)
+  pinfloat(B addpins 15)
+  repeat 6
+    clk()
+  repeat i from 0 to 15
+    word[R + 4 + i * 2] := pinread(B addpins 15)
+    clk()
+  pinhigh(CS)
+  ' unwritten memory: QUAD READ at $123400, 4 nibbles
+  pinlow(CS)
+  qbyte($EB)
+  qaddr($123400)
+  pinfloat(B addpins 15)
+  repeat 6
+    clk()
+  repeat i from 0 to 3
+    word[R + 40 + i * 2] := pinread(B addpins 15)
+    clk()
+  pinhigh(CS)
+  ' fast reads: CLK toggled by the cog, INB read DLY clocks into WAITX after each falling edge (DLY from $7F100)
+  pinlow(CS)
+  qbyte($EB)
+  qaddr($000100)
+  pinfloat(B addpins 15)
+  repeat 6
+    clk()
+  word[R + 64] := pinread(B addpins 15)
+  fast(R + 66, 15, long[$7F100])
+  pinhigh(CS)
+  ' streamer capture: CLK a transition smart pin (2 clocks a transition), P40..P55 -> WFWORD every 4 clocks,
+  ' the streamer started DLY clocks before the clock (DLY from $7F104)
+  pinlow(CS)
+  qbyte($EB)
+  qaddr($000100)
+  pinfloat(B addpins 15)
+  repeat 6
+    clk()
+  sfast($7E000, long[$7F104])
+  pinhigh(CS)
+  long[R + 60] := $600D
+  repeat
+
+PRI fast(hp, nn, dd) | xv
+  org
+                rep     #7, nn
+                drvh    #CK
+                drvl    #CK
+                waitx   dd
+                mov     xv, inb
+                shr     xv, #8
+                wrword  xv, hp
+                add     hp, #2
+  end
+
+PRI sfast(hp, dd) | xv
+  org
+                wrfast  #0, hp
+                setxfrq ##$2000_0000
+                dirl    #CK
+                wrpin   ##P_TRANSITION | P_OE, #CK
+                wxpin   #2, #CK
+                dirh    #CK
+                xinit   ##$EF0F_0000 | 13 << 20 | 14, #0
+                waitx   dd
+                wypin   #28, #CK
+                waitxfi
+                waitx   #40
+                dirl    #CK
+                wrpin   #0, #CK
+                drvl    #CK
+  end
+
+PRI clk()
+  pinhigh(CK)
+  pinlow(CK)
+
+PRI cmd1(c)
+  pinlow(CS)
+  sbyte(c)
+  pinhigh(CS)
+
+PRI sbyte(c) | i                                ' SPI: one bit a clock on SIO0 of every chip
+  repeat i from 7 to 0
+    pinwrite(B addpins 15, ((c >> i) & 1) * $1111)
+    clk()
+
+PRI qbyte(c)                                    ' QPI: the same byte to every chip, high nibble first
+  qnib(c >> 4)
+  qnib(c & 15)
+
+PRI qnib(n)
+  pinwrite(B addpins 15, (n & 15) * $1111)
+  clk()
+
+PRI qaddr(a) | i
+  repeat i from 5 to 0
+    qnib(a >> (i * 4))
+
+PRI qbus(w) | c, hi, lo                         ' one byte to each chip: w's byte 3 to chip 0 .. byte 0 to chip 3
+  hi := 0
+  lo := 0
+  repeat c from 0 to 3
+    hi |= ((w >> ((3 - c) * 8 + 4)) & 15) << ((3 - c) * 4)
+    lo |= ((w >> ((3 - c) * 8)) & 15) << ((3 - c) * 4)
+  pinwrite(B addpins 15, hi)
+  clk()
+  pinwrite(B addpins 15, lo)
+  clk()

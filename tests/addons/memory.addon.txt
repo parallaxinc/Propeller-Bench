@@ -1,0 +1,111 @@
+// MEMORY - look at and change the running program's memory: its variables by name, and any location.
+// An add-on with a MEMORY PART and nothing of a device (no pins, nothing the simulator calls). Its window asks the
+// app - Bench.watch, Bench.write - and the app does it the way the Values mode does: on a Virtual P1 or P2 through
+// the simulator, on the real P1 through its debugger while the program runs. The same add-on on all three.
+
+addon({
+  // == WHAT IT IS ==
+  about: { name: 'memory', describes: 'Watch and change the running program\'s memory: its variables by name, and any location - on a Virtual chip or the real P1 under its debugger',
+    use: 'HOW IT IS USED. Open it from the Add-ons window while a program runs (Run on a Virtual chip, or Debug on the real P1). ' +
+      'WATCH: type a VAR or DAT name of the top file (speed), an element (tbl[3]), a place by bytes from a name (tbl+8), a name of another file (driver.spin:n) ' +
+      'or a hard location ($7F00) and press Add; click a value to change it (decimal, $hex, %binary; Enter writes). ' +
+      'DUMP: 128 bytes from the location in its box (a name works there too), as bytes, words or longs; click one to change it. ' +
+      'With a block the watch list travels with the program, a line each:  { addon memory M1 / speed / tbl[3] / $7F00 }  (each on its own line). ' +
+      'It reads four times a second. A write into the real P1 debugger\'s own area goes out and is said in the status line.' },
+
+  // == MEMORY ==
+  // anywhere: true - hard locations too (the Add-ons window then says "reads and writes any memory"). With  memory: { }
+  // an add-on reaches the program's variables by name only.
+  memory: { anywhere: true },
+
+  // == WINDOW ==
+  window: `<style>
+  /* A FORM: Bench.look('form') below - it follows the app's light or dark theme, so every colour here is one of the app's variables. The buttons, the
+     fields and the drop-down are the app's own; the tables are in the app's font. */
+  body { padding: 8px 10px 10px; width: 470px; }
+  .st { color: var(--dim); margin-bottom: 6px; height: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .st b { color: var(--fg); font-weight: 600; } .st.bad { color: var(--bad); }
+  h4 { margin: 8px 0 4px; font-size: 11px; color: var(--head); font-weight: 600; letter-spacing: .04em; }
+  table { border-collapse: collapse; width: 100%; font: 12px var(--mono); }
+  td { padding: 1px 6px 1px 0; white-space: nowrap; vertical-align: top; } td.n { color: var(--warn); } td.a, td.z, .x { color: var(--dim); }
+  .v { position: relative; cursor: text; border-radius: 2px; padding: 0 2px; } .v:hover { outline: 1px solid var(--edge); } .v.lit { background: var(--lit); } .err { color: var(--bad); white-space: normal; }
+  .rm { cursor: pointer; color: var(--dim); padding: 0 4px; } .rm:hover { color: var(--bad); }
+  /* the box over a value is as big as the value: it lies on it, its digits on the value's own, and moves nothing; it widens over what follows as more is typed */
+  input.ed { position: absolute; left: 0; top: -1px; box-sizing: border-box; height: calc(100% + 2px); min-width: 100%; padding: 0 1px; border-radius: 2px; z-index: 2; } input.bad { border-color: var(--bad); }
+  .row { display: flex; gap: 6px; align-items: center; margin-top: 4px; } .row input { flex: 1; min-width: 0; }
+  #dump { margin-top: 4px; min-height: 130px; } #dump td { padding-right: 0; } #dump .v { display: inline-block; margin-right: 3px; }
+  #watch { min-height: 18px; } .dim { color: var(--dim); }
+</style>
+<div class="st" id="st">…</div>
+<h4>WATCH</h4>
+<table id="watch"></table>
+<div class="row"><input type="text" id="add" spellcheck="false" placeholder="speed   tbl[3]   tbl+8   file.spin:name   $7F00" title="A VAR or DAT name of the top file, an element, a place counted in bytes from a name, a name of another file, or a hard location. Enter adds it."><button id="addb" title="Add it to the watch list">Add</button></div>
+<h4>DUMP</h4>
+<div class="row"><input type="text" id="at" spellcheck="false" value="$0000" style="flex:0 0 150px" title="Where the dump begins: a location ($7F00) or a name (tbl). Enter goes there."><select id="sz" title="Shown as"><option value="1">bytes</option><option value="2">words</option><option value="4">longs</option></select><button id="prev" title="128 bytes back">◀</button><button id="next" title="128 bytes on">▶</button><span class="dim" id="dn"></span></div>
+<table id="dump"></table>
+<script>
+  // == WINDOW: the watch list, the dump, and writing ==
+  var $ = function (id) { return document.getElementById(id); };
+  var rows = [], lastText = null, pushed = null, dumpAt = '$0000', dumpBase = 0, editing = false, was = {}, stop = null, DUMP = 128;
+  function hex(v, n) { var s = (v >>> 0).toString(16).toUpperCase(); while (s.length < n) s = '0' + s; return '$' + s; }
+  function num(t) { var x = String(t).trim().replace(/_/g, ''), neg = x[0] === '-'; if (neg) x = x.slice(1); var m, v;
+    if ((m = /^(?:\\$|0x)([0-9a-f]+)$/i.exec(x))) v = parseInt(m[1], 16); else if ((m = /^%([01]+)$/.exec(x))) v = parseInt(m[1], 2); else if (/^\\d+$/.test(x)) v = Number(x); else return NaN; return neg ? -v : v; }
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function keep() { pushed = rows.join('\\n'); Bench.text(pushed); }
+  function list() { var l = rows.slice(); l.push({ name: /^[A-Za-z_]/.test(dumpAt) ? dumpAt : undefined, addr: /^[A-Za-z_]/.test(dumpAt) ? undefined : num(dumpAt), size: 1, count: DUMP }); return l; }
+  function restart() { if (stop) stop(); stop = Bench.watch(list(), show, 250); }
+  // the block's own lines are the watch list (kept with the program); with no block they hold while the window does
+  Bench.on(function (d) { var t = String((d.settings && d.settings.text) || ''); if (t === lastText) return; lastText = t; if (t === pushed) return;
+    rows = t.split(/\\n/).map(function (x) { return x.trim(); }).filter(Boolean); restart(); });
+  // THE BOX OVER A VALUE, as the app's own are: the PRESS opens it (the tables are drawn anew four times a second: a click, which needs press and release on
+  // the same element, was often lost); Enter writes; Tab writes and opens the next value (Shift+Tab the one before); Esc or a press elsewhere leaves it.
+  function field(cell, addr, size, cur) {
+    if (editing) return; editing = true; var inp = document.createElement('input'); inp.type = 'text'; inp.className = 'ed'; inp.value = cur; inp.spellcheck = false;
+    inp.title = 'The new value: decimal (-5), $hex or %binary. Enter writes it, Tab writes it and goes to the next, Esc leaves it.';
+    function wide() { inp.style.width = 'calc(' + (inp.value.length + 0.5) + 'ch + 4px)'; } wide(); inp.addEventListener('input', wide);
+    cell.appendChild(inp); inp.focus(); inp.select();
+    var open = true; function done() { if (!open) return; open = false; editing = false; if (inp.parentNode) inp.parentNode.removeChild(inp); }
+    inp.addEventListener('keydown', function (e) { if (e.key === 'Escape') { done(); return; } if (e.key !== 'Enter' && e.key !== 'Tab') return; e.preventDefault();
+      var v = num(inp.value); if (isNaN(v)) { inp.className = 'ed bad'; return; }
+      var all = [].slice.call(document.querySelectorAll('.v')), next = e.key === 'Tab' ? all[all.indexOf(cell) + (e.shiftKey ? -1 : 1)] : null, t = inp.value;
+      done(); cell.textContent = t;      // (what was typed shows until the next reading says what is there)
+      Bench.write([{ addr: addr, size: size, value: v }]).then(function (r) { var it = r && r.items && r.items[0]; if (!it || it.error || r.error) say(esc((it && it.error) || (r && r.error) || 'not written'), true); });
+      if (next) field(next, +next.dataset.a, +next.dataset.s, next.dataset.v); });
+    inp.addEventListener('blur', done);
+  }
+  function say(t, bad) { $('st').className = bad ? 'st bad' : 'st'; $('st').innerHTML = t; }
+  function cells(it, key) { var h = ''; for (var i = 0; i < it.values.length; i++) { var v = it.values[i], k = key + '|' + i, lit = was[k] !== undefined && was[k] !== v; was[k] = v;
+      h += '<span class="v' + (lit ? ' lit' : '') + '" data-a="' + (it.addr + i * it.size) + '" data-s="' + it.size + '" data-v="' + v + '" title="' + hex(it.addr + i * it.size, 4) + ' = ' + hex(v, it.size * 2) + ' - press to change it">' + v + '</span>' + (i + 1 < it.values.length ? ' ' : ''); } return h; }
+  function show(r) {
+    if (editing) return;
+    if (!r || r.busy) return;
+    if (r.error && !(r.items && r.items.length)) { if (/^No program is running/.test(r.error)) say('No program is running: Run a Virtual chip, or Debug the real P1'); else { say(esc(r.error), true); $('st').title = r.error; } $('watch').innerHTML = rows.map(function (n, i) { return '<tr><td class="n">' + esc(n) + '</td><td class="dim">-</td><td class="rm" data-rm="' + i + '" title="Take it off the list">×</td></tr>'; }).join(''); $('dump').innerHTML = ''; fit(); return; }
+    $('st').title = ''; say('<b>' + esc(r.chip || '') + '</b> · ' + (r.running ? 'running' : 'stopped') + ' · read four times a second');
+    var h = '';
+    for (var i = 0; i < rows.length; i++) { var it = r.items[i] || { error: '?' };
+      h += '<tr><td class="n">' + esc(rows[i]) + '</td>' + (it.error ? '<td class="err" colspan="3">' + esc(it.error) + '</td>'
+        : '<td class="a">' + hex(it.addr, 4) + '</td><td class="z">' + ({ 1: 'byte', 2: 'word', 4: 'long' })[it.size] + (it.count > 1 ? '[' + it.count + ']' : '') + '</td><td style="white-space:normal">' + cells(it, 'w' + rows[i]) + (it.count === 1 ? ' <span class="x">' + hex(it.values[0], it.size * 2) + '</span>' : '') + '</td>')
+        + '<td class="rm" data-rm="' + i + '" title="Take it off the list">×</td></tr>'; }
+    $('watch').innerHTML = h || '<tr><td class="dim">nothing yet: add a name or a location below</td></tr>';
+    var d = r.items[rows.length], sz = +$('sz').value, g = '';
+    if (!d || d.error) { $('dump').innerHTML = '<tr><td class="err">' + esc((d && d.error) || '') + '</td></tr>'; $('dn').textContent = ''; fit(); return; }
+    dumpBase = d.addr; $('dn').textContent = hex(d.addr, 4) + '..' + hex(d.addr + DUMP - 1, 4);
+    for (var a = 0; a < DUMP; a += 16) { g += '<tr><td class="a">' + hex(d.addr + a, 4) + '&nbsp;</td><td>';
+      for (var b = 0; b < 16; b += sz) { var v = 0; for (var j = sz - 1; j >= 0; j--) v = v * 256 + d.values[a + b + j]; var k = 'd' + (d.addr + a + b) + '/' + sz, lit = was[k] !== undefined && was[k] !== v; was[k] = v; var t = hex(v, sz * 2).slice(1);
+        g += '<span class="v' + (lit ? ' lit' : '') + '" data-a="' + (d.addr + a + b) + '" data-s="' + sz + '" data-v="$' + t + '" title="' + hex(d.addr + a + b, 4) + ' - press to change it">' + t + '</span>'; }
+      g += '</td></tr>'; }
+    $('dump').innerHTML = g; fit();
+  }
+  document.addEventListener('mousedown', function (e) { var t = e.target; if (e.button) return;
+    if (t.dataset && t.dataset.rm !== undefined) { rows.splice(+t.dataset.rm, 1); keep(); restart(); return; }
+    if (t.classList && t.classList.contains('v') && !editing) { e.preventDefault(); field(t, +t.dataset.a, +t.dataset.s, t.dataset.v); } });
+  function add() { var t = $('add').value.trim(); if (!t) return; rows.push(t); $('add').value = ''; keep(); restart(); }
+  $('addb').addEventListener('click', add); $('add').addEventListener('keydown', function (e) { if (e.key === 'Enter') add(); });
+  function go(t) { dumpAt = t; $('at').value = t; was = {}; restart(); }
+  $('at').addEventListener('keydown', function (e) { if (e.key !== 'Enter') return; var t = $('at').value.trim(); if (/^[A-Za-z_]/.test(t) || !isNaN(num(t))) { $('at').className = ''; go(t); } else $('at').className = 'bad'; });
+  $('prev').addEventListener('click', function () { go(hex(Math.max(0, dumpBase - DUMP), 4)); }); $('next').addEventListener('click', function () { go(hex(dumpBase + DUMP, 4)); });
+  $('sz').addEventListener('change', function () { was = {}; });
+  // the window is as tall as what it shows: it grows a line with each name watched
+  var tall = 0; function fit() { var h = Math.round(document.body.getBoundingClientRect().height); if (h !== tall) { tall = h; Bench.fit(490); } }
+  Bench.look('form'); restart(); fit();
+</script>`,
+});

@@ -1,0 +1,78 @@
+{Spin2_v47}
+' What one turn of a cooperative task costs. TASKS tasks (main is the first) take turns for RUN clocks,
+' then main prints how many turns each had. So
+'   clocks a round = RUN / n[0]
+' and two runs with different TASKS give the cost of one more task's turn.
+' Every added task but KIND 0's only tests a time that never comes, so its count stays 0.
+' KIND 0  count and yield                           KIND 1  yield and nothing else
+' KIND 2  GETCT, subtract, compare, yield           KIND 3  POLLCT, yield
+' KIND 4  REPEAT UNTIL POLLCT with the yield in it  KIND 5  the POLLCT1 instruction in in-line PASM, yield
+' Compile with DEBUG: one line is printed at the end.
+CON
+  _clkfreq = 200_000_000
+  TASKS    = 2
+  KIND     = 0
+  RUN      = 20_000_000
+  NEVER    = 2_000_000_000                      ' clocks: 10 s at 200 MHz, far past the end of the run
+VAR
+  long n[16], stacks[16 * 64]
+PUB main() | i, t0
+  if TASKS > 1                                  ' (REPEAT FROM 1 TO 0 would count down and run twice)
+    repeat i from 1 to TASKS - 1
+      case KIND
+        0: taskspin(NEWTASK, countYield(i), @stacks[i * 64])
+        1: taskspin(NEWTASK, yieldOnly(), @stacks[i * 64])
+        2: taskspin(NEWTASK, getctTest(i), @stacks[i * 64])
+        3: taskspin(NEWTASK, pollctTest(i), @stacks[i * 64])
+        4: taskspin(NEWTASK, pollctLoop(i), @stacks[i * 64])
+        5: taskspin(NEWTASK, pollct1Test(i), @stacks[i * 64])
+  t0 := getct()
+  repeat until getct() - t0 >= RUN
+    n[0]++
+    tasknext()
+  debug(udec(TASKS), udec(KIND), udec_long_array(@n, TASKS))
+  repeat
+
+PRI countYield(i)
+  repeat
+    n[i]++
+    tasknext()
+
+PRI yieldOnly()
+  repeat
+    tasknext()
+
+PRI getctTest(i) | due
+  due := getct() + NEVER
+  repeat
+    if getct() - due >= 0
+      n[i]++
+    tasknext()
+
+PRI pollctTest(i) | due
+  due := getct() + NEVER
+  repeat
+    if pollct(due)
+      n[i]++
+    tasknext()
+
+PRI pollctLoop(i) | due
+  due := getct() + NEVER
+  repeat
+    repeat until pollct(due)
+      tasknext()
+    n[i]++
+
+PRI pollct1Test(i) | due, r
+  due := getct()
+  org
+        addct1  due, ##NEVER                    ' the cog's CT1 event: when the counter passes due + NEVER
+  end
+  repeat
+    org
+        pollct1 wc                              ' has it passed?
+        wrc     r
+    end
+    if r
+      n[i]++
+    tasknext()

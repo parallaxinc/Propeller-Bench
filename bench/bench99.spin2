@@ -1,0 +1,182 @@
+' P2 bench batch 99 (v113, item 6): smart pin rows of docs/verilog-vs-simulator.md part 4 still open, measured before
+' any change. P40 is the smart pin (or a plain pin), A = P41 (+1), B = P42 (+2). SE1 = P40's IN rising.
+'   logic-smart :: (row 2) P40 counts A's rises with FFF = %001 / %010 / %011 (A AND / OR / XOR B): four pulses on P41
+'                  with P42 low, then with P42 high - the count after each, for the three
+'   mode-change :: (row 8) a PWM pin (running, DIR high) gets a WRPIN to "count A rises"; three pulses on P41: IN, RDPIN
+'   first-result :: (row 14) a counter that read 5 is stopped (DIRL): RDPIN; then WRPIN to "time A highs" and DIRH:
+'                   RDPIN before anything was measured
+'   wx-pulse :: (row 26) P41 pulses (period 100, 8 of them), P40 a plain pin watching: right after the third rise
+'               WXPIN to period 40 - the clocks between the six rises
+'   wx-trans :: the same for transitions (16 of them: a rise every second one)
+'   wx-async :: (row 53) P41 async transmit of $55 at 100 clocks a bit; right after the second rise WXPIN to 40 clocks
+'               a bit - the clocks between the five rises
+'   frac-baud :: (row 50) $55 at 20.25 clocks a bit: the clocks between the five rises
+' No jumpers.
+' BENCH-CLOCKS 20_000_000 200_000_000
+CON _clkfreq = 200_000_000
+
+PUB go()
+  coginit(0, @bench, 0)
+
+DAT             org
+bench           debug("BENCH 99 START")
+                drvl    #41
+                drvl    #42
+                setse1  #%001_000000 | 40
+
+                mov     wr, ##%01110_0 | %0001 << 28 | %0010 << 24 | %001 << 21
+                call    #lg
+                mov     ra, a
+                mov     ra+1, b
+                mov     wr, ##%01110_0 | %0001 << 28 | %0010 << 24 | %010 << 21
+                call    #lg
+                mov     ra+2, a
+                mov     ra+3, b
+                mov     wr, ##%01110_0 | %0001 << 28 | %0010 << 24 | %011 << 21
+                call    #lg
+                debug("BENCH99 logic-smart :: ", udec_(ra), " ", udec_(ra+1), " ", udec_(ra+2), " ", udec_(ra+3), " ", udec_(a), " ", udec_(b))
+
+                wrpin   #%01001_0, #40                      ' PWM sawtooth, running
+                wxpin   ##1000 << 16 | 10, #40
+                wypin   ##500, #40
+                dirh    #40
+                waitx   ##3000
+                wrpin   ##%01110_0 | %0001 << 28, #40       ' -> count A rises, DIR still high
+                waitx   #20
+                mov     k, #3
+                call    #pul
+                testp   #40             wc
+                wrc     c
+                rdpin   v, #40
+                dirl    #40
+                wrpin   #0, #40
+                debug("BENCH99 mode-change :: ", udec_(c), " ", uhex_(v))
+
+                wrpin   ##%01110_0 | %0001 << 28, #40
+                wxpin   #0, #40
+                wypin   #0, #40
+                dirh    #40
+                waitx   #20
+                mov     k, #5
+                call    #pul
+                rdpin   ra, #40
+                dirl    #40
+                waitx   #20
+                rdpin   ra+1, #40
+                wrpin   ##%10001_0 | %0001 << 28, #40
+                dirh    #40
+                waitx   #20
+                rdpin   ra+2, #40
+                dirl    #40
+                wrpin   #0, #40
+                debug("BENCH99 first-result :: ", udec_(ra), " ", udec_(ra+1), " ", udec_(ra+2))
+
+                wrpin   ##%0001 << 28, #40                  ' P40 plain, A = P41
+                mov     wr, ##%00100_0 | %01 << 6           ' pulses
+                mov     xv, ##50 << 16 | 100
+                mov     xn, ##20 << 16 | 40
+                mov     yv, #8
+                mov     at, #2
+                mov     nr, #5
+                call    #rec
+                debug("BENCH99 wx-pulse :: ", udec_reg_array_(#ra+1, #5))
+                mov     wr, ##%00101_0 | %01 << 6           ' transitions
+                mov     xv, #100
+                mov     xn, #40
+                mov     yv, #16
+                call    #rec
+                debug("BENCH99 wx-trans :: ", udec_reg_array_(#ra+1, #5))
+                mov     wr, ##%11110_0 | %01 << 6           ' async transmit, 8 bits
+                mov     xv, ##100 << 16 | 7
+                mov     xn, ##40 << 16 | 7
+                mov     yv, #$55
+                mov     at, #1
+                mov     nr, #4
+                call    #rec
+                debug("BENCH99 wx-async :: ", udec_reg_array_(#ra+1, #4))
+                mov     xv, ##1296 << 10 | 7                ' 20.25 clocks a bit
+                mov     at, #99
+                call    #rec
+                debug("BENCH99 frac-baud :: ", udec_reg_array_(#ra+1, #4))
+                wrpin   #0, #40
+                debug("BENCH DONE")
+.l              jmp     #.l
+
+' k pulses on P41 (8 high, 8 low)
+pul             drvh    #41
+                waitx   #8
+                drvl    #41
+                waitx   #8
+                djnz    k, #pul
+                waitx   #20
+                ret
+
+' P40 in mode wr: four pulses on P41 with P42 low (a = RDPIN), four more with P42 high (b = RDPIN)
+lg              wrpin   wr, #40
+                wxpin   #0, #40
+                wypin   #0, #40
+                drvl    #42
+                waitx   #20
+                dirh    #40
+                waitx   #20
+                mov     k, #4
+                call    #pul
+                rdpin   a, #40
+                dirl    #40
+                drvh    #42
+                waitx   #20
+                dirh    #40
+                waitx   #20
+                mov     k, #4
+                call    #pul
+                rdpin   b, #40
+                dirl    #40
+                wrpin   #0, #40
+                drvl    #42
+                ret
+
+' P41 in mode wr with X = xv, WYPIN yv; the clocks of nr + 1 rises seen on P40, and right after rise number `at`
+' a WXPIN of xn. ra+1 .. = the clocks between the rises
+rec             dirl    #41
+                wrpin   wr, #41
+                wxpin   xv, #41
+                dirh    #41
+                waitx   #200
+                pollse1
+                wypin   yv, #41
+                mov     ix, #0
+.r              waitse1
+                getct   t1
+                altd    ix, #ra
+                mov     0-0, t1
+                cmp     ix, at          wz
+        if_z    wxpin   xn, #41
+                incmod  ix, nr          wc
+        if_nc   jmp     #.r
+                waitx   ##3000
+                dirl    #41
+                wrpin   #0, #41
+                drvl    #41
+                waitx   #100
+                mov     ix, nr
+.d              alts    ix, #ra-1
+                mov     t1, 0-0
+                altd    ix, #ra
+                sub     0-0, t1
+                djnz    ix, #.d
+                ret
+
+wr              res     1
+xv              res     1
+xn              res     1
+yv              res     1
+at              res     1
+nr              res     1
+a               res     1
+b               res     1
+c               res     1
+v               res     1
+k               res     1
+ix              res     1
+t1              res     1
+ra              res     8

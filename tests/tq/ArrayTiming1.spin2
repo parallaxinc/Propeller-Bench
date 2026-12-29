@@ -1,0 +1,113 @@
+{Spin2_v45}
+CON
+  _clkfreq = 200_000_000
+  ITERATIONS = 32
+  WORKER_COUNT = 1
+OBJ
+  json : "JSON_Batch"
+VAR
+  LONG workerStack[2*256]
+  LONG ready[2], done[2], completed[2], errors[2], firstBad[2], firstStage[2]
+  LONG goFlag, cogA, cogB, workerStart[2], workerElapsed[2]
+  LONG sources[18], destinations[18], scratchAreas[22], outputAreas[132]
+
+PUB Main() | t, elapsed
+  cogA := cogspin(NEWCOG, Worker(0), @workerStack)
+  cogB := -1
+  if WORKER_COUNT == 2
+    cogB := cogspin(NEWCOG, Worker(1), @workerStack[256])
+  if cogA < 0 or (WORKER_COUNT == 2 and cogB < 0)
+    debug("FAIL: worker launch")
+    if cogA >= 0
+      cogstop(cogA)
+    if cogB >= 0
+      if cogB >= 0
+        cogstop(cogB)
+    return
+  t := getct()
+  repeat until ready[0] and (WORKER_COUNT == 1 or ready[1])
+    if (getct()-t) +> clkfreq*5
+      debug("FAIL: ready timeout")
+      cogstop(cogA)
+      if cogB >= 0
+        cogstop(cogB)
+      return
+  goFlag := 1
+  t := getct()
+  repeat until done[0] and (WORKER_COUNT == 1 or done[1])
+    if (getct()-t) +> clkfreq*10
+      debug("FAIL: worker timeout")
+      cogstop(cogA)
+      if cogB >= 0
+        cogstop(cogB)
+      return
+  elapsed := getct()-t
+  cogstop(cogA)
+  if cogB >= 0
+    cogstop(cogB)
+  debug("Worker A: ", udec(completed[0], errors[0], firstBad[0], firstStage[0]))
+  debug("Worker B: ", udec(completed[1], errors[1], firstBad[1], firstStage[1]))
+  debug("Worker cycles: ", udec(workerElapsed[0], workerElapsed[1]))
+  debug("Elapsed cycles: ", udec(elapsed))
+  if completed[0] == ITERATIONS and errors[0] == 0 and (WORKER_COUNT == 1 or (completed[1] == ITERATIONS and errors[1] == 0))
+    debug("CONCURRENT PASS")
+  else
+    debug("CONCURRENT FAIL")
+
+PRI Worker(w) | src, dst, work, tx, i, n, err, stage, expected, p
+  src := @sources[w*9]
+  dst := @destinations[w*9]
+  work := @scratchAreas[w*11]
+  tx := @outputAreas[w*66]
+  ready[w] := 1
+  repeat until goFlag
+  workerStart[w] := getct()
+  repeat i from 1 to ITERATIONS
+    stage := 0
+    expected := i + w*100000
+    if w
+      expected := -expected
+    bytefill(src, 0, json.STRUCT_BYTES)
+    word[src] := 1
+    long[src+3] := expected
+    byte[src+2] := i & 1
+    byte[src+7] := 65+w
+    byte[src+7][1] := 48+(i // 10)
+    byte[src+24] := i & 255
+    byte[src+28] := 1
+    bytefill(dst, 0, json.STRUCT_BYTES)
+    bytefill(work, $A5, 44)
+    bytefill(tx, $5A, 264)
+    p := tx+4
+    n := json.Encode(src, p, 256, json.F_ALL)
+    if n <= 0 or n >= 256
+      stage := 1
+    else
+      err := json.DecodeContext(p, n, dst, json.F_ALL, work+4, json.SCRATCH_BYTES)
+      if err <> json.E_OK or not EqualBytes(src, dst, json.STRUCT_BYTES)
+        stage := 2
+      else
+        ' Missing closing brace: parsed fields must not commit.
+        long[dst+3] := expected+1
+        err := json.DecodeContext(p, n-1, dst, json.F_ALL, work+4, json.SCRATCH_BYTES)
+        long[src+3] := expected+1
+        if err <> json.E_SYNTAX or not EqualBytes(src, dst, json.STRUCT_BYTES)
+          stage := 3
+    if long[work][0] <> $A5A5A5A5 or byte[work+4+json.SCRATCH_BYTES] <> $A5 or long[tx][0] <> $5A5A5A5A or long[tx][65] <> $5A5A5A5A
+      stage := 4
+    if stage
+      if errors[w] == 0
+        firstBad[w] := i
+        firstStage[w] := stage
+      errors[w]++
+    completed[w] := i
+  workerElapsed[w] := getct()-workerStart[w]
+  done[w] := 1
+  repeat
+    waitms(100)
+
+PRI EqualBytes(a,b,n) : ok | j
+  repeat j from 0 to n-1
+    if byte[a][j] <> byte[b][j]
+      return 0
+  return 1

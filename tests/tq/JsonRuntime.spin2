@@ -1,0 +1,202 @@
+{Spin2_v45}
+' GENERATED shared stateless JSON primitives.
+CON
+  E_OK = 0
+  E_SYNTAX = -2
+  E_RANGE = -3
+
+PUB SkipWS(inputEnd, p) : q
+  q := p
+  repeat while InputByte(inputEnd, q) == 32 or InputByte(inputEnd, q) == 9 or InputByte(inputEnd, q) == 10 or InputByte(inputEnd, q) == 13
+    q++
+
+PUB ParseInteger(inputEnd, p, low, high) : nxchr, value, err | negt, digit, limit, magnitude
+  err := E_OK
+  value := 0
+  negt := 0
+  if InputByte(inputEnd, p) == 45
+    negt := 1
+    p++
+  if InputByte(inputEnd, p) < 48 or InputByte(inputEnd, p) > 57
+    return 0, 0, E_SYNTAX
+  if InputByte(inputEnd, p) == 48 and InputByte(inputEnd, p+1) >= 48 and InputByte(inputEnd, p+1) <= 57
+    return 0, 0, E_SYNTAX
+  if negt and low >= 0
+    return 0, 0, E_RANGE
+  magnitude := 0
+  repeat while InputByte(inputEnd, p) >= 48 and InputByte(inputEnd, p) <= 57
+    digit := InputByte(inputEnd, p++) - 48
+    if magnitude > 214748364
+      return 0, 0, E_RANGE
+    if magnitude == 214748364
+      if digit > 7 + negt
+        return 0, 0, E_RANGE
+    magnitude := magnitude * 10 + digit
+  if negt
+    value := -magnitude
+  else
+    value := magnitude
+  if value < low or value > high
+    return 0, 0, E_RANGE
+  nxchr := p
+
+PUB PutChar(dst, cap, pos, ch) : nxchr
+  if pos < 0 or pos >= cap
+    return -1
+  byte[dst][pos] := ch
+  nxchr := pos + 1
+
+PUB PutText(dst, cap, pos, src) : nxchr | i
+  i := 0
+  repeat while byte[src][i]
+    pos := PutChar(dst, cap, pos, byte[src][i++])
+    if pos < 0
+      return -1
+  nxchr := pos
+
+PUB PutQuoted(dst, cap, pos, src, length) : nxchr | i, c
+  pos := PutChar(dst, cap, pos, 34)
+  i := 0
+  repeat while i < length
+    c := byte[src][i++]
+    if c == 34 or c == 92
+      pos := PutChar(dst, cap, pos, 92)
+      pos := PutChar(dst, cap, pos, c)
+    elseif c < 32
+      pos := PutText(dst, cap, pos, string(92, 117, 48, 48))
+      pos := PutChar(dst, cap, pos, HexDigit(c >> 4))
+      pos := PutChar(dst, cap, pos, HexDigit(c & 15))
+    else
+      pos := PutChar(dst, cap, pos, c)
+    if pos < 0
+      return -1
+  nxchr := PutChar(dst, cap, pos, 34)
+
+PRI HexDigit(v) : c
+  if v < 10
+    return v + 48
+  return v + 55
+
+PRI HexValue(c) : v
+  if c >= 48 and c <= 57
+    return c - 48
+  if c >= 65 and c <= 70
+    return c - 55
+  if c >= 97 and c <= 102
+    return c - 87
+  return -1
+
+PUB KeyEquals(ptr, length, expected) : yes | i
+  if strsize(expected) <> length
+    return 0
+  repeat i from 0 to length-1
+    if byte[ptr][i] <> byte[expected][i]
+      return 0
+  yes := 1
+
+' Unicode escapes for ASCII control characters; non-ASCII Unicode decoding
+' will be added with UTF-8 handling in a subsequent revision.
+PUB ReadString(inputEnd, p, dest, capacity, asciiOnly) : nxchr, err | i, c, esc, digit, codepoint, k
+  err := E_OK
+  nxchr := 0
+  if InputByte(inputEnd, p) <> 34
+    return 0, E_SYNTAX
+  p++
+  i := 0
+  repeat
+    c := InputByte(inputEnd, p++)
+    if c == 0
+      return 0, E_SYNTAX
+    if c == 34
+      byte[dest][i] := 0
+      return p, E_OK
+    if c < 32
+      return 0, E_SYNTAX
+    if c == 92
+      esc := InputByte(inputEnd, p++)
+      if esc == 34 or esc == 92 or esc == 47
+        c := esc
+      elseif esc == 98
+        c := 8
+      elseif esc == 102
+        c := 12
+      elseif esc == 110
+        c := 10
+      elseif esc == 114
+        c := 13
+      elseif esc == 116
+        c := 9
+      elseif esc == 117
+        codepoint := 0
+        repeat k from 0 to 3
+          digit := HexValue(InputByte(inputEnd, p++))
+          if digit < 0
+            return 0, E_SYNTAX
+          codepoint := (codepoint << 4) | digit
+        if codepoint == 0 or codepoint > 127
+          return 0, E_RANGE
+        c := codepoint
+      else
+        return 0, E_SYNTAX
+    if asciiOnly and c > 127
+      return 0, E_RANGE
+    if i >= capacity-1
+      return 0, E_RANGE
+    byte[dest][i++] := c
+
+PUB PutNumber(dst, cap, pos, value) : nxchr | divisor, digit, started
+  if value < 0
+    pos := PutChar(dst, cap, pos, 45)
+    value := -value
+  divisor := 1_000_000_000
+  started := 0
+  repeat 10
+    digit := value / divisor
+    if digit or started or divisor == 1
+      pos := PutChar(dst, cap, pos, digit + 48)
+      started := 1
+    value //= divisor
+    divisor /= 10
+  nxchr := pos
+
+' Reads outside the supplied JSON range return a sentinel, never touch HUB memory.
+PUB InputByte(inputEnd, p) : value
+  if p < inputEnd
+    value := byte[p]
+  else
+    value := 0
+
+' Unsigned 32-bit decimal parser. Checks overflow before multiplication.
+PUB ParseUnsigned32(inputEnd, p, low, high) : nxchr, value, err | digit
+  value := 0
+  if InputByte(inputEnd, p) == 45
+    return 0, 0, E_RANGE
+  if InputByte(inputEnd, p) < 48 or InputByte(inputEnd, p) > 57
+    return 0, 0, E_SYNTAX
+  if InputByte(inputEnd, p) == 48 and InputByte(inputEnd, p+1) >= 48 and InputByte(inputEnd, p+1) <= 57
+    return 0, 0, E_SYNTAX
+  repeat while InputByte(inputEnd, p) >= 48 and InputByte(inputEnd, p) <= 57
+    digit := InputByte(inputEnd, p++) - 48
+    if (value ^ $8000_0000) > (429496729 ^ $8000_0000)
+      return 0, 0, E_RANGE
+    if value == 429496729 and digit > 5
+      return 0, 0, E_RANGE
+    value := value * 10 + digit
+  nxchr := p
+
+' Uses unsigned comparisons via sign-bit bias; no unsigned divide required.
+PUB PutUnsigned32(dst, cap, pos, value) : nxchr | divisor, digit, started
+  divisor := 1_000_000_000
+  started := 0
+  repeat 10
+    digit := 0
+    repeat while (value ^ $8000_0000) >= (divisor ^ $8000_0000)
+      value -= divisor
+      digit++
+    if digit or started or divisor == 1
+      pos := PutChar(dst, cap, pos, digit + 48)
+      if pos < 0
+        return -1
+      started := 1
+    divisor /= 10
+  nxchr := pos

@@ -1,0 +1,8 @@
+Cog0  INIT $0000_0000 $0000_0000 load
+Cog0  INIT $0000_0FA8 $0000_19D4 jump
+Cog0  INIT $0000_1890 $0000_0000 load
+Cog0  BENCH 85 START
+Cog0  BENCH85 wrap-byte :: $A5 $A5 $A5 $A5 $EE $EE $EE $EE 1
+Cog0  BENCH85 wrap-long :: $A5 $A5 $EE $EE $EE
+Cog0  BENCH85 nowrap :: $A5 $A5 $A5 $EE
+Cog0  BENCH DONE

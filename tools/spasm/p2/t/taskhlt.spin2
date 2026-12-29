@@ -1,0 +1,12 @@
+{Spin2_v47}
+CON _clkfreq = 20_000_000
+PUB go() | a
+  a := 5
+  org
+        bith    taskhlt, #3
+        mov     a, taskhlt
+  end
+  long[$40000] := a
+  long[$40004] := taskhlt
+  long[$40FF0] := $600D
+  repeat

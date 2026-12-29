@@ -1,0 +1,21 @@
+{ addon HALFBRIDGE U1  in=P8 out=m1 vm=3V3 }
+{ addon HALFBRIDGE U2  in=P9 out=m2 vm=3V3 }
+{ breadboard
+  r   m1 a 100              ' the load between the two half bridges: an LED each way
+  led a m2 green            ' lit while m1 is high and m2 low (P8 low, P9 high)
+  led m2 a red              ' lit the other way round
+}
+{ scope
+  ch1 P8 2V/div pos 2
+  ch2 m1 2V/div pos 0
+  ch3 m2 2V/div pos -2
+}
+CON _clkfreq = 20_000_000
+
+PUB go()
+  pinl(8)
+  pinh(9)
+  repeat
+    waitms(500)
+    pint(8)                 ' the H bridge the other way round
+    pint(9)

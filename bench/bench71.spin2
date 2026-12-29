@@ -1,0 +1,82 @@
+' P2 bench batch 71: XZERO / XCONT given to an idle streamer (nothing running, the buffer empty). cog_xfr.sv starts
+' them as XINIT does (inix a clock after the instruction, the NCO from frq); the simulator had them a clock later.
+' No jumpers; the mode drives nothing (immediate to DAC, no DAC set up).
+' BENCH-CLOCKS 20_000_000 200_000_000
+'
+'   K F N :: c1 c2 f1 f2    K = xinit / xzero / xcont of N samples at NCO frequency F (SETXFRQ), the streamer idle:
+'                           clocks from the GETCT before it to the GETCT after WAITXRO (first rollover) and after
+'                           WAITXFI, and their timeout flags
+CON _clkfreq = 200_000_000
+  XMODE = %0000_0000 << 24                   ' immediate 32 x 1-bit to DAC, no pin output
+
+PUB go()
+  coginit(0, @bench, 0)
+
+DAT             org
+bench           debug("BENCH 71 START")
+                mov     f, ##$4000_0000
+                call    #all
+                mov     f, ##$1000_0000
+                call    #all
+                mov     f, ##$8000_0000
+                call    #all
+                mov     f, ##$0900_0000
+                call    #all
+                debug("BENCH DONE")
+                jmp     #$
+
+all             mov     n, #8
+                mov     kind, #0
+                call    #xt
+                mov     kind, #1
+                call    #xt
+                mov     kind, #2
+                call    #xt
+                mov     n, #1
+                mov     kind, #1
+                call    #xt
+                mov     kind, #2
+                call    #xt
+                ret
+
+xt              setxfrq f
+                mov     d, ##XMODE
+                or      d, n
+                waitx   #100
+                getct   a
+                cmp     kind, #1                    wz
+        if_z    jmp     #.z
+                cmp     kind, #2                    wz
+        if_z    jmp     #.c
+                xinit   d, #0
+                jmp     #.w
+.z              xzero   d, #0
+                jmp     #.w
+.c              xcont   d, #0
+.w              getct   tq
+                add     tq, ##5000
+                setq    tq
+                waitxro                             wc
+                getct   c1
+                wrc     f1
+                getct   tq
+                add     tq, ##5000
+                setq    tq
+                waitxfi                             wc
+                getct   c2
+                wrc     f2
+                sub     c1, a
+                sub     c2, a
+                debug("BENCH71 ", udec_(kind), " ", uhex_long_(f), " ", udec_(n), " :: ", udec_(c1), " ", udec_(c2), " ", udec_(f1), " ", udec_(f2))
+                ret
+
+f               long    0
+n               long    0
+d               long    0
+kind            long    0
+a               long    0
+c1              long    0
+c2              long    0
+f1              long    0
+f2              long    0
+tq              long    0

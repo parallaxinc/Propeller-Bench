@@ -1,0 +1,12 @@
+Cog0  INIT $0000_0000 $0000_0000 load
+Cog0  INIT $0000_0FA8 $0000_1B04 jump
+Cog0  INIT $0000_1890 $0000_0000 load
+Cog0  BENCH 99 START
+Cog0  BENCH99 logic-smart :: 0 4 4 0 4 4
+Cog0  BENCH99 mode-change :: 0 $4
+Cog0  BENCH99 first-result :: 5 0 1
+Cog0  BENCH99 wx-pulse :: 100 100 100 40 40
+Cog0  BENCH99 wx-trans :: 200 200 140 80 80
+Cog0  BENCH99 wx-async :: 200 140 80 80
+Cog0  BENCH99 frac-baud :: 40 41 40 41
+Cog0  BENCH DONE

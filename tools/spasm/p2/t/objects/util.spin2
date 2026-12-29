@@ -1,0 +1,7 @@
+CON LIMIT = 10
+PUB clamp(v) : r
+  return 0 #> v <# LIMIT
+PUB twice(v) : r
+  r := helper(v) + helper(v)
+PRI helper(v) : r
+  return v

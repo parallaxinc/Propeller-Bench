@@ -1,0 +1,125 @@
+// Compile_Spin2_to_PASM - compiles the P2 Spin2 program in front into PASM: no interpreter runs.
+// An add-on that works with the editor: no pins, nothing the simulator calls. The compiled program opens in a new tab.
+// (Made by tools/spasm/p2/make-addon.js from tools/spasm/p2/parse.js and gen.js: change those, not this file.)
+
+// == BEHAVIOUR: the compiler (the Spin2 reader, then the code generator) ==
+var SPASM2 = (function () {
+  var mods = {};
+  (function () { var module = { exports: {} };
+/*PARSE*/
+    mods.parse = module.exports; })();
+  (function () { var module = { exports: {} }, require = function () { return mods.parse; };
+/*GEN*/
+    mods.gen = module.exports; })();
+  return mods.gen;
+})();
+
+addon({
+  // == WHAT IT IS ==
+  about: { name: 'Compile_Spin2_to_PASM', chip: 'p2', describes: 'Compiles a P2 Spin2 program into fast PASM (no interpreter): the result opens in a new tab',
+    from: 'The Spin2 language of the Propeller 2 as PNut compiles it; checked against the Spin2 interpreter in the simulator (random programs run both ways).',
+    use: "AN EDITOR ADD-ON: it has no pins and no model. Open it (Edit menu, Add-ons, Open - or a file tab's right-click menu, Compile_Spin2_to_PASM...).\n" +
+"ITS COMMANDS: compile - the file IN FRONT (the tab shown or right-clicked: a .spin2 program, with the objects it names;\n" +
+"it need not be the top file) becomes NAME_PASM.spin2, opened in a tab and made the top file, with no question about\n" +
+"saving it (while NAME_PASM is in front, compile takes NAME again).\n" +
+"It is a PASM-only program, so it compiles and runs like any P2 program (Virtual P2 or a real P2). check - the same work,\n" +
+"but only its report (nothing is opened). The view of both: { ok, file, registers, methods: [{ name, where: \"lut\" | \"cog\"\n" +
+"| \"hub\", longs }], notes, error, line }.\n" +
+"HOW IT COMPILES: parameters, results, locals and temporaries are cog registers; in a program of one cog the VAR longs and\n" +
+"small arrays are registers too. The methods that run most lie in the LUT and the cog, the rest runs as hub-exec. DEBUG( )\n" +
+"statements go into the PASM and print the same text (with DEBUG off there is none). Each Spin2 line is the comment above\n" +
+"the instructions it became. PASM in DAT and inline ORG blocks are carried over as they are.\n" +
+"EVERYTHING RUNS MUCH FASTER, so a loop used as a delay is too short: use WAITMS / WAITUS / WAITCT for a delay.\n" +
+"FLOATING POINT is compiled (the interpreter's own routines, the same answers), and REGEXEC / REGLOAD (the program's\n" +
+"registers keep out of the chunk's).\n" +
+"THE NEWER SPIN2 is compiled too: STRUCT (members, nesting, arrays, by value as parameters and results, lists of values,\n" +
+"TYPE[address], SIZEOF, OFFSETOF), the pointers ^BYTE / ^WORD / ^LONG / ^structure with [p], p[++], [--]p and the rest,\n" +
+"the tasks (TASKSPIN, TASKNEXT, TASKHALT, TASKCONT, TASKSTOP, TASKCHK, TASKID, TASKHLT), arrays of objects, :=:.\n" +
+"An inline ORG block lies in the cog (ORGH in the hub) as a routine of its own. Methods that are never busy together\n" +
+"share registers, so large programs fit. Loops that can run under REP; small methods go in line; an array indexed by its\n" +
+"loop's variable is walked by a pointer; a VAR that only the first cog's code names is a register.\n" +
+"THE SWITCHES (the boxes in the window; for an AI: args { protect, short, dirty, fast, contracts, size, pack } true): protect - the CORDIC's\n" +
+"work is kept from interrupts (STALLI / ALLOWI; on by itself when the program sets an interrupt); short - AND / OR stop\n" +
+"at the first side that decides, also when the other side does something (Spin2 works both out); dirty - a method's\n" +
+"locals are not cleared when it is called (Spin2 clears them); fast - +. -. *. by quick routines that cut the last bit\n" +
+"(no NaN); contracts - a VAR that one started cog alone names is that cog's own register; size - smaller code first;\n" +
+"pack - the compiler uses registers $000..$11F and LUT $000..$00F itself (without it they are left to the program, as\n" +
+"under the Spin2 interpreter, and inline ORG code is loaded at its address at each call).\n" +
+"Also: FIELD[ ] and ^@ field pointers, structures compared whole, the preprocessor as PNut-TS has it (#DEFINE with a\n" +
+"value - whole words, by case; #IFDEF ...; #INCLUDE; #WARN; #PRAGMA EXPORTDEF), GETREGS / SETREGS, GETCRC.\n" +
+"A structure in DAT is compiled; a name the program does not declare is refused with its line.\n" +
+"For an AI: addon { action: \"run\", name: \"Compile_Spin2_to_PASM\", do: \"check\" } answers the report without changing anything;\n" +
+"do: \"compile\", apply: true opens the compiled file in a tab." },
+  // == EDITOR ==
+  editor: {
+    commands: [{ name: 'compile', says: 'Compile the Spin2 file in front to PASM: it opens in a tab as the top file' }, { name: 'check', says: 'Compile and show the report only (opens nothing)' }],
+    run(command, args, project, tools) {
+      // THE FILE IN FRONT IS THE ONE COMPILED (his word, 14 Dec: "whatever file is selected, not necessarily the top file") -
+      // the tab that is shown, or the tab that was right-clicked. When that is a NAME_PASM file (what a press before made,
+      // which is in front and the top file afterwards), it is NAME again when NAME is among the files.
+      var top = project.file || project.top;
+      if (/_PASM\.spin2$/i.test(top || '')) { var want = top.replace(/_PASM\.spin2$/i, '.spin2').toLowerCase(), src = Object.keys(project.files || {}).filter(function (k) { return k.toLowerCase() === want; })[0]; if (src) top = src; }
+      if (!/\.spin2$/i.test(top || '')) return { view: { ok: false, error: 'This compiles a P2 program: bring a .spin2 file to the front' }, say: 'Compile_Spin2_to_PASM: the file in front is not a P2 (.spin2) program' };
+      var r;
+      var o = {}; args = args || {}; if (args.protect) o.protect = true; if (args.short) o.shortCircuit = true; if (args.dirty) o.dirtyLocals = true; if (args.fast) o.fastFloat = true; if (args.contracts) o.contracts = true; if (args.size) o.size = true; if (args.pack) o.pack = true;
+      try { r = SPASM2.compile(project.files, top, o); }
+      catch (e) { var msg = String(e && e.message || e); return { view: { ok: false, file: top, error: msg, line: e && e.line || 0 }, say: 'Compile_Spin2_to_PASM: ' + msg }; }
+      var name = top.replace(/\.spin2$/i, '') + '_PASM.spin2';
+      var view = { ok: true, source: top, file: name, registers: r.report.registers, methods: r.report.methods, notes: r.report.notes };
+      var n = { lut: 0, cog: 0, hub: 0 }; r.report.methods.forEach(function (m) { n[m.where] += m.longs; });
+      var say = 'Compile_Spin2_to_PASM: ' + top + ': ' + r.report.methods.length + ' methods - ' + n.lut + ' longs in the LUT, ' + n.cog + ' in the cog, ' + n.hub + ' hub-exec; ' + r.report.registers + ' registers';
+      if (command === 'check') return { view: view, say: say };
+      return { open: [{ name: name, text: r.pasm, top: true, quiet: true }], view: view, say: say };   // (top: it becomes the top file; quiet: no "Save?" question - the app's v250-pre16)
+    }
+  },
+  // == WINDOW ==
+  window: `<style>
+  /* A FORM: Bench.look('form') below - it follows the app's light or dark theme, so the colours are the app's variables; the button is the app's main
+     one and the check boxes the app's. Nothing here changes size: the line under the switches is one line (the whole of it under the pointer), the
+     report is twelve lines and scrolls. */
+  body{padding:12px;width:420px;box-sizing:border-box}
+  #go{width:100%}
+  .sw{margin:9px 0 0} .sw label{display:flex;gap:6px;align-items:center;font-size:11px;margin:4px 0;cursor:pointer;white-space:nowrap}
+  .m{font:11px var(--mono);color:var(--dim);height:15px;margin:10px 0 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .m.bad{color:var(--bad)} .m.ok{color:var(--ok)}
+  #rep{font:11px/14px var(--mono);color:var(--fg);height:182px;overflow-x:hidden;overflow-y:auto;background:var(--field);border:1px solid var(--field-edge);border-radius:4px;padding:6px;box-sizing:border-box;white-space:pre-wrap;overflow-wrap:anywhere}
+  #rep b{color:var(--head);font-weight:600} #rep i{font-style:normal;color:var(--dim)} #rep u{text-decoration:none;color:var(--bad)}
+</style>
+<button id="go" class="main" title="Compile the Spin2 file in front (the tab that is shown) to PASM: the result opens in a tab and becomes the top file">Compile to PASM</button>
+<div class="sw" title="These go beyond what Spin2 does: leave them off for the same answers as the interpreter">
+  <label title="STALLI / ALLOWI around every multiply, divide and other CORDIC work, so an interrupt that uses the CORDIC cannot take its result. On by itself when the program sets an interrupt."><input type="checkbox" id="s_protect"> Keep the CORDIC from interrupts</label>
+  <label title="a AND b stops when a is false, a OR b when a is true - also when b calls a method or changes a variable (Spin2 always works both out)"><input type="checkbox" id="s_short"> AND / OR stop at the first side that decides</label>
+  <label title="Spin2 clears a method's local variables each time it is called. Without that a call is shorter, and a local you never set holds what was there."><input type="checkbox" id="s_dirty"> Do not clear locals on a call</label>
+  <label title="+. -. and *. by quick routines: three 16-bit multiplies in place of the CORDIC. The last bit is cut where Spin2 rounds; there is no NaN, and a number below the smallest normal one counts as 0."><input type="checkbox" id="s_fast"> Fast float (the last bit may differ)</label>
+  <label title="A VAR that only one started cog's code names becomes that cog's own register. Leave it off when two cogs are started on the same method and must share its VARs."><input type="checkbox" id="s_contracts"> A cog's own VARs in its registers</label>
+  <label title="Smaller code before speed: the CORDIC for every multiply, only the smallest methods in line"><input type="checkbox" id="s_size"> Smaller code rather than faster</label>
+  <label title="Without this, registers $000..$11F and LUT $000..$00F are never used by the compiler: they are the program's, as under the Spin2 interpreter, and inline ORG code is loaded at its address at each call. With it the compiler uses them, keeping clear only of what it can see the code use: an address on an ORG line, a register named by number, RES and LONG in a block, a REGLOAD chunk."><input type="checkbox" id="s_pack"> Use registers $000..$11F too</label>
+</div>
+<div class="m" id="msg">The file in front (a P2 .spin2 program) is compiled; nothing of yours is changed.</div>
+<div id="rep"></div>
+<script>
+  // == WINDOW: SETUP FACE ==
+  var $ = function (id) { return document.getElementById(id); }, sized = false, busy = false;
+  function esc(s) { return String(s).replace(/[&<>]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]; }); }
+  function show(r, opened) {
+    var m = $('msg'), v = (r && r.view) || {};
+    // (what is wrong is said twice: cut to the one line under the switches, and whole in the report's box)
+    function bad(t) { m.textContent = m.title = t; m.className = 'm bad'; $('rep').innerHTML = '<u>' + esc(t) + '</u>'; }
+    if (!r || r.error) { bad((r && r.error) || 'no answer'); return; }
+    if (!v.ok) { bad(String(v.error || '')); return; }
+    m.title = ''; m.textContent = opened ? v.file + ' is in a tab and is the top file now: run it. (It is not saved yet.)' : (v.source || 'It') + ' compiles. Press the button for ' + v.file + '.'; m.className = 'm ok';
+    var W = { lut: 'in the LUT', cog: 'in the cog', hub: 'hub-exec' };
+    $('rep').innerHTML = '<b>' + v.methods.length + ' methods, ' + v.registers + ' registers</b>\\n' +
+      v.methods.map(function (f) { return '  ' + esc(f.name) + '  <i>' + W[f.where] + ', ' + f.longs + ' longs</i>'; }).join('\\n') +
+      (v.notes && v.notes.length ? '\\n<b>notes</b>\\n' + v.notes.map(function (t) { return '  ' + esc(t); }).join('\\n') : '');
+  }
+  var made = '';
+  var lastKey = null;
+  function sw() { return { protect: $('s_protect').checked, short: $('s_short').checked, dirty: $('s_dirty').checked, fast: $('s_fast').checked, contracts: $('s_contracts').checked, size: $('s_size').checked, pack: $('s_pack').checked }; }
+  ['s_protect', 's_short', 's_dirty', 's_fast', 's_contracts', 's_size', 's_pack'].forEach(function (id) { $(id).addEventListener('change', function () { check(); }); });
+  function check() { if (!busy) Bench.run('check', sw()).then(function (r) { var v = (r && r.view) || {}; show(r, !!made && v.file === made); }); }
+  Bench.on(function (d) { if (!sized) { sized = true; Bench.look('form'); Bench.fit(420); } var p = (d && d.project) || {}, key = String(p.top) + '|' + String(p.file); if (key === lastKey) return; lastKey = key; check(); });
+  window.addEventListener('focus', check);
+  $('go').addEventListener('click', function () { busy = true; Bench.run('compile', sw()).then(function (r) { busy = false; made = r && r.view && r.view.ok ? r.view.file : ''; show(r, true); }); });
+<\/script>`,
+});

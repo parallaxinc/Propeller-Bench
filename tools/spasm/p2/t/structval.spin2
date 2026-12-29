@@ -1,0 +1,154 @@
+{Spin2_v53}
+' structures by value: parameters, results, locals, lists of values, TYPE[address], inline PASM on them
+CON _clkfreq = 20_000_000
+  STRUCT BIG(n[4])
+  STRUCT PAIR(a, b)
+  STRUCT CMD(cycl, BIG jerk)
+  STRUCT ODD(byte x, word w, byte y[3])
+  STRUCT TRIP(byte r, byte g, byte b)
+VAR
+  CMD queue[4]
+  BIG acc
+  long head
+  byte raw[64]
+  ODD od
+  TRIP px
+  ^BIG pacc
+
+PUB go() | BIG a, BIG b, BIG c, x, y, PAIR p, i, ODD o2, ^CMD pc, t0
+  t0 := getct()
+  a := intf(5)
+  b := intf(-7)
+  c := addq(a, b)
+  out4(c)
+  c := addq(c, negq(a))
+  out4(c)
+  out(sign(c) + sign(a) << 4 + cmpq(a, b) << 8)
+  a.n[1] := $1234
+  i := 2
+  a.n[i] := a.n[1] + 1
+  a.n[i]++
+  out4(a)
+  c := shl32(a)
+  out4(c)
+  p := 11, 22
+  x, y := swap2(p)
+  out(x + y << 8)
+  p := swap2(p)
+  out(p.a + p.b << 8)
+  x, p, y := 1, 2, 3, 4
+  out(x + p.a << 4 + p.b << 8 + y << 12)
+  _[PAIR], x := both(p, 9)
+  out(x)
+  p, _ := both(p, 9)
+  out(p.a + p.b << 8)
+  QueueCmd(77, a)
+  QueueCmd(88, intf(-1))
+  QueueCmd(99, addq(a, a))
+  repeat i from 0 to 2
+    out(queue[i].cycl + queue[i].jerk.n[0] + queue[i].jerk.n[1] << 8 + queue[i].jerk.n[2] << 16)
+  acc := a
+  sumq(@acc, a)
+  sumq(@acc, intf(100))
+  out4(acc)
+  [pacc] := @acc
+  b := pacc
+  pacc := c
+  out(b.n[0] + acc.n[1])
+  BIG[@raw + 3] := acc
+  out(long[@raw + 3] + long[@raw + 7] + raw[11])
+  c := BIG[@raw + 3]
+  out4(c)
+  PAIR[@raw][2].b := $55
+  out(raw[20] + PAIR[@raw][1].a)
+  od.x := $F1
+  od.w := $ABCD
+  od.y[2] := $7E
+  o2 := od
+  od~
+  out(o2.x + o2.w << 8 + o2.y[2] << 24 + od.w)
+  od := o2
+  out(oddv(o2) + oddv(od) << 16)
+  px := $112233
+  out(px.r + px.g << 8 + px.b << 16)
+  px := tri(px)
+  out(px.r + px.g << 8 + px.b << 16)
+  [pc] := @queue[1]
+  pc := 5, a
+  pc[1].jerk := pc.jerk
+  out(queue[1].cycl + queue[2].jerk.n[1] + queue[2].cycl << 16)
+  a :=: b
+  out4(a)
+  a~~
+  out(a.n[3] + a.n[0])
+  out(fact(intf(6)))
+  long[$40FF4] := getct() - t0
+  long[$40FF0] := $600D
+  repeat
+
+VAR oi
+PRI out(v)
+  long[$40000][oi++] := v
+PRI out4(BIG v)
+  out(v.n[0] ^ v.n[1] << 1 ^ v.n[2] << 2 ^ v.n[3] << 3)
+PRI intf(v) : BIG r
+  r.n[0] := v
+  r.n[1] := r.n[2] := r.n[3] := v sar 31
+PRI sign(BIG a) : negative
+  return a.n[3] < 0
+PRI negq(BIG a) : BIG r
+		orgh
+		not	r+0,a+0
+		not	r+1,a+1
+		not	r+2,a+2
+		not	r+3,a+3
+		add	r+0,#1	wc
+		addx	r+1,#0	wc
+		addx	r+2,#0	wc
+		addx	r+3,#0
+		end
+PRI addq(BIG a, BIG b) : BIG r
+		org
+		add	a+0,b+0	wc
+		addx	a+1,b+1	wc
+		addx	a+2,b+2	wc
+		addx	a+3,b+3
+		end
+  r := a
+PRI sumq(^BIG a, BIG b) | BIG r
+  r := a
+		orgh
+		add	r+0,b+0	wc
+		addx	r+1,b+1	wc
+		addx	r+2,b+2	wc
+		addx	r+3,b+3
+		end
+  a := r
+PRI cmpq(BIG a, BIG b) : lt_eq_gt
+  a := addq(a, negq(b))
+  if a.n[3] < 0
+    return -1
+  return (a.n[0] | a.n[1] | a.n[2] | a.n[3]) <> 0
+PRI shl32(BIG a) : BIG r | i
+  repeat i from 3 to 1
+    r.n[i] := a.n[i - 1]
+PRI swap2(PAIR q) : PAIR r
+  r.a := q.b
+  r.b := q.a
+PRI both(PAIR q, k) : PAIR r, s
+  r.a := q.a + k
+  r.b := q.b - k
+  s := q.a * q.b
+PRI QueueCmd(cycl, BIG jerk)
+  queue[head++] := cycl, jerk
+PRI oddv(ODD o) : v
+  return o.x + o.w + o.y[2] + o.y[0]
+PRI tri(TRIP c) : TRIP r
+  r.r := c.b
+  r.g := c.g + 1
+  r.b := c.r
+PRI fact(BIG v) : f
+  if v.n[0] <= 1
+    return 1
+  v.n[0]--
+  return (v.n[0] + 1) * fact(v)

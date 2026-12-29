@@ -1,0 +1,21 @@
+{Spin2_v51}
+CON
+  _clkfreq = 20_000_000
+  STRUCT st(BYTE .rdy[0] .mode[3..1] .top[7..4])
+  STRUCT sw(WORD)
+  STRUCT two(BYTE a, BYTE b)
+VAR
+  st f
+  sw w
+  two tw
+PUB go() | i
+  repeat i from 0 to 5
+    f := 0
+    f.mode := i
+    f.top := 15 - i
+    w := $1234 * i
+    w.[15..12] := i
+    tw.a := i
+    tw.b := f
+    debug(uhex(f), udec(f.mode), uhex(w), uhex(w.[11..4]), uhex(tw))
+  repeat

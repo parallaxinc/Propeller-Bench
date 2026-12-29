@@ -1,0 +1,42 @@
+[p2run 2026-11-07 18:50:18 port COM5]
+Cog0  INIT $0000_0000 $0000_0000 load
+Cog0  INIT $0000_0FA8 $0000_1A14 jump
+Cog0  INIT $0000_1890 $0000_1A04 load
+Cog0  BENCH 7 START
+Cog1  INIT $0000_1984 $0000_1A04 load
+Cog0  BENCH7 hub 0 :: long 28 byte 27
+Cog1  INIT $0000_1984 $0000_1A04 load
+Cog0  BENCH7 hub 1 :: long 27 byte 26
+Cog1  INIT $0000_1984 $0000_1A04 load
+Cog0  BENCH7 hub 2 :: long 26 byte 25
+Cog1  INIT $0000_1984 $0000_1A04 load
+Cog0  BENCH7 hub 3 :: long 25 byte 24
+Cog1  INIT $0000_1984 $0000_1A04 load
+Cog0  BENCH7 hub 4 :: long 24 byte 23
+Cog1  INIT $0000_1984 $0000_1A04 load
+Cog0  BENCH7 hub 5 :: long 23 byte 22
+Cog1  INIT $0000_1984 $0000_1A04 load
+Cog0  BENCH7 hub 6 :: long 22 byte 21
+Cog1  INIT $0000_1984 $0000_1A04 load
+Cog0  BENCH7 hub 7 :: long 21 byte 28
+Cog1  INIT $0000_1984 $0000_1A04 load
+Cog0  BENCH7 hub 8 :: long 20 byte 27
+Cog1  INIT $0000_1984 $0000_1A04 load
+Cog0  BENCH7 hub 9 :: long 19 byte 26
+Cog1  INIT $0000_1984 $0000_1A04 load
+Cog0  BENCH7 hub 10 :: long 18 byte 25
+Cog1  INIT $0000_1984 $0000_1A04 load
+Cog0  BENCH7 hub 11 :: long 17 byte 24
+Cog1  INIT $0000_1984 $0000_1A04 load
+Cog0  BENCH7 hub 12 :: long 16 byte 23
+Cog1  INIT $0000_1984 $0000_1A04 load
+Cog0  BENCH7 hub 13 :: long 15 byte 22
+Cog1  INIT $0000_1984 $0000_1A04 load
+Cog0  BENCH7 hub 14 :: long 14 byte 21
+Cog1  INIT $0000_1984 $0000_1A04 load
+Cog0  BENCH7 hub 15 :: long 29 byte 28
+Cog0  x
+Cog0  BENCH7 probe $009E_8F4E
+Cog0  k = 16, x = 10_376_829, y = 10_379_870
+Cog0  BENCH7 debug :: short 3_194 hex 5_812 three 8_276
+Cog0  BENCH DONE

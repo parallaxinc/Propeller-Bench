@@ -1,0 +1,69 @@
+' smiley_scroll.spin2 - scrolls a happy face across the P2-ES LED Matrix (64006),
+' entering at the left edge and leaving at the right.
+' Board: P2 Eval (64000), matrix on the P0-P7 header (BASE = 0).
+'
+' A second cog refreshes the Charlieplexed matrix all the time from frame[]:
+' it visits the 56 LEDs in turn and lights each one whose bit is set, for
+' LED_US microseconds (a whole pass is about 9 ms, so over 100 frames a second).
+' The main cog only draws into frame[].
+
+' Simulator wiring for the Bench's LEDMatrix64006 add-on (comments to the compiler: runs
+' the same on a real board). Change P0..P7 if BASE changes.
+{ addon LEDMatrix64006  L0..L7=P0..P7  avg=20 }
+
+CON
+  _clkfreq  = 200_000_000
+
+  BASE      = 0                    'first pin of the header the matrix is on
+  LED_US    = 150                  'time each LED's slot lasts in the refresh
+  SCROLL_MS = 120                  'time between one-column moves
+
+VAR
+  long  refresh_stack[48]
+  byte  frame[7]                   'what is shown: one byte per row, bit 7 = left column
+
+DAT
+' The happy face, 7 rows of 8 columns, leftmost column = leftmost bit
+face    byte    %00111100
+        byte    %01000010
+        byte    %10100101          'eyes
+        byte    %10000001
+        byte    %10100101          'corners of the smile
+        byte    %01011010          'bottom of the smile
+        byte    %00111100
+
+' Charlieplex wiring: for each LED, row 1..7 and column 1..8, the line driven
+' HIGH and the line driven LOW (offsets from BASE). Table for the 64006C board.
+leds    byte    0,1, 0,2, 0,3, 0,4, 0,5, 0,6, 0,7, 1,0      'row 1
+        byte    1,2, 1,3, 1,4, 1,5, 1,6, 1,7, 2,0, 2,1      'row 2
+        byte    2,3, 2,4, 2,5, 2,6, 2,7, 3,0, 3,1, 3,2      'row 3
+        byte    3,4, 3,5, 3,6, 3,7, 4,0, 4,1, 4,2, 4,3      'row 4
+        byte    4,5, 4,6, 4,7, 5,0, 5,1, 5,2, 5,3, 5,4      'row 5
+        byte    5,6, 5,7, 6,0, 6,1, 6,2, 6,3, 6,4, 6,5      'row 6
+        byte    6,7, 7,0, 7,1, 7,2, 7,3, 7,4, 7,5, 7,6      'row 7
+
+
+PUB go() | x, r
+
+  cogspin(newcog, refresh(), @refresh_stack)
+
+  repeat
+    repeat x from -7 to 8                           'x = how far right the face is
+      repeat r from 0 to 6
+        if x < 0
+          frame[r] := face[r] << -x                 'still coming in at the left
+        else
+          frame[r] := face[r] >> x                  'moving right, then leaving
+      waitms(SCROLL_MS)
+    waitms(SCROLL_MS * 4)                           'a blank pause before the next pass
+
+
+PRI refresh() | i
+
+  repeat
+    repeat i from 0 to 55
+      pinfloat(BASE addpins 7)                      'everything off
+      if frame[i / 8] & ($80 >> (i // 8))           'is this LED's pixel set?
+        pinhigh(BASE + leds[i * 2])                 'anode
+        pinlow(BASE + leds[i * 2 + 1])              'cathode
+      waitus(LED_US)

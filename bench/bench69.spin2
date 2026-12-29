@@ -1,0 +1,84 @@
+' P2 bench batch 69: which capacitance is ~4% low (NEXT C): the pad's own (C_PIN, a receiver's C_CMP) or the jumper's.
+' Jumpers P0-P2 and P1-P3. The same weak-drive edges on three nodes:
+'   bare: P10 drives (nothing wired to it), P11 listens to it as its adjacent pin (P_LEVEL_B_FBP, DIR low: no drive)
+'   jmp:  P0 drives the jumpered P0-P2 node (P2 a plain input), P1 listens to P0 the same way
+'   jmpa: P0 drives, P2 listens on its own pin (P_LEVEL_A: bench67's arrangement)
+' Each edge: the driver starts at the fast opposite level, then a DRVH (P_HIGH_x | P_LOW_FAST) or DRVL (P_LOW_x |
+' P_HIGH_FAST) lets the weak drive (150k / 15k / 100 uA / 10 uA) charge the node; a WAITSE1 on the listener's IN edge
+' ends the count (clocks from the GETCT before the drive to the GETCT after; -1: not within 400 us). 4 times (min / max).
+' bare vs jmp at the same drive and level: (2 C_PIN + C_JMP + C_CMP) / (C_PIN + C_CMP).
+' BENCH-WIRES 0-2 1-3
+' BENCH-CLOCKS 200_000_000
+'
+'   NODE DRV L rise|fall :: min max (clocks)
+CON _clkfreq = 200_000_000
+
+VAR long hs[4], ls[4], dn[4]
+
+PUB go() | n, d, k
+  debug("BENCH 69 START")
+  hs[0] := P_HIGH_150K
+  hs[1] := P_HIGH_15K
+  hs[2] := P_HIGH_100UA
+  hs[3] := P_HIGH_10UA
+  ls[0] := P_LOW_150K
+  ls[1] := P_LOW_15K
+  ls[2] := P_LOW_100UA
+  ls[3] := P_LOW_10UA
+  dn[0] := string("150k")
+  dn[1] := string("15k")
+  dn[2] := string("100ua")
+  dn[3] := string("10ua")
+  repeat n from 0 to 2
+    repeat d from 0 to 3
+      repeat k from 0 to 2
+        edges(n, d, lookupz(k : 64, 128, 192))
+  debug("BENCH DONE")
+  repeat
+
+' node n (0 bare, 1 jmp, 2 jmpa), drive d: rising through level l (from fast low), then falling through 255 - l
+PRI edges(n, d, l) | dp, lp, lm, i, r, f, r0, r1, f0, f1
+  dp := lookupz(n : 10, 0, 0)
+  lp := lookupz(n : 11, 1, 2)
+  lm := n == 2 ? P_LEVEL_A : P_LEVEL_B_FBP
+  r0 := f0 := posx
+  r1 := f1 := negx
+  repeat i from 1 to 4
+    wrpin(lp, lm | l << 8)
+    wrpin(dp, hs[d])                             ' (P_LOW_FAST: 0)
+    pinlow(dp)
+    waitus(50)
+    r := edge(dp, lp, 1)
+    wrpin(lp, lm | (255 - l) << 8)
+    wrpin(dp, ls[d])                             ' (P_HIGH_FAST: 0)
+    pinhigh(dp)
+    waitus(50)
+    f := edge(dp, lp, 0)
+    r0 <#= r
+    r1 #>= r
+    f0 <#= f
+    f1 #>= f
+  pinclear(dp)
+  pinclear(lp)
+  debug("BENCH69 ", zstr_(lookupz(n : string("bare"), string("jmp"), string("jmpa"))), " ", zstr_(dn[d]), " ", udec_(l), " rise :: ", sdec_(r0), " ", sdec_(r1))
+  debug("BENCH69 ", zstr_(lookupz(n : string("bare"), string("jmp"), string("jmpa"))), " ", zstr_(dn[d]), " ", udec_(255 - l), " fall :: ", sdec_(f0), " ", sdec_(f1))
+
+PRI edge(dp, lp, lv) : n | sel, t0, t1, tmo, lim
+  sel := (lv ? %01 : %10) << 6 | lp
+  lim := clkfreq / 2500
+  org
+                setse1  sel
+                waitx   #20
+                pollse1                         wc
+                getct   tmo
+                add     tmo, lim
+                testb   lv, #0                  wc
+                getct   t0
+                drvc    dp
+                setq    tmo
+                waitse1                         wc
+                getct   t1
+        if_c    neg     t1, #1
+        if_c    mov     t0, #0
+  end
+  n := t1 - t0

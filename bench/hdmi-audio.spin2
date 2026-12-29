@@ -1,0 +1,507 @@
+' HDMI with sound: 640 x 480 colour bars and 48 kHz stereo audio in the horizontal blanking. Run it in the Virtual P2:
+' the HDMI monitor opens by itself, shows the picture, and under it what it decoded of the sound (Play to hear it).
+'
+' The P2's HDMI encoder (SETCMOD #$100) makes a 10-bit TMDS symbol per colour from each streamer sample, one sample
+' every 10 clocks. A sample with bit 1 set is not a pixel: its three 10-bit fields go out as they are (cog_xfr_hdmi.sv:
+' red D[31:22], green D[21:12], blue D[11:2]). That is how the sync symbols are sent - and everything else HDMI has
+' in its blanking. Sound travels there in "data islands", which a program has to build symbol by symbol:
+'
+'   blanking of every line (160 characters; HSYNC and VSYNC are low in their pulses, as 640 x 480 has them)
+'     0..7    control                                    blue = sync, green = red = %00
+'     8..15   preamble "a data island follows"           green = %01, red = %01 (CTL0 and CTL2 high)
+'     16..17  guard band                                 green = red = %0100110011, blue = TERC4 of %11vh
+'     18..49  packet 1: audio samples                    32 characters, 4 bits a colour as TERC4 symbols
+'     50..81  packet 2: info / clock / nothing           (the same)
+'     82..83  guard band
+'     84..111 control, HSYNC still low (it is low from 16 to 111: inside the island blue's bits 0 and 1 carry the syncs)
+'     112..149 control
+'     150..157 preamble "video follows"                  green = %01 (CTL0), lines with picture only
+'     158..159 video guard band                          blue = red = %1011001100, green = %0100110011
+'
+'   a packet: a header (3 bytes + 8 check bits) and four subpackets (7 bytes + 8 check bits each). Character n of 32
+'   carries header bit n in blue's bit 2, bit 2n of the four subpackets in green and bit 2n+1 in red. The check bits
+'   are the BCH code with 1 + x^6 + x^7 + x^8.
+'     audio sample packet (header byte 0 = $02): a subpacket is one stereo sample as IEC 60958 has it - left and right
+'       24 bits, then V U C P for each. A line is 1 / 31250 s, so each line carries 1 or 2 samples (192 in 125
+'       lines). C is the channel status, a bit a sample, 192 to a block: consumer, PCM, 48 kHz, 16 bits, and
+'       the channel number (left 1, right 2).
+'     audio clock regeneration ($01): N and CTS, 128 x 48000 = 25 MHz x N / CTS. Every 32nd line.
+'     AVI InfoFrame ($82, line 0: 640 x 480, RGB) and Audio InfoFrame ($84, line 1: 2 channels).
+'
+' Cog 0 builds each line's island a line ahead into one of two buffers (about 5000 of the line's 8000 clocks); cog 1
+' sends the picture and reads the island from the buffer through its FIFO. Cog 1 tells cog 0 the line with an ATN.
+' The two take the buffers in turn (not by the line's number: 525 lines is odd, lines 524 and 0 would share one).
+'
+' The clock is 250 MHz: 10 clocks a pixel make 25 MHz (the standard's 25.175 / 25.2 MHz less 0.8 %). 252 MHz gives
+' 25.2 MHz exactly: set _clkfreq to 252_000_000, the rest follows - but the PLL then multiplies 4 MHz, not 10.
+'
+' ISLANDS = 0 leaves the data islands and the video preamble / guard band out: plain control characters in their
+' place, the picture alone, as DVI has it - to tell whether a display's trouble is with the islands.
+'
+' Every line's first command is an XZERO, the rest XCONT. "A sample every 10 clocks" (SETXFRQ ##$0CCCCCCC+1) is 2
+' parts in 2^31 fast, and XCONT keeps the phase left over: after 107 million samples one comes a clock early - a
+' character of 9 bits on every channel, the clock's too, every 4.3 s. XZERO starts the phase again (bench108 on the
+' P2; until v127 this driver had XCONT only, and a real display glitched).
+'
+' The pins: PIN_MODE below.
+'
+' Sound: the left channel steps through C5 E5 G5 C6 G5 E5 (an eighth of a second each), the right holds C4.
+
+CON
+  _clkfreq  = 250_000_000                         ' 10 clocks a pixel: 25 MHz (640 x 480 at 59.5 Hz)
+  ISLANDS   = 1                                   ' 1: picture and sound (HDMI); 0: the picture alone (DVI)
+  HDMI_BASE = 8                                   ' P8..P15 (a multiple of 8)
+
+  PIN_MODE  = %10110_1111_1000_10_00000_0         ' the pins: BIT_DAC on the 124-ohm DAC, levels $F and $8 by OUT (Chip, 17 Nov)
+' PIN_MODE  = %001001 << 8                        ' (or plain logic outputs, 1k5 drive, as HDMI_Spiral_Demo has them)
+
+  LINE      = $3FFC                               ' hub: the line cog 1 is sending
+  BUF0      = $4000                               ' hub: the island of the even lines (68 longs)
+  BUF1      = $4200                               '      and of the odd lines
+
+  IMM       = $7081_0000 | HDMI_BASE << 17        ' streamer: S's 32 bits as they are, pins on
+  RFL       = $B081_0000 | HDMI_BASE << 17        '           longs from the FIFO
+  ISL       = ISLANDS * RFL + (1 - ISLANDS) * IMM '           the island's 68 characters (or control in their place)
+
+  C00       = %1101010100                         ' TMDS control symbols %00, %01, %10, %11 (bit 0 goes out first)
+  C01       = %0010101011
+  C10       = %0101010100
+  C11       = %1010101011
+  GUARD     = %0100110011                         ' guard band, green (and red around a data island)
+  VGUARD    = %1011001100                         ' video guard band, blue and red
+
+  PLAIN     = C00 << 22 | C00 << 12 | 2           ' green and red of plain blanking, with bit 1: "symbols, not a pixel"
+  DPRE      = ISLANDS * (C01 << 22 | C01 << 12 | 2) + (1 - ISLANDS) * PLAIN   '   of the data island preamble
+  VPRE      = ISLANDS * (C00 << 22 | C01 << 12 | 2) + (1 - ISLANDS) * PLAIN   '   of the video preamble
+  VGB       = ISLANDS * (VGUARD << 22 | GUARD << 12 | VGUARD << 2 | 2) + (1 - ISLANDS) * (PLAIN | C11 << 2)   ' the video guard band
+
+  ACR_CTS   = _clkfreq / 10_000                   ' audio clock regeneration: 128 x 48000 = pixel clock x N / CTS
+  ACR_N     = 6_144
+  ACR_LO    = (ACR_CTS >> 16 & $F) << 8 | (ACR_CTS >> 8 & $FF) << 16 | (ACR_CTS & $FF) << 24   ' bytes 0..3: 0, CTS high first
+  ACR_HI    = (ACR_N >> 16 & $F) | (ACR_N >> 8 & $FF) << 8 | (ACR_N & $FF) << 16             ' bytes 4..6: N high first
+
+  AVI_HDR   = $0D_02_82                           ' AVI InfoFrame, version 2, 13 bytes
+  AVI_SUM   = $82 + $02 + $0D + $18 + $01
+  AVI_LO    = (-AVI_SUM & $FF) | $18 << 16        ' checksum, RGB, 4:3 with the picture filling it
+  AVI_HI    = 1                                   ' video code 1: 640 x 480
+  AIF_HDR   = $0A_01_84                           ' Audio InfoFrame, version 1, 10 bytes
+  AIF_SUM   = $84 + $01 + $0A + $01
+  AIF_LO    = (-AIF_SUM & $FF) | $01 << 8         ' checksum, 2 channels (the rest "as the stream says")
+  SMP_LINE  = 384                                 ' samples a line = 48000 x 8000 / _clkfreq = SMP_LINE / SMP_DIV
+  SMP_DIV   = _clkfreq / 1_000_000
+
+  NOTE_CNT  = 6
+
+DAT             org
+
+'********************************************
+'*  Cog 0: build each line's data island    *
+'********************************************
+
+                asmclk
+
+                ' blue's 16 island symbols, ready for a long: symbol << 2, bit 1 set
+                mov     i, #0
+.t0             alts    i, #terc
+                mov     x, 0-0
+                shl     x, #2
+                or      x, #2
+                altd    i, #t0
+                mov     0-0, x
+                incmod  i, #15          wc
+        if_nc   jmp     #.t0
+
+                ' LUT $000..$0FF: the check bits a byte at a time (check = lut[check ^ byte])
+.ecc            mov     x, i
+                rep     @.e1, #8
+                shr     x, #1           wc
+        if_c    xor     x, #$83
+.e1             wrlut   x, i
+                incmod  i, #255         wc
+        if_nc   jmp     #.ecc
+
+                ' LUT $100..$1FF: green's and red's symbols for a pair of nibbles (green nibble << 4 | red nibble)
+.t12            getnib  x, i, #1
+                alts    x, #terc
+                mov     y, 0-0
+                shl     y, #12
+                getnib  x, i, #0
+                alts    x, #terc
+                mov     z, 0-0
+                shl     z, #22
+                or      y, z
+                mov     x, i
+                or      x, #$100
+                wrlut   y, x
+                incmod  i, #255         wc
+        if_nc   jmp     #.t12
+
+                mov     ptra, ##LINE
+                mov     nl, #0                  ' line 0's island, then the picture starts
+                call    #island
+                coginit #1, ##@video
+
+main            waitatn                         ' cog 1 has begun a line:
+                rdlong  nl, ptra
+                incmod  nl, ##524               ' build the next one's
+                call    #island
+                jmp     #main
+
+' ---- one line's island: guard band, two packets, guard band (68 longs) into the line's buffer ----
+island          mov     x, ibuf0
+                testb   bsel, #0                wc
+        if_c    mov     x, ibuf1
+                xor     bsel, #1
+                wrfast  #0, x
+
+                mov     n0, #%1010              ' blue's nibble: bit 3 high, VSYNC high, HSYNC low (the island sits in its pulse)
+                cmp     nl, #490                wz
+        if_nz   cmp     nl, #491                wz
+        if_z    mov     n0, #%1000              ' lines 490 and 491: VSYNC low
+
+                mov     x, n0                   ' guard band: blue = TERC4 of %11vh
+                or      x, #%1100
+                alts    x, #t0
+                mov     gb, 0-0
+                or      gb, guards
+                wflong  gb
+                wflong  gb
+
+                call    #audio
+                call    #second
+
+                wflong  gb
+        _ret_   wflong  gb
+
+' ---- packet 1: the audio samples of this line ----
+audio           call    #clear
+                mov     hdr, #$02               ' audio sample packet
+                add     acc, #SMP_LINE          ' 48000 / 31250 samples a line = 192 / 125 (384 / 250)
+                mov     k, #0
+.smp            cmpsub  acc, #SMP_DIV           wc
+        if_nc   jmp     #packet                 ' no (more) sample in this line: send
+
+                qrotate amp, phl                ' left and right: amp x sin(phase)
+                getqy   sl
+                add     phl, frql
+                qrotate amp, phr
+                getqy   sr
+                add     phr, frqr
+                shl     sl, #8                  ' 16-bit samples at the top of IEC 60958's 24
+                zerox   sl, #23
+                shl     sr, #8
+                zerox   sr, #23
+
+                mov     y, cs_lo                ' C: bit `frm` of the channel status (192 bits, a bit a sample)
+                testb   frm, #5                 wz
+        if_z    mov     y, cs_hi
+                testb   y, frm                  wz
+                cmp     frm, #64                wc
+                mov     z, #0                   ' V U C P of left (bits 3:0) and right (7:4): P makes the parity even
+                test    sl                      wc
+                muxc    z, #%0000_1000
+                test    sr                      wc
+                muxc    z, #%1000_0000
+                cmp     frm, #64                wc
+  if_c_and_z    xor     z, #%1100_1100
+                cmp     frm, #20                wz      ' the channel number (bits 20..23): left 1
+        if_z    xor     z, #%0000_1100
+                cmp     frm, #21                wz      '   right 2
+        if_z    xor     z, #%1100_0000
+
+                mov     y, sr                   ' the subpacket: left 24 bits, right 24 bits, the flags
+                shl     y, #24
+                or      y, sl
+                altd    k, #sb0
+                mov     0-0, y
+                add     k, #1
+                shr     sr, #8
+                shl     z, #16
+                or      sr, z
+                altd    k, #sb0
+                mov     0-0, sr
+                add     k, #1
+
+                mov     x, k                    ' header: this subpacket has a sample (byte 1, bits 3:0)
+                shr     x, #1
+                add     x, #7
+                bith    hdr, x
+                add     x, #12                  ' and starts a channel status block (byte 2, bits 7:4)
+                cmp     frm, #0                 wz
+        if_z    bith    hdr, x
+                incmod  frm, #191
+
+                djnz    ncnt, #.smp             ' the left channel's next note
+                mov     ncnt, notelen
+                incmod  note, #NOTE_CNT - 1
+                alts    note, #notes
+                mov     frql, 0-0
+                jmp     #.smp
+
+' ---- packet 2: InfoFrames in lines 0 and 1, the audio clock every 32nd line, else nothing ----
+second          call    #clear
+                cmp     nl, #0                  wz
+        if_z    mov     hdr, avi_h
+        if_z    mov     sb0, avi_l
+        if_z    mov     sb1, #AVI_HI
+                cmp     nl, #1                  wz
+        if_z    mov     hdr, aif_h
+        if_z    mov     sb0, aif_l
+                mov     x, nl
+                and     x, #31
+                cmp     x, #2                   wz
+        if_nz   jmp     #packet
+                mov     hdr, #$01               ' audio clock regeneration: N and CTS, four times
+                mov     sb0, acr_l
+                mov     sb1, acr_h
+                mov     sb2, acr_l
+                mov     sb3, acr_h
+                mov     sb4, acr_l
+                mov     sb5, acr_h
+                mov     sb6, acr_l
+                mov     sb7, acr_h
+                ' (falls into packet)
+
+' ---- send a packet: hdr (3 bytes), sb0..sb7 (four subpackets: 4 bytes, then 3) ----
+packet          mov     e, #0                   ' the header's check bits
+                mov     y, hdr
+                call    #eccb
+                call    #eccb
+                call    #eccb
+                setbyte hdr, e, #3
+
+                mov     k, #0                   ' each subpacket's
+.sub            alts    k, #sb0
+                mov     y, 0-0
+                mov     e, #0
+                call    #eccb
+                call    #eccb
+                call    #eccb
+                call    #eccb
+                add     k, #1
+                alts    k, #sb0
+                mov     y, 0-0
+                call    #eccb
+                call    #eccb
+                call    #eccb
+                altd    k, #sb0
+                setbyte 0-0, e, #3
+                add     k, #1
+                cmp     k, #8                   wz
+        if_nz   jmp     #.sub
+
+                mov     w0, sb0                 ' characters 0..15: bits 0..31 of the subpackets
+                mov     w1, sb2
+                mov     w2, sb4
+                mov     w3, sb6
+                call    #half
+                mov     w0, sb1                 ' characters 16..31: bits 32..63
+                mov     w1, sb3
+                mov     w2, sb5
+                mov     w3, sb7
+                ' (falls into half)
+
+half            rep     @.he, #16
+                mov     x, #1                   ' x = %1_gggg_rrrr: the LUT address of green's and red's symbols
+                shr     w3, #1                  wc
+                rcl     x, #1
+                shr     w2, #1                  wc
+                rcl     x, #1
+                shr     w1, #1                  wc
+                rcl     x, #1
+                shr     w0, #1                  wc
+                rcl     x, #1
+                shr     w3, #1                  wc
+                rcl     x, #1
+                shr     w2, #1                  wc
+                rcl     x, #1
+                shr     w1, #1                  wc
+                rcl     x, #1
+                shr     w0, #1                  wc
+                rcl     x, #1
+                rdlut   y, x
+                shr     hdr, #1                 wc
+                mov     x, n0                   ' blue: bit 3 (high, as working encoders send it), the header's bit, VSYNC, HSYNC
+                bitc    x, #2
+                alts    x, #t0
+                or      y, 0-0
+                wflong  y
+.he             ret
+
+eccb            getbyte x, y, #0                ' a byte of y into the check bits
+                shr     y, #8
+                xor     e, x
+        _ret_   rdlut   e, e
+
+clear           mov     hdr, #0
+                mov     sb0, #0
+                mov     sb1, #0
+                mov     sb2, #0
+                mov     sb3, #0
+                mov     sb4, #0
+                mov     sb5, #0
+                mov     sb6, #0
+        _ret_   mov     sb7, #0
+
+' TERC4: the 16 symbols of a data island (bit 0 goes out first)
+terc            long    %1010011100, %1001100011, %1011100100, %1011100010
+                long    %0101110001, %0100011110, %0110001110, %0100111100
+                long    %1011001100, %0100111001, %0110011100, %1011000110
+                long    %1010001110, %1001110001, %0101100011, %1011000011
+
+guards          long    GUARD << 22 | GUARD << 12
+ibuf0           long    BUF0
+ibuf1           long    BUF1
+avi_h           long    AVI_HDR
+avi_l           long    AVI_LO
+aif_h           long    AIF_HDR
+aif_l           long    AIF_LO
+acr_l           long    ACR_LO
+acr_h           long    ACR_HI
+
+cs_lo           long    $0200_0004              ' channel status: consumer, PCM, copy permitted; 48 kHz (byte 3 = %0010)
+cs_hi           long    $0000_0002              '   16-bit samples (byte 4 = %0010); the rest of the 192 bits 0
+
+amp             long    8000                    ' of 32767
+phl             long    0
+phr             long    0
+frql            long    round(523.25 * 89478.485)       ' phase a sample: Hz x 2^32 / 48000
+frqr            long    round(261.63 * 89478.485)       ' C4
+notes           long    round(523.25 * 89478.485)       ' C5
+                long    round(659.25 * 89478.485)       ' E5
+                long    round(783.99 * 89478.485)       ' G5
+                long    round(1046.50 * 89478.485)      ' C6
+                long    round(783.99 * 89478.485)
+                long    round(659.25 * 89478.485)
+notelen         long    6000                    ' samples a note
+ncnt            long    6000
+note            long    0
+acc             long    0
+frm             long    0
+bsel            long    0
+
+i               res     1
+k               res     1
+x               res     1
+y               res     1
+z               res     1
+e               res     1
+nl              res     1
+n0              res     1
+gb              res     1
+hdr             res     1
+sb0             res     1
+sb1             res     1
+sb2             res     1
+sb3             res     1
+sb4             res     1
+sb5             res     1
+sb6             res     1
+sb7             res     1
+w0              res     1
+w1              res     1
+w2              res     1
+w3              res     1
+sl              res     1
+sr              res     1
+t0              res     16
+
+'********************************************
+'*  Cog 1: the picture, and the islands     *
+'********************************************
+
+                org
+
+video           setcmod #$100                           ' the streamer's output through the HDMI encoder
+                wrpin   ##PIN_MODE, #7<<6 + HDMI_BASE           ' the pins (see PIN_MODE)
+                drvl    #7<<6 + HDMI_BASE
+                setxfrq ##$0CCCCCCC+1                   ' a sample every 10 clocks
+                mov     ptra, ##LINE
+
+vline           mov     v, #1                           ' VSYNC: low in lines 490 and 491, from their HSYNC on
+                cmp     ln, #490                wz
+        if_nz   cmp     ln, #491                wz
+        if_z    mov     v, #0
+
+                mov     q, vprev                        ' this line's control longs (index: VSYNC << 1 | HSYNC)
+                shl     q, #1
+                or      q, #1
+                alts    q, #ctl_t
+                mov     c_a, 0-0                        '   before the HSYNC pulse
+                alts    q, #dpre_t
+                mov     c_p, 0-0                        '   the same with the island's preamble
+                mov     q, v
+                shl     q, #1
+                alts    q, #ctl_t
+                mov     c_h, 0-0                        '   in the pulse
+                or      q, #1
+                alts    q, #ctl_t
+                mov     c_b, 0-0                        '   after it
+                mov     vprev, v
+
+                xzero   m_c8, c_a                       ' 0..7 - XZERO: the streamer's phase starts again with every line (see above)
+                xcont   m_c8, c_p                       ' 8..15 (this returns as the line's blanking starts)
+                mov     q, vbuf0                        ' the FIFO to this line's island
+                testb   vsel, #0                wc
+        if_c    mov     q, vbuf1
+                xor     vsel, #1
+                rdfast  #0, q
+                wrlong  ln, ptra                        ' cog 0: build the next line's
+                cogatn  #%0000_0001
+                mov     q, c_h                          ' (ISLANDS = 0: control in the island's place)
+                and     q, nisl
+                xcont   m_isl, q                        ' 16..83: guard band, two packets, guard band
+                xcont   m_c28, c_h                      ' 84..111
+                cmp     ln, #480                wc
+        if_nc   jmp     #.blank
+
+                xcont   m_c38, c_b                      ' 112..149
+                xcont   m_c8, c_vp                      ' 150..157: "video follows"
+                xcont   m_c2, c_vg                      ' 158..159: video guard band
+                mov     q, #0                           ' eight bars of 80 pixels: colours, and greys in the last 120 lines
+                cmp     ln, #360                wc
+        if_nc   mov     q, #8
+                mov     n, #8
+.bar            alts    q, #bars
+                xcont   m_bar, 0-0
+                add     q, #1
+                djnz    n, #.bar
+                jmp     #.next
+
+.blank          xcont   m_c48, c_b                      ' 112..159
+                xcont   m_640, c_b                      ' no picture in lines 480..524
+
+.next           incmod  ln, ##524
+                jmp     #vline
+
+ctl_t           long    PLAIN | C00 << 2, PLAIN | C01 << 2, PLAIN | C10 << 2, PLAIN | C11 << 2
+dpre_t          long    DPRE | C00 << 2, DPRE | C01 << 2, DPRE | C10 << 2, DPRE | C11 << 2
+c_vp            long    VPRE | C11 << 2
+c_vg            long    VGB
+nisl            long    ISLANDS - 1
+
+m_c2            long    IMM + 2
+m_c8            long    IMM + 8
+m_c28           long    IMM + 28
+m_c38           long    IMM + 38
+m_c48           long    IMM + 48
+m_640           long    IMM + 640
+m_bar           long    IMM + 80
+m_isl           long    ISL + 68
+
+bars            long    $FFFFFF00, $FFFF0000, $00FFFF00, $00FF0000, $FF00FF00, $FF000000, $0000FF00, $00000000
+                long    $00000000, $24242400, $48484800, $6D6D6D00, $91919100, $B6B6B600, $DADADA00, $FFFFFF00
+
+vbuf0           long    BUF0
+vbuf1           long    BUF1
+ln              long    0
+vprev           long    1
+vsel            long    0
+
+v               res     1
+q               res     1
+n               res     1
+c_a             res     1
+c_p             res     1
+c_h             res     1
+c_b             res     1

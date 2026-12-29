@@ -1,0 +1,217 @@
+' P2 bench batch 58: the pins' OTHER output (TT = %1x). An odd pin's OTHER is NOT its even neighbour's output state
+' (out_loc: before the pad's own O inversion, whatever the neighbour's DIR); an even pin's is its own bit of the hub's
+' xoroshiro128** output, x[pin] or !x[pin] (CORE.sv out_adj, hub.sv pin_rnd), the same 64 bits the cogs' GETRND see
+' (rnd[cog], 32 of them each, hub.sv rnd).
+' (rnd) P0, P1, P4..P57 all TT = %10 with DIR high: the even pins put out their noise bits, the odd ones their
+'   neighbour's inverse. Cogs 1..7 wake on one CT target; cogs 1 and 2 start streamers capturing INA / INB every
+'   clock (512 longs each) and all seven then take 16 GETRNDs back to back (every 2 clocks, the first 2 clocks after
+'   the wake). Done twice.
+' (diff) kinds: 0 P0 OUT toggled by a cog, DIR high, P1 TT = %10 (P2 / P3 read them through the jumpers); 1 the same
+'   with P0's DIR low (P1 still follows P0's OUT); 2 P0 with P_INVERT_OUTPUT (P1 follows OUT, not the pin);
+'   3 smart pins: P4 NCO (TT = %01), P5 repository with TT = %11 (OTHER = !P4); P6 repository TT = %11 (noise),
+'   P7 smart off TT = %10 (!P6); P8 NCO with TT = %11 (the NCO wins), P9 TT = %10 (!P8). INA every clock, 256 longs.
+' (dac) BIT_DAC with OTHER (DAC mode, TT = %11), read by the jumpered ADCs (SINC2 8192 clocks, 1x, two conversions):
+'   P0 $F8 noise (mean between $88 and $FF), P1 $F8 following !P0 (also noise); then P0 BIT_DAC on OUT (TT = %10),
+'   P1 TT = %11 $F8 with OUT high then low; then P0 a plain logic pin putting out noise (TT = %10), P1 its inverse.
+' BENCH-WIRES 0-2 1-3
+' BENCH-ADC-SPREAD chip
+' BENCH-CLOCKS 20_000_000 80_000_000 200_000_000
+'
+'   rnd R ina|inb I :: 16 longs (I = 0..31, a long per clock)
+'   rnd R cog C :: 16 GETRNDs (C = 1..7, all on the same clocks)
+'   diff K I :: 16 longs of INA (I = 0..15)
+'   dac NAME :: p2 A B p3 A B
+CON _clkfreq = 200_000_000
+    NS = 512                                    ' longs captured per streamer
+    ND = 256
+
+VAR long abuf[NS], bbuf[NS], rbuf[8 * 16]
+
+PUB go() | r
+  debug("BENCH 58 START")
+  repeat r from 0 to 1
+    rnd(r)
+  repeat r from 0 to 3
+    diff(r)
+  dacs()
+  debug("BENCH DONE")
+  repeat
+
+PRI pinsoff()
+  pinclear(0 addpins 31)
+  pinclear(32 addpins 25)
+
+PRI rnd(r) | i, c, t
+  pinsoff()
+  wrpin(0 addpins 1, P_TT_10)
+  pinl(0 addpins 1)
+  wrpin(4 addpins 27, P_TT_10)
+  pinl(4 addpins 27)
+  wrpin(32 addpins 25, P_TT_10)
+  pinl(32 addpins 25)
+  longfill(@abuf, 0, NS)
+  longfill(@bbuf, 0, NS)
+  longfill(@rbuf, 0, 8 * 16)
+  par[1] := @abuf
+  par[2] := @bbuf
+  par[3] := @rbuf
+  par[4] := 0
+  par[0] := getct() + clkfreq / 250             ' (4 ms: all seven cogs are waiting by then)
+  repeat c from 1 to 7
+    coginit(c, @rcap, @par)
+  waitms(20)
+  repeat i from 0 to NS / 16 - 1
+    debug("BENCH58 rnd ", udec_(r), " ina ", udec_(i), " :: ", uhex_long_array_(@abuf[i * 16], 16))
+  repeat i from 0 to NS / 16 - 1
+    debug("BENCH58 rnd ", udec_(r), " inb ", udec_(i), " :: ", uhex_long_array_(@bbuf[i * 16], 16))
+  repeat c from 1 to 7
+    debug("BENCH58 rnd ", udec_(r), " cog ", udec_(c), " :: ", uhex_long_array_(@rbuf[c * 16], 16))
+  pinsoff()
+
+PRI diff(k) | i
+  pinsoff()
+  if k == 0
+    pinl(0)
+  elseif k == 2
+    wrpin(0, P_INVERT_OUTPUT)
+    pinl(0)
+  wrpin(1, P_TT_10)
+  pinl(1)
+  if k == 3
+    pinstart(4, P_NCO_FREQ | P_OE, 1, $1000_0000)
+    wrpin(5, P_TT_11 | %00001 << 1)
+    pinh(5)
+    wrpin(6, P_TT_11 | %00001 << 1)
+    pinh(6)
+    wrpin(7, P_TT_10)
+    pinl(7)
+    pinstart(8, P_NCO_FREQ | P_TT_11, 1, $0C00_0000)
+    wrpin(9, P_TT_10)
+    pinl(9)
+  longfill(@abuf, 0, ND)
+  par[1] := @abuf
+  par[4] := 1
+  par[0] := getct() + clkfreq / 1000
+  coginit(1, @rcap, @par)
+  waitms(10)
+  repeat i from 0 to ND / 16 - 1
+    debug("BENCH58 diff ", udec_(k), " ", udec_(i), " :: ", uhex_long_array_(@abuf[i * 16], 16))
+  pinsoff()
+
+PRI dacs() | a, b, c, d
+  pinsoff()
+  wrpin(0 addpins 1, P_DAC_990R_3V | P_TT_11 | $F8 << 8)
+  pinl(0 addpins 1)
+  a, b, c, d := conv2()
+  debug("BENCH58 dac noise-f8 :: p2 ", udec_(a), " ", udec_(b), " p3 ", udec_(c), " ", udec_(d))
+  wrpin(0, P_DAC_990R_3V | P_TT_10 | $F8 << 8)
+  pinh(0)
+  a, b, c, d := conv2()
+  debug("BENCH58 dac out-hi :: p2 ", udec_(a), " ", udec_(b), " p3 ", udec_(c), " ", udec_(d))
+  pinl(0)
+  a, b, c, d := conv2()
+  debug("BENCH58 dac out-lo :: p2 ", udec_(a), " ", udec_(b), " p3 ", udec_(c), " ", udec_(d))
+  pinsoff()
+  wrpin(0 addpins 1, P_TT_10)
+  pinl(0 addpins 1)
+  a, b, c, d := conv2()
+  debug("BENCH58 dac logic-noise :: p2 ", udec_(a), " ", udec_(b), " p3 ", udec_(c), " ", udec_(d))
+  pinsoff()
+
+' SINC2 conversions (8192 clocks, 1x) on P2 and P3 at once, the first partial one dropped
+PRI conv2() : a, b, c, d
+  pinstart(2 addpins 1, P_ADC | P_ADC_1X, %00_1101, 0)
+  waitus(100)
+  akpin(2 addpins 1)
+  repeat until pinr(2)
+  akpin(2 addpins 1)
+  repeat until pinr(2)
+  a := rdpin(2)
+  c := rdpin(3)
+  repeat until pinr(2)
+  b := rdpin(2)
+  d := rdpin(3)
+  pinclear(2 addpins 1)
+
+DAT
+par     long    0[5]                            ' CT target, INA buffer, INB buffer, GETRND buffer, kind (0 rnd, 1 diff)
+
+        org
+rcap    cogid   id
+        rdlong  tgt, ptra[0]
+        rdlong  kind, ptra[4]
+        cmp     id, #2 wz
+  if_z  rdlong  hp, ptra[2]
+  if_nz rdlong  hp, ptra[1]
+        mov     nn, ##NS
+        tjz     kind, #.r
+        mov     nn, ##ND
+.r      setxfrq ##$8000_0000                    ' a sample every clock
+        mov     xm, ##X_32P_4DAC8_WFLONG | X_WRITE_ON
+        cmp     id, #2 wz
+  if_z  or      xm, ##4 << 20                   ' pin group 32..63
+        or      xm, nn
+        cmp     id, #3 wc                       ' C: cogs 1 and 2 stream
+  if_c  wrfast  #0, hp
+        addct1  tgt, #0
+        waitct1
+  if_c  xinit   xm, #0                          ' (the same 2 clocks either way)
+        tjnz    kind, #.d
+        getrnd  r0
+        getrnd  r1
+        getrnd  r2
+        getrnd  r3
+        getrnd  r4
+        getrnd  r5
+        getrnd  r6
+        getrnd  r7
+        getrnd  r8
+        getrnd  r9
+        getrnd  r10
+        getrnd  r11
+        getrnd  r12
+        getrnd  r13
+        getrnd  r14
+        getrnd  r15
+        rdlong  hp, ptra[3]
+        shl     id, #6
+        add     hp, id
+        setq    #15
+        wrlong  r0, hp
+        jmp     #.f
+.d      rep     #2, #24                         ' (diff) P0's OUT toggled every 7 clocks, then every 3
+        outnot  #0
+        waitx   #3
+        rep     #2, #24
+        outnot  #0
+        waitx   #0
+        outl    #0
+.f
+  if_c  waitxfi
+  if_c  rdfast  #0, #0                          ' (the FIFO's last longs written)
+        waitx   ##2000
+        cogid   id
+        cogstop id
+
+id      long    0
+tgt     long    0
+kind    long    0
+hp      long    0
+nn      long    0
+xm      long    0
+r0      long    0
+r1      long    0
+r2      long    0
+r3      long    0
+r4      long    0
+r5      long    0
+r6      long    0
+r7      long    0
+r8      long    0
+r9      long    0
+r10     long    0
+r11     long    0
+r12     long    0
+r13     long    0
+r14     long    0
+r15     long    0

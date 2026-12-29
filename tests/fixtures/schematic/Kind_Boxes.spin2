@@ -1,0 +1,28 @@
+{{ schematic named_parts
+
+      ┌───────────────────┐    R1      LED1
+      │ gen           out ├───────────────┐
+      │ square 1.65 1.65  │    220     blue   │
+      │ 2                 │                   
+      └───────────────────┘
+
+           3.3V
+            
+         ┌──┻──┐
+         │ ldr │
+         └──┳──┘
+            ┣─── P1
+       R2    10k
+            │
+            
+
+}}
+
+{ breadboard from named_parts
+}
+
+CON _clkfreq = 10_000_000
+
+PUB go()
+  repeat
+    waitms(100)

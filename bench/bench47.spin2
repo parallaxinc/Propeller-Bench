@@ -1,0 +1,111 @@
+' P2 bench batch 47: where in a new cog's DEBUG INIT line the time goes. Cog 0 starts cog 1 (whose stub writes CT
+' to hub after the line) and timestamps, from the CT before COGINIT: each character's start (pin 62's TX-busy rising,
+' RQPIN), then when lock 15 (the DEBUG lock) comes free (LOCKTRY until it succeeds, released at once), then the stub's
+' CT. Cog 0 holds pin 62's DIR high (its own DEBUG output), as in batches 40 and 42.
+' BENCH-CLOCKS 20_000_000 200_000_000
+'
+'   ch k :: the starts of characters k..k+9 (39 in all)          end :: lock free, stub CT
+CON _clkfreq = 200_000_000
+  NCH = 39
+
+VAR long sp, ctv
+
+PUB go()
+  sp := @stub
+  coginit(0, @bench, @sp)
+
+DAT             org
+bench           debug("BENCH 47 START")
+                rdlong  stubp, ptra
+                mov     ctp, ptra
+                add     ctp, #4
+                waitx   ##400_000
+                wrlong  #0, ctp
+                getct   a
+                setq    ctp
+                coginit #1, stubp
+                mov     i, #0
+.c              rqpin   x, #62              wc
+        if_nc   jmp     #.c
+                getct   b
+                sub     b, a
+                altd    i, #ch0
+                mov     0-0, b
+                add     i, #1
+                cmp     i, #NCH             wc
+        if_nc   jmp     #.lk
+.f              rqpin   x, #62              wc
+        if_c    jmp     #.f
+                jmp     #.c
+.lk             locktry #15                 wc
+        if_nc   jmp     #.lk
+                getct   lkt
+                lockrel #15
+                sub     lkt, a
+.st             rdlong  b, ctp              wz
+        if_z    jmp     #.st
+                sub     b, a
+                mov     stt, b
+                waitx   ##400_000
+                cogstop #1
+                debug("BENCH47 ch 0 :: ", udec_(ch0), " ", udec_(ch1), " ", udec_(ch2), " ", udec_(ch3), " ", udec_(ch4), " ", udec_(ch5), " ", udec_(ch6), " ", udec_(ch7), " ", udec_(ch8), " ", udec_(ch9))
+                debug("BENCH47 ch 10 :: ", udec_(ch10), " ", udec_(ch11), " ", udec_(ch12), " ", udec_(ch13), " ", udec_(ch14), " ", udec_(ch15), " ", udec_(ch16), " ", udec_(ch17), " ", udec_(ch18), " ", udec_(ch19))
+                debug("BENCH47 ch 20 :: ", udec_(ch20), " ", udec_(ch21), " ", udec_(ch22), " ", udec_(ch23), " ", udec_(ch24), " ", udec_(ch25), " ", udec_(ch26), " ", udec_(ch27), " ", udec_(ch28), " ", udec_(ch29))
+                debug("BENCH47 ch 30 :: ", udec_(ch30), " ", udec_(ch31), " ", udec_(ch32), " ", udec_(ch33), " ", udec_(ch34), " ", udec_(ch35), " ", udec_(ch36), " ", udec_(ch37), " ", udec_(ch38))
+                debug("BENCH47 end :: ", udec_(lkt), " ", udec_(stt))
+                debug("BENCH DONE")
+                jmp     #$
+
+stubp           long    0
+ctp             long    0
+a               long    0
+b               long    0
+i               long    0
+x               long    0
+lkt             long    0
+stt             long    0
+ch0             long    0
+ch1             long    0
+ch2             long    0
+ch3             long    0
+ch4             long    0
+ch5             long    0
+ch6             long    0
+ch7             long    0
+ch8             long    0
+ch9             long    0
+ch10            long    0
+ch11            long    0
+ch12            long    0
+ch13            long    0
+ch14            long    0
+ch15            long    0
+ch16            long    0
+ch17            long    0
+ch18            long    0
+ch19            long    0
+ch20            long    0
+ch21            long    0
+ch22            long    0
+ch23            long    0
+ch24            long    0
+ch25            long    0
+ch26            long    0
+ch27            long    0
+ch28            long    0
+ch29            long    0
+ch30            long    0
+ch31            long    0
+ch32            long    0
+ch33            long    0
+ch34            long    0
+ch35            long    0
+ch36            long    0
+ch37            long    0
+ch38            long    0
+
+                org
+stub            getct   sx
+                wrlong  sx, ptra
+                jmp     #$
+sx              long    0

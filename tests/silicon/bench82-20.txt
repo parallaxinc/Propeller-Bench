@@ -1,0 +1,33 @@
+Cog0  INIT $0000_0000 $0000_0000 load
+Cog0  INIT $0000_0FA8 $0000_1CD4 jump
+Cog0  INIT $0000_1890 $0000_1CC0 load
+Cog0  BENCH 82 START
+Cog0  BENCH82 blk-count :: $55 $55 $0
+Cog0  BENCH82 blk-wr 0 :: 10 13 12 11 10 17 16 15
+Cog0  BENCH82 blk-wr 1 :: 15 13 12 11 18 17 16 15
+Cog1  INIT $0000_1CC0 $0000_0000 jump
+Cog4  INIT $0000_1CC0 $0000_0000 jump
+Cog5  INIT $0000_1CC0 $0000_0000 jump
+Cog2  INIT $0000_1CC0 $0000_0000 jump
+Cog0  BENCH82 coginit-new :: 5 0 $30 %11101100 12 10
+Cog1  INIT $0000_1CC0 $0000_0000 jump
+Cog3  INIT $0000_1CC0 $0000_0000 jump
+Cog4  INIT $0000_1CC0 $0000_0000 jump
+Cog6  INIT $0000_1CC0 $0000_0000 jump
+Cog7  INIT $0000_1CC0 $0000_0000 jump
+Cog0  BENCH82 coginit-explicit :: 3 0 4 0 7 1
+Cog2  INIT $0000_1CC0 $0000_0000 jump
+Cog5  INIT $0000_1CC0 $0000_0000 jump
+Cog2  INIT $0000_1CC0 $0000_0000 jump
+Cog0  BENCH82 coginit-full :: 15 1 2 1 12 0 0 1
+Cog0  BENCH82 locks :: 0 1 0 0 0 0 15 1
+Cog0  BENCH82 cordic :: 15 77 18 18 1 0 36 58
+Cog0  BENCH82 fifo-mode :: $0 1 $1122_3344
+Cog0  BENCH82 sel-64 :: 1 0 0 1
+Cog0  BENCH82 logic 1 :: %00000001
+Cog0  BENCH82 logic 2 :: %00000111
+Cog0  BENCH82 logic 3 :: %00000110
+Cog0  BENCH82 transition :: 0 1 1 1
+Cog0  BENCH 82 DONE
+
+[p2run: timed out after 60 s]

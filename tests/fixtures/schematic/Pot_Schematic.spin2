@@ -1,0 +1,25 @@
+{{ schematic knob
+
+           3.3V
+            
+            │            R1      LED1
+     POT1   ─────┳────────────────┐
+       10k  │      │     220     red    │
+                  └─── P0             
+
+             R2      LED2
+    P8 ─────────────────┐
+             220     green   │
+                             
+
+
+}}
+
+{ breadboard from knob
+}
+
+CON _clkfreq = 10_000_000
+
+PUB go()
+  repeat
+    pinwrite(8, pinread(0))             ' LED2 is lit while the wiper is above half of 3.3 V

@@ -1,0 +1,181 @@
+' P2 bench batch 32: when a smart pin's reset stops it, as seen in an NCO's result register. P0 in NCO frequency mode
+' (base period B, Y chosen so each overflow leaves a different "Z before the add that overflowed"), DIRH, WAITX k,
+' FLTL, then RQPIN: which overflow the register last caught tells where the reset fell among the adds.
+' BENCH-CLOCKS 20_000_000 200_000_000
+'
+'   b1 k0 :: B = 1, Y = $4000_0001 (an overflow every 4 adds), k = k0..k0+15
+'   b6 k0 :: B = 6, Y = $8000_0001 (an overflow every 2 adds, 12 clocks)
+'   b2 k0 :: B = 2, Y = $4000_0001 (every 4 adds, 8 clocks)   b3 k0 :: B = 3, Y = $5555_5556 (every 3 adds, 9 clocks)
+CON _clkfreq = 200_000_000
+
+PUB go()
+  coginit(0, @bench, 0)
+
+DAT             org
+bench           debug("BENCH 32 START")
+                mov     k, #0
+.b10           fltl    #0
+                wrpin   ##%01_00110_0, #0          ' NCO frequency
+                wxpin   #1, #0
+                wypin   ##$4000_0001, #0
+                waitx   #50
+                dirh    #0
+                waitx   k
+                fltl    #0
+                rqpin   r, #0
+                mov     t, k
+                sub     t, #0
+                altd    t, #res0
+                mov     0-0, r
+                add     k, #1
+                cmp     k, #16                     wc
+        if_c    jmp     #.b10
+                debug("BENCH32 b1 0 :: ", uhex_long_(res0), " ", uhex_long_(res1), " ", uhex_long_(res2), " ", uhex_long_(res3), " ", uhex_long_(res4), " ", uhex_long_(res5), " ", uhex_long_(res6), " ", uhex_long_(res7), " ", uhex_long_(res8), " ", uhex_long_(res9), " ", uhex_long_(res10), " ", uhex_long_(res11), " ", uhex_long_(res12), " ", uhex_long_(res13), " ", uhex_long_(res14), " ", uhex_long_(res15))
+                mov     k, #16
+.b11           fltl    #0
+                wrpin   ##%01_00110_0, #0          ' NCO frequency
+                wxpin   #1, #0
+                wypin   ##$4000_0001, #0
+                waitx   #50
+                dirh    #0
+                waitx   k
+                fltl    #0
+                rqpin   r, #0
+                mov     t, k
+                sub     t, #16
+                altd    t, #res0
+                mov     0-0, r
+                add     k, #1
+                cmp     k, #32                     wc
+        if_c    jmp     #.b11
+                debug("BENCH32 b1 16 :: ", uhex_long_(res0), " ", uhex_long_(res1), " ", uhex_long_(res2), " ", uhex_long_(res3), " ", uhex_long_(res4), " ", uhex_long_(res5), " ", uhex_long_(res6), " ", uhex_long_(res7), " ", uhex_long_(res8), " ", uhex_long_(res9), " ", uhex_long_(res10), " ", uhex_long_(res11), " ", uhex_long_(res12), " ", uhex_long_(res13), " ", uhex_long_(res14), " ", uhex_long_(res15))
+                mov     k, #0
+.b60           fltl    #0
+                wrpin   ##%01_00110_0, #0          ' NCO frequency
+                wxpin   #6, #0
+                wypin   ##$8000_0001, #0
+                waitx   #50
+                dirh    #0
+                waitx   k
+                fltl    #0
+                rqpin   r, #0
+                mov     t, k
+                sub     t, #0
+                altd    t, #res0
+                mov     0-0, r
+                add     k, #1
+                cmp     k, #16                     wc
+        if_c    jmp     #.b60
+                debug("BENCH32 b6 0 :: ", uhex_long_(res0), " ", uhex_long_(res1), " ", uhex_long_(res2), " ", uhex_long_(res3), " ", uhex_long_(res4), " ", uhex_long_(res5), " ", uhex_long_(res6), " ", uhex_long_(res7), " ", uhex_long_(res8), " ", uhex_long_(res9), " ", uhex_long_(res10), " ", uhex_long_(res11), " ", uhex_long_(res12), " ", uhex_long_(res13), " ", uhex_long_(res14), " ", uhex_long_(res15))
+                mov     k, #16
+.b61           fltl    #0
+                wrpin   ##%01_00110_0, #0          ' NCO frequency
+                wxpin   #6, #0
+                wypin   ##$8000_0001, #0
+                waitx   #50
+                dirh    #0
+                waitx   k
+                fltl    #0
+                rqpin   r, #0
+                mov     t, k
+                sub     t, #16
+                altd    t, #res0
+                mov     0-0, r
+                add     k, #1
+                cmp     k, #32                     wc
+        if_c    jmp     #.b61
+                debug("BENCH32 b6 16 :: ", uhex_long_(res0), " ", uhex_long_(res1), " ", uhex_long_(res2), " ", uhex_long_(res3), " ", uhex_long_(res4), " ", uhex_long_(res5), " ", uhex_long_(res6), " ", uhex_long_(res7), " ", uhex_long_(res8), " ", uhex_long_(res9), " ", uhex_long_(res10), " ", uhex_long_(res11), " ", uhex_long_(res12), " ", uhex_long_(res13), " ", uhex_long_(res14), " ", uhex_long_(res15))
+                mov     k, #0
+.b20           fltl    #0
+                wrpin   ##%01_00110_0, #0          ' NCO frequency
+                wxpin   #2, #0
+                wypin   ##$4000_0001, #0
+                waitx   #50
+                dirh    #0
+                waitx   k
+                fltl    #0
+                rqpin   r, #0
+                mov     t, k
+                sub     t, #0
+                altd    t, #res0
+                mov     0-0, r
+                add     k, #1
+                cmp     k, #16                     wc
+        if_c    jmp     #.b20
+                debug("BENCH32 b2 0 :: ", uhex_long_(res0), " ", uhex_long_(res1), " ", uhex_long_(res2), " ", uhex_long_(res3), " ", uhex_long_(res4), " ", uhex_long_(res5), " ", uhex_long_(res6), " ", uhex_long_(res7), " ", uhex_long_(res8), " ", uhex_long_(res9), " ", uhex_long_(res10), " ", uhex_long_(res11), " ", uhex_long_(res12), " ", uhex_long_(res13), " ", uhex_long_(res14), " ", uhex_long_(res15))
+                mov     k, #16
+.b21           fltl    #0
+                wrpin   ##%01_00110_0, #0          ' NCO frequency
+                wxpin   #2, #0
+                wypin   ##$4000_0001, #0
+                waitx   #50
+                dirh    #0
+                waitx   k
+                fltl    #0
+                rqpin   r, #0
+                mov     t, k
+                sub     t, #16
+                altd    t, #res0
+                mov     0-0, r
+                add     k, #1
+                cmp     k, #32                     wc
+        if_c    jmp     #.b21
+                debug("BENCH32 b2 16 :: ", uhex_long_(res0), " ", uhex_long_(res1), " ", uhex_long_(res2), " ", uhex_long_(res3), " ", uhex_long_(res4), " ", uhex_long_(res5), " ", uhex_long_(res6), " ", uhex_long_(res7), " ", uhex_long_(res8), " ", uhex_long_(res9), " ", uhex_long_(res10), " ", uhex_long_(res11), " ", uhex_long_(res12), " ", uhex_long_(res13), " ", uhex_long_(res14), " ", uhex_long_(res15))
+                mov     k, #0
+.b30           fltl    #0
+                wrpin   ##%01_00110_0, #0          ' NCO frequency
+                wxpin   #3, #0
+                wypin   ##$5555_5556, #0
+                waitx   #50
+                dirh    #0
+                waitx   k
+                fltl    #0
+                rqpin   r, #0
+                mov     t, k
+                sub     t, #0
+                altd    t, #res0
+                mov     0-0, r
+                add     k, #1
+                cmp     k, #16                     wc
+        if_c    jmp     #.b30
+                debug("BENCH32 b3 0 :: ", uhex_long_(res0), " ", uhex_long_(res1), " ", uhex_long_(res2), " ", uhex_long_(res3), " ", uhex_long_(res4), " ", uhex_long_(res5), " ", uhex_long_(res6), " ", uhex_long_(res7), " ", uhex_long_(res8), " ", uhex_long_(res9), " ", uhex_long_(res10), " ", uhex_long_(res11), " ", uhex_long_(res12), " ", uhex_long_(res13), " ", uhex_long_(res14), " ", uhex_long_(res15))
+                mov     k, #16
+.b31           fltl    #0
+                wrpin   ##%01_00110_0, #0          ' NCO frequency
+                wxpin   #3, #0
+                wypin   ##$5555_5556, #0
+                waitx   #50
+                dirh    #0
+                waitx   k
+                fltl    #0
+                rqpin   r, #0
+                mov     t, k
+                sub     t, #16
+                altd    t, #res0
+                mov     0-0, r
+                add     k, #1
+                cmp     k, #32                     wc
+        if_c    jmp     #.b31
+                debug("BENCH32 b3 16 :: ", uhex_long_(res0), " ", uhex_long_(res1), " ", uhex_long_(res2), " ", uhex_long_(res3), " ", uhex_long_(res4), " ", uhex_long_(res5), " ", uhex_long_(res6), " ", uhex_long_(res7), " ", uhex_long_(res8), " ", uhex_long_(res9), " ", uhex_long_(res10), " ", uhex_long_(res11), " ", uhex_long_(res12), " ", uhex_long_(res13), " ", uhex_long_(res14), " ", uhex_long_(res15))
+                debug("BENCH DONE")
+                jmp     #$
+
+k               long    0
+r               long    0
+t               long    0
+res0            long    0
+res1            long    0
+res2            long    0
+res3            long    0
+res4            long    0
+res5            long    0
+res6            long    0
+res7            long    0
+res8            long    0
+res9            long    0
+res10           long    0
+res11           long    0
+res12           long    0
+res13           long    0
+res14           long    0
+res15           long    0

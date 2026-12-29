@@ -1,0 +1,39 @@
+[p2run 2026-11-10 19:58:44 port COM5]
+Cog0  INIT $0000_0000 $0000_0000 load
+Cog0  INIT $0000_0FA8 $0000_5B70 jump
+Cog0  BENCH 59 START
+Cog1  INIT $0000_18AC $0000_18A4 load
+Cog0  BENCH59 drive 1k5 rise :: 11 11 11
+Cog1  INIT $0000_18AC $0000_18A4 load
+Cog0  BENCH59 drive 1k5 fall :: 11 12 12
+Cog1  INIT $0000_18AC $0000_18A4 load
+Cog0  BENCH59 drive 15k rise :: 22 41 40
+Cog1  INIT $0000_18AC $0000_18A4 load
+Cog0  BENCH59 drive 15k fall :: 25 47 47
+Cog1  INIT $0000_18AC $0000_18A4 load
+Cog0  BENCH59 drive 150k rise :: 134 345 337
+Cog1  INIT $0000_18AC $0000_18A4 load
+Cog0  BENCH59 drive 150k fall :: 158 400 409
+Cog1  INIT $0000_18AC $0000_18A4 load
+Cog0  BENCH59 drive 1ma rise :: 12 13 13
+Cog1  INIT $0000_18AC $0000_18A4 load
+Cog0  BENCH59 drive 1ma fall :: 12 14 14
+Cog1  INIT $0000_18AC $0000_18A4 load
+Cog0  BENCH59 drive 100ua rise :: 31 64 63
+Cog1  INIT $0000_18AC $0000_18A4 load
+Cog0  BENCH59 drive 100ua fall :: 33 69 70
+Cog1  INIT $0000_18AC $0000_18A4 load
+Cog0  BENCH59 drive 10ua rise :: 220 565 556
+Cog1  INIT $0000_18AC $0000_18A4 load
+Cog0  BENCH59 drive 10ua fall :: 250 632 641
+Cog0  BENCH59 dac bitdac-nco :: 8_323
+Cog0  BENCH59 dac bitdac-pwm25 :: 5_644
+Cog0  BENCH59 dac logic-pwm25 :: 5_643
+Cog0  BENCH59 dac noise :: 8_318
+Cog0  BENCH59 dac dither-noise-4000 :: 5_641
+Cog0  BENCH59 dac dither-noise-8080 :: 8_354
+Cog0  BENCH59 dac dither-noise-c0c0 :: 11_059
+Cog0  BENCH59 dac dither-pwm-4000 :: 5_643
+Cog0  BENCH59 dac dither-pwm-8080 :: 8_355
+Cog0  BENCH59 dac dither-pwm-c0c0 :: 11_057
+Cog0  BENCH DONE

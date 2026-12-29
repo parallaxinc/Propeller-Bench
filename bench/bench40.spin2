@@ -1,0 +1,109 @@
+' P2 bench batch 40: after a cog is started and stopped at once (bench33's "cogstop" line), how long until its next
+' start's DEBUG INIT line begins? Cog 0 starts cog 1 (a JMP #$ stub) and polls pin 62's TX-busy flag with RQPIN (no
+' acknowledge) until the first character goes out: printed are the clocks from the CT before COGINIT, or 0 when
+' nothing went out within about 1.2M clocks. Between tests cog 1 finishes its line and is stopped.
+' BENCH-CLOCKS 20_000_000 200_000_000
+'
+'   fresh :: cog 1's first start; again: its second (after a normal stop)
+'   stop1 w :: after one COGINIT + COGSTOP w clocks later (WAITX w; w = 0, 4, 8, 16, 32, 64, 1000)
+'   stop8 :: after eight COGINIT + COGSTOP at once (as bench33)
+'   stop1 twice :: the measurement repeated right after the stop1 0 one (does a second start clear it?)
+CON _clkfreq = 200_000_000
+
+VAR long sp
+
+PUB go()
+  sp := @stub
+  coginit(0, @bench, @sp)
+
+DAT             org
+bench           debug("BENCH 40 START")
+                rdlong  stubp, ptra
+                waitx   ##400_000
+                call    #tmeas
+                mov     r0, rv
+                call    #tmeas
+                mov     r1, rv
+                debug("BENCH40 fresh :: ", udec_(r0), " again ", udec_(r1))
+                waitx   ##400_000
+
+                mov     w, #0
+                call    #stop1
+                mov     r0, rv
+                call    #tmeas
+                mov     r1, rv
+                debug("BENCH40 stop1 twice :: ", udec_(r0), " ", udec_(r1))
+                waitx   ##400_000
+
+                mov     w, #4
+                call    #stop1
+                debug("BENCH40 stop1 4 :: ", udec_(rv))
+                waitx   ##400_000
+                mov     w, #8
+                call    #stop1
+                debug("BENCH40 stop1 8 :: ", udec_(rv))
+                waitx   ##400_000
+                mov     w, #16
+                call    #stop1
+                debug("BENCH40 stop1 16 :: ", udec_(rv))
+                waitx   ##400_000
+                mov     w, #32
+                call    #stop1
+                debug("BENCH40 stop1 32 :: ", udec_(rv))
+                waitx   ##400_000
+                mov     w, #64
+                call    #stop1
+                debug("BENCH40 stop1 64 :: ", udec_(rv))
+                waitx   ##400_000
+                mov     w, ##1000
+                call    #stop1
+                debug("BENCH40 stop1 1000 :: ", udec_(rv))
+                waitx   ##400_000
+
+                mov     k, #8
+.s8             coginit #1, stubp
+                cogstop #1
+                waitx   ##100_000
+                djnz    k, #.s8
+                call    #tmeas
+                debug("BENCH40 stop8 :: ", udec_(rv))
+                waitx   ##400_000
+                debug("BENCH DONE")
+                jmp     #$
+
+' one COGINIT + COGSTOP after WAITX w, a pause, then measure
+stop1           coginit #1, stubp
+                waitx   w
+                cogstop #1
+                waitx   ##100_000
+                ' fall into tmeas
+
+' start cog 1 and time its first TX character; then let it finish and stop it
+tmeas           getct   a
+                coginit #1, stubp
+                mov     t, ##300_000
+.poll           rqpin   x, #62              wc
+        if_c    jmp     #.got
+                djnz    t, #.poll
+                mov     rv, #0
+                jmp     #.done
+.got            getct   b
+                sub     b, a
+                mov     rv, b
+.done           waitx   ##400_000
+                cogstop #1
+        _ret_   waitx   ##1000
+
+stubp           long    0
+k               long    0
+w               long    0
+a               long    0
+b               long    0
+t               long    0
+x               long    0
+rv             long    0
+r0              long    0
+r1              long    0
+
+                org
+stub            jmp     #$

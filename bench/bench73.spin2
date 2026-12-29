@@ -1,0 +1,245 @@
+' P2 bench batch 73: the streamer's scope / ADC capture modes (m_wfbyte_1a, m_wfword_8p1a, m_wfword_2a, m_wflong_16p2a,
+' m_wflong_4a), which write the hub's scope bus (scp_sig: SETSCP's group of four pins, each pin's result byte) to hub,
+' and GETSCP reading the same bus. No jumpers: bare pins only.
+'   cog 1 drives P32..P43 and P48 as a counter (OUTB += $0000_0A01 every 8 clocks), started on a shared CT target.
+'   P44 scope %11010 70-tap (A = P41), P45 scope 30-tap Hann (A = P42), P46 SINC2 sampling, 16 clocks (A = P43),
+'   P47 SINC2 sampling, 32 clocks (A = P48). (Not SINC3 / SINC2 filtering: their integrators never clear, even in reset,
+'   so they hold every input edge since the WRPIN.) SETSCP group 11 = P44..P47.
+'   Each run restarts cog 1 and the four smart pins at fixed clocks before the target, so every run sees the same signal.
+' BENCH-CLOCKS 200_000_000
+'
+'   xfr M FRQ S P :: 8 longs   mode M (1 = 1a, 2 = 8p1a, 3 = 2a, 4 = 16p2a, 5 = 4a), XFRQ, S (the scope byte / word
+'                              select), part P of the 32 longs at $8000 (32 samples; 16p2a's P44..P47 bits masked off)
+'   scp OFF P :: 8 longs       32 GETSCPs two clocks apart, the first OFF clocks after the streamer runs' XINIT clock
+'   pins :: a b c d            GETSCP at once after SETSCP to plain pins P32..P35 (never smart), 20 clocks later, then
+'                              200 clocks after SETSCP #0 (held), then 2 clocks after SETSCP back to group 11
+CON _clkfreq = 200_000_000
+
+PUB go()
+  coginit(0, @bench, 0)
+
+DAT             org
+bench           debug("BENCH 73 START")
+                wrpin   ##%0101_0000_0000_0000_0000_0000_0011_0100, #44     ' scope, A = -3 (P41)
+                wxpin   #0, #44
+                wrpin   ##%0101_0000_0000_0000_0000_0000_0011_0100, #45     ' scope, A = -3 (P42)
+                wxpin   #2, #45
+                wrpin   ##%0101_0000_0000_0000_0000_0000_0011_0000, #46     ' SINC, A = -3 (P43)
+                wxpin   #%00_0100, #46
+                wrpin   ##%0001_0000_0000_0000_0000_0000_0011_0000, #47     ' SINC, A = +1 (P48)
+                wxpin   #%00_0101, #47
+                setscp  #$40 | (11 << 2)
+
+                mov     d, ##$F082_0000                 ' 1a
+                mov     m, #1
+                mov     f, ##$8000_0000
+                setxfrq f
+                mov     s, #0
+                call    #xrun
+                mov     s, #1
+                call    #xrun
+                mov     s, #2
+                call    #xrun
+                mov     s, #3
+                call    #xrun
+                mov     d, ##$F0C3_0000                 ' 8p1a, pins P32..P39
+                mov     m, #2
+                mov     s, #2
+                call    #xrun
+                mov     d, ##$F084_0000                 ' 2a
+                mov     m, #3
+                mov     s, #0
+                call    #xrun
+                mov     s, #2
+                call    #xrun
+                mov     d, ##$F0C5_0000                 ' 16p2a, pins P32..P47
+                mov     m, #4
+                mov     s, #0
+                call    #xrun
+                mov     s, #2
+                call    #xrun
+                mov     d, ##$F086_0000                 ' 4a
+                mov     m, #5
+                mov     s, #0
+                call    #xrun
+
+                mov     f, ##$0800_0000
+                setxfrq f                   ' a sample every 16 clocks
+                mov     d, ##$F082_0000
+                mov     m, #1
+                mov     s, #2
+                call    #xrun
+                mov     s, #3
+                call    #xrun
+                mov     d, ##$F086_0000
+                mov     m, #5
+                mov     s, #0
+                call    #xrun
+                mov     f, ##$2AAA_AAAB
+                setxfrq f                   ' every 6 clocks or so
+                call    #xrun
+                mov     d, ##$F0C3_0000
+                mov     m, #2
+                mov     s, #1
+                call    #xrun
+                mov     d, ##$F0C5_0000
+                mov     m, #4
+                mov     s, #2
+                call    #xrun
+
+                mov     off, #0
+                call    #grun
+                mov     off, #1
+                call    #grun
+                mov     off, #64
+                call    #grun
+                mov     off, #65
+                call    #grun
+
+                setscp  #$40 | (8 << 2)                 ' P32..P35: plain pins
+                getscp  ga                              ' (at once: still group 11's bytes)
+                waitx   #20
+                getscp  gd                              ' plain pins: 0 (their pczr was never loaded)
+                setscp  #$40 | (11 << 2)
+                waitx   #20
+                setscp  #0                              ' off: held, or 0?
+                waitx   #200
+                getscp  gb
+                setscp  #$40 | (11 << 2)
+                waitx   #2
+                getscp  gc
+                debug("BENCH73 pins :: ", uhex_long_(ga, gd, gb, gc))
+                debug("BENCH DONE")
+                jmp     #$
+
+' the shared start: cog 1 and the smart pins restarted, then CT1 = t + 200 (the streamer's XINIT / the first GETSCP)
+sync            dirl    #44 addpins 3
+                getct   t
+                add     t, ##200_000                    ' (cog 1's DEBUG INIT message takes ~40k clocks)
+                mov     u, ptrb                         ' (PTRB = @bench, absolute; @wave alone is object-relative)
+                add     u, ##@wave - @bench
+                setq    t
+                coginit #1, u
+                mov     u, t
+                sub     u, ##1500
+                addct1  u, #0
+                waitct1
+                dirh    #44 addpins 3
+                mov     u, t
+                add     u, #200
+                add     u, off
+                addct1  u, #0
+                waitct1
+                ret
+
+xrun            mov     k, #0                           ' clear $8000..$807F
+.clr            altd    k, #buf
+                mov     0-0, fill
+                incmod  k, #31                  wc
+        if_nc   jmp     #.clr
+                setq    #31
+                wrlong  buf, ##$8000
+                wrfast  #0, ##$8000
+                mov     off, #0
+                or      d, #32
+                call    #sync
+                xinit   d, s
+                waitxfi
+                rdfast  #0, ##$9000                     ' (flushes the write FIFO)
+                setq    #31
+                rdlong  buf, ##$8000
+                cmp     m, #4                   wz
+        if_z    call    #mask
+                mov     k, #0
+.out            debug("BENCH73 xfr ", udec_(m), " ", uhex_long_(f), " ", udec_(s), " ", udec_(k), " :: ", uhex_long_(buf+0, buf+1, buf+2, buf+3), " ", uhex_long_(buf+4, buf+5, buf+6, buf+7))
+                call    #shift
+                incmod  k, #3                   wc
+        if_nc   jmp     #.out
+                ret
+
+mask            mov     k, #0
+.m              altd    k, #buf
+                andn    0-0, msk
+                incmod  k, #31                  wc
+        if_nc   jmp     #.m
+                ret
+
+' the next 8 longs to buf+0..7
+shift           mov     j, #0
+.s              alts    j, #buf+8
+                mov     v, 0-0
+                altd    j, #buf
+                mov     0-0, v
+                incmod  j, #23                  wc
+        if_nc   jmp     #.s
+                ret
+
+grun            call    #sync
+                getscp  buf+0
+                getscp  buf+1
+                getscp  buf+2
+                getscp  buf+3
+                getscp  buf+4
+                getscp  buf+5
+                getscp  buf+6
+                getscp  buf+7
+                getscp  buf+8
+                getscp  buf+9
+                getscp  buf+10
+                getscp  buf+11
+                getscp  buf+12
+                getscp  buf+13
+                getscp  buf+14
+                getscp  buf+15
+                getscp  buf+16
+                getscp  buf+17
+                getscp  buf+18
+                getscp  buf+19
+                getscp  buf+20
+                getscp  buf+21
+                getscp  buf+22
+                getscp  buf+23
+                getscp  buf+24
+                getscp  buf+25
+                getscp  buf+26
+                getscp  buf+27
+                getscp  buf+28
+                getscp  buf+29
+                getscp  buf+30
+                getscp  buf+31
+                mov     k, #0
+.out            debug("BENCH73 scp ", udec_(off), " ", udec_(k), " :: ", uhex_long_(buf+0, buf+1, buf+2, buf+3), " ", uhex_long_(buf+4, buf+5, buf+6, buf+7))
+                call    #shift
+                incmod  k, #3                   wc
+        if_nc   jmp     #.out
+                ret
+
+d               long    0
+s               long    0
+m               long    0
+f               long    0
+k               long    0
+j               long    0
+v               long    0
+t               long    0
+u               long    0
+off             long    0
+ga              long    0
+gb              long    0
+gc              long    0
+gd              long    0
+fill            long    $EEEE_EEEE
+msk             long    $0000_F000
+buf             long    0[32]
+
+' cog 1: the signal. PTRA = the CT target
+                org
+wave            mov     outb, #0
+                or      dirb, dmask
+                addct1  ptra, #0
+                waitct1
+                rep     #2, #0
+                add     outb, kk
+                waitx   #4
+kk              long    $0000_0A01
+dmask           long    $0001_0FFF                      ' P32..P43, P48

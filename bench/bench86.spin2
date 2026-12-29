@@ -1,0 +1,162 @@
+' P2 bench batch 86 (v110, item 6): smart pin rows of docs/verilog-vs-simulator.md part 4 the simulator has differently
+' from pin.sv / pin_ser.sv, measured before any change.
+'   ack NAME :: six IN bits (first = the top bit): IN after 2000 clocks; 10 clocks after a WXPIN; 2000 clocks on;
+'               10 clocks after a WYPIN; 2000 clocks on; 10 clocks after an RDPIN. (pin.sv: every WXPIN / WYPIN /
+'               RDPIN / AKPIN lowers IN.) count = %01110 with a 100-clock period, sinc = %11000 SINC2 64-clock
+'               samples, scope = %11010, smps = %01010 with a 400-clock frame and its A / B inputs (P41) low,
+'               smps-stall = the same with P41 high (pin_mod.sv: A high stalls the frame, B high cancels the pulse),
+'               timeh = %10001 (never an event)
+'   tx-buffer :: three WYPINs to an async transmit pin (20-clock bits) with no wait between: the bytes the receive
+'                pin beside it gets in the next 3000 clocks (0 = none). One word of buffer: $41 and the last one?
+'   rx-overrun :: two bytes sent properly, the receive pin not read until both are in: IN, RDPIN >> 24, IN, RDPIN >> 24
+'   pin-off :: a repository pin (%00001, not a DAC pad): RDPIN after WXPIN $1111_1111; after WRPIN #0, WXPIN
+'              $2222_2222, WRPIN %00001 again; after DIRL, WXPIN $3333_3333, DIRH
+' No jumpers needed (P40, P44 -> P45 inside the chip, P46).
+' BENCH-CLOCKS 20_000_000 200_000_000
+CON _clkfreq = 200_000_000
+
+PUB go()
+  coginit(0, @bench, 0)
+
+DAT             org
+bench           debug("BENCH 86 START")
+                mov     wr, #%01110_0
+                mov     xv, #100
+                mov     yv, #0
+                call    #tst
+                debug("BENCH86 ack count :: ", ubin_byte_(bits))
+                mov     wr, #%11000_0
+                mov     xv, #%00_0110
+                call    #tst
+                debug("BENCH86 ack sinc :: ", ubin_byte_(bits))
+                mov     wr, #%11010_0
+                mov     xv, #0
+                call    #tst
+                debug("BENCH86 ack scope :: ", ubin_byte_(bits))
+                drvl    #41                                 ' (SMPS: A and B = P41, held low - A high stalls the frame)
+                mov     wr, ##%01010_0 | %0001 << 28 | %0001 << 24
+                mov     xv, ##100 << 16 | 4
+                mov     yv, #20
+                call    #tst
+                debug("BENCH86 ack smps :: ", ubin_byte_(bits))
+                drvh    #41
+                call    #tst
+                debug("BENCH86 ack smps-stall :: ", ubin_byte_(bits))
+                dirl    #41
+                mov     wr, #%10001_0
+                mov     xv, #0
+                mov     yv, #0
+                call    #tst
+                debug("BENCH86 ack timeh :: ", ubin_byte_(bits))
+
+                ' async: P44 transmits, P45 receives it (A = the pin below)
+                wrpin   ##%11110_0 | %01 << 6, #44
+                wxpin   ##20 << 16 | 7, #44
+                wrpin   ##%11111_0 | %0111 << 28, #45
+                wxpin   ##20 << 16 | 7, #45
+                drvh    #44
+                dirh    #45
+                waitx   #400
+                mov     r0, #0
+                mov     r1, #0
+                mov     r2, #0
+                mov     r3, #0
+                mov     k, #0
+                wypin   #$41, #44
+                wypin   #$42, #44
+                wypin   #$43, #44
+                getct   t0
+.b              testp   #45                     wc
+        if_c    rdpin   v, #45
+        if_c    shr     v, #24
+        if_c    altd    k, #r0
+        if_c    mov     0-0, v
+        if_c    add     k, #1
+                getct   t1
+                sub     t1, t0
+                cmp     t1, ##3000              wc
+        if_c    jmp     #.b
+                debug("BENCH86 tx-buffer :: ", uhex_byte_(r0), " ", uhex_byte_(r1), " ", uhex_byte_(r2), " ", uhex_byte_(r3))
+
+                wypin   #$51, #44
+.w              testp   #44                     wc
+        if_nc   jmp     #.w
+                wypin   #$52, #44
+                waitx   ##1000
+                testp   #45                     wc
+                wrc     r0
+                rdpin   r1, #45
+                shr     r1, #24
+                waitx   #20
+                testp   #45                     wc
+                wrc     r2
+                rdpin   r3, #45
+                shr     r3, #24
+                debug("BENCH86 rx-overrun :: ", udec_(r0), " ", uhex_byte_(r1), " ", udec_(r2), " ", uhex_byte_(r3))
+                dirl    #44 addpins 1
+                wrpin   #0, #44 addpins 1
+
+                wrpin   #%00001_0, #46
+                dirh    #46
+                wxpin   ##$1111_1111, #46
+                waitx   #10
+                rdpin   r0, #46
+                wrpin   #0, #46
+                wxpin   ##$2222_2222, #46
+                wrpin   #%00001_0, #46
+                waitx   #10
+                rdpin   r1, #46
+                dirl    #46
+                wxpin   ##$3333_3333, #46
+                dirh    #46
+                waitx   #10
+                rdpin   r2, #46
+                dirl    #46
+                wrpin   #0, #46
+                debug("BENCH86 pin-off :: ", uhex_long_(r0), " ", uhex_long_(r1), " ", uhex_long_(r2))
+                debug("BENCH DONE")
+.l              jmp     #.l
+
+tst             mov     bits, #0
+                dirl    #40
+                wrpin   wr, #40
+                wxpin   xv, #40
+                wypin   yv, #40
+                dirh    #40
+                waitx   ##2000
+                testp   #40                     wc
+                rcl     bits, #1
+                wxpin   xv, #40
+                waitx   #10
+                testp   #40                     wc
+                rcl     bits, #1
+                waitx   ##2000
+                testp   #40                     wc
+                rcl     bits, #1
+                wypin   yv, #40
+                waitx   #10
+                testp   #40                     wc
+                rcl     bits, #1
+                waitx   ##2000
+                testp   #40                     wc
+                rcl     bits, #1
+                rdpin   v, #40
+                waitx   #10
+                testp   #40                     wc
+                rcl     bits, #1
+                dirl    #40
+                wrpin   #0, #40
+                ret
+
+wr              res     1
+xv              res     1
+yv              res     1
+bits            res     1
+v               res     1
+k               res     1
+t0              res     1
+t1              res     1
+r0              res     1
+r1              res     1
+r2              res     1
+r3              res     1

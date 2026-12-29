@@ -1,0 +1,10 @@
+Cog0  INIT $0000_0000 $0000_0000 load
+Cog0  INIT $0000_0FA8 $0000_196C jump
+Cog0  INIT $0000_1890 $0000_0000 load
+Cog0  BENCH 108 START
+Cog0  BENCH108 real-cont :: 601_008
+Cog0  BENCH108 fast-one :: 600_972
+Cog0  BENCH108 fast-cont :: 600_972
+Cog0  BENCH108 fast-zero :: 601_008
+Cog0  BENCH108 mixed :: 600_983
+Cog0  BENCH DONE

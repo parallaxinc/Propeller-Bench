@@ -1,0 +1,148 @@
+' P2 bench batch 2: what the smart-pin output modes report to the cog, clock by clock.
+' The same 16 mode set-ups as batch 1 run on P0 (P1 is not used). For each one, three passes, each starting
+' the mode afresh (reset, WRPIN/WXPIN/WYPIN, DIRH, WYPIN again, then the pass begins at once):
+'   in   - P0's IN flag every 4 clocks, 32 samples (TESTP #0; IN stays up until acknowledged)
+'   in2  - the same, 2 clocks later (together they give the flag's rise to 2 clocks)
+'   za   - RQPIN (Z, no acknowledge) every 2 clocks, 16 reads, right from the start
+'   zb   - the same, from about 80 clocks later
+' Results go out as DEBUG lines "BENCH2 <test> :: <pass> ...".
+' BENCH-CLOCKS 20_000_000 200_000_000
+CON _clkfreq = 200_000_000
+
+PUB go()
+  coginit(0, @bench, @tests)                       ' PTRA = the test table's hub address
+
+DAT             org
+bench           debug("BENCH 2 START")
+                mov     base, ptra
+                mov     tp, ptra
+.next           rdlong  mode, tp
+                add     tp, #4
+                rdlong  xv, tp
+                add     tp, #4
+                rdlong  yv, tp
+                add     tp, #4
+                rdlong  nm, tp
+                add     tp, #4
+                add     nm, base
+                cmp     mode, ##$FFFF_FFFF          wz
+        if_z    jmp     #.done
+
+                call    #start                      ' pass in: IN every 4 clocks
+                rep     @.s1, #32
+                testp   #0                          wc
+                rcl     bits, #1
+.s1
+                call    #start                      ' pass in2: 2 clocks later
+                nop
+                rep     @.s2, #32
+                testp   #0                          wc
+                rcl     bits2, #1
+.s2
+                debug("BENCH2 ", zstr_(nm), " :: in ", uhex_long_(bits), " in2 ", uhex_long_(bits2))
+
+                call    #start                      ' pass za: Z every 2 clocks
+                call    #zread
+                debug("BENCH2 ", zstr_(nm), " :: za0 ", uhex_long_(r0), " ", uhex_long_(r1), " ", uhex_long_(r2), " ", uhex_long_(r3), " ", uhex_long_(r4), " ", uhex_long_(r5), " ", uhex_long_(r6), " ", uhex_long_(r7))
+                debug("BENCH2 ", zstr_(nm), " :: za8 ", uhex_long_(r8), " ", uhex_long_(r9), " ", uhex_long_(r10), " ", uhex_long_(r11), " ", uhex_long_(r12), " ", uhex_long_(r13), " ", uhex_long_(r14), " ", uhex_long_(r15))
+
+                call    #start                      ' pass zb: the same, later
+                waitx   #76
+                call    #zread
+                debug("BENCH2 ", zstr_(nm), " :: zb0 ", uhex_long_(r0), " ", uhex_long_(r1), " ", uhex_long_(r2), " ", uhex_long_(r3), " ", uhex_long_(r4), " ", uhex_long_(r5), " ", uhex_long_(r6), " ", uhex_long_(r7))
+                debug("BENCH2 ", zstr_(nm), " :: zb8 ", uhex_long_(r8), " ", uhex_long_(r9), " ", uhex_long_(r10), " ", uhex_long_(r11), " ", uhex_long_(r12), " ", uhex_long_(r13), " ", uhex_long_(r14), " ", uhex_long_(r15))
+
+                fltl    #0
+                wrpin   #0, #0
+                jmp     #.next
+
+.done           debug("BENCH DONE")
+                jmp     #$
+
+' reset P0, set the mode up, take it out of reset; returns straight away
+start           fltl    #0
+                wrpin   mode, #0
+                wxpin   xv, #0
+                wypin   yv, #0
+                dirh    #0
+        _ret_   wypin   yv, #0
+
+zread           rqpin   r0, #0
+                rqpin   r1, #0
+                rqpin   r2, #0
+                rqpin   r3, #0
+                rqpin   r4, #0
+                rqpin   r5, #0
+                rqpin   r6, #0
+                rqpin   r7, #0
+                rqpin   r8, #0
+                rqpin   r9, #0
+                rqpin   r10, #0
+                rqpin   r11, #0
+                rqpin   r12, #0
+                rqpin   r13, #0
+                rqpin   r14, #0
+        _ret_   rqpin   r15, #0
+
+mode            long    0
+xv              long    0
+yv              long    0
+nm              long    0
+bits            long    0
+bits2           long    0
+base            long    0
+tp              long    0
+r0              long    0
+r1              long    0
+r2              long    0
+r3              long    0
+r4              long    0
+r5              long    0
+r6              long    0
+r7              long    0
+r8              long    0
+r9              long    0
+r10             long    0
+r11             long    0
+r12             long    0
+r13             long    0
+r14             long    0
+r15             long    0
+
+                orgh
+tests           long    %01_00100_0, (2<<16) | 4, 3,                        s_pulse - tests
+                long    %01_00101_0, 4, 5,                                  s_trans - tests
+                long    %01_00110_0, 4, $4000_0000,                         s_ncof - tests
+                long    %01_00111_0, 4, $4000_0000,                         s_ncod - tests
+                long    %01_00110_0, $8000_0004, $1000_0000,                s_ncoph - tests
+                long    %01_01001_0, (4<<16) | 4, 2,                        s_saw - tests
+                long    %01_01000_0, (4<<16) | 4, 2,                        s_tri - tests
+                long    %01_01001_0, (8<<16) | 2, 3,                        s_saw2 - tests
+                long    %01_00100_0, (0<<16) | 8, 2,                        s_pulse0 - tests
+                long    %01_00100_0, (2<<16) | 5, 6,                        s_pulse5 - tests
+                long    %01_00100_0, (3<<16) | 5, 6,                        s_pulse5b - tests
+                long    %01_00101_0, 5, 7,                                  s_trans5 - tests
+                long    %01_00110_0, 5, $4000_0000,                         s_ncof5 - tests
+                long    %01_00111_0, 5, $4000_0000,                         s_ncod5 - tests
+                long    %01_01001_0, (4<<16) | 5, 1,                        s_saw5 - tests
+                long    %01_01000_0, (3<<16) | 5, 1,                        s_tri5 - tests
+                long    %01_00110_0, $1234_0006, $0123_4567,                s_ncoodd - tests
+                long    -1, 0, 0, 0
+
+s_pulse         byte    "pulse B4 C2 Y3", 0
+s_trans         byte    "transition B4 Y5", 0
+s_ncof          byte    "nco-freq B4 Y$40000000", 0
+s_ncod          byte    "nco-duty B4 Y$40000000", 0
+s_ncoph         byte    "nco-freq B4 phase$8000 Y$10000000", 0
+s_saw           byte    "pwm-saw B4 F4 Y2", 0
+s_tri           byte    "pwm-tri B4 F4 Y2", 0
+s_saw2          byte    "pwm-saw B2 F8 Y3", 0
+s_pulse0        byte    "pulse B8 C0 Y2", 0
+s_pulse5        byte    "pulse B5 C2 Y6", 0
+s_pulse5b       byte    "pulse B5 C3 Y6", 0
+s_trans5        byte    "transition B5 Y7", 0
+s_ncof5         byte    "nco-freq B5 Y$40000000", 0
+s_ncod5         byte    "nco-duty B5 Y$40000000", 0
+s_saw5          byte    "pwm-saw B5 F4 Y1", 0
+s_tri5          byte    "pwm-tri B5 F3 Y1", 0
+s_ncoodd        byte    "nco-freq B6 phase$1234 Y$01234567", 0

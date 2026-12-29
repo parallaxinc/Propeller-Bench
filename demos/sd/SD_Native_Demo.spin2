@@ -1,0 +1,60 @@
+'' SD_Native_Demo.spin2 - write four blocks to a microSD card on its own 4-line bus, read them back, compare.
+'' In Propeller Bench: Chips... -> SD card -> a six-line breakout at P8, then Run on the Virtual P2.
+'' The card's window (SD card...) lists every command and its response. LED P56 on = all four blocks came back.
+
+CON
+  _clkfreq = 200_000_000
+  BASE     = 8                          ' DAT0..DAT3 P8..P11, CMD P12, CLK P13
+  LBA      = 100_000                    ' well clear of a FAT's first sectors
+
+OBJ
+  sd : "SD_Native"
+
+VAR
+  long  err, stage, bad, size, ticks
+  byte  wr[4 * 512], rd[4 * 512]
+
+PUB go() | i, t
+  repeat i from 0 to 4 * 512 - 1
+    wr[i] := i * 7 + i >> 8 * 13 + $5A
+  stage := 1
+  if (err := sd.start(BASE, 4))
+    done()
+  size := sd.blocks()
+  stage := 2
+  if (err := sd.writeBlocks(LBA, 4, @wr))               ' CMD25: four blocks in one go
+    done()
+  stage := 3
+  if (err := sd.writeBlocks(LBA + 9, 1, @wr + 512))     ' CMD24: one block
+    done()
+  stage := 4
+  t := getct()
+  if (err := sd.readBlocks(LBA, 4, @rd))                ' CMD18
+    done()
+  ticks := getct() - t
+  repeat i from 0 to 4 * 512 - 1
+    if rd[i] <> wr[i]
+      bad++
+  stage := 5
+  if (err := sd.readBlocks(LBA + 9, 1, @rd))            ' CMD17
+    done()
+  repeat i from 0 to 511
+    if rd[i] <> wr[512 + i]
+      bad++
+  stage := 6
+  if (err := sd.highSpeed())                            ' CMD6, then a read with the card's high-speed timing
+    done()
+  stage := 7
+  if (err := sd.readBlocks(LBA + 1, 2, @rd))
+    done()
+  repeat i from 0 to 1023
+    if rd[i] <> wr[512 + i]
+      bad++
+  stage := 8
+  done()
+
+PRI done()
+  debug("SD: stage ", udec_(stage), ", err ", sdec_(err), ", bad bytes ", udec_(bad), ", blocks ", udec_(size), ", 4 blocks read in ", udec_(ticks / (clkfreq / 1_000_000)), " us")
+  if stage == 8 and not err and not bad
+    pinhigh(56)
+  repeat

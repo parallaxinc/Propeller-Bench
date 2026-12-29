@@ -1,0 +1,149 @@
+{Spin2_v45}
+CON
+  _clkfreq = 200_000_000
+VAR
+  LONG sourceData[80], destData[80], k
+
+PUB Main() | r
+  r := L0()
+  debug("TQ 3 0 ", udec_(r))
+  r := L1()
+  debug("TQ 3 1 ", udec_(r))
+  r := L2()
+  debug("TQ 3 2 ", udec_(r))
+  r := L3()
+  debug("TQ 3 3 ", udec_(r))
+  r := L4()
+  debug("TQ 3 4 ", udec_(r))
+  r := L5()
+  debug("TQ 3 5 ", udec_(r))
+  r := L6()
+  debug("TQ 3 6 ", udec_(r))
+  r := L7()
+  debug("TQ 3 7 ", udec_(r))
+  r := L8()
+  debug("TQ 3 8 ", udec_(r))
+  r := L9()
+  debug("TQ 3 9 ", udec_(r))
+  r := L10()
+  debug("TQ 3 10 ", udec_(r))
+  r := L11()
+  debug("TQ 3 11 ", udec_(r))
+  debug("BENCH DONE")
+
+PRI L0() : e | i, t
+  k++
+  k++
+  t := getct()
+  repeat i from 1 to 256
+    byte[@sourceData+1] := i
+    word[@destData+1] := word[@sourceData+3]
+    k := k * 3 + i
+  e := getct()-t
+
+PRI L1() : e | i, t
+  t := getct()
+  repeat i from 1 to 256
+    long[@sourceData+3] := i
+    long[@destData+3] := long[@sourceData+3]
+  e := getct()-t
+
+PRI L2() : e | i, t
+  k++
+  k++
+  k++
+  k++
+  k++
+  t := getct()
+  repeat i from 1 to 256
+    long[@sourceData] := i
+  e := getct()-t
+
+PRI L3() : e | i, t
+  k++
+  k++
+  k++
+  t := getct()
+  repeat i from 1 to 256
+    sourceData[i & 15] := destData[(i+1) & 15] + i
+    destData[i & 7] += 3
+  e := getct()-t
+
+PRI L4() : e | i, t
+  k++
+  t := getct()
+  repeat i from 1 to 256
+    byte[@sourceData+1] := i
+    word[@destData+1] := word[@sourceData+3]
+    k := k * 3 + i
+  e := getct()-t
+
+PRI L5() : e | i, t
+  k++
+  k++
+  k++
+  k++
+  k++
+  k++
+  t := getct()
+  repeat i from 1 to 256
+    long[@sourceData+3] := i
+    long[@destData+3] := long[@sourceData+3]
+  e := getct()-t
+
+PRI L6() : e | i, t
+  k++
+  k++
+  k++
+  k++
+  t := getct()
+  repeat i from 1 to 256
+    long[@sourceData] := i
+  e := getct()-t
+
+PRI L7() : e | i, t
+  k++
+  k++
+  t := getct()
+  repeat i from 1 to 256
+    sourceData[i & 15] := destData[(i+1) & 15] + i
+    destData[i & 7] += 3
+  e := getct()-t
+
+PRI L8() : e | i, t
+  t := getct()
+  repeat i from 1 to 256
+    byte[@sourceData+1] := i
+    word[@destData+1] := word[@sourceData+3]
+    k := k * 3 + i
+  e := getct()-t
+
+PRI L9() : e | i, t
+  k++
+  k++
+  k++
+  k++
+  k++
+  t := getct()
+  repeat i from 1 to 256
+    long[@sourceData+3] := i
+    long[@destData+3] := long[@sourceData+3]
+  e := getct()-t
+
+PRI L10() : e | i, t
+  k++
+  k++
+  k++
+  t := getct()
+  repeat i from 1 to 256
+    long[@sourceData] := i
+  e := getct()-t
+
+PRI L11() : e | i, t
+  k++
+  t := getct()
+  repeat i from 1 to 256
+    sourceData[i & 15] := destData[(i+1) & 15] + i
+    destData[i & 7] += 3
+  e := getct()-t
+

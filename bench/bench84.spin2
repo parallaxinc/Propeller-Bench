@@ -1,0 +1,63 @@
+' P2 bench batch 84 (v109): when IN rises in the smart DAC modes (%00001..%00011), to the clock. bench80 had the first
+' TESTP of the X = 13 lines at 0 on silicon and 1 in the simulator. Here, for each sample period X, sixteen starts:
+' DIRH, WAITX #w (w = 0..15), TESTP - bit 15 - w of the word is IN then. Then the same after an acknowledge (RDPIN,
+' WAITX #w, TESTP): the next rise against the cog's own clock.
+'   in M X :: the 16 IN bits after DIRH (w = 0 first, the top bit), the 16 after RDPIN
+' No jumpers (P40 a DAC pad, its A input P41 held low).
+' BENCH-CLOCKS 20_000_000 200_000_000
+CON _clkfreq = 200_000_000
+
+PUB go()
+  coginit(0, @bench, 0)
+
+DAT             org
+bench           debug("BENCH 84 START")
+                drvl    #41
+                mov     m, #1
+d0              mov     u, #0
+d1              alts    u, #xtab
+                mov     xx, 0-0
+                mov     wr, m
+                shl     wr, #1
+                or      wr, dacw                            ' P_DAC_990R_3V | P_OE | P_PLUS1_A + the mode
+                mov     w, #0
+                mov     ia, #0
+                mov     ib, #0
+d2              dirl    #40
+                wrpin   wr, #40
+                wxpin   xx, #40
+                wypin   y4, #40
+                dirh    #40
+                waitx   w
+                testp   #40                     wc
+                rcl     ia, #1
+                waitx   #200                                ' (well past a period: IN is up)
+                rdpin   v, #40                              ' acknowledge
+                waitx   w
+                testp   #40                     wc
+                rcl     ib, #1
+                incmod  w, #15                  wc
+        if_nc   jmp     #d2
+                debug("BENCH84 in ", udec_(m), " ", udec_(xx), " :: ", ubin_word_(ia), " ", ubin_word_(ib))
+                add     u, #1
+                cmp     u, #4                   wc
+        if_c    jmp     #d1
+                add     m, #1
+                cmp     m, #4                   wc
+        if_c    jmp     #d0
+                dirl    #40
+                wrpin   #0, #40 addpins 1
+                debug("BENCH DONE")
+.l              jmp     #.l
+
+xtab            long    5, 8, 13, 16
+dacw            long    P_DAC_990R_3V | P_OE | P_PLUS1_A
+y4              long    $4000
+m               res     1
+u               res     1
+xx              res     1
+wr              res     1
+w               res     1
+ia              res     1
+ib              res     1
+v               res     1

@@ -1,0 +1,25 @@
+CON _clkfreq = 20_000_000
+VAR long depth
+PUB go() | r, i
+  r := \risky(3)
+  long[$40000][0] := r
+  r := \risky(50)
+  long[$40000][1] := r
+  r := \deep(4)
+  long[$40000][2] := r
+  long[$40000][3] := depth
+  \quiet()
+  long[$40000][4] := 77
+  long[$40FF0] := $600D
+  repeat
+PRI risky(v) : r
+  if v > 10
+    abort -v
+  return v * 2
+PRI deep(n) : r
+  depth++
+  if n == 0
+    abort 99
+  return deep(n - 1) + 1
+PRI quiet()
+  abort

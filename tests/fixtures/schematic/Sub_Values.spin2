@@ -1,0 +1,36 @@
+{{ schematic led_cell
+
+           R1      LED1
+    in ───────────────┐
+            r       red   │
+                          
+
+
+}}
+
+{{ schematic two_leds
+
+                  ┌────────────┐
+    P0 ───┳──────┤ in         │
+           │      │  LED_DRV   │
+           │      │  r=220     │
+           │      └────────────┘
+           │
+           │      ┌────────────┐
+           └──────┤ in         │
+                  │  LED_DRV   │
+                  │  r=2k2     │
+                  └────────────┘
+
+}}
+
+{ breadboard from two_leds
+  sub LED_DRV in r=1k from led_cell
+}
+
+CON _clkfreq = 10_000_000
+
+PUB go()
+  repeat
+    pintoggle(0)
+    waitms(500)

@@ -1,0 +1,23 @@
+' LUT sharing: cog 1 allows sharing, cog 0 writes its own LUT, cog 1 reads the value back from its LUT
+CON _clkfreq = 20_000_000
+PUB go() | v
+  coginit(1, @reader, @result)
+  waitms(2)
+  coginit(0, @writer, 0)
+
+DAT             org
+writer          wrlut   ##$1234_5678, #$10
+                debug(uhex(mark))
+                jmp     #$
+mark            long    0
+
+DAT             org
+reader          setluts #1
+                waitx   ##100_000
+                rdlut   x, #$10
+                getbrk  y wc
+                debug("shared ", uhex(x), " luts ", uhex(y))
+                jmp     #$
+x               long    0
+y               long    0
+result          long    0

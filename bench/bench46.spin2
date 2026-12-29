@@ -1,0 +1,102 @@
+' P2 bench batch 46: how soon a cog spinning on LOCKTRY sees a lock another cog releases. Cog R (1 or 2) takes the
+' lock, waits until clock T + j (WAITCT1, j = 0..15) and does LOCKREL; cog 0 spins LOCKTRY WC / IF_NC JMP from well
+' before. Printed per j: cog 0's CT after it got the lock, minus T.
+' BENCH-CLOCKS 20_000_000 200_000_000
+'
+'   rel R j0 :: for j = j0..j0+7
+CON _clkfreq = 200_000_000
+
+VAR long blk[4]                       ' [0] T (0 = idle), [1] lock, [2] got (cog R has the lock), [3] @relcog
+
+PUB go()
+  blk[3] := @relcog
+  coginit(0, @bench, @blk)
+
+DAT             org
+bench           debug("BENCH 46 START")
+                mov     bp, ptra
+                locknew lk                  wc
+                mov     t, bp
+                add     t, #4
+                wrlong  lk, t
+                mov     t, bp
+                add     t, #12
+                rdlong  rcp, t
+                mov     rc, #1
+.rc             wrlong  #0, bp
+                setq    bp
+                coginit rc, rcp
+                waitx   ##200_000           ' (its DEBUG INIT line)
+                mov     j, #0
+.j0             mov     i, #0
+.j              mov     t, bp
+                add     t, #8
+                wrlong  #0, t
+                getct   tt
+                add     tt, ##20_000
+                add     tt, j
+                wrlong  tt, bp              ' cog R: take the lock, release at tt
+.wg             rdlong  x, t                ' wait until it has it
+                tjz     x, #.wg
+.s              locktry lk                  wc
+        if_nc   jmp     #.s
+                getct   b
+                lockrel lk
+                sub     b, tt
+                altd    i, #r0
+                mov     0-0, b
+                waitx   ##1000
+                add     j, #1
+                add     i, #1
+                cmp     i, #8                       wc
+        if_c    jmp     #.j
+                mov     t, j
+                sub     t, #8
+                debug("BENCH46 rel ", udec_(rc), " ", udec_(t), " :: ", sdec_(r0), " ", sdec_(r1), " ", sdec_(r2), " ", sdec_(r3), " ", sdec_(r4), " ", sdec_(r5), " ", sdec_(r6), " ", sdec_(r7))
+                cmp     j, #16                      wc
+        if_c    jmp     #.j0
+                cogstop rc
+                add     rc, #1
+                cmp     rc, #3                      wc
+        if_c    jmp     #.rc
+                debug("BENCH DONE")
+                jmp     #$
+
+bp              long    0
+rcp             long    0
+lk              long    0
+rc              long    0
+j               long    0
+i               long    0
+t               long    0
+tt              long    0
+b               long    0
+x               long    0
+r0              long    0
+r1              long    0
+r2              long    0
+r3              long    0
+r4              long    0
+r5              long    0
+r6              long    0
+r7              long    0
+
+' cog R: PTRA = the block. Wait for T, take the lock, say so, release it at T
+                org
+relcog          mov     q, ptra
+                add     q, #4
+                rdlong  rl, q
+                add     q, #4
+.idle           rdlong  rt, ptra            wz
+        if_z    jmp     #.idle
+                wrlong  #0, ptra
+.take           locktry rl                  wc
+        if_nc   jmp     #.take
+                wrlong  #1, q
+                addct1  rt, #0
+                waitct1
+                lockrel rl
+                jmp     #.idle
+q               long    0
+rl              long    0
+rt              long    0

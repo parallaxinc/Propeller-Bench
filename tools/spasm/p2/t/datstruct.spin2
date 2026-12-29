@@ -1,0 +1,39 @@
+{Spin2_v51}
+' A structure in DAT: the label has the type and lies over the data on the lines after it
+CON _clkfreq = 20_000_000
+    STRUCT pt(long x, long y, byte tag)
+    STRUCT pair(pt a, pt b, word w[2])
+PUB go() | pt k, ^pt pp, i
+  long[$40000] := p.x + p.y * 100 + p.tag * 10000
+  long[$40004] := sizeof(p) + sizeof(two) * 100
+  p.x := 7
+  p.tag += 300
+  long[$40008] := p.x + p.tag
+  long[$4000C] := @q - @p
+  k := p                               ' the whole structure out of DAT
+  long[$40010] := k.y + k.tag
+  k.y := 99
+  p := k                               ' and back into it
+  long[$40014] := long[@p + 4]
+  [pp] := @two.b
+  long[$40018] := pp.x + two.a.y + two.w[1]
+  two.b.tag := 5
+  pp.x++
+  long[$4001C] := byte[@two + 17] + two.b.x
+  long[$40020] := addup(p) + (p == k ? 1000 : 2000)
+  long[$40FF0] := $600D
+  repeat
+PRI addup(pt v) : r
+  return v.x + v.y + v.tag
+DAT
+p       pt
+        long    11, 22
+        byte    33
+q       byte    0
+        alignl
+two     pair
+        long    1, 2
+        byte    3
+        long    4, 5
+        byte    6
+        word    70, 80

@@ -1,0 +1,33 @@
+[p2run 2026-11-09 10:18:59 port COM5]
+Cog0  INIT $0000_0000 $0000_0000 load
+Cog0  INIT $0000_0FA8 $0000_1ECC jump
+Cog0  INIT $0000_1890 $0000_1DF8 load
+Cog0  BENCH 37 START
+Cog0  BENCH37 cog0 locktry :: 9 8 7 6 13 12 11 10
+Cog0  BENCH37 cog0 cogid :: 9 8 7 6 13 12 11 10
+Cog0  BENCH37 cog0 lockrel :: 7 6 5 4 11 10 9 8
+Cog0  BENCH37 cog0 lockrelwc :: 9 8 7 6 13 12 11 10
+Cog0  BENCH37 cog0 coginit :: 7 6 5 4 11 10 9 8
+Cog0  BENCH37 cog0 cogstop :: 7 6 5 4 11 10 9 8
+Cog1  INIT $0000_1BEC $0000_1DF8 load
+Cog0  BENCH37 cog1 locktry :: 11 10 9 8 7 6 13 12
+Cog0  BENCH37 cog1 cogid :: 11 10 9 8 7 6 13 12
+Cog0  BENCH37 cog1 lockrel :: 9 8 7 6 5 4 11 10
+Cog0  BENCH37 cog1 lockrelwc :: 11 10 9 8 7 6 13 12
+Cog0  BENCH37 cog1 coginit :: 9 8 7 6 5 4 11 10
+Cog0  BENCH37 cog1 cogstop :: 9 8 7 6 5 4 11 10
+Cog2  INIT $0000_1BEC $0000_1DF8 load
+Cog0  BENCH37 cog2 locktry :: 13 12 11 10 9 8 7 6
+Cog0  BENCH37 cog2 cogid :: 13 12 11 10 9 8 7 6
+Cog0  BENCH37 cog2 lockrel :: 11 10 9 8 7 6 5 4
+Cog0  BENCH37 cog2 lockrelwc :: 13 12 11 10 9 8 7 6
+Cog0  BENCH37 cog2 coginit :: 11 10 9 8 7 6 5 4
+Cog0  BENCH37 cog2 cogstop :: 11 10 9 8 7 6 5 4
+Cog3  INIT $0000_1BEC $0000_1DF8 load
+Cog0  BENCH37 cog3 locktry :: 7 6 13 12 11 10 9 8
+Cog0  BENCH37 cog3 cogid :: 7 6 13 12 11 10 9 8
+Cog0  BENCH37 cog3 lockrel :: 5 4 11 10 9 8 7 6
+Cog0  BENCH37 cog3 lockrelwc :: 7 6 13 12 11 10 9 8
+Cog0  BENCH37 cog3 coginit :: 5 4 11 10 9 8 7 6
+Cog0  BENCH37 cog3 cogstop :: 5 4 11 10 9 8 7 6
+Cog0  BENCH DONE

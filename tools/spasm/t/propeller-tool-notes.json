@@ -1,0 +1,10 @@
+{
+ "Library/_Demos/RealRandom_Demo.spin": {
+  "kind": "SAME UNTIL TIMED",
+  "note": "it prints numbers from RealRandom, whose PASM cog makes them from the jitter of a counter: they are meant to differ from run to run. The same until the first number (566 actions)."
+ },
+ "Examples/AppNotes/AN011-SimpleMulticore-v1.0/simple_multicore_template.spin": {
+  "kind": "SAME UNTIL TIMED",
+  "note": "its second COGNEW gets cog 1 again as bytecode (the first cog has ended by then) and cog 2 compiled (it has not: the main cog is faster) - which cog is free is a matter of time."
+ }
+}

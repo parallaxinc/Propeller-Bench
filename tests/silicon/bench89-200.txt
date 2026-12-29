@@ -1,0 +1,17 @@
+Cog0  INIT $0000_0000 $0000_0000 load
+Cog0  INIT $0000_0FA8 $0000_1C08 jump
+Cog0  INIT $0000_1890 $0000_0000 load
+Cog0  BENCH 89 START
+Cog0  BENCH89 timeout :: 61 61 61 61
+Cog0  BENCH89 wx-running :: 208 100 100
+Cog0  BENCH89 b-same :: 0 -10
+Cog0  BENCH89 ack-late count :: %00001100
+Cog0  BENCH89 ack-late sinc :: %00001100
+Cog0  BENCH89 ack-late smps :: %00001100
+Cog0  BENCH89 ack-late async :: %00001100
+Cog0  BENCH89 ack-cmd count :: %00101010
+Cog0  BENCH89 ack-cmd sinc :: %00101010
+Cog0  BENCH89 ack-cmd smps :: %00101010
+Cog0  BENCH89 ack raw :: %00001100 %00101010
+Cog0  BENCH89 out-bit :: 0 1 0
+Cog0  BENCH DONE

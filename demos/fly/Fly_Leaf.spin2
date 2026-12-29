@@ -1,0 +1,8 @@
+' Fly_Leaf.spin2 - the third level down: it does the arithmetic
+' (used by Fly_Mid.spin2, which is used by Fly_Top.spin2)
+
+PUB square(v) : r
+  r := v * v
+
+PUB limit(v, lo, hi) : r
+  r := lo #> v <# hi

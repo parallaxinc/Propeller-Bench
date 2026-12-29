@@ -1,0 +1,64 @@
+{Spin2_v47}
+' Two more XBYTE mode features in one stream:
+'   the flag bit   - with bit 0 of the mode set, C and Z arrive as bits 1 and 0 of the table index,
+'                    so four bytecodes can share one routine and one vector value;
+'   one-shot SETQ2 - a prefix bytecode sends only the NEXT bytecode through the upper table.
+' P0 brackets the stream; P1 pulses on the expected total.
+CON
+  _clkfreq = 250_000_000
+VAR
+  long request
+PUB main() | worker
+  request := @program
+  worker := coginit(newcog,@engine,@request)
+  if worker < 0
+    return
+  repeat while request
+    tasknext()
+DAT
+        org 0
+engine  rdlong src,ptra
+        wrlut #finish,#0
+        wrlut #addOne,#1
+        wrlut #prefix,#2
+        wrlut #byFlags,#4               ' bytecodes 4..7: one routine
+        wrlut #byFlags,#5
+        wrlut #byFlags,#6
+        wrlut #byFlags,#7
+        mov idx,#257
+        wrlut #doubleIt,idx             ' upper table: bytecode 1 doubles
+        mov total,#0
+        rdfast #0,src
+        drvl #0
+        drvl #1
+        drvh #0
+        push #$1ff
+ _ret_  setq #%0_000000_0_1             ' 256 entries at LUT $000, flags written
+addOne
+ _ret_  add total,#1
+prefix
+ _ret_  setq2 #%1_000000_0_1            ' the next bytecode only: table at LUT $100
+doubleIt
+ _ret_  shl total,#1
+byFlags
+ if_c   add total,#2                    ' C = index bit 1
+ if_z   add total,#1                    ' Z = index bit 0
+        ret
+finish  drvl #0
+        pop idx
+        cmp total,#9 wz
+ if_z   drvh #1
+ if_z   drvl #1
+        wrlong #0,ptra
+        cogid idx
+        cogstop idx
+src     res 1
+idx     res 1
+total   res 1
+        fit 496
+        orgh
+program byte 1                          ' 1
+        byte 2,1                        ' prefix, then 1 through the upper table: doubled, 2
+        byte 1                          ' back in the lower table by itself: 3
+        byte 4,5,6,7                    ' + 0 + 1 + 2 + 3 = 9
+        byte 0

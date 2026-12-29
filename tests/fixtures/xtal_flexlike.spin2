@@ -1,0 +1,17 @@
+' a binary laid out as FlexProp's: jmp over the clock record, clkfreq at $14, clkmode at $18
+DAT     org     0
+        jmp     #start
+        long    0, 0, 0, 0
+        long    200_000_000             ' $14 clkfreq
+        long    %1_000000_0000000111_1111_10_11   ' $18 clkmode: PLL on, /1, x8, post /1, XI 15pF, PLL
+start   hubset  #0
+        mov     t, mode_
+        andn    t, #3
+        hubset  t
+        waitx   ##20_000_000/100
+        hubset  mode_
+.loop   drvnot  #0
+        waitx   #100
+        jmp     #.loop
+mode_   long    %1_000000_0000000111_1111_10_11
+t       res     1

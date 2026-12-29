@@ -1,0 +1,44 @@
+[p2run 2026-11-07 22:10:03 port COM5]
+Cog0  INIT $0000_0000 $0000_0000 load
+Cog0  INIT $0000_0FA8 $0000_1C90 jump
+Cog0  INIT $0000_1890 $0000_0000 jump
+Cog0  BENCH 13 START
+Cog0  BENCH13 ct-wait 4 :: 12
+Cog0  BENCH13 ct-wait 17 :: 21
+Cog0  BENCH13 ct-wait 30 :: 34
+Cog0  BENCH13 ct-wait 43 :: 47
+Cog0  BENCH13 ct-wait 56 :: 60
+Cog0  BENCH13 ct-level :: 1 1 0
+Cog0  BENCH13 se-rise :: 16
+Cog0  BENCH13 se-fall 4 :: 0
+Cog0  BENCH13 se-fall 5 :: 0
+Cog0  BENCH13 se-fall 6 :: 0
+Cog0  BENCH13 se-fall 7 :: 0
+Cog0  BENCH13 se-fall 8 :: 1
+Cog0  BENCH13 se-fall 9 :: 1
+Cog0  BENCH13 se-fall 10 :: 1
+Cog0  BENCH13 se-fall 11 :: 1
+Cog0  BENCH13 se-fall 12 :: 1
+Cog0  BENCH13 int-trg hub :: 21 1
+Cog0  BENCH13 int-ret hub :: 36
+Cog0  BENCH13 int-trg cog :: 10 1
+Cog0  BENCH13 int-ret cog :: 39
+Cog0  BENCH13 int-stall :: 26 1
+Cog0  BENCH13 int-ct 6 :: 29 1
+Cog0  BENCH13 int-ct 15 :: 40 1
+Cog0  BENCH13 int-ct 24 :: 56 1
+Cog0  BENCH13 int-ct 33 :: 56 1
+Cog0  BENCH13 int-ct 42 :: 72 1
+Cog0  BENCH13 int-ct 51 :: 72 1
+Cog0  BENCH13 int-nop 6 :: 25 1
+Cog0  BENCH13 int-nop 11 :: 29 1
+Cog0  BENCH13 int-nop 16 :: 37 1
+Cog0  BENCH13 int-nop 21 :: 45 1
+Cog0  BENCH13 int-nop 26 :: 45 1
+Cog0  BENCH13 int-nop 31 :: 53 1
+Cog0  BENCH13 int-nop 36 :: 53 1
+Cog0  BENCH13 int-se :: 29 1
+Cog0  BENCH13 int-prio :: $12
+Cog0  BENCH13 int-nest :: $21A
+Cog0  BENCH13 pollint :: 1 0
+Cog0  BENCH DONE

@@ -1,0 +1,39 @@
+' P2 bench batch 21: the scope smart pin and GETSCP. P0 is a DAC wired to P2 (jumper P0-P2) running an ADC scope pin.
+' BENCH-WIRES 0-2 1-3
+' BENCH-CLOCKS 200_000_000
+'
+'   scope LEVEL FILT :: RDPIN sample, its C (armed), GETSCP's byte for P2
+'   trig :: IN after the DAC steps from low to high across the trigger levels
+CON _clkfreq = 200_000_000
+
+PUB go() | lv, f
+  debug("BENCH 21 START")
+  pinl(0)
+  repeat f from 0 to 2
+    repeat lv from 0 to 255 step 51
+      wrpin(0, P_DAC_990R_3V | lv << 8)
+      pinstart(2, P_ADC_1X | P_ADC_SCOPE, %00_101000_00_010000_00 | f, 0)
+      waitus(20)
+      sample(lv, f)
+  wrpin(0, P_DAC_990R_3V | 20 << 8)
+  pinstart(2, P_ADC_1X | P_ADC_SCOPE, %00_101000_00_010000_00, 0)
+  waitus(20)
+  akpin(2)
+  f := pinr(2)
+  wrpin(0, P_DAC_990R_3V | 240 << 8)
+  waitus(20)
+  lv := pinr(2)
+  debug("BENCH21 trig :: ", udec_(f), " ", udec_(lv))
+  debug("BENCH DONE")
+  repeat
+
+PRI sample(lv, f) | r, c, g
+  org
+                setscp  #%1_0000_00
+                rdpin   r, #2   wc
+                wrc     c
+                getscp  g
+                shr     g, #16
+                and     g, #$FF
+  end
+  debug("BENCH21 scope ", udec_(lv), " ", udec_(f), " :: ", udec_(r), " ", udec_(c), " ", udec_(g))

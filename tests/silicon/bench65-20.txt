@@ -1,0 +1,80 @@
+Cog0  INIT $0000_0000 $0000_0000 load
+Cog0  INIT $0000_0FA8 $0000_2474 jump
+Cog0  BENCH 65 START
+Cog0  BENCH65 static out 990r3v $A3,  hi :: 9_951
+Cog0  BENCH65 static out 990r3v $A3,  lo :: 4_904
+Cog0  BENCH65 static other 990r3v $A3,  hi :: 9_953
+Cog0  BENCH65 static other 990r3v $A3,  lo :: 4_905
+Cog0  BENCH65 static out 990r3v $5C,  hi :: 6_346
+Cog0  BENCH65 static out 990r3v $5C,  lo :: 11_399
+Cog0  BENCH65 static other 990r3v $5C,  hi :: 6_347
+Cog0  BENCH65 static other 990r3v $5C,  lo :: 11_400
+Cog0  BENCH65 static out 600r2v $F5,  hi :: 8_956
+Cog0  BENCH65 static out 600r2v $F5,  lo :: 4_812
+Cog0  BENCH65 static other 600r2v $F5,  hi :: 8_955
+Cog0  BENCH65 static other 600r2v $F5,  lo :: 4_812
+Cog0  BENCH65 static out 600r2v $5F,  hi :: 4_810
+Cog0  BENCH65 static out 600r2v $5F,  lo :: 8_955
+Cog0  BENCH65 static other 600r2v $5F,  hi :: 4_810
+Cog0  BENCH65 static other 600r2v $5F,  lo :: 8_959
+Cog1  INIT $0000_18B8 $0000_18AC load
+Cog1  INIT $0000_18B8 $0000_18AC load
+Cog0  BENCH65 settle plain - $00 rise :: 8
+Cog0  BENCH65 settle plain - $00 fall :: 8
+Cog1  INIT $0000_18B8 $0000_18AC load
+Cog1  INIT $0000_18B8 $0000_18AC load
+Cog0  BENCH65 settle out 990r3v $A3 rise :: 9
+Cog0  BENCH65 settle out 990r3v $A3 fall :: 9
+Cog1  INIT $0000_18B8 $0000_18AC load
+Cog1  INIT $0000_18B8 $0000_18AC load
+Cog0  BENCH65 settle other 990r3v $A3 rise :: 10
+Cog0  BENCH65 settle other 990r3v $A3 fall :: 9
+Cog1  INIT $0000_18B8 $0000_18AC load
+Cog1  INIT $0000_18B8 $0000_18AC load
+Cog0  BENCH65 settle out 990r3v $5C rise :: 10
+Cog0  BENCH65 settle out 990r3v $5C fall :: 9
+Cog1  INIT $0000_18B8 $0000_18AC load
+Cog1  INIT $0000_18B8 $0000_18AC load
+Cog0  BENCH65 settle other 990r3v $5C rise :: 10
+Cog0  BENCH65 settle other 990r3v $5C fall :: 9
+Cog1  INIT $0000_18B8 $0000_18AC load
+Cog1  INIT $0000_18B8 $0000_18AC load
+Cog0  BENCH65 settle out 990r3v $83 rise :: 10
+Cog0  BENCH65 settle out 990r3v $83 fall :: 9
+Cog1  INIT $0000_18B8 $0000_18AC load
+Cog1  INIT $0000_18B8 $0000_18AC load
+Cog0  BENCH65 settle other 990r3v $83 rise :: 10
+Cog0  BENCH65 settle other 990r3v $83 fall :: 9
+Cog1  INIT $0000_18B8 $0000_18AC load
+Cog1  INIT $0000_18B8 $0000_18AC load
+Cog0  BENCH65 settle out 600r2v $F5 rise :: 9
+Cog0  BENCH65 settle out 600r2v $F5 fall :: 9
+Cog1  INIT $0000_18B8 $0000_18AC load
+Cog1  INIT $0000_18B8 $0000_18AC load
+Cog0  BENCH65 settle other 600r2v $F5 rise :: 9
+Cog0  BENCH65 settle other 600r2v $F5 fall :: 9
+Cog1  INIT $0000_18B8 $0000_18AC load
+Cog1  INIT $0000_18B8 $0000_18AC load
+Cog0  BENCH65 settle out 600r2v $5F rise :: 9
+Cog0  BENCH65 settle out 600r2v $5F fall :: 9
+Cog1  INIT $0000_18B8 $0000_18AC load
+Cog1  INIT $0000_18B8 $0000_18AC load
+Cog0  BENCH65 settle other 600r2v $5F rise :: 9
+Cog0  BENCH65 settle other 600r2v $5F fall :: 9
+Cog1  INIT $0000_18B8 $0000_18AC load
+Cog1  INIT $0000_18B8 $0000_18AC load
+Cog0  BENCH65 settle out 600r2v $F0 rise :: 10
+Cog0  BENCH65 settle out 600r2v $F0 fall :: 9
+Cog1  INIT $0000_18B8 $0000_18AC load
+Cog1  INIT $0000_18B8 $0000_18AC load
+Cog0  BENCH65 settle other 600r2v $F0 rise :: 10
+Cog0  BENCH65 settle other 600r2v $F0 fall :: 9
+Cog1  INIT $0000_18B8 $0000_18AC load
+Cog0  BENCH65 fast nco1 990r3v $A3 :: 25 -41 57 -73 89 -105 121 -137 153 -169 185 -201 217 -233
+Cog1  INIT $0000_18B8 $0000_18AC load
+Cog0  BENCH65 fast nco1 990r3v $5C :: -26 41 -58 73 -90 105 -122 137 -154 169 -186 201 -218 233
+Cog1  INIT $0000_18B8 $0000_18AC load
+Cog0  BENCH65 fast nco1 600r2v $F5 :: 25 -41 57 -73 89 -105 121 -137 153 -169 185 -201 217 -233
+Cog1  INIT $0000_18B8 $0000_18AC load
+Cog0  BENCH65 fast nco1 600r2v $5F :: -25 41 -57 73 -89 105 -121 137 -153 169 -185 201 -217 233
+Cog0  BENCH DONE

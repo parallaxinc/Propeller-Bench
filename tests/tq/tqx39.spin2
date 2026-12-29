@@ -1,0 +1,84 @@
+' tqx39: THE DEBUG INTERRUPT (INT0: a DEBUG statement's BRK) AGAINST INT1. A CT1 interrupt lands at each of 40 clocks around a DEBUG in
+' the main code (section a), and at 8 clocks well inside the debugger's own routine (section b: the CT1 target 2,000
+' clocks on). INT1's routine notes GETCT, IRET1 and the interrupt states and turns its source off.
+' What DEBUG itself takes is not held to the clock, so a row gives only what does not hold it:
+'   section, q :: c0, c1 (the two GETCTs in front of the DEBUG, less the first GETCT); INT1's GETCT less the first GETCT if it came
+'   BEFORE the instruction behind the DEBUG (else 0); INT1's GETCT less that instruction's GETCT if it came after (else 0);
+'   IRET1; the states inside INT1's routine; its entries.
+CON _clkfreq = 200_000_000
+
+PUB go()
+  coginit(0, @bench, 0)
+
+DAT             org
+bench           mov     ijmp1, #isr
+                mov     sec, #0
+seclp           mov     q, #0
+qlp             mov     c9, #0
+                mov     i1, #0
+                mov     b1, #0
+                mov     zz, #0
+                getct   t0
+                mov     tt, t0
+                cmp     sec, #0                 wz
+        if_z    add     tt, #6
+        if_nz   add     tt, ##2000
+                add     tt, q
+                addct1  tt, #0
+                setint1 #1
+                getct   c0
+                getct   c1
+                debug("TQX39 mark")
+                getct   c2
+                getct   c3
+                getct   c4
+                waitx   #60
+                setint1 #0
+                mov     cb, #0
+                mov     d, #0
+                cmp     c9, #0                  wz
+        if_z    jmp     #nope
+                cmp     c9, c2                  wc
+        if_c    mov     cb, c9
+        if_c    sub     cb, t0
+        if_nc   mov     d, c9
+        if_nc   sub     d, c2
+nope            sub     c0, t0
+                sub     c1, t0
+                and     i1, ##$FFFFF
+                cmp     sec, #0                 wz
+        if_z    debug("TQX39 a ", udec_(q), " :: ", udec_(c0), udec_(c1), udec_(cb), sdec_(d), uhex_(i1), uhex_(b1), udec_(zz))
+        if_nz   debug("TQX39 b ", udec_(q), " :: ", udec_(c0), udec_(c1), udec_(cb), sdec_(d), uhex_(i1), uhex_(b1), udec_(zz))
+                add     q, #1
+                cmp     sec, #0                 wz
+        if_z    cmp     q, #40                  wc
+        if_nz   cmp     q, #8                   wc
+        if_c    jmp     #qlp
+                add     sec, #1
+                cmp     sec, #2                 wc
+        if_c    jmp     #seclp
+                debug("BENCH DONE")
+done            jmp     #done
+
+isr             getct   c9
+                mov     i1, iret1
+                getbrk  b1                      wcz
+                add     zz, #1
+                setint1 #0
+                reti1
+
+q               long    0
+sec             long    0
+t0              long    0
+tt              long    0
+zz              long    0
+cb              long    0
+d               long    0
+i1              long    0
+b1              long    0
+c0              long    0
+c1              long    0
+c2              long    0
+c3              long    0
+c4              long    0
+c9              long    0

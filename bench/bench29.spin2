@@ -1,0 +1,131 @@
+' P2 bench batch 29: DEBUG statement costs at every entry phase. Each statement runs 16 times, after WAITX k
+' (k = 0..15, so its debug interrupt starts at each place in the hub cycle, twice), CT before and after.
+' BENCH-CLOCKS 20_000_000 80_000_000 200_000_000
+'
+'   zlong  :: debug(zstr_(nm)), batch 27's 33-character name    zshort :: zstr_ of a 2-character string
+'   x      :: debug("x")                                         hex    :: debug(uhex_long_(r0))
+'   line   :: batch 2's long line (a ZSTR_ and eight UHEX_LONG_)  pair   :: that line twice in a row
+'   (two passes; the second number is the pass)
+CON _clkfreq = 200_000_000
+
+PUB go()
+  coginit(0, @bench, @nm0)
+
+DAT             org
+bench           debug("BENCH 29 START")
+                mov     nm, ptra
+                mov     nm2, ptra
+                add     nm2, #nm1 - nm0
+                mov     pass, #2
+.again
+                mov     k, #0
+.zlongk         waitx   k
+                getct   a
+                debug(zstr_(nm))
+                getct   b
+                sub     b, a
+                altd    k, #res0
+                mov     0-0, b
+                add     k, #1
+                cmp     k, #16                      wc
+        if_c    jmp     #.zlongk
+                debug("BENCH29 zlong ", udec_(pass), " :: ", udec_(res0), " ", udec_(res1), " ", udec_(res2), " ", udec_(res3), " ", udec_(res4), " ", udec_(res5), " ", udec_(res6), " ", udec_(res7), " ", udec_(res8), " ", udec_(res9), " ", udec_(res10), " ", udec_(res11), " ", udec_(res12), " ", udec_(res13), " ", udec_(res14), " ", udec_(res15))
+                mov     k, #0
+.zshortk        waitx   k
+                getct   a
+                debug(zstr_(nm2))
+                getct   b
+                sub     b, a
+                altd    k, #res0
+                mov     0-0, b
+                add     k, #1
+                cmp     k, #16                      wc
+        if_c    jmp     #.zshortk
+                debug("BENCH29 zshort ", udec_(pass), " :: ", udec_(res0), " ", udec_(res1), " ", udec_(res2), " ", udec_(res3), " ", udec_(res4), " ", udec_(res5), " ", udec_(res6), " ", udec_(res7), " ", udec_(res8), " ", udec_(res9), " ", udec_(res10), " ", udec_(res11), " ", udec_(res12), " ", udec_(res13), " ", udec_(res14), " ", udec_(res15))
+                mov     k, #0
+.xk             waitx   k
+                getct   a
+                debug("x")
+                getct   b
+                sub     b, a
+                altd    k, #res0
+                mov     0-0, b
+                add     k, #1
+                cmp     k, #16                      wc
+        if_c    jmp     #.xk
+                debug("BENCH29 x ", udec_(pass), " :: ", udec_(res0), " ", udec_(res1), " ", udec_(res2), " ", udec_(res3), " ", udec_(res4), " ", udec_(res5), " ", udec_(res6), " ", udec_(res7), " ", udec_(res8), " ", udec_(res9), " ", udec_(res10), " ", udec_(res11), " ", udec_(res12), " ", udec_(res13), " ", udec_(res14), " ", udec_(res15))
+                mov     k, #0
+.hexk           waitx   k
+                getct   a
+                debug(uhex_long_(r0))
+                getct   b
+                sub     b, a
+                altd    k, #res0
+                mov     0-0, b
+                add     k, #1
+                cmp     k, #16                      wc
+        if_c    jmp     #.hexk
+                debug("BENCH29 hex ", udec_(pass), " :: ", udec_(res0), " ", udec_(res1), " ", udec_(res2), " ", udec_(res3), " ", udec_(res4), " ", udec_(res5), " ", udec_(res6), " ", udec_(res7), " ", udec_(res8), " ", udec_(res9), " ", udec_(res10), " ", udec_(res11), " ", udec_(res12), " ", udec_(res13), " ", udec_(res14), " ", udec_(res15))
+                mov     k, #0
+.linek          waitx   k
+                getct   a
+                debug("xxxxxx ", zstr_(nm), " :: zb0 ", uhex_long_(r0), " ", uhex_long_(r1), " ", uhex_long_(r2), " ", uhex_long_(r3), " ", uhex_long_(r4), " ", uhex_long_(r5), " ", uhex_long_(r6), " ", uhex_long_(r7))
+                getct   b
+                sub     b, a
+                altd    k, #res0
+                mov     0-0, b
+                add     k, #1
+                cmp     k, #16                      wc
+        if_c    jmp     #.linek
+                debug("BENCH29 line ", udec_(pass), " :: ", udec_(res0), " ", udec_(res1), " ", udec_(res2), " ", udec_(res3), " ", udec_(res4), " ", udec_(res5), " ", udec_(res6), " ", udec_(res7), " ", udec_(res8), " ", udec_(res9), " ", udec_(res10), " ", udec_(res11), " ", udec_(res12), " ", udec_(res13), " ", udec_(res14), " ", udec_(res15))
+                mov     k, #0
+.pairk          waitx   k
+                getct   a
+                debug("xxxxxx ", zstr_(nm), " :: zb0 ", uhex_long_(r0), " ", uhex_long_(r1), " ", uhex_long_(r2), " ", uhex_long_(r3), " ", uhex_long_(r4), " ", uhex_long_(r5), " ", uhex_long_(r6), " ", uhex_long_(r7))
+                debug("xxxxxx ", zstr_(nm), " :: zb0 ", uhex_long_(r0), " ", uhex_long_(r1), " ", uhex_long_(r2), " ", uhex_long_(r3), " ", uhex_long_(r4), " ", uhex_long_(r5), " ", uhex_long_(r6), " ", uhex_long_(r7))
+                getct   b
+                sub     b, a
+                altd    k, #res0
+                mov     0-0, b
+                add     k, #1
+                cmp     k, #16                      wc
+        if_c    jmp     #.pairk
+                debug("BENCH29 pair ", udec_(pass), " :: ", udec_(res0), " ", udec_(res1), " ", udec_(res2), " ", udec_(res3), " ", udec_(res4), " ", udec_(res5), " ", udec_(res6), " ", udec_(res7), " ", udec_(res8), " ", udec_(res9), " ", udec_(res10), " ", udec_(res11), " ", udec_(res12), " ", udec_(res13), " ", udec_(res14), " ", udec_(res15))
+                djnz    pass, #.again
+                debug("BENCH DONE")
+                jmp     #$
+
+nm              long    0
+nm2             long    0
+pass            long    0
+k               long    0
+a               long    0
+b               long    0
+res0            long    0
+res1            long    0
+res2            long    0
+res3            long    0
+res4            long    0
+res5            long    0
+res6            long    0
+res7            long    0
+res8            long    0
+res9            long    0
+res10           long    0
+res11           long    0
+res12           long    0
+res13           long    0
+res14           long    0
+res15           long    0
+r0              long    $FFFF_9BDB
+r1              long    $1234_5678
+r2              long    $0000_0001
+r3              long    $DEAD_BEEF
+r4              long    $8000_0000
+r5              long    $0F0F_0F0F
+r6              long    $FFFF_FFFF
+r7              long    $0000_0000
+
+                orgh
+nm0             byte    "nco-freq B6 phase$1234 Y$01234567", 0
+nm1             byte    "ab", 0

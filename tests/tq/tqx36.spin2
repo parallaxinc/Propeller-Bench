@@ -1,0 +1,324 @@
+' tqx36 (gen-x36.js): SE2 rise, SE3 fall, SE4 transition, SE1 low, PAT (Z = 0 / 1), ATN as INT1's source, the event at each of 60 clocks.
+' A row: section, q :: c0 .. c5 less the first GETCT, 0 0 0, the routine's GETCT; its entries.
+CON _clkfreq = 200_000_000
+
+PUB go()
+  coginit(1, @cog1, @hubbase)
+  waitms(20)
+  coginit(0, @bench, @hubbase)
+
+DAT             org
+bench           mov     ijmp1, #isr
+                mov     ptrb, ptra
+                add     ptrb, #4
+                mov     q, #0
+l0              call    #clear
+                mov     zz, #0
+                setse2  #%001_000000 + 20
+                rdlong  x, ptra
+                getct   t0
+                mov     tt, t0
+                add     tt, #136
+                add     tt, q
+                mov     x, t0
+                add     x, #150
+                addct2  x, #0
+                wrlong  #0, ptrb
+                wrlong  tt, ptra
+                waitct2
+                setint1 #5
+                getct   c0
+                getct   c1
+                getct   c2
+                waitx   #9
+                getct   c3
+                rdlong  x, ptrb
+                getct   c4
+                getct   c5
+                nop
+                nop
+                nop
+                nop
+                waitx   ##3000
+                setint1 #0
+                call    #fixup
+                debug("TQX36 se2-rise ", udec_(q), " :: ", udec_reg_array_(#c0, #10), udec_(zz))
+                add     q, #1
+                cmp     q, #60                  wc
+        if_c    jmp     #l0
+                mov     q, #0
+l1              call    #clear
+                mov     zz, #0
+                setse3  #%010_000000 + 20
+                rdlong  x, ptra
+                getct   t0
+                mov     tt, t0
+                add     tt, #136
+                add     tt, q
+                mov     x, t0
+                add     x, #150
+                addct2  x, #0
+                wrlong  #2, ptrb
+                wrlong  tt, ptra
+                waitct2
+                setint1 #6
+                getct   c0
+                getct   c1
+                getct   c2
+                waitx   #9
+                getct   c3
+                rdlong  x, ptrb
+                getct   c4
+                getct   c5
+                nop
+                nop
+                nop
+                nop
+                waitx   ##3000
+                setint1 #0
+                call    #fixup
+                debug("TQX36 se3-fall ", udec_(q), " :: ", udec_reg_array_(#c0, #10), udec_(zz))
+                add     q, #1
+                cmp     q, #60                  wc
+        if_c    jmp     #l1
+                mov     q, #0
+l2              call    #clear
+                mov     zz, #0
+                setse4  #%011_000000 + 20
+                rdlong  x, ptra
+                getct   t0
+                mov     tt, t0
+                add     tt, #136
+                add     tt, q
+                mov     x, t0
+                add     x, #150
+                addct2  x, #0
+                wrlong  #0, ptrb
+                wrlong  tt, ptra
+                waitct2
+                setint1 #7
+                getct   c0
+                getct   c1
+                getct   c2
+                waitx   #9
+                getct   c3
+                rdlong  x, ptrb
+                getct   c4
+                getct   c5
+                nop
+                nop
+                nop
+                nop
+                waitx   ##3000
+                setint1 #0
+                call    #fixup
+                debug("TQX36 se4-tran ", udec_(q), " :: ", udec_reg_array_(#c0, #10), udec_(zz))
+                add     q, #1
+                cmp     q, #60                  wc
+        if_c    jmp     #l2
+                mov     q, #0
+l3              call    #clear
+                mov     zz, #0
+                setse1  #%100_000000 + 20
+                rdlong  x, ptra
+                getct   t0
+                mov     tt, t0
+                add     tt, #136
+                add     tt, q
+                mov     x, t0
+                add     x, #150
+                addct2  x, #0
+                wrlong  #2, ptrb
+                wrlong  tt, ptra
+                waitct2
+                setint1 #4
+                getct   c0
+                getct   c1
+                getct   c2
+                waitx   #9
+                getct   c3
+                rdlong  x, ptrb
+                getct   c4
+                getct   c5
+                nop
+                nop
+                nop
+                nop
+                waitx   ##3000
+                setint1 #0
+                call    #fixup
+                debug("TQX36 se1-low ", udec_(q), " :: ", udec_reg_array_(#c0, #10), udec_(zz))
+                add     q, #1
+                cmp     q, #60                  wc
+        if_c    jmp     #l3
+                mov     q, #0
+l4              call    #clear
+                mov     zz, #0
+                modcz   _clr, _clr              wcz
+                setpat  pmask, pmask
+                rdlong  x, ptra
+                getct   t0
+                mov     tt, t0
+                add     tt, #136
+                add     tt, q
+                mov     x, t0
+                add     x, #150
+                addct2  x, #0
+                wrlong  #0, ptrb
+                wrlong  tt, ptra
+                waitct2
+                setint1 #8
+                getct   c0
+                getct   c1
+                getct   c2
+                waitx   #9
+                getct   c3
+                rdlong  x, ptrb
+                getct   c4
+                getct   c5
+                nop
+                nop
+                nop
+                nop
+                waitx   ##3000
+                setint1 #0
+                call    #fixup
+                debug("TQX36 pat-z0 ", udec_(q), " :: ", udec_reg_array_(#c0, #10), udec_(zz))
+                add     q, #1
+                cmp     q, #60                  wc
+        if_c    jmp     #l4
+                mov     q, #0
+l5              call    #clear
+                mov     zz, #0
+                modcz   _clr, _set              wcz
+                setpat  pmask, pmask
+                rdlong  x, ptra
+                getct   t0
+                mov     tt, t0
+                add     tt, #136
+                add     tt, q
+                mov     x, t0
+                add     x, #150
+                addct2  x, #0
+                wrlong  #0, ptrb
+                wrlong  tt, ptra
+                waitct2
+                setint1 #8
+                getct   c0
+                getct   c1
+                getct   c2
+                waitx   #9
+                getct   c3
+                rdlong  x, ptrb
+                getct   c4
+                getct   c5
+                nop
+                nop
+                nop
+                nop
+                waitx   ##3000
+                setint1 #0
+                call    #fixup
+                debug("TQX36 pat-z1 ", udec_(q), " :: ", udec_reg_array_(#c0, #10), udec_(zz))
+                add     q, #1
+                cmp     q, #60                  wc
+        if_c    jmp     #l5
+                mov     q, #0
+l6              call    #clear
+                mov     zz, #0
+                rdlong  x, ptra
+                getct   t0
+                mov     tt, t0
+                add     tt, #136
+                add     tt, q
+                mov     x, t0
+                add     x, #150
+                addct2  x, #0
+                wrlong  #1, ptrb
+                wrlong  tt, ptra
+                waitct2
+                setint1 #14
+                getct   c0
+                getct   c1
+                getct   c2
+                waitx   #9
+                getct   c3
+                rdlong  x, ptrb
+                getct   c4
+                getct   c5
+                nop
+                nop
+                nop
+                nop
+                waitx   ##3000
+                setint1 #0
+                call    #fixup
+                debug("TQX36 atn ", udec_(q), " :: ", udec_reg_array_(#c0, #10), udec_(zz))
+                add     q, #1
+                cmp     q, #60                  wc
+        if_c    jmp     #l6
+                debug("BENCH DONE")
+done            jmp     #done
+isr             setint1 #0
+                getct   c9
+                add     zz, #1
+                reti1
+clear           mov     n, #9
+clr             altd    n, #c0
+                mov     0-0, #0
+                djnf    n, #clr
+                ret
+fixup           mov     n, #0
+fix             alts    n, #c0
+                mov     t, 0-0                  wz
+        if_nz   sub     t, t0
+                altd    n, #c0
+                mov     0-0, t
+                incmod  n, #9                   wc
+        if_nc   jmp     #fix
+                ret
+pmask           long    1 << 20
+q               long    0
+n               long    0
+t               long    0
+t0              long    0
+tt              long    0
+x               long    0
+zz              long    0
+c0              long    0
+c1              long    0
+c2              long    0
+c3              long    0
+c4              long    0
+c5              long    0
+c6              long    0
+c7              long    0
+c8              long    0
+c9              long    0
+
+                org
+cog1            mov     pb1, ptra
+                add     pb1, #4
+c1lp            rdlong  r1, ptra                wz
+        if_z    jmp     #c1lp
+                rdlong  op, pb1
+                alts    op, #acts
+                mov     act, 0-0
+                cmp     op, #2                  wz
+        if_z    drvh    #20
+                addct1  r1, #0
+                waitct1
+act             nop
+                waitx   #300
+                drvl    #20
+                wrlong  #0, ptra
+                jmp     #c1lp
+acts            drvh    #20
+                cogatn  #1
+                drvl    #20
+r1              long    0
+op              long    0
+pb1             long    0
+
+                orgh
+hubbase         long    0, 0

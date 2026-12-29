@@ -1,0 +1,18 @@
+[p2run 2026-11-09 10:16:06 port COM5]
+Cog0  INIT $0000_0000 $0000_0000 load
+Cog0  INIT $0000_0FA8 $0000_1A74 jump
+Cog0  INIT $0000_1890 $0000_1A24 load
+Cog0  BENCH 36 START
+Cog1  INIT $0000_1964 $0000_1A24 load
+Cog0  BENCH36 cog1 locktry :: 9 8 7 6 13 12 11 10
+Cog0  BENCH36 cog1 cogid :: 9 8 7 6 13 12 11 10
+Cog2  INIT $0000_1964 $0000_1A24 load
+Cog0  BENCH36 cog2 locktry :: 11 10 9 8 7 6 13 12
+Cog0  BENCH36 cog2 cogid :: 11 10 9 8 7 6 13 12
+Cog3  INIT $0000_1964 $0000_1A24 load
+Cog0  BENCH36 cog3 locktry :: 13 12 11 10 9 8 7 6
+Cog0  BENCH36 cog3 cogid :: 13 12 11 10 9 8 7 6
+Cog4  INIT $0000_1964 $0000_1A24 load
+Cog0  BENCH36 cog4 locktry :: 7 6 13 12 11 10 9 8
+Cog0  BENCH36 cog4 cogid :: 7 6 13 12 11 10 9 8
+Cog0  BENCH DONE

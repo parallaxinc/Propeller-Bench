@@ -1,0 +1,455 @@
+// motor: a three-phase driver (DRV8313-like), a brushless motor and an AS5600 angle sensor on its shaft - one add-on,
+// because the three share the rotor. Logic pins in (IN, EN, nSLEEP, the sensor's I2C); the 12 V side is inside it.
+// == BEHAVIOUR: the motors to start from, and the numbers every one can change ==
+var TAU = Math.PI * 2, S3 = TAU / 3;
+var MOTORS = {
+  gimbal: { name: 'Gimbal motor, 7 pole pairs, 12 V (2804 class: ~220 KV, 2.5 ohm, 1.2 mH a phase)', pp: 7, R: 2.5, L: 0.0012, ke: 0.025, J: 4e-6, B: 2e-6, tc: 3e-4, cog: 2e-4, ncog: 84 },
+  gimbal_big: { name: 'Gimbal motor, 11 pole pairs, 12 V (4108 class: ~90 KV, 6 ohm, 3 mH)', pp: 11, R: 6, L: 0.003, ke: 0.061, J: 2.5e-5, B: 5e-6, tc: 6e-4, cog: 3e-4, ncog: 132 },
+  drone: { name: 'Outrunner, 7 pole pairs, 12 V (2212 class: ~920 KV, 0.1 ohm, 30 uH)', pp: 7, R: 0.1, L: 3e-5, ke: 0.0060, J: 1.2e-5, B: 1e-6, tc: 2e-4, cog: 0, ncog: 84 },
+};
+var PARAMS = ['pp', 'R', 'L', 'ke', 'J', 'B', 'tc', 'cog', 'ncog'];
+var H_CH = 10, H_LEN = 4096;                          // the trace: t, th, w, ia, ib, ic, va, vb, vc (averaged), te
+var SF_SETTLE = [2.2e-3, 1.1e-3, 0.55e-3, 0.286e-3]; // the AS5600's slow filter (CONF's SF): its settling times
+var AS_ADDR = 0x36;
+
+// == BEHAVIOUR: the driver and the motor - followed in steps of at most 2 us between the inputs' changes ==
+// The driver: EN high, IN high puts the phase on VM through the high-side FET, IN low on ground through the low side
+// (rds each). EN low or asleep: both FETs off - a phase still carrying current goes on through a body diode (vd) until
+// the current reaches 0, then it floats. The motor: three phases in star, each R and L; back-EMF
+// e_k = -ke w sin(pp th - k 120deg); torque te = -ke (ia sin + ib sin + ic sin). The rotor: inertia J, viscous friction
+// B, Coulomb friction tc (it sticks below that), cogging, and a load (a torque, a spring, a pendulum).
+function enabled(s, k) { return ((s.bits >> 6) & 1) && ((s.bits >> (3 + k)) & 1); }
+function plantStep(s, h, Jt) {
+  var m = s.m, ke = m.ke, L = m.L, vm = s.vm, vd = s.vd, the = s.th * m.pp, w = s.w, I = s.i, V = s.v, k;
+  var s0 = Math.sin(the), s1 = Math.sin(the - S3), s2 = Math.sin(the + S3);
+  var e = [-ke * w * s0, -ke * w * s1, -ke * w * s2], r = [0, 0, 0], cond = [false, false, false], diode = [false, false, false], n = 0;
+  for (k = 0; k < 3; k++) {
+    if (enabled(s, k)) { V[k] = (s.bits >> k) & 1 ? vm : 0; r[k] = m.R + s.rds; cond[k] = true; n++; }
+    else if (I[k] > 1e-9) { V[k] = -vd; r[k] = m.R; cond[k] = diode[k] = true; n++; }
+    else if (I[k] < -1e-9) { V[k] = vm + vd; r[k] = m.R; cond[k] = diode[k] = true; n++; }
+    else I[k] = 0;
+  }
+  if (n < 2) { for (k = 0; k < 3; k++) { if (cond[k]) I[k] = 0; } n = 0; }
+  var vn = 0;
+  if (n) { for (k = 0; k < 3; k++) if (cond[k]) vn += V[k] - r[k] * I[k] - e[k]; vn /= n; }
+  else vn = (V[0] + V[1] + V[2]) / 3;                 // (nothing flows: where the star point floats - between the phases)
+  var sum = 0;
+  for (k = 0; k < 3; k++) {
+    if (!cond[k]) { V[k] = vn + e[k]; continue; }
+    var was = I[k];
+    I[k] = (I[k] + h / L * (V[k] - vn - e[k])) / (1 + h * r[k] / L);
+    if (diode[k] && (was > 0) !== (I[k] > 0)) I[k] = 0;      // (a diode stops at zero)
+    sum += I[k];
+  }
+  if (n) { var d = sum / n; for (k = 0; k < 3; k++) if (cond[k]) I[k] -= d; }
+  s.vn = vn;
+  var isup = 0; for (k = 0; k < 3; k++) if (cond[k] && V[k] >= vm) isup += I[k];      // the supply: through the high-side FETs (and back through diodes)
+  s.isup = isup; s.energy += isup * vm * h;
+  var te = -ke * (I[0] * s0 + I[1] * s1 + I[2] * s2), thm = s.th, tl = 0;
+  if (s.load === 'torque') tl = s.loadTorque;
+  else if (s.load === 'spring') tl = s.loadK * (thm - s.loadAt);
+  else if (s.load === 'pendulum') tl = s.loadM * 9.81 * s.loadR * Math.sin(thm - s.loadAt);
+  var tcog = m.cog ? m.cog * Math.sin(m.ncog * thm) : 0, net = te - tcog - tl - m.B * w, w2;
+  if (w === 0 && Math.abs(net) <= m.tc) w2 = 0;
+  else { var f = m.tc * Math.sign(w || net); w2 = w + h * (net - f) / Jt; if (w !== 0 && Math.sign(w2) !== Math.sign(w) && Math.abs(net) <= m.tc) w2 = 0; }
+  s.th += h * (w + w2) / 2; s.w = w2; s.te = te;
+}
+// the trace: a sample every hdt seconds - the currents, the torque and the phase voltages (each through a 0.25 ms
+// low-pass first: the PWM's average) averaged over the sample
+function histAdd(s, h) {
+  var a = s.hacc, f = s.vf, g = 1 - Math.exp(-h / 2.5e-4), k;
+  if (!s.vfSet) { f[0] = s.v[0]; f[1] = s.v[1]; f[2] = s.v[2]; s.vfSet = true; }
+  for (k = 0; k < 3; k++) f[k] += (s.v[k] - f[k]) * g;
+  a[3] += s.i[0] * h; a[4] += s.i[1] * h; a[5] += s.i[2] * h; a[6] += f[0] * h; a[7] += f[1] * h; a[8] += f[2] * h; a[9] += s.te * h; s.hw += h;
+  if (s.t - s.hat >= s.hdt) {
+    var q = (s.hn % H_LEN) * H_CH, B = s.hbuf, iw = 1 / s.hw;
+    B[q] = s.t; B[q + 1] = s.th; B[q + 2] = s.w;
+    for (k = 3; k < H_CH; k++) B[q + k] = a[k] * iw;
+    s.hn++; s.hat = s.t; a.fill(0); s.hw = 0;
+  }
+}
+function plantAdvance(s, T) {
+  if (!(T > s.t)) return;
+  var m = s.m, Jt = m.J + s.loadJ + (s.load === 'pendulum' ? s.loadM * s.loadR * s.loadR : 0), hMax = Math.min(2e-6, (m.L / (m.R + s.rds)) / 8), t = s.t;
+  while (t < T) { var h = Math.min(hMax, T - t); plantStep(s, h, Jt); t += h; s.t = t; histAdd(s, h); }
+}
+
+// == BEHAVIOUR: the AS5600 - the rotor's angle as 12 bits, its registers, its I2C ==
+// Address 0x36. RAW ANGLE 0x0C/0D, ANGLE 0x0E/0F (from ZPOS / MPOS / MANG), STATUS 0x0B (magnet detected), AGC 0x1A,
+// MAGNITUDE 0x1B/1C, CONF 0x07/08 (SF: the slow filter). A read of a high byte takes both bytes at once; the pointer
+// then goes to the low byte and back to the high byte, so a master can read the angle again and again.
+function rnd(s) { var x = s.seed; x ^= x << 13; x ^= x >>> 17; x ^= x << 5; s.seed = x >>> 0; return (s.seed / 4294967296) - 0.5; }
+function asRaw(s, t) {
+  var a = (s.dir < 0 ? -s.th : s.th) * 4096 / TAU + s.offset * 4096 / 360;
+  a = ((a % 4096) + 4096) % 4096;
+  if (s.ideal || s.angT < 0) { s.ang = a; s.angT = t; }
+  else {
+    var sf = (s.reg[0x07] & 3), tau = SF_SETTLE[sf] / 5, dt = Math.max(0, t - s.angT), d = a - s.ang;
+    if (d > 2048) d -= 4096; else if (d < -2048) d += 4096;
+    s.ang = (((s.ang + d * (1 - Math.exp(-dt / tau))) % 4096) + 4096) % 4096; s.angT = t;
+  }
+  var v = s.ang + (s.noise ? rnd(s) * 2 * s.noise : 0);
+  return ((Math.round(v) % 4096) + 4096) % 4096;
+}
+function asScaled(s, raw) {
+  var R = s.reg, zpos = ((R[1] & 15) << 8) | R[2], mpos = ((R[3] & 15) << 8) | R[4], mang = ((R[5] & 15) << 8) | R[6];
+  var span = mpos ? ((mpos - zpos + 4096) % 4096) : mang ? mang : 4096; if (!span) span = 4096;
+  var d = (raw - zpos + 4096) % 4096;
+  return span === 4096 ? d : Math.min(4095, Math.floor(Math.min(d, span) * 4096 / span));
+}
+function asRead(s, t) {
+  var a = s.ptr & 255, v, r;
+  if (a === 0x0C || a === 0x0E) { r = asRaw(s, t); s.latch = a === 0x0C ? r : asScaled(s, r); v = s.latch >> 8; s.reads++; s.lastRaw = r; }
+  else if (a === 0x0D || a === 0x0F) { if (!s.first) { r = asRaw(s, t); s.latch = a === 0x0D ? r : asScaled(s, r); } v = s.latch & 255; }
+  else if (a === 0x1B) { s.latch = 0x0600; v = s.latch >> 8; }
+  else if (a === 0x1C) v = s.latch & 255;
+  else v = s.reg[a];
+  s.first = a === 0x0C || a === 0x0E || a === 0x1B;
+  s.ptr = a === 0x0D || a === 0x0F || a === 0x1C ? a - 1 : (a + 1) & 255;     // (the angle registers: back to the high byte)
+  return v;
+}
+function asWrite(s, v) { var a = s.ptr & 255; if (a >= 0x01 && a <= 0x08) s.reg[a] = v; else s.msgs.push('a write to register $' + (a + 0x100).toString(16).toUpperCase().slice(1) + ' changed nothing: only $01..$08 (ZPOS, MPOS, MANG, CONF) can be written'); s.ptr = (a + 1) & 255; }
+// the bus at time t: SCL and SDA as everyone else drives them (1: released). Answers whether the chip pulls SDA low.
+function asBus(s, t, c, d) {
+  if (c === s.scl && d === s.sda) return s.low;
+  if (c && s.scl && s.sda && !d) { s.mode = 1; s.nb = 0; s.sr = 0; s.low = 0; }                    // START (or repeated)
+  else if (c && s.scl && !s.sda && d) { s.mode = 0; s.low = 0; }                                    // STOP
+  else if (c && !s.scl) {                                                                           // SCL rises: take a bit
+    if (s.mode >= 1 && s.mode <= 3 && s.nb < 8) { s.sr = ((s.sr << 1) | d) & 255; s.nb++; }
+    else if (s.mode === 4 && s.rbit === 8) s.ack = d ? 0 : 1;
+  } else if (!c && s.scl) {                                                                         // SCL falls: drive
+    if (s.mode >= 1 && s.mode <= 3) {
+      if (s.nb === 8) {
+        var ok = true;
+        if (s.mode === 1) ok = (s.sr >> 1) === AS_ADDR;
+        else if (s.mode === 2) s.ptr = s.sr;
+        else if (s.mode === 3) asWrite(s, s.sr);
+        if (!ok) { s.mode = 0; s.low = 0; s.naks++; s.msgs.push('I2C address $' + ((s.sr >> 1) + 0x100).toString(16).toUpperCase().slice(1) + ' is not the AS5600\'s ($36): not acknowledged'); }
+        else { s.low = 1; s.nb = 9; }
+      } else if (s.nb === 9) {
+        s.low = 0; s.nb = 0;
+        if (s.mode === 1) { if (s.sr & 1) { s.mode = 4; s.rbyte = asRead(s, t); s.rbit = 0; s.low = (s.rbyte >> 7 & 1) ? 0 : 1; } else s.mode = 2; }
+        else if (s.mode === 2) s.mode = 3;
+      }
+    } else if (s.mode === 4) {
+      s.rbit++;
+      if (s.rbit < 8) s.low = (s.rbyte >> (7 - s.rbit) & 1) ? 0 : 1;
+      else if (s.rbit === 8) s.low = 0;
+      else if (s.ack) { s.rbyte = asRead(s, t); s.rbit = 0; s.low = (s.rbyte >> 7 & 1) ? 0 : 1; }
+      else { s.mode = 0; s.low = 0; }
+    }
+  }
+  s.scl = c; s.sda = d;
+  return s.low;
+}
+// == BEHAVIOUR: what the window plots - the last 0.2 s of the trace, and a step in it ==
+// the last n samples as columns, thinned to at most `most` points
+function samples(s, n, most) {
+  var have = Math.min(s.hn, H_LEN), k0 = Math.max(0, have - n), cnt = have - k0, step = Math.max(1, Math.ceil(cnt / most)), B = s.hbuf, o = { t: [], th: [], w: [], ia: [], ib: [], ic: [], va: [], vb: [], vc: [] }, keys = ['t', 'th', 'w', 'ia', 'ib', 'ic', 'va', 'vb', 'vc'];
+  for (var j = k0; j < have; j += step) { var q = ((s.hn - have + j) % H_LEN) * H_CH; for (var c = 0; c < 9; c++) o[keys[c]].push(B[q + c]); }
+  return o;
+}
+// a step in the samples (the PID workbench's measure): from rest to rest within the window - the move, rise time
+// (10..90 %), overshoot, and when it settled (inside 2 % of the move for good); null when the window holds no such step
+function stepInfo(S) {
+  var th = S.th, t = S.t; if (!th || th.length < 20) return null;
+  var n = th.length, k10 = Math.max(1, Math.floor(n / 10)), a0 = th[0], af = 0, i;
+  for (i = n - k10; i < n; i++) af += th[i]; af /= k10;
+  var D = af - a0, still = function (k) { return Math.abs(S.w[k]) * 60 / TAU < 3; };
+  if (Math.abs(D) < 0.02 || !still(0) || !still(n - 1)) return null;
+  var i2 = -1, i10 = -1, i90 = -1, pk = 0, lastOut = -1;
+  for (i = 0; i < n; i++) { var x = (th[i] - a0) / D; if (i2 < 0 && x >= 0.02) i2 = i; if (i10 < 0 && x >= 0.1) i10 = i; if (i90 < 0 && x >= 0.9) i90 = i; if (x > pk) pk = x; if (Math.abs(th[i] - af) > 0.02 * Math.abs(D)) lastOut = i; }
+  if (i2 < 0 || i90 < 0) return null;
+  return { move_deg: +(D * 180 / Math.PI).toFixed(2), rise_ms: +((t[i90] - t[i10]) * 1000).toFixed(2), overshoot_pct: +(Math.max(0, pk - 1) * 100).toFixed(1),
+    settle_ms: lastOut < i2 ? 0 : +((t[Math.min(n - 1, lastOut + 1)] - t[i2]) * 1000).toFixed(2), started_ms: +((t[i2] - t[0]) * 1000).toFixed(2) };
+}
+function num(v, d) { v = +v; return typeof v === 'number' && isFinite(v) ? v : d; }
+function d360(a) { var d = ((a % TAU) + TAU) % TAU * 180 / Math.PI; return d >= 359.9995 ? 0 : d; }
+function r3(x) { return +(+x).toFixed(3); }
+
+addon({
+  // == WHAT IT IS ==
+  about: { name: 'motor', describes: 'a brushless motor with its three-phase driver (DRV8313-like, 12 V) and an AS5600 angle sensor on its shaft (I2C, address 0x36): the program drives IN_A / IN_B / IN_C (PWM) and reads the angle; the rotor, the currents and the torque are worked out inside it',
+    from: 'the DRV8313 and AS5600 data sheets and a 2804-class gimbal motor\'s figures. The driver: per phase IN and EN, nSLEEP; inputs act at once (the part: under 200 ns). EN_A / EN_B / EN_C, EN (all three at once) and SLEEP are tied high when the block does not connect them; connected, they read 0 until driven (the part\'s pull-downs). Left out: the driver\'s faults (nFAULT, overcurrent, thermal), its dead time, the supply\'s ripple; the motor\'s saturation and iron losses; the AS5600\'s OUT pin, PGO, burn commands and its magnet-strength errors.',
+    // how a program uses it: what an AI reads (addon use) before it writes for this add-on
+    use: `HOW A PROGRAM USES IT. ONE BLOCK A MOTOR, near the program's top - the add-on's name (motor), then the motor's own name -
+the driver, the motor and the AS5600 together, because they share the rotor:
+  { addon motor M1
+    IN_A=P0 IN_B=P1 IN_C=P2
+    SCL=P4 SDA=P5
+  }
+PINS: IN_A IN_B IN_C; the enables EN_A EN_B EN_C, EN (all three phases at once - one pin for the whole driver) and SLEEP
+(nSLEEP) - each TIED HIGH when the block does not name it (named, it reads 0 until driven); SCL and SDA for the AS5600
+(left out: no sensor). SEVERAL MOTORS are several blocks; one chip pin may be named in several of them - one EN for all
+the drivers, one SCL for all the sensors (each with its own SDA, so they can all be read at once). If the program already
+has such blocks, that arrangement is the person's: drive it as it is.
+SETTINGS (key=value in the block; the window's setup face sets them, and the pins): motor= gimbal | gimbal_big | drone;
+vm=; a motor's own figures pp= R= L= ke= J= B= tc= cog= ncog=; load= none | torque | spring | pendulum with load_torque=
+load_k= load_m= load_r= load_at= (degrees) load_J=; start= (degrees); the sensor's offset= (degrees: where its magnet's
+zero is on the rotor - a 2804's is glued in at any angle, so drive electrical 0, read the sensor, and that count is the
+zero; "random" in the window picks one) dir= noise= ideal=.
+WHAT IS IN IT, for each motor:
+- THE DRIVER, like a DRV8313: three inputs and their enables and nSLEEP. EN high: IN high puts the phase on VM, IN low on
+  ground (0.24 ohm a FET). EN low (or asleep): both FETs off - the phase's current runs on through a body diode until it
+  reaches 0, then the phase floats. The inputs act as they change (the real part takes under 200 ns). An undriven input
+  reads low. Any PWM works: on a P2 smart pins (P_PWM_SAWTOOTH / P_PWM_TRIANGLE with WYPIN for the duty, NCO ...) or
+  plain pins.
+- THE MOTOR: three phases in star, R and L each, sinusoidal back-EMF (ke volts per rad/s, peak, per phase), torque from
+  the currents; inertia, viscous and Coulomb friction (it sticks), cogging; a load: a constant torque, a spring to 0
+  degrees, or a pendulum (mass and arm). gimbal - 7 pole pairs, 12 V (2804 class) - is the default; gimbal_big is an
+  11-pole-pair 4108 class, drone a 2212 outrunner. The currents carry the PWM's ripple.
+- THE AS5600 on I2C (pull-ups on the breakout): address $36 (write $6C, read $6D). RAW ANGLE $0C/$0D and ANGLE $0E/$0F
+  (12 bits, high byte first; a read of the high byte takes both bytes at once, and the pointer then moves to the low byte
+  and back to the high byte, so the angle can be read again and again without writing the address), ZPOS / MPOS / MANG
+  ($01..$06, ANGLE's scaling), CONF $07/$08 (its slow filter SF: 2.2 ms to settle at power-up, 1.1 / 0.55 / 0.286 ms -
+  set SF = %11 for a control loop), STATUS $0B (magnet detected), AGC $1A, MAGNITUDE $1B/$1C. ideal=: the angle with no
+  filter. A P2 pin set to a weak high (P_HIGH_1K5 ...) is released for the chip as a pull-up would be.
+ITS WINDOW (Tools, Add-ons…; it opens by itself at Run): before a run it sets the motor up (its pins in the row at the top;
+the motor, the supply, the load, the sensor - written into the block). During one: the rotor among its poles (the sensor's
+reading as a dashed line, the electrical angle in the middle), rpm, the AS5600's last value and how many reads, phase
+currents, torque, supply current and energy, the driver's inputs; THE STEP LINE when the plots hold a move from rest to
+rest (the move, rise time 10..90 %, overshoot, settling into 2 % - a PID workbench's measure); plots of the last 0.2 s;
+and a hand on the shaft.
+ITS VIEW (the addon tool's read; test_program's addons): rpm, deg (rotor), elec (electrical angle), turns, i ([ia, ib, ic]
+amps), amps, v (each phase's averaged volts), torque_mNm, supply_A, energy_J, IN and EN (the driver's inputs now), asleep,
+edges (input changes), raw (the AS5600's last value), reads, naks, conf, step (the step line's numbers), plot (the
+traces). ITS STATUS (followed through the run: inspect_run what addon; expect { addon, status, is }): driver (asleep /
+off / driving), phases (which are enabled: ABC), i2c (the sensor's bus: idle, address, pointer, write, read), pointer
+(its register pointer), angle_read (has the program read it at all), naks. ITS NOTES: an I2C address that is not $36, a
+write to a register that cannot be written. So a program that reads the angle can be checked at once - i2c reaches
+read, pointer is $0C or $0E - before any angle is used. Signals: speed, rotor, electrical, ia, ib, ic, torque, supply. ACTIONS (addon act): nudge { deg } turns the
+rotor by hand; hold { torque } is a constant torque against it (0 lets go). A motor is set up by editing its block.
+ON A P1: the same block. Its PWM comes from a counter: NCO mode with FRQA = 1 and PHSA set to -duty every period (high
+for duty clocks) makes a clean PWM; DUTY mode works too but toggles nearly every clock (a motor fed 40 million changes a
+second is slow to simulate). The AS5600 can sit on P28 / P29 with the EEPROM (it answers at $36, the EEPROM at $50).
+DEMOS (beside this file): motor_demo.spin2 and motor_demo.spin turn the motor open loop and read the sensor (the P1's:
+three cogs' NCO PWMs at 10 kHz on P0..P2, the sensor on P28 / P29). motor_four.spin: four motors on a P1 (IN P0..P11,
+EN=P12 in each block, SCL=P13 in each, SDA P14..P17), each magnet at its own angle - each lined up at electrical 0 and
+its sensor read there, then driven 90 degrees off its rotor from the sensor; the four sensors are read at once.
+LEARNING A MOTOR AND CLOSING A LOOP: bldc_foc.spin2 (an object for a real P2 as much as the virtual one;
+motor_foc_demo.spin2 uses it): start(A, B, C, EN, SCL, SDA) runs three P_PWM_TRIANGLE pins at 20 kHz and a cog that reads
+the AS5600 (about 2.9 kHz), works out the electrical angle and puts the voltage vector 90 electrical degrees ahead of the
+rotor (voltage-mode FOC). learn(): eases onto electrical 0 and takes the sensor's count there, turns the field two
+electrical turns and sees how far the rotor went (pole pairs, and which way the sensor counts), then runs FOC unloaded
+and takes Kv from the speed. position(counts) / velocity(counts a second) / volts(permille) close a PID (gains(kp, ki,
+kd, limit), x1000); its gains, target and mode are VARs - change them while it runs and watch the motor's window. A
+constant-torque load turns an unheld rotor by itself: learn() wants the motor free, a spring or a pendulum.` },
+  // == PINS ==
+  pins: [
+    { name: 'IN_A', dir: 'in' }, { name: 'IN_B', dir: 'in' }, { name: 'IN_C', dir: 'in' },
+    { name: 'EN_A', dir: 'in', optional: true }, { name: 'EN_B', dir: 'in', optional: true }, { name: 'EN_C', dir: 'in', optional: true }, { name: 'EN', dir: 'in', optional: true }, { name: 'SLEEP', dir: 'in', optional: true },
+    { name: 'SCL', dir: 'in', idle: 1, optional: true }, { name: 'SDA', dir: 'io', drive: 'open-drain', idle: 1, optional: true },
+  ],
+  // == SETTINGS ==
+  settings: [
+    { name: 'motor', default: 'gimbal', says: 'the motor to start from: gimbal (2804: 7 pole pairs, 2.5 ohm, 1.2 mH), gimbal_big (4108: 11 pole pairs), drone (2212 outrunner)' },
+    { name: 'vm', default: 12, min: 1, max: 60, unit: 'V', says: 'the driver\'s motor supply' },
+    { name: 'rds', default: 0.24, min: 0, max: 10, unit: 'ohm', says: 'each FET\'s on-resistance' },
+    { name: 'vd', default: 0.8, min: 0, max: 3, unit: 'V', says: 'the body diodes\' drop' },
+    { name: 'pp', default: -1, says: 'pole pairs (-1: the motor\'s own; so for R, L, ke, J, B, tc, cog, ncog)' },
+    { name: 'R', default: -1, unit: 'ohm', says: 'a phase\'s resistance' }, { name: 'L', default: -1, unit: 'H', says: 'a phase\'s inductance' },
+    { name: 'ke', default: -1, unit: 'V/(rad/s)', says: 'back-EMF constant, peak, per phase' }, { name: 'J', default: -1, unit: 'kg m2', says: 'the rotor\'s inertia' },
+    { name: 'B', default: -1, unit: 'N m/(rad/s)', says: 'viscous friction' }, { name: 'tc', default: -1, unit: 'N m', says: 'Coulomb friction (it sticks below this)' },
+    { name: 'cog', default: -1, unit: 'N m', says: 'cogging torque' }, { name: 'ncog', default: -1, says: 'cogging cycles a turn' },
+    { name: 'load', default: 'none', says: 'the load on the shaft: none, torque, spring, pendulum' },
+    { name: 'load_torque', default: 0, unit: 'N m', says: 'a constant torque against the rotor (load=torque)' },
+    { name: 'load_k', default: 0, unit: 'N m/rad', says: 'the spring\'s stiffness (load=spring)' },
+    { name: 'load_at', default: 0, unit: 'deg', says: 'the spring\'s rest angle, or where the pendulum hangs' },
+    { name: 'load_m', default: 0, unit: 'kg', says: 'the pendulum\'s mass' }, { name: 'load_r', default: 0, unit: 'm', says: 'the pendulum\'s arm' },
+    { name: 'load_J', default: 0, unit: 'kg m2', says: 'inertia the load adds to the rotor\'s' },
+    { name: 'start', default: 0, unit: 'deg', says: 'the rotor\'s angle at power-on' },
+    { name: 'offset', default: 0, min: 0, max: 360, unit: 'deg', says: 'the sensor: where its magnet\'s zero is on the rotor (a 2804\'s magnet is glued in at any angle)' },
+    { name: 'dir', default: 1, min: -1, max: 1, says: 'the sensor: 1, or -1 when it counts the other way' },
+    { name: 'noise', default: 0, min: 0, max: 100, unit: 'LSB', says: 'the sensor: noise on its reading' },
+    { name: 'ideal', default: 0, min: 0, max: 1, says: 'the sensor: 1 for no filter lag' },
+  ],
+  // == POWER-ON STATE ==
+  // (wired: which of its pins the block connected. An enable or SLEEP that is not there is tied high.)
+  make(settings, wired) {
+    wired = wired || {};
+    var key = MOTORS[String(settings.motor).toLowerCase()] ? String(settings.motor).toLowerCase() : 'gimbal', m = {}, M = MOTORS[key], k;
+    for (k = 0; k < PARAMS.length; k++) { var p = PARAMS[k], v = num(settings[p], -1); m[p] = v >= 0 ? v : M[p]; }
+    var tied = 0; for (k = 0; k < 3; k++) if (!wired['EN_' + 'ABC'[k]]) tied |= 8 << k;
+    if (!wired.EN) tied |= 128; if (!wired.SLEEP) tied |= 64;
+    var s = { motor: key, m: m, vm: num(settings.vm, 12), rds: num(settings.rds, 0.24), vd: num(settings.vd, 0.8),
+      load: String(settings.load || 'none').toLowerCase(), loadTorque: num(settings.load_torque, 0), loadK: num(settings.load_k, 0), loadAt: num(settings.load_at, 0) * Math.PI / 180, loadM: num(settings.load_m, 0), loadR: num(settings.load_r, 0), loadJ: num(settings.load_J, 0),
+      offset: num(settings.offset, 0), dir: num(settings.dir, 1) < 0 ? -1 : 1, noise: num(settings.noise, 0), ideal: !!+settings.ideal, sensor: !!(wired.SCL && wired.SDA),
+      t: 0, th: num(settings.start, 0) * Math.PI / 180, w: 0, i: [0, 0, 0], v: [0, 0, 0], vn: 0, te: 0, isup: 0, energy: 0, edges: 0,
+      pin: tied,                       // the inputs as its pins have them: IN a b c in bits 0..2, EN a b c in 3..5, nSLEEP 6, EN (all) 7
+      bits: 0,                         // what the driver acts on: IN 0..2, each phase's enable 3..5, awake 6
+      vf: [0, 0, 0], vfSet: false, hdt: 1e-4, hn: 0, hat: 0, hw: 0, hacc: new Float64Array(H_CH), hbuf: new Float64Array(H_LEN * H_CH),
+      reg: new Uint8Array(256), ang: 0, angT: -1, latch: 0, ptr: 0, seed: 0x5600, first: false, lastRaw: -1,
+      scl: 1, sda: 1, bscl: 1, bsda: 1, low: 0, mode: 0, nb: 0, sr: 0, rbyte: 0, rbit: 0, ack: 0, reads: 0, naks: 0, msgs: [] };
+    s.reg[0x0B] = 0x20; s.reg[0x1A] = 0x80;      // STATUS: magnet detected; AGC
+    s.bits = this.acts(s.pin);
+    return s;
+  },
+  // the pins' levels into what the driver acts on: EN (all three) gates each phase's own enable
+  acts(pin) { return (pin & 7) | (pin & 128 ? pin & 0x38 : 0) | (pin & 64); },
+  // == STATUS: its internal state by name, for an AI to check a program against ==
+  // (the driver's inputs change at the PWM's rate and the rotor moves all the time: those are the view's and the
+  // signals'. Status is what moves at the pace of what the program DOES: the driver's mode, the sensor's bus.)
+  status: {
+    driver: { is: 'the three-phase driver now', values: ['asleep', 'off', 'driving'], get(s) { return !(s.bits & 64) ? 'asleep' : (s.bits & 0x38) ? 'driving' : 'off'; } },
+    phases: { is: 'which phases are enabled (EN_A, EN_B, EN_C), as letters: ABC, AB, - for none', get(s) { return ((s.bits & 8 ? 'A' : '') + (s.bits & 16 ? 'B' : '') + (s.bits & 32 ? 'C' : '')) || '-'; } },
+    i2c: { is: 'the AS5600\'s I2C bus: what it is taking or giving', values: ['idle', 'address', 'pointer', 'write', 'read'], get(s) { return ['idle', 'address', 'pointer', 'write', 'read'][s.mode] || 'idle'; } },
+    pointer: { is: 'the AS5600\'s register pointer: the register the next byte read or written is ($0C / $0D raw angle, $0E / $0F angle, $0B status)', get(s) { return s.ptr & 255; } },
+    angle_read: { is: 'the program has read a byte from the sensor at least once', values: [false, true], get(s) { return s.reads > 0; } },
+    naks: { is: 'I2C addresses that were not the sensor\'s' },
+  },
+  // == SIMULATOR INTERFACE: a pin changed (pins that change at one clock come one after the other: act on the last) ==
+  edge(s, t, pin, level, more) {
+    if (pin === 'SCL') s.bscl = level;
+    else if (pin === 'SDA') s.bsda = level;
+    else { var b = pin === 'IN_A' ? 1 : pin === 'IN_B' ? 2 : pin === 'IN_C' ? 4 : pin === 'EN_A' ? 8 : pin === 'EN_B' ? 16 : pin === 'EN_C' ? 32 : pin === 'SLEEP' ? 64 : pin === 'EN' ? 128 : 0; s.pin = level ? s.pin | b : s.pin & ~b; }
+    if (more) return;                                  // (more of its pins change at this same clock: wait for the last)
+    var bits = this.acts(s.pin);
+    if (bits !== s.bits) { plantAdvance(s, t); s.bits = bits; s.edges++; }      // (followed to t with the old inputs first)
+    if (s.bscl !== s.scl || s.bsda !== s.sda) {
+      plantAdvance(s, t);                              // (the rotor where it is at this clock: the sensor reads it)
+      var was = s.low, low = asBus(s, t, s.bscl, s.bsda), o = low !== was ? [{ pin: 'SDA', level: low ? 0 : null }] : null;
+      if (s.msgs.length) { o = o || []; for (var k = 0; k < s.msgs.length; k++) o.push({ note: s.msgs[k] }); s.msgs = []; }      // (its notes: an address that is not its own, a write that changed nothing)
+      if (o) return o;
+    }
+  },
+  advance(s, t) { plantAdvance(s, t); },
+  // == WHAT IT SHOWS ==
+  view(s) {
+    var mag = function (a, b, c) { return Math.sqrt((a * a + b * b + c * c) * 2 / 3); };
+    var r4 = function (x) { return Math.round(x * 1e4) / 1e4; }, S = samples(s, 2048, 2048), P = samples(s, 2048, 340), k;
+    var plot = { ms: P.t.map(function (x) { return r4(x * 1000); }), deg: P.th.map(function (x) { return r4(x * 180 / Math.PI); }), rpm: P.w.map(function (x) { return r4(x * 60 / TAU); }),
+      ia: P.ia.map(r4), ib: P.ib.map(r4), ic: P.ic.map(r4), va: P.va.map(r4), vb: P.vb.map(r4), vc: P.vc.map(r4) };
+    return { motor: s.motor, name: MOTORS[s.motor].name, pp: s.m.pp, vm: s.vm, load: s.load, sensor: s.sensor, offset: s.offset,
+      rpm: r3(s.w * 60 / TAU), deg: r3(d360(s.th)), elec: r3(d360(s.th * s.m.pp)), turns: r3(s.th / TAU),
+      i: [r3(s.i[0]), r3(s.i[1]), r3(s.i[2])], amps: r3(mag(s.i[0], s.i[1], s.i[2])), v: [r3(s.vf[0]), r3(s.vf[1]), r3(s.vf[2])], torque_mNm: r3(s.te * 1000), supply_A: r3(s.isup), energy_J: r3(s.energy),
+      IN: [s.bits & 1, s.bits >> 1 & 1, s.bits >> 2 & 1], EN: [s.bits >> 3 & 1, s.bits >> 4 & 1, s.bits >> 5 & 1], asleep: !(s.bits & 64), edges: s.edges,
+      raw: s.lastRaw, reads: s.reads, naks: s.naks, conf: (s.reg[7] << 8) | s.reg[8], dir: s.dir, rad: s.th, step: stepInfo(S), plot: plot };
+  },
+  signals(s) {
+    return [{ name: 'speed', unit: 'rpm', value: r3(s.w * 60 / TAU) }, { name: 'rotor', unit: 'deg', value: r3(d360(s.th)) }, { name: 'electrical', unit: 'deg', value: r3(d360(s.th * s.m.pp)) },
+      { name: 'ia', unit: 'A', value: r3(s.i[0]) }, { name: 'ib', unit: 'A', value: r3(s.i[1]) }, { name: 'ic', unit: 'A', value: r3(s.i[2]) }, { name: 'torque', unit: 'mN m', value: r3(s.te * 1000) }, { name: 'supply', unit: 'A', value: r3(s.isup) }];
+  },
+  // == CONTROLS ==
+  actions: [{ name: 'nudge', args: { deg: 'degrees to turn the rotor by hand' }, says: 'turns the rotor by hand (it keeps its speed)' },
+    { name: 'hold', args: { torque: 'N m against the rotor; 0 lets go' }, says: 'a hand on the shaft: a constant load torque from now' }],
+  act(s, action, args) {
+    if (action === 'nudge') { s.th += num(args && args.deg, 10) * Math.PI / 180; return { rotor_deg: r3(d360(s.th)) }; }
+    if (action === 'hold') { var q = num(args && args.torque, 0); s.load = q ? 'torque' : 'none'; s.loadTorque = q; return { load: s.load, torque: q }; }
+    return { error: 'no action ' + action };
+  },
+  // == WINDOW ==
+  // (The app's own Motor window, as it was: the dial with the poles, the rotor, the sensor's reading and the electrical
+  // angle; the facts beside it; the step line; four plots of the last 0.2 s.)
+  window: String.raw`
+<style>
+  /* The rotor and the plots are its own (a SCREEN: it stays dark); the buttons, the drop-downs and the boxes are the app's, the figures in the app's font. */
+  body { padding: 8px 10px; font: 11px var(--mono); color: #b0b8c6; user-select: none; overflow: auto; }
+  #all { display: inline-block; }
+  .top { display: flex; gap: 12px; align-items: center; margin-bottom: 4px; }
+  .facts { display: grid; gap: 2px; } .facts b { color: #e6edf3; font-weight: normal; }
+  .step { color: #5ee0e6; } .dim { color: #6b7484; }
+  .ring { fill: #0e131b; stroke: #3a4250; stroke-width: 2; } .pole { fill: #6b7484; }
+  .rotor { stroke: #d4a72c; stroke-width: 3; stroke-linecap: round; } .sens { stroke: #5ee0e6; stroke-width: 1.5; stroke-dasharray: 3 2; }
+  .hub { fill: #1a212b; stroke: #3a4250; } .elec { stroke: #e5534b; stroke-width: 2; }
+  .plot { display: block; margin-top: 2px; } .bg { fill: #0e131a; stroke: #262d39; } .zero { stroke: #3a4250; stroke-dasharray: 2 3; }
+  .tr { fill: none; stroke-width: 1.2; } .ax { fill: #6b7484; font-size: 9px; }
+  .row { margin-top: 6px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; max-width: 560px; font: 12px system-ui, sans-serif; color: #d6dbe5; }
+  input.n { width: 62px; }
+  label { white-space: nowrap; }
+  #foot { margin-top: 4px; color: #6b7484; }
+</style>
+<div id="all">
+<div class="top"><div id="dial"></div><div class="facts" id="facts"></div></div>
+<div id="plots"></div>
+<div id="foot"></div>
+<div id="su">
+  <div class="row"><label title="The motor to start from; its figures can each be changed in the block (pp= R= L= ke= J= B= tc= cog= ncog=)">motor <select id="motor"><option value="gimbal">gimbal 2804 (7 pole pairs)</option><option value="gimbal_big">gimbal 4108 (11 pole pairs)</option><option value="drone">outrunner 2212</option></select></label>
+    <label title="The driver's motor supply">VM <input class="n" id="vm" type="number" step="0.5"> V</label>
+    <label title="The rotor's angle at power-on">start <input class="n" id="start" type="number" step="5"> &deg;</label></div>
+  <div class="row"><label title="What is on the shaft">load <select id="load"><option value="none">none</option><option value="torque">a constant torque</option><option value="spring">a spring</option><option value="pendulum">a pendulum</option></select></label>
+    <label class="lt" title="Torque against the rotor">torque <input class="n" id="load_torque" type="number" step="0.001"> N m</label>
+    <label class="ls" title="The spring's stiffness">k <input class="n" id="load_k" type="number" step="0.001"> N m/rad</label>
+    <label class="lp" title="The pendulum's mass">m <input class="n" id="load_m" type="number" step="0.001"> kg</label><label class="lp" title="The pendulum's arm">r <input class="n" id="load_r" type="number" step="0.005"> m</label>
+    <label class="la" title="The spring's rest angle / where the pendulum hangs">at <input class="n" id="load_at" type="number" step="5"> &deg;</label></div>
+  <div class="row"><span class="dim">AS5600</span>
+    <label title="Where the magnet's zero is on the rotor">offset <input class="n" id="offset" type="number" step="1" min="0" max="360"> &deg;</label><button id="rand" title="A 2804's magnet is glued in at any angle: pick one at random">random</button>
+    <label title="Which way it counts">dir <select id="dir"><option value="1">+</option><option value="-1">&minus;</option></select></label>
+    <label title="Noise on its reading, in LSBs">noise <input class="n" id="noise" type="number" step="0.5" min="0"></label>
+    <label title="No filter lag"><input id="ideal" type="checkbox"> ideal</label></div>
+</div>
+<div id="lv" class="row"><button data-n="-30" title="Turn the rotor 30 degrees back by hand">&#8630; 30&deg;</button><button data-n="30" title="Turn the rotor 30 degrees on by hand">30&deg; &#8631;</button>
+  <label title="A hand on the shaft: a constant torque against the rotor (0 lets go)">hold <input class="n" id="hold" type="number" step="0.001" value="0"> N m</label></div>
+<div id="bad"></div>
+</div>
+<script>
+  var setup = true, v = null, sized = '';
+  function el(id) { return document.getElementById(id); }
+  // == WINDOW: SETUP FACE ==
+  // the motor, the supply, the load and the sensor: each control writes its setting into the block
+  var NUMS = ['vm', 'start', 'load_torque', 'load_k', 'load_m', 'load_r', 'load_at', 'offset', 'noise'];
+  NUMS.forEach(function (id) { el(id).addEventListener('change', function () { if (setup && el(id).value !== '' && !isNaN(+el(id).value)) Bench.set(id, +el(id).value); }); });
+  ['motor', 'load'].forEach(function (id) { el(id).addEventListener('change', function () { if (setup) Bench.set(id, el(id).value); }); });
+  el('dir').addEventListener('change', function () { if (setup) Bench.set('dir', +el('dir').value); });
+  el('ideal').addEventListener('change', function () { if (setup) Bench.set('ideal', el('ideal').checked ? 1 : 0); });
+  el('rand').onclick = function () { if (setup) Bench.set('offset', Math.round(Math.random() * 3600) / 10); };
+  function loadShow(k) { var q = document.querySelectorAll('.lt, .ls, .lp, .la'); for (var i = 0; i < q.length; i++) { var c = q[i].className; q[i].style.display = (c === 'lt' && k === 'torque') || (c === 'ls' && k === 'spring') || (c === 'lp' && k === 'pendulum') || (c === 'la' && (k === 'spring' || k === 'pendulum')) ? '' : 'none'; } }
+  // == WINDOW: LIVE FACE ==
+  // a hand on the rotor: a nudge, a torque held against it
+  el('lv').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b && !setup) Bench.act('nudge', { deg: +b.getAttribute('data-n') }); });
+  el('hold').addEventListener('change', function () { if (!setup) Bench.act('hold', { torque: +el('hold').value || 0 }); });
+  // == WINDOW: DRAWING ==
+  // the dial: the rotor (the long hand) among its poles, the sensor's reading as a dashed line, the electrical angle in
+  // the hub; the facts; the plots - phase currents, rotor angle, speed, each phase's averaged voltage
+  var PH = ['#e5534b', '#57ab5a', '#539bf5'];
+  function fx(x, d) { return (+x).toFixed(d); }
+  function plotSvg(cols, t, W, H, name, lo0, hi0) {
+    var n = t.length, c, i; if (n < 2) return '';
+    var lo = Infinity, hi = -Infinity; for (c = 0; c < cols.length; c++) for (i = 0; i < n; i++) { var q = cols[c].v[i]; if (q < lo) lo = q; if (q > hi) hi = q; }
+    if (lo0 !== undefined) lo = Math.min(lo, lo0); if (hi0 !== undefined) hi = Math.max(hi, hi0);
+    if (hi - lo < 1e-9) { hi += 1; lo -= 1; }
+    var pad = (hi - lo) * 0.08; lo -= pad; hi += pad;
+    var t0 = t[0], t1 = t[n - 1];
+    function X(x) { return ((x - t0) / (t1 - t0) * (W - 44) + 40).toFixed(1); } function Y(y) { return ((hi - y) / (hi - lo) * (H - 16) + 4).toFixed(1); }
+    function f(x) { return Math.abs(x) >= 100 ? x.toFixed(0) : Math.abs(x) >= 10 ? x.toFixed(1) : x.toFixed(2); }
+    var o = '<svg class="plot" viewBox="0 0 ' + W + ' ' + H + '" width="' + W + '" height="' + H + '"><rect x="40" y="4" width="' + (W - 44) + '" height="' + (H - 16) + '" class="bg"/>' +
+      (lo < 0 && hi > 0 ? '<line x1="40" x2="' + (W - 4) + '" y1="' + Y(0) + '" y2="' + Y(0) + '" class="zero"/>' : '') +
+      '<text x="36" y="12" class="ax" text-anchor="end">' + f(hi - pad) + '</text><text x="36" y="' + (H - 12) + '" class="ax" text-anchor="end">' + f(lo + pad) + '</text>' +
+      '<text x="44" y="' + (H - 1) + '" class="ax">' + name + '</text><text x="' + (W - 4) + '" y="' + (H - 1) + '" class="ax" text-anchor="end">' + (t1 - t0).toFixed(1) + ' ms</text>';
+    for (c = 0; c < cols.length; c++) { var d = ''; for (i = 0; i < n; i++) d += (i ? 'L' : 'M') + X(t[i]) + ',' + Y(cols[c].v[i]); o += '<path d="' + d + '" stroke="' + cols[c].c + '" class="tr"/>'; }
+    return o + '</svg>';
+  }
+  function draw(p, s) {
+    var cx = 70, cy = 70, R = 56, rad = v.rad, elr = v.elec * Math.PI / 180, k, o;
+    o = '<svg viewBox="0 0 140 140" width="140" height="140"><circle cx="' + cx + '" cy="' + cy + '" r="' + R + '" class="ring"/>';
+    for (k = 0; k < v.pp; k++) { var a = rad + k * 2 * Math.PI / v.pp; o += '<circle cx="' + (cx + (R - 7) * Math.sin(a)).toFixed(1) + '" cy="' + (cy - (R - 7) * Math.cos(a)).toFixed(1) + '" r="3" class="pole"/>'; }
+    o += '<line x1="' + cx + '" y1="' + cy + '" x2="' + (cx + R * Math.sin(rad)).toFixed(1) + '" y2="' + (cy - R * Math.cos(rad)).toFixed(1) + '" class="rotor"/>';
+    if (v.sensor && v.reads > 0) { var sa = v.raw * Math.PI / 2048 * (v.dir < 0 ? -1 : 1) - v.offset * Math.PI / 180; o += '<line x1="' + cx + '" y1="' + cy + '" x2="' + (cx + (R + 8) * Math.sin(sa)).toFixed(1) + '" y2="' + (cy - (R + 8) * Math.cos(sa)).toFixed(1) + '" class="sens"/>'; }
+    o += '<circle cx="' + cx + '" cy="' + cy + '" r="18" class="hub"/><line x1="' + cx + '" y1="' + cy + '" x2="' + (cx + 16 * Math.sin(elr)).toFixed(1) + '" y2="' + (cy - 16 * Math.cos(elr)).toFixed(1) + '" class="elec"/></svg>';
+    el('dial').innerHTML = o;
+    var I = v.i, st = v.step;
+    el('facts').innerHTML = '<div><b>' + fx(v.rpm, 1) + '</b> rpm</div><div><b>' + fx(v.deg, 1) + '&deg;</b> rotor &middot; <span class="dim">' + fx(v.elec, 0) + '&deg; electrical</span></div>' +
+      (v.sensor ? '<div title="Where the magnet\'s zero is on the rotor: the program finds it - drive electrical 0 and read the sensor">AS5600 ' + (v.raw < 0 ? '<span class="dim">not read yet' : '<b>' + v.raw + '</b> <span class="dim">(' + fx(v.raw * 360 / 4096, 1) + '&deg;) &middot; ' + v.reads + ' reads') + ' &middot; magnet at ' + fx(v.offset, 1) + '&deg;' + (v.naks ? ' &middot; ' + v.naks + ' other addresses' : '') + '</span></div>' : '<div class="dim">no sensor (SCL and SDA are not wired)</div>') +
+      '<div>I <span style="color:' + PH[0] + '">' + fx(I[0], 3) + '</span> <span style="color:' + PH[1] + '">' + fx(I[1], 3) + '</span> <span style="color:' + PH[2] + '">' + fx(I[2], 3) + '</span> A &middot; |I| ' + fx(v.amps, 3) + ' A</div>' +
+      '<div>torque ' + fx(v.torque_mNm, 2) + ' mN&middot;m &middot; supply ' + fx(v.supply_A, 3) + ' A, ' + fx(v.energy_J, 3) + ' J</div>' +
+      (st ? '<div class="step" title="A move from rest to rest inside the plots\' window: rise time 10..90 %, overshoot past the final angle, and the time from the start of the move until it stays within 2 % of it">step ' + st.move_deg + '&deg; &middot; rise ' + st.rise_ms + ' ms &middot; overshoot ' + st.overshoot_pct + ' % &middot; settled in ' + st.settle_ms + ' ms</div>' : '') +
+      '<div class="dim">inputs IN ' + v.IN.join('') + ' EN ' + v.EN.join('') + (v.asleep ? ' &middot; asleep' : '') + ' &middot; ' + v.edges + ' changes</div>';
+    var P = v.plot, t = P.ms;
+    el('plots').innerHTML = t.length > 1 ? plotSvg([{ v: P.ia, c: PH[0] }, { v: P.ib, c: PH[1] }, { v: P.ic, c: PH[2] }], t, 560, 120, 'phase currents (A)') +
+      plotSvg([{ v: P.deg, c: '#c69026' }], t, 560, 90, 'rotor angle (degrees, counting on past a turn)') +
+      plotSvg([{ v: P.rpm, c: '#d4a72c' }], t, 560, 80, 'speed (rpm)', 0, 0) +
+      plotSvg([{ v: P.va, c: PH[0] }, { v: P.vb, c: PH[1] }, { v: P.vc, c: PH[2] }], t, 560, 100, 'phase voltages, 0.25 ms average (V, VM ' + v.vm + ' V)', 0, v.vm) : '<div class="dim">' + (setup ? 'Run: the phase currents, the rotor\'s angle, the speed and the phase voltages are plotted here' : 'no samples yet') + '</div>';
+    el('foot').textContent = v.name.split(' (')[0] + ' \u00b7 VM ' + v.vm + ' V \u00b7 IN ' + [p.IN_A, p.IN_B, p.IN_C].map(function (x) { return x || '?'; }).join(' / ') + (v.sensor ? ' \u00b7 AS5600 SCL ' + p.SCL + ' SDA ' + p.SDA : '');
+  }
+  Bench.on(function (data) {
+    if (!data.view) return;
+    v = data.view; setup = data.mode === 'setup'; var s = data.settings || {}, p = data.pins || {};
+    el('su').style.display = setup ? 'block' : 'none'; el('lv').style.display = setup ? 'none' : 'flex';
+    draw(p, s);
+    if (setup) {
+      var ids = NUMS.concat(['motor', 'load']); for (var i = 0; i < ids.length; i++) { var c = el(ids[i]); if (document.activeElement !== c && s[ids[i]] !== undefined) c.value = s[ids[i]]; }
+      if (document.activeElement !== el('dir')) el('dir').value = +s.dir < 0 ? '-1' : '1'; el('ideal').checked = !!+s.ideal; loadShow(String(s.load || 'none'));
+    }
+    var a = el('all'), k = a.offsetWidth + 'x' + a.offsetHeight; if (k !== sized) { sized = k; Bench.size(a.offsetWidth + 22, a.offsetHeight + 18); }
+  });
+</script>`,
+});

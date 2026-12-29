@@ -1,0 +1,65 @@
+# A correction for the P2 Knowledge Base (github.com/ironsheep/P2-Knowledge-Base), 7 Dec 2026
+#
+# Reported by Kaio on the Parallax forum (7 Dec 2026), reading the Knowledge Base as packed in Propeller Bench
+# (the pack is of v1.26.0):
+#   "after_branch: Branch instructions cause the pipeline to be flushed, so the first instruction following the branch
+#    takes at least four clock cycles. Parallax's documents also give at least five clock cycles."
+# Chip Gracey (the P2's designer), the same day: "The first part is right. The second part is wrong."
+#
+# So: the first instruction after a branch takes AT LEAST FOUR clock cycles. The Knowledge Base says that, and then
+# adds the five as something Parallax's documents also give - its own source lines name where the five is from:
+#   Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, Execution, p.14
+#   Propeller 2 P2X8C4M64P Hardware Manual, Nov 1, 2022 Release, Instruction Pipeline p.16 and Branch (Pipeline Flush) p.20
+# against Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), COGS, which says four.
+# (Those two documents were not opened for this note: the pages are the Knowledge Base's own citations.)
+# The five is the documents' error, not a second valid figure - the sentence should go, or say that it is an error.
+#
+# Propeller Bench corrects its own copy when it packs the Knowledge Base (tools/kb-corrections.js), from v241.
+
+correction:
+  fact: "The first instruction following a branch takes at least four clock cycles (the pipeline is flushed). Not five."
+  source: "Chip Gracey, Parallax forum, 2026-12-07, answering Kaio"
+  wrong_text:
+    - "Parallax's documents also give at least five clock cycles."
+    - "; Parallax's documents also give at least five"
+    - "(at least five clock cycles)  /  (at least five)   - in source lines, after the Datasheet / Hardware Manual"
+  places:
+    - file: deliverables/ai/P2/architecture/cog.yaml
+      key: source
+      text: "(at least five clock cycles)"
+    - file: deliverables/ai/P2/architecture/cog.yaml
+      key: post_branch_first_instruction
+      text: "Parallax's documents also give at least five."
+    - file: deliverables/ai/P2/architecture/cog.yaml
+      key: control_hazards
+      text: "Parallax's documents also give at least five"
+    - file: deliverables/ai/P2/architecture/cog.yaml
+      key: source
+      text: "(at least five)"
+    - file: deliverables/ai/P2/architecture/p2-architecture-mental-model.yaml
+      key: source
+      text: "(at least five clock cycles)"
+    - file: deliverables/ai/P2/architecture/p2-architecture-mental-model.yaml
+      key: first_instruction_after_branch
+      text: "Parallax's documents also give at least five clock cycles."
+    - file: deliverables/ai/P2/guides/pasm2-getting-started.yaml
+      key: source
+      text: "(at least five clock cycles)"
+    - file: deliverables/ai/P2/guides/pasm2-getting-started.yaml
+      key: after_branch
+      text: "Parallax's documents also give at least five clock cycles."
+    - file: deliverables/ai/P2/language/pasm2/concepts/cog_hub_execution.yaml
+      key: after_branch
+      text: "Parallax's documents also give at least five clock cycles."
+    - file: deliverables/ai/P2/language/pasm2/concepts/cog_hub_execution.yaml
+      key: sequential_hubexec_clocks
+      text: "Parallax's documents also give at least five clock cycles for the first instruction following a branch."
+    - file: deliverables/ai/P2/language/pasm2/concepts/skipf_branching.yaml
+      key: (list item)
+      text: "Parallax's documents also give at least five clock cycles."
+    - file: deliverables/ai/P2/language/pasm2/concepts/skipf_branching.yaml
+      key: (list item)
+      text: "(at least five clock cycles)"
+    - file: deliverables/ai/P2/language/spin2/integration/spin2-pasm2-integration.yaml
+      key: source
+      text: "(at least five clock cycles)"

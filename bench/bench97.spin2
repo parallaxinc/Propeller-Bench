@@ -1,0 +1,90 @@
+' P2 bench batch 97 (v112, item 6): the top 16 KB of hub RAM in a program built WITHOUT DEBUG (a DEBUG program has
+' the debugger there). docs/verilog-vs-simulator.md part 1 rows 8 and 10: the boot ROM copies itself to $FC000 and
+' starts there; what is left of it when a loaded program runs? The bench prints through its own serial pin (P62,
+' 2 Mbaud), since there is no DEBUG.
+'   rom :: a rolling sum of the 4096 longs from $FC000; then the longs at $FC000, $7C000 (the same RAM, mirrored),
+'          $90000 (no memory there), $FFFFC
+'   map :: $7C000 after a WRLONG of $1234_5678 to $FC000; $FC000 after it is put back
+' No jumpers.
+' BENCH-NODEBUG
+' BENCH-CLOCKS 20_000_000 200_000_000
+CON _clkfreq = 200_000_000
+
+PUB go()
+  coginit(0, @bench, @msgs)
+
+DAT             org
+bench           wrpin   #%01_11110_0, #62                   ' async serial transmit, output on
+                wxpin   ##((_clkfreq / 2_000_000) << 16) | 7, #62
+                dirh    #62
+                waitx   ##_clkfreq / 10
+                call    #str
+                mov     ad, ##$FC000
+                mov     sum, #0
+                mov     k, ##4096
+.c              rdlong  x, ad
+                add     sum, x
+                rol     sum, #1
+                add     ad, #4
+                djnz    k, #.c
+                call    #str
+                mov     v, sum
+                call    #hex
+                rdlong  v, ##$FC000
+                mov     keep, v
+                call    #hex
+                rdlong  v, ##$7C000
+                call    #hex
+                rdlong  v, ##$90000
+                call    #hex
+                rdlong  v, ##$FFFFC
+                call    #hex
+                call    #str
+                wrlong  ##$1234_5678, ##$FC000
+                rdlong  v, ##$7C000
+                call    #hex
+                wrlong  keep, ##$FC000
+                rdlong  v, ##$FC000
+                call    #hex
+                call    #str
+.l              jmp     #.l
+
+str             rdbyte  ch, ptra++      wz
+        if_z    ret
+                call    #tx
+                jmp     #str
+
+hex             mov     ch, #" "
+                call    #tx
+                mov     ch, #"$"
+                call    #tx
+                mov     k, #8
+.h              rol     v, #4
+                mov     ch, v
+                and     ch, #15
+                cmp     ch, #10         wc
+        if_c    add     ch, #"0"
+        if_nc   add     ch, #"A" - 10
+                call    #tx
+                djnz    k, #.h
+                ret
+
+tx              wypin   ch, #62
+                waitx   #30
+.w              rdpin   x, #62          wc
+        if_c    jmp     #.w
+                ret
+
+ad              res     1
+sum             res     1
+k               res     1
+x               res     1
+v               res     1
+ch              res     1
+keep            res     1
+
+                orgh
+msgs            byte    "BENCH 97 START", 13, 10, 0
+                byte    "BENCH97 rom ::", 0
+                byte    13, 10, "BENCH97 map ::", 0
+                byte    13, 10, "BENCH DONE", 13, 10, 0

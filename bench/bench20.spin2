@@ -1,0 +1,59 @@
+' P2 bench batch 20: the ADC. P0 is a DAC (990 ohm, 3.3 V) wired to P2 (jumper P0-P2), which runs an ADC smart pin.
+' BENCH-WIRES 0-2 1-3
+' BENCH-CLOCKS 200_000_000
+'
+'   adc NAME :: three SINC2 conversions (8192 clocks, X = %00_1101)
+'   sinc2p / sinc3p LEVEL :: two periodic readings (X = %01_1001 / %10_1001, 512 clocks) and the difference
+CON _clkfreq = 200_000_000
+
+PUB go()
+  debug("BENCH 20 START")
+  wrpin(0, P_DAC_990R_3V)
+  pinstart(2, P_ADC_GIO | P_ADC, %00_1101, 0)
+  conv(string("gio"))
+  wrpin(2, P_ADC_VIO | P_ADC)
+  conv(string("vio"))
+  wrpin(2, P_ADC_1X | P_ADC)
+  pinl(0)
+  wrpin(0, P_DAC_990R_3V | 0 << 8)
+  conv(string("d0"))
+  wrpin(0, P_DAC_990R_3V | 64 << 8)
+  conv(string("d64"))
+  wrpin(0, P_DAC_990R_3V | 128 << 8)
+  conv(string("d128"))
+  wrpin(0, P_DAC_990R_3V | 192 << 8)
+  conv(string("d192"))
+  wrpin(0, P_DAC_990R_3V | 255 << 8)
+  conv(string("d255"))
+  wrpin(2, P_ADC_3X | P_ADC)
+  wrpin(0, P_DAC_990R_3V | 140 << 8)
+  conv(string("x3-140"))
+  wrpin(0, P_DAC_990R_3V | 128 << 8)
+  wrpin(2, P_ADC_1X | P_ADC)
+  wxpin(2, %01_1001)
+  periodic(string("sinc2p"))
+  wxpin(2, %10_1001)
+  periodic(string("sinc3p"))
+  debug("BENCH DONE")
+  repeat
+
+PRI conv(name) | a, b, c
+  waitus(200)
+  akpin(2)
+  repeat until pinr(2)
+  a := rdpin(2)
+  repeat until pinr(2)
+  b := rdpin(2)
+  repeat until pinr(2)
+  c := rdpin(2)
+  debug("BENCH20 adc ", zstr_(name), " :: ", udec_(a), " ", udec_(b), " ", udec_(c))
+
+PRI periodic(name) | a, b
+  waitus(100)
+  akpin(2)
+  repeat until pinr(2)
+  a := rdpin(2)
+  repeat until pinr(2)
+  b := rdpin(2)
+  debug("BENCH20 ", zstr_(name), " :: ", udec_(a), " ", udec_(b), " ", sdec_(b - a))
+

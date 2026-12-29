@@ -1,0 +1,41 @@
+' The preprocessor as PNut-TS has it: #DEFINE with a value, #INCLUDE, #PRAGMA EXPORTDEF, #WARN, the conditionals
+CON _clkfreq = 20_000_000
+#define QSIZE 12
+#define SCALEQ (3 + 4)
+#define FLAGQ
+#define FASTQ
+#pragma exportdef FASTQ
+#warn this is only a test
+#include "prep_inc.spin2"
+OBJ c : "prep_child"
+    d : "prep_child2"
+VAR long buf[QSIZE]
+PUB go() | i
+  repeat i from 0 to QSIZE - 1
+    buf[i] := i * SCALEQ
+  long[$40000] := buf[QSIZE - 1]
+  long[$40004] := INCVAL
+  long[$40008] := twice(21)
+  long[$4000C] := c.which()
+  long[$40010] := d.which()
+#ifdef FLAGQ
+  long[$40014] := 1
+#elseifdef FASTQ
+  long[$40014] := 2
+#else
+  long[$40014] := 3
+#endif
+#ifndef flagq
+  long[$40018] := 4
+#elseifndef NOPEQ
+  long[$40018] := 5
+#endif
+#undef FLAGQ
+#ifdef FLAGQ
+  long[$4001C] := 6
+#else
+  long[$4001C] := 7
+#endif
+  long[$40024] := INCSEES
+  long[$40FF0] := $600D
+  repeat

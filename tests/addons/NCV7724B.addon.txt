@@ -1,0 +1,261 @@
+// NCV7724B: onsemi 8-channel half-bridge driver, 16-bit SPI. Its eight outputs are NODES: they carry the supply's volts
+// (24 V here) and go on breadboard nodes, never on chip pins - the loads are parts on the breadboard.
+// == BEHAVIOUR: the data sheet's figures ==
+var RDS = 0.8, IOC = 1.5, TOC = 25e-6, IULD = 0.0025, TULD = 350e-6, LOOK = 200e-6;   // typicals; LOOK: how often it looks at its outputs' currents while one is on
+addon({
+  // == WHAT IT IS ==
+  about: { name: 'NCV7724B', describes: 'onsemi NCV7724B 8-channel half-bridge driver (16-bit SPI, PWM1/PWM2, EN): OUT1..OUT8 are nodes at the supply\'s volts (24 V), for loads on the breadboard',
+    from: 'onsemi NCV7724B/D Rev. 1: SPI frame and bit tables, PWM truth table, typical thresholds (RDS(on) 0.8 ohm, overcurrent 1.5 A / 25 us, underload 2.5 mA / 350 us, VS undervoltage 4.3/4.1 V, overvoltage 36/33.5 V, warning 140 C, shutdown 175 C). ' +
+      'Assumed: HBST8/HBST7 at SO bits 4-3/2-1 of the channel 7-8 word (as the NCV7719); PSF stays set until SRR. ' +
+      'Left out: slew rates and the non-overlap time, wake-up time after EN, SPI timing limits, the body diodes (an output that is off is simply let go: no freewheeling path for an inductive load), self-heating (the temperature is set by hand), VCC. The supply is a setting (vs), not a node. Its currents are looked at every 200 us while an output is on.',
+    // how a program uses it: what an AI reads (addon use) before it writes for this add-on
+    use: `HOW A PROGRAM USES IT. One block, near the program's top - its logic pins on chip pins, and ITS EIGHT OUTPUTS ON BREADBOARD
+NODES (they carry the supply's volts - 24 V - and never go on chip pins; the loads are parts in the program's
+{ breadboard } block, between those nodes):
+  { addon NCV7724B
+    CSB=P8 SCLK=P9 SI=P10 SO=P11 EN=P12 PWM1=P13 PWM2=P14
+    OUT1..OUT8=m1..m8
+    vs=24
+  }
+SETTINGS: vs= (the supply, volts), temp= (the junction, C). It is driven by 16-bit SPI frames (CSB low, 16 clocks; the
+status word comes back on SO) as the part's data sheet has them, with EN high; PWM1 / PWM2 are its PWM inputs. ITS VIEW
+(the addon tool's read; test_program's addons): en, vs, st (the last status word), hben and cnf (the half-bridges
+enabled and their high / low configuration), pwm, oc and uld (overcurrent and underload, a bit a channel), tsd, tw,
+ovlo, frames, errors, last and lastSo (the last frame in and out). ITS STATUS (followed through the run: inspect_run
+what addon; expect { addon, status, is }): awake, frame (bits of the SPI frame in hand), frames, last (the last command,
+hex), enabled and high (HBEN and CNF as a byte, bit 0 = OUT1), driving (what each output does now: H, L or -),
+overcurrent and underload (a bit an output), fault. ITS NOTES: a frame it ignored (not 16 clocks; sent while EN is low),
+an output it shut down for overcurrent, an underload - with the numbers. After a frame, check frames went up and last
+is your word BEFORE looking at any output. DEMO (beside this file): NCV7724B_demo.spin2 - four
+60 ohm loads driven one way then the other, the status printed, and a button that shorts OUT1 for an overcurrent.` },
+  // == PINS ==
+  pins: [
+    { name: 'EN', dir: 'in' }, { name: 'CSB', dir: 'in', idle: 1 }, { name: 'SCLK', dir: 'in' }, { name: 'SI', dir: 'in' },
+    { name: 'SO', dir: 'out' }, { name: 'PWM1', dir: 'in' }, { name: 'PWM2', dir: 'in' },
+    { name: 'OUT1', node: true }, { name: 'OUT2', node: true }, { name: 'OUT3', node: true }, { name: 'OUT4', node: true },
+    { name: 'OUT5', node: true }, { name: 'OUT6', node: true }, { name: 'OUT7', node: true }, { name: 'OUT8', node: true },
+  ],
+  // == SETTINGS ==
+  settings: [
+    { name: 'vs', default: 24, min: 0, max: 45, unit: 'V', says: 'the supply on VS1 and VS2' },
+    { name: 'temp', default: 25, min: -40, max: 200, unit: 'C', says: 'the junction temperature' },
+  ],
+  // == POWER-ON STATE ==
+  make(settings) {
+    var z = function (n, v) { var x = []; for (var k = 0; k < n; k++) x.push(v); return x; };
+    var s = { vs: +settings.vs, temp: +settings.temp, t: 0, en: 0, csb: 1, si: 0, pwm: [0, 0],
+      hben: z(8, 0), cnf: z(8, 0), uldsc: [0, 0], ovlo: 0, sel: 0,
+      oc: z(8, 0), uld: z(8, 0), psf: 0, tsd: 0, tw: 0, uv: 0, ov: 0,
+      st: z(8, 0), amps: z(8, 0), volts: z(8, 0), ocAt: z(8, -1), uldAt: z(8, -1), next: -1,
+      n: 0, nf: 0, sr: 0, so: 0, sobit: 0, frames: 0, errors: 0, last: -1, lastSo: -1, msgs: [], deaf: 0 };
+    this.solve(s);
+    return s;
+  },
+  // == STATUS: its internal state by name, for an AI to check a program against ==
+  // (read after every call into it; each change is logged with its time. Its notes - { note } among what edge and
+  // advance answer - say what it ignored or shut down, and why.)
+  status: {
+    awake: { is: 'EN is high: it takes SPI frames and can drive (false: asleep, every register cleared)', values: [true, false], get(s) { return !!s.en; } },
+    frame: { is: 'the SPI frame in hand: bits taken on SI since CSB went low (0: CSB is high; 16: a whole command waits for CSB to rise)', get(s) { return s.csb ? 0 : s.nf; } },
+    frames: { is: 'command frames taken (a frame that is not 16 clocks - or a multiple of 8 beyond - is ignored and not counted)' },
+    last: { is: 'the last command word taken, as hex (none: no frame since EN went high)', get(s) { return s.last < 0 ? 'none' : '$' + (s.last + 0x10000).toString(16).toUpperCase().slice(1); } },
+    enabled: { is: 'the half-bridges enabled (HBEN), bit 0 = OUT1 .. bit 7 = OUT8', get(s) { var w = 0; for (var k = 0; k < 8; k++) w |= s.hben[k] << k; return w; } },
+    high: { is: 'of those, the ones set to the HIGH side (CNF), bit 0 = OUT1; a 0 bit is the low side', get(s) { var w = 0; for (var k = 0; k < 8; k++) w |= s.cnf[k] << k; return w; } },
+    driving: { is: 'what the outputs do NOW, OUT1 first: H the supply, L ground, - off (an enabled output that is off was shut down, or the chip is asleep or in a supply or thermal fault)', get(s) { var t = ''; for (var k = 0; k < 8; k++) t += s.st[k] === 2 ? 'H' : s.st[k] === 1 ? 'L' : '-'; return t; } },
+    overcurrent: { is: 'outputs shut down by an overcurrent (latched until a frame with SRR), bit 0 = OUT1', get(s) { var w = 0; for (var k = 0; k < 8; k++) w |= s.oc[k] << k; return w; } },
+    underload: { is: 'outputs with an underload noted (latched until SRR), bit 0 = OUT1', get(s) { var w = 0; for (var k = 0; k < 8; k++) w |= s.uld[k] << k; return w; } },
+    fault: { is: 'the chip-wide faults now', values: ['none', 'supply', 'thermal shutdown', 'thermal warning'], get(s) { return s.tsd ? 'thermal shutdown' : s.psf ? 'supply' : s.tw ? 'thermal warning' : 'none'; } },
+  },
+  // its notes, handed over with the next answer of edge or advance
+  say(s, o) { if (!s.msgs.length) return o; o = o || []; for (var k = 0; k < s.msgs.length; k++) o.push({ note: s.msgs[k] }); s.msgs = []; return o; },
+  // == BEHAVIOUR: the SPI status word and a command frame ==
+  // the status word for a group, as it stands now (bit 15 OCS .. bit 0 TW)
+  word(s, g) {
+    var w = 0, lo = g ? 6 : 0, hi = g ? 8 : 6, oc = 0, ul = 0;
+    for (var k = lo; k < hi; k++) {
+      var h = s.oc[k] ? 1 : s.uld[k] ? 2 : s.st[k] ? 3 : 0;
+      oc |= s.oc[k]; ul |= s.uld[k]; w |= h << (1 + 2 * (k - lo));
+    }
+    return w | oc << 15 | s.psf << 14 | ul << 13 | s.tw;
+  },
+  apply(s, cmd) {
+    var g = cmd >> 14 & 1, k;
+    s.sel = g; s.uldsc[g] = cmd >> 13 & 1; s.ovlo = cmd & 1;
+    if (g) { s.hben[6] = cmd >> 7 & 1; s.hben[7] = cmd >> 8 & 1; s.cnf[6] = cmd >> 1 & 1; s.cnf[7] = cmd >> 2 & 1; }
+    else for (k = 0; k < 6; k++) { s.hben[k] = cmd >> (7 + k) & 1; s.cnf[k] = cmd >> (1 + k) & 1; }
+    if (cmd & 0x8000) {                       // SRR: this group's latched faults; the global ones if their cause is gone
+      for (k = g ? 6 : 0; k < (g ? 8 : 6); k++) { s.oc[k] = 0; s.uld[k] = 0; s.ocAt[k] = -1; s.uldAt[k] = -1; }
+      s.psf = 0; if (s.temp < 155) s.tsd = 0;
+    }
+    s.frames++; s.last = cmd;
+  },
+  // == BEHAVIOUR: which switches are on, and the faults looked for in the outputs' currents ==
+  // the drivers: st[k] 0 off, 1 the low side on, 2 the high side on
+  solve(s) {
+    var vs = s.vs;
+    s.uv = s.uv ? (vs < 4.3 ? 1 : 0) : (vs < 4.1 ? 1 : 0);
+    s.ov = s.ov ? (vs > 33.5 ? 1 : 0) : (vs > 36 ? 1 : 0);
+    if (s.en && (s.uv || s.ov)) s.psf = 1;
+    s.tw = s.en && (s.tw ? s.temp > 120 : s.temp >= 140) ? 1 : 0;
+    if (s.en && s.temp >= 175) s.tsd = 1;
+    var off = !s.en || s.tsd || s.uv || (s.ovlo && s.ov);
+    for (var k = 0; k < 8; k++) {
+      var on = !off && (s.hben[k] || (k < 2 && s.pwm[k])) && !s.oc[k] && !(s.uldsc[k < 6 ? 0 : 1] && s.uld[k]);
+      s.st[k] = on ? (s.cnf[k] ? 2 : 1) : 0;
+      if (!s.st[k]) { s.ocAt[k] = -1; s.uldAt[k] = -1; }
+    }
+  },
+  // its outputs' volts and amps, from the circuit (io), at time t: an overcurrent that has lasted 25 us shuts that
+  // output down (latched), an underload that has lasted 350 us is noted. -> true when a driver changed
+  look(s, t, io) {
+    var ch = false;
+    for (var k = 0; k < 8; k++) {
+      var x = io && io['OUT' + (k + 1)]; s.volts[k] = x ? x.volts : 0; s.amps[k] = x ? x.amps : 0;
+      if (!s.st[k]) continue;
+      var m = Math.abs(s.amps[k]);
+      if (m > IOC) { if (s.ocAt[k] < 0) s.ocAt[k] = t; else if (t - s.ocAt[k] >= TOC - 1e-9) { s.oc[k] = 1; ch = true; s.msgs.push('OUT' + (k + 1) + ' shut down: overcurrent, ' + m.toFixed(2) + ' A for 25 us (over 1.5 A) - it stays off until a frame with SRR'); } } else s.ocAt[k] = -1;
+      if (m < IULD && !s.uld[k]) { if (s.uldAt[k] < 0) s.uldAt[k] = t; else if (t - s.uldAt[k] >= TULD - 1e-9) { s.uld[k] = 1; ch = true; s.msgs.push('OUT' + (k + 1) + ': underload, ' + (m * 1000).toFixed(2) + ' mA for 350 us (under 2.5 mA) - no load on it, or one too light'); } } else s.uldAt[k] = -1;
+    }
+    if (ch) this.solve(s);
+    // when to look again: at the end of a delay that is running, and every LOOK while an output is on
+    var nx = -1, any = false;
+    for (k = 0; k < 8; k++) if (s.st[k]) { any = true; if (s.ocAt[k] >= 0) { var a = s.ocAt[k] + TOC; if (nx < 0 || a < nx) nx = a; } if (s.uldAt[k] >= 0) { var b = s.uldAt[k] + TULD; if (nx < 0 || b < nx) nx = b; } }
+    if (any && (nx < 0 || nx > t + LOOK)) nx = t + LOOK;
+    s.next = nx > t ? nx : nx < 0 ? -1 : t + TOC;
+    return ch;
+  },
+  // == SIMULATOR INTERFACE: what it puts on its nodes and SO, a pin changed, its own timing ==
+  outs(s) {
+    var o = [{ pin: 'SO', level: s.en && !s.csb ? s.sobit : null }];
+    for (var k = 0; k < 8; k++) o.push({ pin: 'OUT' + (k + 1), volts: s.st[k] === 2 ? s.vs : s.st[k] === 1 ? 0 : null, ohms: RDS });      // the supply or ground behind the switch's resistance; off: let go
+    return o;
+  },
+  edge(s, t, pin, level, more, io) {
+    s.t = t;
+    if (pin === 'SCLK') {
+      if (!s.en || s.csb) { if (level) s.deaf++; return; }
+      if (level) {                             // rising: SO moves on (after 16 bits it passes SI through, for a chain)
+        s.n++;
+        s.sobit = s.n <= 16 ? s.so >> (16 - s.n) & 1 : s.sr >> 15 & 1;
+        return [{ pin: 'SO', level: s.sobit }];
+      }
+      s.sr = (s.sr << 1 | s.si) & 0xFFFF; s.nf++;   // falling: SI is taken
+      return;
+    }
+    if (pin === 'SI') { s.si = level; return; }
+    if (pin === 'CSB') {
+      s.csb = level;
+      if (s.en) {
+        if (!level) { this.look(s, t, io); s.n = 0; s.nf = 0; s.so = this.word(s, s.sel); s.lastSo = s.so; s.sobit = s.tsd; }   // the status as it is now; TSD shows before the first clock
+        else if (s.nf >= 16 && s.nf % 8 === 0 && s.n === s.nf) { this.apply(s, s.sr); this.solve(s); if (s.next < 0 || s.next > t + TOC) s.next = t + TOC; }
+        else if (s.n || s.nf) { s.errors++; s.msgs.push('a frame of ' + s.nf + ' clock' + (s.nf === 1 ? '' : 's') + ' ignored: a frame is 16 clocks (or 8 more for each chip chained after it)'); }      // not a multiple of 8 clocks: the frame is ignored
+      } else if (level && s.deaf) s.msgs.push('a frame of ' + s.deaf + ' clocks while EN is low: asleep, nothing is taken (raise EN first)');
+      if (level) s.deaf = 0;
+      return this.say(s, this.outs(s));
+    }
+    if (pin === 'EN') {
+      s.en = level;
+      if (!level) {                            // sleep: every register cleared, the drivers off
+        for (var k = 0; k < 8; k++) { s.hben[k] = 0; s.cnf[k] = 0; s.oc[k] = 0; s.uld[k] = 0; }
+        s.uldsc[0] = 0; s.uldsc[1] = 0; s.ovlo = 0; s.sel = 0; s.psf = 0; s.tsd = 0; s.tw = 0; s.last = -1; s.next = -1;
+      }
+      this.solve(s); return this.say(s, this.outs(s));
+    }
+    if (pin === 'PWM1') s.pwm[0] = level; else if (pin === 'PWM2') s.pwm[1] = level;
+    this.solve(s); if (s.next < 0 || s.next > t + TOC) s.next = t + TOC;
+    return this.say(s, this.outs(s));
+  },
+  advance(s, t, io) { s.t = t; if (s.next >= 0 && t >= s.next - 1e-9) { this.look(s, t, io); return this.say(s, this.outs(s)); } },
+  wake(s) { return s.next >= 0 ? s.next : null; },
+  // == WHAT IT SHOWS ==
+  view(s) {
+    return { en: s.en, vs: s.vs, temp: s.temp, st: s.st, hben: s.hben, cnf: s.cnf, pwm: s.pwm, oc: s.oc, uld: s.uld,
+      psf: s.psf, tsd: s.tsd, tw: s.tw, ovlo: s.ovlo, uldsc: s.uldsc, frames: s.frames, errors: s.errors, last: s.last, lastSo: s.lastSo };
+  },
+  signals(s) {
+    var o = [{ name: 'VS', unit: 'V', value: s.vs }];
+    for (var k = 0; k < 8; k++) { o.push({ name: 'OUT' + (k + 1), unit: 'V', value: s.volts[k] }); o.push({ name: 'I' + (k + 1), unit: 'A', value: s.amps[k] }); }
+    return o;
+  },
+  // == CONTROLS ==
+  actions: [
+    { name: 'supply', args: { volts: 'number 0..45' }, says: 'changes the supply while it runs (under 4.1 V or over 36 V sets PSF)' },
+    { name: 'temp', args: { c: 'number -40..200' }, says: 'sets the junction temperature (140 C: warning, 175 C: shutdown)' },
+  ],
+  act(s, action, args) {
+    args = args || {};
+    if (action === 'supply') { var v = +args.volts; if (!(v >= 0 && v <= 45)) return { error: 'supply needs volts: 0..45' }; s.vs = v; }
+    else if (action === 'temp') { var c = +args.c; if (!(c >= -40 && c <= 200)) return { error: 'temp needs c: -40..200' }; s.temp = c; }
+    else return { error: 'no action ' + action };
+    this.solve(s);
+    return { ok: true, drive: this.outs(s) };
+  },
+  // == WINDOW ==
+  window: `
+<style>
+  /* The chip's drawing is its own; the two boxes under it are the app's fields, the figures in the app's font. */
+  body { padding: 8px 10px; font-size: 12px; user-select: none; width: 456px; }
+  #top { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-bottom: 4px; }
+  .f { padding: 1px 6px; border-radius: 4px; border: 1px solid #3a4250; color: #6b7484; font: 600 10px system-ui, sans-serif; }
+  .f.g { background: #1f5f33; border-color: #3fbf66; color: #d8ffe2; } .f.r { background: #7a1f1f; border-color: #ff6b6b; color: #ffe1e1; }
+  .f.y { background: #6b5a14; border-color: #ffcf40; color: #fff3c4; }
+  #mono { font: 11px var(--mono); color: var(--dim); margin-top: 2px; height: 14px; white-space: nowrap; }
+  #ctl { display: flex; gap: 10px; align-items: center; margin-top: 6px; }
+  input { width: 58px; }
+  svg text { font: 10px system-ui, sans-serif; fill: #9aa7b8; }
+</style>
+<div id="top"></div>
+<svg id="g" width="456" height="188"></svg>
+<div id="mono"></div>
+<div id="ctl">
+  <label title="The supply on VS1 and VS2">VS <input id="vs" type="number" min="0" max="45" step="0.5"> V</label>
+  <label title="The junction temperature: 140 C warns, 175 C shuts the outputs down">Tj <input id="temp" type="number" min="-40" max="200" step="5"> C</label>
+</div>
+<script>
+  var setup = true, v = null, W = 54, ids = ['vs', 'temp'];
+  function el(id) { return document.getElementById(id); }
+  // == WINDOW: SETUP FACE (the boxes set the settings) AND LIVE FACE (the same boxes act on the running model) ==
+  ids.forEach(function (id) {
+    el(id).addEventListener('change', function () {
+      var x = +el(id).value;
+      if (setup) Bench.set(id, x);
+      else if (id === 'vs') Bench.act('supply', { volts: x });
+      else Bench.act('temp', { c: x });
+    });
+  });
+  function hex(w) { return w < 0 ? '----' : '$' + (w + 65536).toString(16).slice(1).toUpperCase(); }
+  function flag(t, c, tip) { return '<span class="f ' + c + '" title="' + tip + '">' + t + '</span>'; }
+  function x(k) { return 24 + k * W; }
+  // == WINDOW: DRAWING, both faces from data.mode: the eight half-bridges between the rails, each output's node, volts and milliamps ==
+  Bench.on(function (data) {
+    v = data.view; if (!v) return;
+    setup = data.mode === 'setup';
+    var s = data.settings || {}, nd = data.nodes || {}, k, h = '', anyOc = 0, anyUl = 0;
+    for (k = 0; k < 8; k++) { anyOc |= v.oc[k]; anyUl |= v.uld[k]; }
+    el('top').innerHTML = flag('EN', v.en ? 'g' : '', 'Enable: low is sleep, every register cleared') + flag('OCS', anyOc ? 'r' : '', 'Overcurrent shutdown, latched until SRR') +
+      flag('ULD', anyUl ? 'y' : '', 'Underload detected') + flag('PSF', v.psf ? 'r' : '', 'Supply under 4.1 V or over 36 V') +
+      flag('TW', v.tw ? 'y' : '', 'Thermal warning') + flag('TSD', v.tsd ? 'r' : '', 'Thermal shutdown, latched until SRR') + flag('OVLO', v.ovlo ? 'g' : '', 'Overvoltage lockout enabled');
+    var vs = setup ? +s.vs : v.vs;
+    h += '<line x1="6" y1="14" x2="450" y2="14" stroke="#ff8a5c" stroke-width="2"/><text x="6" y="10">VS ' + vs + ' V</text>';
+    h += '<line x1="6" y1="128" x2="450" y2="128" stroke="#5c8aff" stroke-width="2"/><text x="6" y="140">GND</text>';
+    for (k = 0; k < 8; k++) {
+      var st = v.st[k], cx = x(k), hs = st === 2, ls = st === 1, col = v.oc[k] ? '#ff6b6b' : v.uld[k] ? '#ffcf40' : st ? '#e8ecf3' : '#6b7484';
+      var n = nd['OUT' + (k + 1)], volts = n && n.volts !== undefined ? n.volts : null, mA = n && n.amps !== undefined ? Math.round(n.amps * 1000) : 0;
+      h += '<line x1="' + cx + '" y1="14" x2="' + cx + '" y2="128" stroke="#3a4250"/>';
+      h += '<rect x="' + (cx - 11) + '" y="24" width="22" height="28" rx="4" fill="' + (hs ? '#ff8a5c' : '#232a36') + '" stroke="#556"><title>High-side switch ' + (k + 1) + '</title></rect>';
+      h += '<rect x="' + (cx - 11) + '" y="90" width="22" height="28" rx="4" fill="' + (ls ? '#5c8aff' : '#232a36') + '" stroke="#556"><title>Low-side switch ' + (k + 1) + '</title></rect>';
+      h += '<text x="' + cx + '" y="42" text-anchor="middle" style="fill:' + (hs ? '#2a1200' : '#556') + '">HS</text><text x="' + cx + '" y="108" text-anchor="middle" style="fill:' + (ls ? '#001033' : '#556') + '">LS</text>';
+      h += '<circle cx="' + cx + '" cy="71" r="6" fill="' + (volts === null || !n ? '#232a36' : volts * 2 > vs ? '#ff8a5c' : volts > 0.5 ? '#b08a6a' : '#5c8aff') + '" stroke="#8893a5"><title>OUT' + (k + 1) + (n ? ': on the node ' + n.node : ': on no node (OUT' + (k + 1) + '=a_name in its block)') + '</title></circle>';
+      h += '<text x="' + (cx + 9) + '" y="68" style="fill:' + col + ';font-weight:600">' + (k + 1) + '</text>';
+      h += '<text x="' + (cx + 9) + '" y="80" style="fill:' + col + '">' + (v.oc[k] ? 'OC' : v.uld[k] ? 'UL' : (k < 2 && v.pwm[k] ? 'pwm' : '')) + '</text>';
+      h += '<text x="' + cx + '" y="154" text-anchor="middle" style="fill:' + (n ? '#7fc8ff' : '#556') + '">' + (n ? n.node : '-') + '</text>';
+      h += '<text x="' + cx + '" y="166" text-anchor="middle">' + (setup || volts === null ? '' : (Math.round(volts * 10) / 10) + ' V') + '</text>';
+      h += '<text x="' + cx + '" y="178" text-anchor="middle" style="fill:' + (mA ? '#e8ecf3' : '#556') + '">' + (setup ? '' : (mA > 0 ? '+' : '') + mA + ' mA') + '</text>';
+    }
+    el('g').innerHTML = h;
+    el('mono').textContent = setup ? 'Its outputs are nodes: their loads go in the { breadboard } block' : 'last frame in ' + hex(v.last) + '  out ' + hex(v.lastSo) + '   ' + v.frames + ' frames, ' + v.errors + ' frame errors';
+    for (k = 0; k < ids.length; k++) { var e = el(ids[k]); if (document.activeElement !== e) e.value = ids[k] === 'vs' ? vs : (setup ? s.temp : v.temp); }
+  });
+  Bench.fit(476);
+</script>`,
+});

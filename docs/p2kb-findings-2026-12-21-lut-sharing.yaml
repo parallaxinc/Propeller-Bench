@@ -1,0 +1,74 @@
+# One finding for the P2 Knowledge Base (github.com/ironsheep/P2-Knowledge-Base), 21 Dec 2026
+#
+# Chip Gracey asked: "What happens when LUT sharing is turned on and one cog is doing the SETQ2+RDLONG to fill the other
+# cog's LUT RAM, but the other cog's streamer is trying to access its LUT at the same time? Who gets priority?"
+# The answer is in the P2 Verilog (cog.sv, the cog's lookup RAM and its second port). The Knowledge Base (as packed in
+# Propeller Bench) already has the core of it in architecture/lookup_ram.yaml, LUT_sharing: "an external write wins a
+# same-clock collision, and the two are not intended to be used together." This adds what that leaves out - what
+# happens to the streamer when it loses, and why a SETQ2 block load is the worst case - and points to it from the
+# places someone debugging a glitch would look.
+#
+# SECOND ISSUE (21 Dec 2026, evening): point (5) corrected, (6) added.
+#
+# How sure: read from the Verilog; not yet measured by a test made for it.
+#
+# Propeller Bench adds these to its own copy when it packs the Knowledge Base (tools/kb-corrections.js).
+
+findings:
+
+  - id: lut_sharing_steals_the_streamer_port
+    fact: >-
+      Each cog's lookup RAM is a dual-port RAM. Port 1 belongs to the cog itself (instruction fetch from LUT, RDLUT,
+      WRLUT, and its own SETQ2 block transfers). Port 2 is shared by exactly two users: LUT writes arriving from the
+      paired cog when this cog has SETLUTS #1, and this cog's streamer reading LUT in its DDS/Goertzel and LUT modes.
+      When both want port 2 on the same clock, the paired cog's write wins, and:
+      (1) the streamer is not stalled and is not told - its read address is replaced by the write address for that
+      clock and it takes whatever the port gives, so that one LUT read comes out wrong (a wrong pixel, colour or
+      sample);
+      (2) the collision is for the port, not for an address - a write anywhere in the LUT takes that clock, even far
+      from where the streamer is reading;
+      (3) a SETQ2 block RDLONG in the sending cog writes a long nearly every clock once it is running, so a streamer
+      in a LUT mode in the receiving cog is wrong for most of the burst - fill a partner's LUT while its streamer is not
+      in a LUT mode (for example during blanking);
+      (4) the receiving cog's own LUT accesses are not affected - they use port 1, and if port 1 reads the very address
+      port 2 is writing on that clock, a bypass hands it the new data (the bypass does not help the streamer: it is the
+      port being written);
+      (5) the write lands in the receiver's LUT on the SAME clock as in the sender's own: hub.sv joins the pair's
+      luto_e / luto_w / luto_a / luto_d straight to luti_*. (CORRECTED, evening of 21 Dec 2026: the first issue of this file
+      said one clock later. The registered copies, luto_er / luto_wr / luto_ar, go only to the LUT read / write events.)
+      (6) which long the streamer gets on a lost clock is not in the Verilog: port 2 is being written, and what its output does
+      then belongs to the foundry's RAM (write-through off: WTEY = 0). MEASURED on a P2 Edge, 21 Dec 2026: it gets THE LONG IT
+      READ LAST, again - a repeated pixel or sample.
+    evidence:
+      - |
+        P2 Verilog, cog.sv - the receiver's port 2 (y):
+          wire luti_wx = luti_e && luti_w && lut_share;          // a write from the paired cog, sharing on
+          wire lut_ey  = luti_wx || xfr_lut_e;                   // external write OR streamer read
+          wire lut_wy  = luti_wx;
+          wire [8:0] lut_ay = luti_wx ? luti_a : xfr_lut_a;      // the external write's address wins
+          assign xfr_lut_q = lut_qy;                             // the streamer takes port 2's output regardless
+      - "hub.sv: .luti_e(lut_e[i^1]), .luti_w(lut_w[i^1]), .luti_a(lut_a[i^1]), .luti_d(lut_d[i^1]) - unregistered, for the write"
+      - "cog.sv: luto_er / luto_wr / luto_ar - registered ('regscan'), used by the selectable LUT events (sec[j][3]) alone"
+      - "cog_ram.sv: the lookup RAM is onc18_dp_00512x032m02b1r2w2be, .WTEY(1'b0)"
+      - "cog.sv: lutxr_bypass / lutyr_bypass - read-during-write forwarding when one port reads the address the other port writes"
+      - "cog.sv: the sender's port 1 is written by rdlong_wrlut (SETQ2+RDLONG), WRLUT, and the same events are sent to the pair"
+    confidence: "From the Verilog, and measured on a P2 Edge on 21 Dec 2026 at 20 MHz (streamer in RFBYTE -> LUT mode, one long a clock, to P0..P7; the pins recorded by another cog's streamer): a SETQ2 block RDLONG of 16 by the paired cog lost 16 samples in a row, 8 WRLUTs one each, every lost sample a repeat of the one before."
+    where_it_belongs:
+      - file: deliverables/ai/P2/architecture/lookup_ram.yaml
+        key: "special_features / LUT_sharing / description"
+        after: "an external write wins a same-clock collision, and the two are not intended to be used together."
+      - file: deliverables/ai/P2/architecture/lookup_ram.yaml
+        key: "access modes / streamer / timing"
+        after: "an external write on the same clock as a streamer read gets priority"
+      - file: deliverables/ai/P2/language/pasm2/setluts.yaml
+        key: notes
+        after: "SETLUTS #0 disallows writes from the other cog (the default); SETLUTS #1 allows them."
+      - file: deliverables/ai/P2/language/pasm2/concepts/setq_block_ops.yaml
+        key: overview
+        after: "SETQ2 a block transfer between hub RAM and cog lookup RAM."
+      - file: deliverables/ai/P2/architecture/streamer/dds-goertzel.yaml
+        key: order
+        note: "beside the note on the order of the LUT read and the NCO advance"
+      - file: deliverables/ai/P2/architecture/streamer/modes-reference.yaml
+        key: "field letters / b"
+        note: "after the LUT base-address bits"

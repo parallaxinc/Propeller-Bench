@@ -1,0 +1,21 @@
+Propeller Bench (16 Dec 2026): a NEGATIVE source or destination (jmp #$-1 at cog address 0) passed the range check,
+which compared as signed, and was ORed whole into the instruction ($FFFFFFFF). Compared as unsigned it is refused,
+as the Propeller Tool refuses it ("cannot exceed $1FF"). Every program that was right before compiles to the same bytes.
+--- a/PropellerCompiler/CompileDatBlocks.cpp
++++ b/PropellerCompiler/CompileDatBlocks.cpp
+@@ -466,2 +466,2 @@
+         int d = GetResult();
+-        if (d > 0x1FF)
++        if ((unsigned int)d > 0x1FF)
+@@ -556,2 +556,2 @@
+         // make sure it's in range
+-        if (s > 0x1FF)
++        if ((unsigned int)s > 0x1FF)
+@@ -576,2 +576,2 @@
+         // make sure it's in range
+-        if (d > 0x1FF)
++        if ((unsigned int)d > 0x1FF)
+@@ -613,2 +613,2 @@
+         // make sure it's in range
+-        if (s > 0x1FF)
++        if ((unsigned int)s > 0x1FF)

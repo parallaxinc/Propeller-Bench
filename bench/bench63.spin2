@@ -1,0 +1,181 @@
+' P2 bench batch 63: the four places where the Smart pin window's RTL replay (a port of pin.sv) and the simulator
+' disagree (v68 findings a-d), settled on silicon. No jumpers; pins P40-P43 only.
+' (a) async TX: what RQPIN (= RDPIN's value) reads idle, mid byte and after a byte ($A5, then $5A)
+' (b) async TX: IN after an ack - does it rise again (sim: 2 clocks after the ack) or only at the next buffer-empty
+'     event (Verilog)? polls left of 1000 (TESTP / DJNZ, 4 clocks a poll): 0 = never rose
+' (c) long repository: WXPIN while DIR is low (reset), then RDPIN in reset and after DIRH
+' (d) P_REG_UP_DOWN (A = a pulse pin, B high) vs P_COUNT_RISES on the same pulses, the pulse pin re-armed by WYPIN
+'     every r clocks mid-train
+' (e) clock sweeps (8-clock bits): IN d clocks after a WYPIN, from idle with IN low (an ack before) and while shifting
+'     with IN high (the word buffered); RQPIN d clocks after a WYPIN of $FFFF_FF00 (each shift brings in a 0 data bit)
+' BENCH-CLOCKS 200_000_000 20_000_000
+CON _clkfreq = 200_000_000
+    TX = 40
+
+PUB go() | r
+  debug("BENCH 63 START")
+  txtest()
+  txsweep()
+  repotest()
+  repeat r from 384 to 391
+    updown(r)
+  updown(700)
+  updown(77)
+  debug("BENCH DONE")
+  repeat
+
+PRI txtest() | v0, v1, v2, v3, v4, v5, i0, i1, i2, i3, w2, n1, n2, n3, n4
+  pinclear(TX)
+  pinstart(TX, P_ASYNC_TX | P_OE, 20 << 16 | 7, 0)
+  waitus(20)
+  org
+        rqpin   v0, #TX                 ' idle, nothing sent yet
+        testp   #TX wc
+        wrc     i0
+        wypin   #$A5, #TX
+        testp   #TX wc                  ' IN the clock after WYPIN
+        wrc     i1
+        waitx   #100
+        rqpin   v1, #TX                 ' mid byte
+        waitx   ##400
+        rqpin   v2, #TX                 ' byte done
+        testp   #TX wc
+        wrc     i2
+        akpin   #TX                     ' (b1) ack while idle
+        mov     n1, ##1000
+.p1     testp   #TX wc
+  if_nc djnz    n1, #.p1
+        wypin   #$5A, #TX
+        mov     w2, ##1000
+.w2     testp   #TX wc                  ' the byte moves into the shifter
+  if_nc djnz    w2, #.w2
+        akpin   #TX                     ' (b2) ack while shifting
+        mov     n2, ##1000
+.p2     testp   #TX wc
+  if_nc djnz    n2, #.p2
+        rqpin   v3, #TX
+        waitx   ##400
+        rqpin   v4, #TX                 ' second byte done
+        testp   #TX wc
+        wrc     i3
+        rdpin   v5, #TX                 ' (b3) RDPIN acks too
+        mov     n3, ##1000
+.p3     testp   #TX wc
+  if_nc djnz    n3, #.p3
+        wypin   #$FF, #TX               ' (b4) a byte sent, never acked: IN stays high?
+        waitx   ##600
+        mov     n4, ##1000
+.p4     testp   #TX wc
+  if_nc djnz    n4, #.p4
+  end
+  debug("BENCH63 tx rqpin idle :: ", uhex_long_(v0), " in ", udec_(i0))
+  debug("BENCH63 tx in after wypin :: ", udec_(i1))
+  debug("BENCH63 tx rqpin mid A5 :: ", uhex_long_(v1))
+  debug("BENCH63 tx rqpin done A5 :: ", uhex_long_(v2), " in ", udec_(i2))
+  debug("BENCH63 tx ack idle polls :: ", udec_(n1))
+  debug("BENCH63 tx wait shift :: ", udec_(w2))
+  debug("BENCH63 tx ack shifting polls :: ", udec_(n2))
+  debug("BENCH63 tx rqpin shifting 5A :: ", uhex_long_(v3))
+  debug("BENCH63 tx rqpin done 5A :: ", uhex_long_(v4), " in ", udec_(i3))
+  debug("BENCH63 tx rdpin :: ", uhex_long_(v5))
+  debug("BENCH63 tx rdpin ack polls :: ", udec_(n3))
+  debug("BENCH63 tx unacked polls :: ", udec_(n4))
+  pinclear(TX)
+
+PRI txsweep() | d, b, mi, mb, v, y
+  pinclear(TX)
+  pinstart(TX, P_ASYNC_TX | P_OE, 8 << 16 | 7, 0)
+  waitus(20)
+  y := $FFFF_FF00
+  mi := mb := 0
+  repeat d from 0 to 15
+    org
+        akpin   #TX
+        waitx   #50
+        wypin   #$55, #TX               ' idle, IN low
+        waitx   d
+        testp   #TX wc
+        wrc     b
+        waitx   ##300
+    end
+    mi |= b << d
+    org
+        wypin   #$55, #TX
+.w      testp   #TX wc                  ' loaded: IN high, shifting
+  if_nc jmp     #.w
+        waitx   #20
+        wypin   #$AA, #TX               ' buffered behind it
+        waitx   d
+        testp   #TX wc
+        wrc     b
+        waitx   ##400
+    end
+    mb |= b << d
+  debug("BENCH63 sweep in idle :: ", ubin_word_(mi))
+  debug("BENCH63 sweep in busy :: ", ubin_word_(mb))
+  repeat d from 0 to 31
+    org
+        akpin   #TX
+        wypin   y, #TX
+        waitx   d
+        rqpin   v, #TX
+        waitx   ##300
+    end
+    debug("BENCH63 sweep z ", udec_(d), " :: ", uhex_long_(v))
+  pinclear(TX)
+
+PRI repotest() | a, b, c, d, ia, ib, ic, id
+  pinclear(TX)
+  pinstart(TX, P_REPOSITORY, 0, 0)
+  org
+        wxpin   ##$1234_5678, #TX
+        waitx   #20
+        rdpin   a, #TX
+        testp   #TX wc
+        wrc     ia
+        dirl    #TX                     ' reset
+        waitx   #20
+        rdpin   b, #TX                  ' in reset, nothing written
+        testp   #TX wc
+        wrc     ib
+        wxpin   ##$CAFE, #TX            ' WXPIN in reset
+        waitx   #20
+        rdpin   c, #TX
+        testp   #TX wc
+        wrc     ic
+        dirh    #TX
+        waitx   #20
+        rdpin   d, #TX                  ' out of reset, no WXPIN since
+        testp   #TX wc
+        wrc     id
+  end
+  debug("BENCH63 repo set :: ", uhex_long_(a), " in ", udec_(ia))
+  debug("BENCH63 repo reset :: ", uhex_long_(b), " in ", udec_(ib))
+  debug("BENCH63 repo wx in reset :: ", uhex_long_(c), " in ", udec_(ic))
+  debug("BENCH63 repo dirh :: ", uhex_long_(d), " in ", udec_(id))
+  pinclear(TX)
+
+PRI updown(r) | a0, b0, a1, b1, t, n
+  pinclear(40 addpins 3)
+  pinh(43)                                      ' B high: every A rise counts up
+  pinstart(41, P_COUNT_RISES | P_MINUS1_A, 0, 0)
+  pinstart(42, P_REG_UP_DOWN | P_MINUS2_A | P_PLUS1_B, 0, 0)
+  pinstart(40, P_PULSE | P_OE, 7 | 3 << 16, 0)
+  waitus(10)
+  org
+        rdpin   a0, #41
+        rdpin   b0, #42
+        mov     n, #20
+        getct   t
+        addct1  t, r
+.l      wypin   ##1000, #40
+        waitct1
+        addct1  t, r
+        djnz    n, #.l
+        wypin   #5, #40                 ' end the train: 5 more pulses, then quiet
+        waitx   ##2000
+        rdpin   a1, #41
+        rdpin   b1, #42
+  end
+  debug("BENCH63 updown r ", udec_(r), " :: rises ", udec_(a1 - a0), " updown ", sdec_(b1 - b0))
+  pinclear(40 addpins 3)

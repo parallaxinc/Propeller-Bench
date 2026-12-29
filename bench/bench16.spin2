@@ -1,0 +1,87 @@
+' P2 bench batch 16: SMPS smart pin (%01010). P8 runs the SMPS with A = P9 (voltage) and B = P10 (current); P9 and
+' P10 make the feedback as pulse outputs; P11 reads P8's level (A = -3), sampled every 4 clocks into 96 bits.
+' BENCH-CLOCKS 20_000_000 200_000_000
+'
+'   smps Y A B   duty Y (frame 8 x base 6), A and B pulse settings: the sampled level (3 longs, first sample in the
+'                top bit of the first), IN and RDPIN at the end
+CON _clkfreq = 200_000_000
+
+PUB go()
+  coginit(0, @bench, 0)
+
+DAT             org
+bench           debug("BENCH 16 START")
+                mov     y, #5
+                mov     ax, #0
+                mov     bx, #0
+                call    #run
+                mov     bx, ##$0001_0004             ' B: 3 clocks high
+                mov     bn, #1
+                mov     bd, #10
+                call    #run
+                mov     bx, #0
+                mov     ax, ##$0004_0078             ' A: 116 clocks high
+                mov     an, #1
+                mov     ad, #30
+                call    #run
+                mov     bx, ##$0028_0032             ' B: 10 high in every 50, three times
+                mov     bn, #3
+                mov     bd, #4
+                call    #run
+                mov     ax, #0
+                mov     y, #9                        ' duty above the frame: high unless B cuts it
+                call    #run
+                mov     y, #0
+                call    #run
+                debug("BENCH DONE")
+                jmp     #$
+
+run             fltl    #8 addpins 3
+                wrpin   ##$5000_0000, #11
+                wrpin   ##$1200_0054, #8             ' SMPS, A = +1, B = +2, output enabled
+                wrpin   #$48, #9                     ' pulse outputs
+                wrpin   #$48, #10
+                wxpin   ##$0008_0006, #8
+                wypin   y, #8
+                wxpin   ax, #9
+                wxpin   bx, #10
+                dirh    #9
+                dirh    #10
+                dirh    #11
+                waitx   #20
+                dirh    #8
+                tjz     ax, #.na
+                waitx   ad
+                wypin   an, #9
+.na             tjz     bx, #.nb
+                waitx   bd
+                wypin   bn, #10
+.nb             rep     #2, #32
+                testp   #11                          wc
+                rcl     r0, #1
+                rep     #2, #32
+                testp   #11                          wc
+                rcl     r1, #1
+                rep     #2, #32
+                testp   #11                          wc
+                rcl     r2, #1
+                testp   #8                           wc
+                wrc     rc
+                rdpin   z, #8
+                fltl    #8 addpins 3
+                debug("BENCH16 smps ", udec_(y), " ", uhex_long_(ax), " ", uhex_long_(bx), " :: ", uhex_long_(r0), " ", uhex_long_(r1), " ", uhex_long_(r2), " in ", udec_(rc), " z ", uhex_long_(z))
+                ret
+
+
+y               long    0
+ax              long    0
+an              long    0
+ad              long    0
+bx              long    0
+bn              long    0
+bd              long    0
+r0              long    0
+r1              long    0
+r2              long    0
+rc              long    0
+z               long    0

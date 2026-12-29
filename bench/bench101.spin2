@@ -1,0 +1,104 @@
+' P2 bench batch 101 (v114, item 6): the first clock of a cog started by COGINIT, in hub-exec and in cog-exec
+' (docs/verilog-vs-simulator.md part 1 row 41). Built WITHOUT DEBUG (a DEBUG program's start-up message would come
+' first in the new cog); it prints through its own serial pin (P62, 2 Mbaud), as bench97.
+'   hub :: COGINIT #1 in hub-exec after WAITX #0 .. #7: the clocks from cog 0's GETCT before the COGINIT to the new
+'          cog's first instruction, a GETCT (eight values, hex)
+'   cog :: the same started in cog-exec (the 504 longs loaded first)
+' No jumpers.
+' BENCH-NODEBUG
+' BENCH-CLOCKS 20_000_000 200_000_000
+CON _clkfreq = 200_000_000
+
+PUB go()
+  coginit(0, @bench, @msgs)
+
+DAT             org
+bench           wrpin   #%01_11110_0, #62                   ' async serial transmit, output on
+                wxpin   ##((_clkfreq / 2_000_000) << 16) | 7, #62
+                dirh    #62
+                waitx   ##_clkfreq / 10
+                mov     hc, ptra
+                add     hc, #(@hcode - @msgs)
+                mov     cc, ptra
+                add     cc, #(@ccode - @msgs)
+                call    #str
+                call    #str
+                mov     md, #%10_0001                       ' cog 1, hub-exec
+                mov     ad, hc
+                call    #sweep
+                call    #str
+                mov     md, #%00_0001                       ' cog 1, cog-exec
+                mov     ad, cc
+                call    #sweep
+                call    #str
+.l              jmp     #.l
+
+sweep           mov     q, #0
+.s              wrlong  #0, rsp
+                waitx   #300
+                waitx   q
+                getct   t0
+                setq    rsp
+                coginit md, ad
+                waitx   ##2000
+                rdlong  v, rsp
+                sub     v, t0
+                call    #hex
+                incmod  q, #7           wc
+        if_nc   jmp     #.s
+                ret
+
+str             rdbyte  ch, ptra++      wz
+        if_z    ret
+                call    #tx
+                jmp     #str
+
+hex             mov     ch, #" "
+                call    #tx
+                mov     ch, #"$"
+                call    #tx
+                mov     k, #8
+.h              rol     v, #4
+                mov     ch, v
+                and     ch, #15
+                cmp     ch, #10         wc
+        if_c    add     ch, #"0"
+        if_nc   add     ch, #"A" - 10
+                call    #tx
+                djnz    k, #.h
+                ret
+
+tx              wypin   ch, #62
+                waitx   #30
+.w              rdpin   x, #62          wc
+        if_c    jmp     #.w
+                ret
+
+rsp             long    $4F00
+hc              res     1
+cc              res     1
+md              res     1
+ad              res     1
+q               res     1
+t0              res     1
+k               res     1
+x               res     1
+v               res     1
+ch              res     1
+
+                orgh
+msgs            byte    "BENCH 101 START", 13, 10, 0
+                byte    "BENCH101 hub ::", 0
+                byte    13, 10, "BENCH101 cog ::", 0
+                byte    13, 10, "BENCH DONE", 13, 10, 0
+                alignl
+hcode           getct   pa
+                wrlong  pa, ptra
+                cogid   pb
+                cogstop pb
+
+                org
+ccode           getct   pa
+                wrlong  pa, ptra
+                cogid   pb
+                cogstop pb

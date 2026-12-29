@@ -1,0 +1,35 @@
+{Spin2_v53}
+' his motor planner and driver (MultiMotorDrive_SWAP.spin2 with math_128.spin2: a COGSPIN driver with inline PASM and DITTO,
+' structures in structures, 13 values from one method into another) both ways: where the motor stands after each move
+CON _xtlfreq = 25_000_000
+  _clkfreq = 200_000_000
+OBJ mm : "MultiMotorDrive_SWAP"
+VAR oi
+
+PUB go() | i, t0
+  t0 := getct()
+  mm.Start()
+  waitms(2)
+  move(200_000, 5_000_000, 200_000, 5_000_000, 50_000_000, 300)
+  move(500_000, 20_000_000, 300_000, 8_000_000, 200_000_000, -1200)
+  move(200_000, 5_000_000, 200_000, 5_000_000, 50_000_000, 7)
+  mm.EnterChangeVelocityCommand(0, 400_000, 3_000_000, 20_000_000)
+  waitms(20)
+  out(mm.CurrentVelocity(0) > 0)
+  mm.CancelMotion(0)
+  waitms(5)
+  out(mm.CommandIsActive(0))
+  out(mm.CommandQueueIsFull(0))
+  long[$40FF4] := getct() - t0
+  long[$40FF0] := $600D
+  repeat
+
+PRI move(j1, a1, j2, a2, v, p)
+  mm.EnterMovementCommand(0, j1, a1, j2, a2, v, p)
+  repeat while mm.CommandIsActive(0)
+  waitms(2)
+  out(mm.CurrentPosition(0))
+  out(mm.CurrentVelocity(0))
+  out(mm.CurrentAcceleration(0))
+PRI out(v)
+  long[$40000][oi++ <# 250] := v

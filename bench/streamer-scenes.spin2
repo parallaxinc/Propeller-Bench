@@ -1,0 +1,105 @@
+' Streamer window scenes: a different streamer mode in each cog
+'   cog 0: RFBYTE 4-bit to P8..P11 and DACs P16..P19, then XCONT / XZERO (immediate 4-bit)
+'   cog 1: RFLONG RGB24 from hub to DACs P24..P27 (a colour ramp)
+'   cog 2: DDS / Goertzel, a sine in the LUT to DACs P32..P35, input P40
+'   cog 3: WFBYTE 8 pins P8..P15 to hub RAM
+'   cog 4: immediate -> LUT 2-bit offsets to DACs P44..P47
+CON _clkfreq = 200_000_000
+
+DAT     org
+        coginit #1, ##@rgb
+        coginit #2, ##@dds
+        coginit #3, ##@wf
+        coginit #4, ##@lutc
+        wrpin   ##P_DAC_75R_2V | P_TT_01, #16 addpins 3
+        dirh    #16 addpins 3
+        dirh    #8 addpins 7
+        mov     pa, ##$1000
+        mov     pb, #0
+.f      wrlong  pb, pa
+        add     pb, ##$0403_0201
+        add     pa, #4
+        cmp     pa, ##$1100 wc
+ if_c   jmp     #.f
+.l      rdfast  #0, ##$1000
+        setxfrq ##$2000_0000
+        xinit   ##$A091_0000 | 40, #0
+        xcont   ##$AF91_0000 | 30, #0
+        xzero   ##$6F91_0000 | 16, ##$8421_C3A5
+        waitxfi
+        waitx   #200
+        jmp     #.l
+
+        org
+rgb     wrpin   ##P_DAC_75R_2V | P_TT_01 | 1 << 8, #24 addpins 3
+        dirh    #24 addpins 3
+        mov     ra, ##$2000
+        mov     ri, #0
+.f      mov     rc, ri
+        shl     rc, #24
+        mov     rt, #255
+        sub     rt, ri
+        shl     rt, #16
+        or      rc, rt
+        mov     rt, ri
+        shl     rt, #2
+        and     rt, #255
+        shl     rt, #8
+        or      rc, rt
+        wrlong  rc, ra
+        add     ra, #4
+        incmod  ri, #255 wc
+ if_nc  jmp     #.f
+.l      rdfast  #0, ##$2000
+        setxfrq ##$0800_0000
+        xinit   ##$BF06_0000 | 256, #0
+        waitxfi
+        jmp     #.l
+ra      res     1
+ri      res     1
+rc      res     1
+rt      res     1
+
+        org
+dds     wrpin   ##P_DAC_75R_2V | P_TT_01 | 2 << 8, #32 addpins 3
+        dirh    #32 addpins 3
+        mov     di, #0
+.f      mov     da, di
+        shl     da, #23
+        qrotate #127, da
+        getqx   dcx
+        getqy   dsy
+        shl     dsy, #24
+        and     dcx, #255
+        shl     dcx, #16
+        or      dsy, dcx
+        wrlut   dsy, di
+        incmod  di, #511 wc
+ if_nc  jmp     #.f
+        setxfrq ##$0100_0000
+        xinit   ##$FF57_FFFF, ##$0000_1000
+.l      waitx   ##10000
+        getxacc dcx
+        jmp     #.l
+di      res     1
+da      res     1
+dcx      res     1
+dsy      res     1
+
+        org
+wf      wrfast  #0, ##$3000
+        setxfrq ##$0400_0000
+.l      xinit   ##$E096_0000 | 2000, #0
+        waitxfi
+        jmp     #.l
+
+        org
+lutc    wrpin   ##P_DAC_75R_2V | P_TT_01 | 4 << 8, #44 addpins 3
+        dirh    #44 addpins 3
+        wrlut   #0, #0
+        wrlut   ##$5555_5555, #1
+        wrlut   ##$AAAA_AAAA, #2
+        wrlut   ##$FFFF_FFFF, #3
+        setxfrq ##$0100_0000
+.l      xcont   ##$1F00_0010, ##$E4E4_1B1B
+        jmp     #.l

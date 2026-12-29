@@ -1,0 +1,102 @@
+# Findings for the P2 Knowledge Base (github.com/ironsheep/P2-Knowledge-Base) - ADDITION OF 5 DEC 2026
+#
+# Eight findings measured on a P2 Edge (Chip Gracey's bench, 200 MHz) while holding Propeller Bench's Virtual P2 to the
+# chip clock for clock, 4 - 5 Dec 2026. THE FIRST TWO ARE A SILICON HAZARD IN NIXINT1 / NIXINT2 / NIXINT3 (write-up:
+# P2-NIXINT-hazard.md). Same shape as p2kb-findings-2026-11-complete.yaml, whose entries 154 - 161 these are.
+# The benches (tests/tq/tqx*.spin2) and what the chip printed (tests/tq/tqx*.p2.txt) are in the Propeller Bench source.
+
+findings:
+  # ---- 5 Dec 2026: from the interrupt and skip benches of Propeller Bench v234 (tests/tq/tqx9 .. tqx42, each with the
+  # chip's output beside it as tqxN.p2.txt; docs/P2-NIXINT-hazard.md has the NIXINT item in full) ----
+  nixint_before_calld_does_not_cancel:
+    kb_target: language/pasm2/nixint1.yaml, nixint2.yaml, nixint3.yaml, architecture/interrupts.yaml
+    refines: "NIXINT1 description: 'NIXINT1 is only useful in main code after STALLI executes, or in the ISR of a higher-level interrupt'"
+    effect: >-
+      HAZARD (silicon). If NIXINTx is the one instruction that executes between the interrupt becoming pending and
+      its CALLD, the interrupt is NOT cancelled: the routine is entered anyway, and the interrupt's state is idle
+      (00) while it runs - GETBRK WCZ inside it shows the state bits clear. The routine is then unprotected: its own
+      interrupt can be entered again inside it, a lower-priority interrupt is not held off, RETIx changes nothing.
+      If the source is still asserted (CT1 passed, a pin level), the second entry comes in the slot behind the first
+      CALLD, IRETx then holds the routine's own first address, and RETIx returns to the routine's start for ever:
+      the cog runs but never gets back to the interrupted code. With a one-shot source (TRGINTx, a pin's rise) the
+      routine just runs once and returns. The window is the instruction in front of the NIXINT: 2 clocks for a
+      2-clock instruction, 22 clocks for a WAITX #20. Safe ways to nix: STALLI / NIXINTx / ALLOWI; or SETINTx #0,
+      one instruction, NIXINTx. Unsafe: NIXINTx alone with the interrupt enabled; SETINTx #0 directly followed by
+      NIXINTx; turning the source off inside the routine (too late).
+    source: >-
+      bench-measured on a P2 Edge at 200 MHz, tqx11 .. tqx21: INT1, INT2, INT3; cog and hub code; CT1 passed, SE1
+      pin rise, SE1 pin high, TRGINT; the event at each of 40 clocks (3,600 rows); cog.sv int_statex gives int_nix
+      priority over the 10 -> 11 transition while the CALLD has already been fetched
+
+  nixint_last_in_rep_block_is_not_protected:
+    kb_target: language/pasm2/nixint1.yaml, language/pasm2/rep.yaml
+    effect: >-
+      A REP block holds an interrupt's CALLD off, but not behind the block's LAST instruction. A NIXINTx that is
+      last in a REP block (REP #1,#1 / NIXINTx, or REP #2,#1 / instr / NIXINTx) is therefore in the NIXINT hazard
+      again, and the window is WIDER (4 and 6 clocks: the instruction in front of the REP, the REP itself and the
+      block's instructions in front of the NIXINT all leave the interrupt pending). With one more instruction in
+      the block behind it (REP #2,#1 / NIXINTx / instr) the NIXINT cancels cleanly at every clock.
+    source: "bench-measured, tqx22 .. tqx33, INT1 .. INT3, cog and hub code, three sources x 40 clocks (2,880 rows)"
+
+  interrupt_entry_is_counted_in_instruction_cycles:
+    kb_target: architecture/interrupts.yaml, language/pasm2/setint1.yaml
+    effect: >-
+      When an interrupt's CALLD comes is a matter of instruction cycles, not of clocks: the signal is taken up at
+      the last clock of the instruction during which it arrives, the NEXT instruction then runs whole - however long
+      it is (a WAITX, a hub read or write, GETQX waiting) - and the CALLD follows it. So an interrupt that arrives
+      during a WAITX is entered one instruction AFTER the WAITX, not at its end. A taken branch is two cycles (the
+      branch and the flushed slot behind it), and the CALLD can take the place of that flushed slot if the signal
+      was in before the branch began - but not behind a branch out of a REP block, nor behind an instruction that
+      carries _RET_ while the top of the stack is $1FF (XBYTE pending), taken or not.
+    source: "bench-measured, tqx9, tqx10 and tq152 .. tq188 (an interrupt landing at every clock of PASM and of Spin2 loops), 200 MHz; cog.sv int_state, interruptx, xbytex"
+
+  interrupt_source_left_asserted_reenters_after_one_instruction:
+    kb_target: architecture/interrupts.yaml, language/pasm2/reti1.yaml, language/pasm2/setint1.yaml
+    effect: >-
+      If an interrupt's source is still asserted when its routine returns (a CT event whose ADDCT was not done, a
+      pin level), the interrupt is entered again after exactly ONE instruction of the interrupted code - also when
+      that instruction is cancelled by a SKIP pattern. SETINTx naming a source that is already asserted lets TWO
+      more instructions run before the CALLD; and an event on SETINTx's own last clock still counts for the source
+      that was selected before. A one-clock event (a pin edge) counts from the clock after the last clock of
+      SETINTx, NIXINTx and RETIx.
+    source: "bench-measured, tqx9, tqx10, tqx15, 200 MHz"
+
+  interrupt_priority_is_decided_per_cycle:
+    kb_target: architecture/interrupts.yaml
+    effect: >-
+      A higher-priority interrupt holds a lower one off while it is in its routine, or pending with its signal
+      already in before the last instruction began. If the higher one's signal arrives only during that last
+      instruction, the LOWER interrupt's CALLD goes ahead, and the higher one then takes the slot directly behind
+      that CALLD - its IRET is the lower routine's first address, so the lower routine runs after the higher one
+      returns. The slot behind a RETIx is not open to a lower interrupt: it is entered after the flushed slot.
+      The same at the debug interrupt's exit: an interrupt that waited through it is entered at the end of RETI0.
+    source: "bench-measured, tqx11 (two interrupts), tqx35 (three, each swept across the other two), tqx39 (DEBUG against INT1), 200 MHz"
+
+  skip_pattern_waits_unshifted_during_an_interrupt:
+    kb_target: language/pasm2/skipf.yaml, language/pasm2/concepts/skipf_branching.yaml, architecture/interrupts.yaml
+    effect: >-
+      A SKIP / SKIPF / EXECF / XBYTE pattern does not shift on a taken branch but on the flushed slot behind it, so
+      the bit after the branch's own bit applies to the branch's target - in cog code and on every way into and
+      around hub code (hub to hub by JMP, CALL / RET, _RET_, DJNZ; hub to a cog routine and back; hub to cog; cog to
+      hub). Under SKIPF in cog RAM the instructions stepped over behind a CALL are stepped over at the CALL: the
+      return address is already past them. While an interrupt routine runs the pattern waits unshifted, from the
+      instruction before the CALLD to the slot behind the RETI. In hub code every skipped instruction is cancelled
+      (2 clocks), never stepped over.
+    source: "bench-measured, tqx1 .. tqx8, tqx34 (896 rows), tqx9 and tqx38 (with interrupts), 200 MHz; cog.sv skipb / skip_cancel / skips / isr_busy"
+
+  lock_events_need_locknew_and_come_six_clocks_after_the_hub_slot:
+    kb_target: language/pasm2/locktry.yaml, language/pasm2/lockrel.yaml, language/pasm2/locknew.yaml
+    effect: >-
+      LOCKTRY on a lock that was not handed out by LOCKNEW fails (C = 0) and raises no lock event. For a lock from
+      LOCKNEW the SE 'lock owned / freed / changed' event comes 6 clocks after the cog's hub slot in which the
+      LOCKTRY / LOCKREL acted - as an interrupt's source that is one instruction behind a LOCKTRY ... WC and two
+      behind a LOCKREL before the CALLD.
+    source: "bench-measured, tqx40, tqx41, 200 MHz"
+
+  xrl_event_is_one_clock_behind_xro:
+    kb_target: language/pasm2/waitxrl.yaml
+    effect: >-
+      For the same streamer sample the XRL event (the streamer read LUT $1FF) comes one clock after the XRO event
+      (NCO rollover); as an interrupt's source it lets one more 2-clock instruction run at every other NCO period.
+      A LUT WRITE's event (SE: this cog's LUT write of $1FC .. $1FF) likewise comes a clock later than a LUT read's.
+    source: "bench-measured, tqx42 (48 NCO periods), tqx37, 200 MHz"

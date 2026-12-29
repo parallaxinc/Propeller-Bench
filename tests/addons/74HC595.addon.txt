@@ -1,0 +1,96 @@
+// 74HC595: 8-bit shift register with output latches (the worked example of the add-on recipe)
+addon({
+  // == WHAT IT IS ==
+  about: { name: '74HC595', describes: '8-bit serial-in shift register with latched outputs (SPI-style output expander)',
+    from: 'the 74HC595 data sheet: function table. Left out: propagation delays, SRCLR (tied high).',
+    // how a program uses it: what an AI reads (addon use) before it writes for this add-on
+    use: `HOW A PROGRAM USES IT. One block a chip, near the program's top - each pin of it the program wires, a run of pins as a run:
+  { addon 74HC595
+    SER=P8 SRCLK=P9 RCLK=P10 OE=P11 QHS=P12
+    Q0..Q7=P16..P23
+  }
+(a second chip takes a name of its own: { addon 74HC595 U2 ... }). A bit is taken from SER at each rising SRCLK; a rising
+RCLK puts the eight bits on Q0..Q7; OE is active low (high: the outputs float); QHS is the serial output, for a second
+chip's SER. ITS VIEW (the addon tool's read; test_program's addons): register (the shift register now), outputs (the
+latched byte), enabled, shifts and latches (how many of each). ITS STATUS (followed through the run: inspect_run
+what addon; expect { addon, status, is }): register, outputs, enabled, since (bits shifted in since the last latch - 8
+when a whole byte waits for RCLK). Its action clear empties both. DEMO (beside this file):
+74HC595_demo.spin2.` },
+  // == PINS ==
+  pins: [
+    { name: 'SER', dir: 'in' }, { name: 'SRCLK', dir: 'in' }, { name: 'RCLK', dir: 'in' }, { name: 'OE', dir: 'in' },
+    { name: 'QHS', dir: 'out' },
+    { name: 'Q0', dir: 'out' }, { name: 'Q1', dir: 'out' }, { name: 'Q2', dir: 'out' }, { name: 'Q3', dir: 'out' },
+    { name: 'Q4', dir: 'out' }, { name: 'Q5', dir: 'out' }, { name: 'Q6', dir: 'out' }, { name: 'Q7', dir: 'out' },
+  ],
+  // == SETTINGS ==
+  settings: [{ name: 'start', default: 0, min: 0, max: 255, says: 'the outputs at power-on' }],
+  // == POWER-ON STATE ==
+  make(settings) { return { ser: 0, oe: 0, sr: settings.start & 255, q: settings.start & 255, shifts: 0, latches: 0, since: 0 }; },
+  // == STATUS: its internal state by name, for an AI to check a program against ==
+  status: {
+    register: { is: 'the shift register now (bit 0: the bit shifted in last)', get(s) { return s.sr; } },
+    outputs: { is: 'the latched byte: what Q0..Q7 put out while enabled', get(s) { return s.q; } },
+    enabled: { is: 'OE is low: the outputs drive (false: they float)', values: [true, false], get(s) { return !s.oe; } },
+    since: { is: 'bits shifted in since the last latch (8: a whole new byte is waiting for RCLK)' },
+  },
+  // == SIMULATOR INTERFACE: a pin changed ==
+  edge(s, t, pin, level) {
+    if (pin === 'SER') { s.ser = level; return; }
+    if (pin === 'SRCLK') { if (!level) return; s.sr = ((s.sr << 1) | s.ser) & 255; s.shifts++; s.since++; return [{ pin: 'QHS', level: (s.sr >> 7) & 1 }]; }
+    if (pin === 'RCLK' && level) { s.q = s.sr; s.latches++; s.since = 0; }
+    if (pin === 'OE') s.oe = level;
+    return this.outs(s);
+  },
+  // == BEHAVIOUR: what the outputs are ==
+  outs(s) { const o = []; for (let k = 0; k < 8; k++) o.push({ pin: 'Q' + k, level: s.oe ? null : (s.q >> k) & 1 }); return o; },
+  // == WHAT IT SHOWS ==
+  view(s) { return { register: s.sr, outputs: s.q, enabled: !s.oe, shifts: s.shifts, latches: s.latches }; },
+  signals(s) { const o = []; for (let k = 0; k < 8; k++) o.push({ name: 'Q' + k, unit: 'V', value: s.oe ? null : ((s.q >> k) & 1) * 3.3 }); return o; },
+  // == CONTROLS ==
+  actions: [{ name: 'clear', says: 'clears the shift register and the outputs (as SRCLR low, then a latch)' }],
+  act(s, action) {
+    if (action === 'clear') { s.sr = 0; s.q = 0; s.since = 0; return { cleared: true, drive: this.outs(s) }; }
+    return { error: 'no action ' + action };
+  },
+  // == WINDOW ==
+  window: `
+<style>
+  /* The app gives the page its ground, its text, its buttons and fields and the font Spin2Mono: only what is this part's own is styled here. */
+  body { padding: 10px 12px; width: 306px; }
+  .row { display: flex; gap: 6px; margin: 8px 0; align-items: center; }
+  .led { width: 26px; height: 26px; border-radius: 50%; background: #2a2f3a; border: 1px solid #3a4250; display: flex; align-items: center; justify-content: center; font-size: 10px; color: #6b7484; }
+  .led.on { background: #ffcf40; border-color: #ffe28a; color: #332800; box-shadow: 0 0 10px #ffcf4080; }
+  .row.off .led.on { background: #5a4d20; box-shadow: none; }
+  .bits { font: 12px var(--mono); color: var(--dim); white-space: nowrap; }
+  #foot { height: 22px; margin-bottom: 0; }
+</style>
+<div class="row" id="leds"></div>
+<div class="bits" id="bits"></div>
+<div class="row" id="foot"><button id="clr" title="Clear the register and the outputs">Clear</button><span class="bits" id="st"></span></div>
+<script>
+  // ONE WINDOW, TWO FACES: in setup (no run) the lamps are the power-on outputs and a click sets them (Bench.set);
+  // live, they are the chip's outputs now and Clear is an action on the model (Bench.act).
+  // BOTH FACES ARE THE SAME SIZE: the last row is the Clear button and the counts when live, a word on what a click does in setup.
+  var leds = document.getElementById('leds'), setup = false, start = 0;
+  // == WINDOW: SETUP FACE: a click on a lamp sets the outputs at power-on ==
+  for (var k = 7; k >= 0; k--) (function (k) {
+    var d = document.createElement('div'); d.className = 'led'; d.id = 'q' + k; d.textContent = 'Q' + k; leds.appendChild(d);
+    d.onclick = function () { if (setup) Bench.set('start', start ^ (1 << k)); };
+  })(k);
+  // == WINDOW: LIVE FACE: Clear acts on the model ==
+  document.getElementById('clr').onclick = function () { Bench.act('clear'); };
+  // == WINDOW: DRAWING, both faces from data.mode ==
+  Bench.on(function (data) {
+    var v = data.view; if (!v) return;
+    setup = data.mode === 'setup'; start = data.settings.start | 0;
+    var out = setup ? start : v.outputs;
+    leds.className = 'row' + (setup || v.enabled ? '' : ' off');
+    for (var k = 0; k < 8; k++) { var e = document.getElementById('q' + k); e.className = 'led' + ((out >> k) & 1 ? ' on' : ''); e.style.cursor = setup ? 'pointer' : 'default'; e.title = setup ? 'Click: Q' + k + ' at power-on' : ''; }
+    document.getElementById('bits').textContent = setup ? 'start = %' + (start + 256).toString(2).slice(1) : 'register %' + (v.register + 256).toString(2).slice(1) + '  outputs %' + (v.outputs + 256).toString(2).slice(1) + (v.enabled ? '' : '  (OE high)');
+    document.getElementById('clr').style.display = setup ? 'none' : '';
+    document.getElementById('st').textContent = setup ? 'click a lamp: its output at power-on' : v.shifts + ' shifts, ' + v.latches + ' latches';
+  });
+  Bench.fit(330);
+</script>`,
+});

@@ -1,0 +1,107 @@
+{Spin2_v47}
+' BenchLift's DualDemo.spin2 (refaQtor, Parallax forum discussion 178272, Dec 2026), unchanged but for this line.
+' Simulator fixture. Only the simulator may assume P0 is available.
+CON
+  _clkfreq = 250_000_000
+VAR
+  long request,answer,peerMask,job,value,replies
+PUB main() | peer,worker
+  peer := coginit(newcog,@serviceCog,@job)
+  if peer < 0
+    return
+  peerMask := decod peer
+  worker := coginit(newcog,@engine,@request)
+  if worker < 0
+    cogstop(peer)
+    return
+  request := @program
+  cogatn(decod worker)
+  repeat while request
+    tasknext()
+  cogstop(worker)
+  cogstop(peer)
+  if answer == 31 and replies == 2
+    pinlow(0)
+    pinhigh(0)
+    pinlow(0)
+DAT
+        org 0
+engine  mov box,ptra
+        mov slot,box
+        add slot,#12
+        rdlong peerBit,ptra[2]
+        cogid command
+        decod command
+        shl command,#8
+        or command,#1
+        wrlut #finish,#0
+        wrlut #addByte,#1
+        wrlut #upper,#2
+        mov arg,#257
+        wrlut #doubleIt,arg
+        add arg,#1
+        wrlut #lower,arg
+pollJob rdlong src,box wz
+ if_nz  jmp #launch
+        waitatn
+        jmp #pollJob
+launch  mov total,#0
+        rdfast #0,src
+        push #$1ff
+lower
+ _ret_  setq #0
+addByte rfbyte arg
+ _ret_  add total,arg
+upper
+ _ret_  setq #256
+doubleIt
+        wrlong total,ptra[4]
+        wrlong command,slot
+        cogatn peerBit
+.again  rdlong arg,slot wz
+ if_z   jmp #resume
+        waitatn
+        jmp #.again
+resume
+ _ret_  rdlong total,ptra[4]
+finish  pop arg
+        wrlong total,ptra[1]
+        wrlong #0,box
+        jmp #pollJob
+box     res 1
+slot    res 1
+peerBit res 1
+command res 1
+src     res 1
+arg     res 1
+total   res 1
+        fit 496
+        orgh
+program byte 1,7,2,1,1,2,1,3,0
+        alignl
+        org 0
+serviceCog mov vec,#257
+        wrlut #twice,vec
+        mov count,#0
+idle    rdlong wake,ptra wz
+ if_nz  jmp #startJob
+        waitatn
+        jmp #idle
+startJob shr wake,#8
+        rdfast #0,ptra
+        push #$1ff
+ _ret_  setq #256
+twice   pop vec
+        rdlong number,ptra[1]
+        shl number,#1
+        wrlong number,ptra[1]
+        add count,#1
+        wrlong count,ptra[2]
+        wrlong #0,ptra
+        cogatn wake
+        jmp #idle
+vec     res 1
+count   res 1
+wake    res 1
+number  res 1
+        fit 496

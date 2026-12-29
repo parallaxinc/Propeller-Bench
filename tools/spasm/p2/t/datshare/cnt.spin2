@@ -1,0 +1,25 @@
+CON STP = 1
+    SPARE = 0
+VAR long my
+PUB setv(v)
+  val := v
+PUB getv() : r
+  return val
+PUB bump()
+  val += STP
+  tab[val & 3] += val
+PUB own(v)
+  my := v
+PUB mine() : r
+  return my
+PUB tabsum() : r | i
+  repeat i from 0 to 3
+    r += tab[i]
+PUB txt() : r
+  return @name
+PUB namelen() : r
+  return strsize(@name) + STP
+DAT
+val     long    0
+tab     long    1, 2, 3, 4
+name    byte    "counter", 0

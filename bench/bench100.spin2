@@ -1,0 +1,131 @@
+' P2 bench batch 100 (v114, item 6): streamer rows of docs/verilog-vs-simulator.md part 3 still open, measured before
+' any change. No pin output is used: GETPTR, hub RAM, the events and the clocks tell.
+'   cap-rdmode :: (row 41) the FIFO in READ mode (RDFAST) and an 8-pin capture of 16 samples of $FF (P8..P15 high):
+'                 GETPTR less the buffer, and the buffer's first byte (it held $55)
+'   rf-wrmode :: (row 42) the FIFO in WRITE mode (WRFAST) and an RFBYTE command of 16 samples: GETPTR less the buffer,
+'                and the buffer's first byte (it held $55)
+'   setq-xinit :: (row 4) frq = $0800_0000 (32 clocks a sample), 8 samples: the clocks from XINIT to XFI; then with
+'                 SETQ ##$2000_0000 before the XINIT; then a plain XINIT again (did frq stay?)
+'   count0 :: (row 6) XINIT of 8 samples, XCONT of none, XCONT of 8: the clocks from the XINIT to the last XFI seen
+'             by WAITXFI twice; then XINIT with a count of 0 on an idle streamer: POLLXFI and POLLXMT 60 clocks on
+'   reserved :: (row 18) mode %0111 with low nibble 9, 8 samples, the FIFO reading: GETPTR less the buffer
+'   dds-xrl :: (row 12) a DDS command whose phase sweeps the whole LUT: POLLXRL after 2000 clocks
+' No jumpers.
+' BENCH-CLOCKS 20_000_000 200_000_000
+CON _clkfreq = 200_000_000
+
+PUB go()
+  coginit(0, @bench, 0)
+
+DAT             org
+bench           debug("BENCH 100 START")
+                drvh    #8 addpins 7
+                setxfrq ##$1000_0000
+                call    #fill
+                rdfast  #0, buf
+                waitx   #50
+                xinit   capc, #0
+                waitxfi
+                waitx   #50
+                getptr  ra
+                sub     ra, buf
+                rdbyte  ra+1, buf
+                debug("BENCH100 cap-rdmode :: ", sdec_(ra), " ", uhex_byte_(ra+1))
+
+                call    #fill
+                wrfast  #0, buf
+                xinit   rfc, #0
+                waitxfi
+                waitx   #50
+                getptr  ra
+                sub     ra, buf
+                rdfast  #0, buf2
+                waitx   #50
+                rdbyte  ra+1, buf
+                debug("BENCH100 rf-wrmode :: ", sdec_(ra), " ", uhex_byte_(ra+1))
+
+                setxfrq ##$0800_0000
+                getct   t0
+                xinit   immc, #0
+                waitxfi
+                getct   ra
+                sub     ra, t0
+                waitx   #50
+                getct   t0
+                setq    ##$2000_0000
+                xinit   immc, #0
+                waitxfi
+                getct   ra+1
+                sub     ra+1, t0
+                waitx   #50
+                getct   t0
+                xinit   immc, #0
+                waitxfi
+                getct   ra+2
+                sub     ra+2, t0
+                debug("BENCH100 setq-xinit :: ", udec_(ra), " ", udec_(ra+1), " ", udec_(ra+2))
+
+                setxfrq ##$1000_0000
+                waitx   #50
+                pollxfi
+                getct   t0
+                xinit   immc, #0
+                xcont   zeroc, #0
+                xcont   immc, #0
+                waitxfi
+                getct   ra
+                sub     ra, t0
+                waitxfi
+                getct   ra+1
+                sub     ra+1, t0
+                waitx   #100
+                pollxfi
+                pollxmt
+                xinit   zeroc, #0
+                waitx   #60
+                pollxfi                 wc
+                wrc     ra+2
+                pollxmt                 wc
+                wrc     ra+3
+                debug("BENCH100 count0 :: ", udec_(ra), " ", udec_(ra+1), " ", udec_(ra+2), " ", udec_(ra+3))
+
+                rdfast  #0, buf
+                waitx   #50
+                xinit   resc, #0
+                waitxfi
+                waitx   #50
+                getptr  ra
+                sub     ra, buf
+                debug("BENCH100 reserved :: ", sdec_(ra))
+
+                pollxrl
+                setxfrq ##$0010_0000
+                xinit   ddsc, ##$0100_0000
+                waitx   ##2000
+                pollxrl                 wc
+                wrc     ra
+                xstop
+                debug("BENCH100 dds-xrl :: ", udec_(ra))
+                dirl    #8 addpins 7
+                debug("BENCH DONE")
+.l              jmp     #.l
+
+fill            mov     ad, buf
+                mov     k, #64
+.f              wrbyte  #$55, ad
+                add     ad, #1
+                djnz    k, #.f
+                ret
+
+capc            long    $E00E_0000 | 9 << 20 | 16           ' 8 pins from P8 -> WFBYTE, 16 samples
+rfc             long    $A006_0000 | 16                     ' RFBYTE -> 8 bits, no pin output, 16 samples
+immc            long    $6006_0000 | 8                      ' immediate 8 bits, no output, 8 samples
+zeroc           long    $6006_0000                          ' the same with a count of 0
+resc            long    $7009_0000 | 8                      ' mode %0111, low nibble 9 (reserved), 8 samples
+ddsc            long    $F007_0000 | $FFFF                  ' DDS / Goertzel, for ever
+buf             long    $3000
+buf2            long    $3800
+ad              res     1
+k               res     1
+t0              res     1
+ra              res     8

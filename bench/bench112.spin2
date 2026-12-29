@@ -1,0 +1,220 @@
+' P2 bench batch 112 (v130): smart pin rows of docs/verilog-vs-simulator.md still open, and the hub-code FIFO's rest.
+'   tmo Y :: (part 4 row 37, pin_mtr.sv tmh with Y[2]) P41 a PWM of 60 clocks high in 200, P40 %10010 with A = P41 and
+'            Y = %100 / %101 / %110 (timeout on A high / rise / edge), X = 0, 4, 100, 500, for 3000 clocks: IN, RDPIN
+'   tmo-ack :: X = 0, Y = %100: AKPIN, WAITX 0 .. 7, TESTP - a 1 where IN was high again (bit 0 = WAITX 0)
+'   chg NAME :: (part 4 rows 8 / 10) P40 runs an output mode for 1000 clocks, then WRPIN to ANOTHER output mode with
+'            DIR high and no WXPIN / WYPIN: P40's level through P41 (A = P40) every 4 clocks, 4 x 32 samples (the
+'            first in bit 31), then IN and RDPIN. saw = PWM sawtooth 30 of 100 steps of 2 clocks, tri = triangle
+'            the same, nco = NCO frequency X = 5, Y = $0800_0000; to nco, duty (NCO duty), pulse, trans (transition)
+'   hub-rfvar / hub-rfvars :: (part 1 row 26) RFVAR / RFVARS in hub code, OR #1, two bytes ($85 $01 / $C0 $7F), then
+'            OR #2, OR #4, RET two bytes on: the value, C, Z, which ORs ran
+'   hub-wfbyte :: WFBYTE #$5A in hub code, OR #1, OR #2, OR #4, RET: which ORs ran, the sum of the four longs behind
+'            the WFBYTE before and after
+' No jumpers.
+' BENCH-CLOCKS 20_000_000 200_000_000
+CON _clkfreq = 200_000_000
+
+PUB go()
+  coginit(0, @bench, @hub)
+
+DAT             org
+bench           mov     hb, ptra
+                debug("BENCH 112 START")
+                wrpin   ##%01001_0 | %01 << 6, #41
+                wxpin   ##100 << 16 | 2, #41
+                wypin   #30, #41
+                mov     wr, ##%10010_0 | %0001 << 28
+                mov     yv, #%100
+ty              mov     k, #0
+tx              alts    k, #xtab
+                mov     xv, 0-0
+                call    #tm
+                altd    k, #ra
+                mov     0-0, c
+                altd    k, #rb
+                mov     0-0, v
+                incmod  k, #3                   wc
+        if_nc   jmp     #tx
+                debug("BENCH112 tmo ", udec_(yv), " :: ", udec_reg_array_(#ra, #4), " :: ", udec_reg_array_(#rb, #4))
+                add     yv, #1
+                cmp     yv, #%111               wc
+        if_c    jmp     #ty
+
+                dirl    #41
+                dirh    #41
+                wrpin   wr, #40
+                wxpin   #0, #40
+                wypin   #%100, #40
+                dirh    #40
+                waitx   #100
+                mov     m, #0
+                mov     k, #0
+ta              akpin   #40
+                waitx   k
+                testp   #40                     wc
+        if_c    bith    m, k
+                incmod  k, #7                   wc
+        if_nc   jmp     #ta
+                dirl    #40
+                wrpin   #0, #40
+                debug("BENCH112 tmo-ack :: ", ubin_byte_(m))
+                dirl    #41
+                wrpin   ##%0111 << 28, #41                  ' P41: plain, A = P40
+
+                mov     m1, msaw
+                mov     x1, xpwm
+                mov     y1, #30
+                mov     m2, mnco
+                call    #chg
+                debug("BENCH112 chg saw-nco :: ", uhex_reg_array_(#ra, #4), " ", udec_(c), " ", uhex_(v))
+                mov     m2, mduty
+                call    #chg
+                debug("BENCH112 chg saw-duty :: ", uhex_reg_array_(#ra, #4), " ", udec_(c), " ", uhex_(v))
+                mov     m2, mtri
+                call    #chg
+                debug("BENCH112 chg saw-tri :: ", uhex_reg_array_(#ra, #4), " ", udec_(c), " ", uhex_(v))
+                mov     m2, mpulse
+                call    #chg
+                debug("BENCH112 chg saw-pulse :: ", uhex_reg_array_(#ra, #4), " ", udec_(c), " ", uhex_(v))
+                mov     m2, mtrans
+                call    #chg
+                debug("BENCH112 chg saw-trans :: ", uhex_reg_array_(#ra, #4), " ", udec_(c), " ", uhex_(v))
+                mov     m1, mnco
+                mov     x1, #5
+                mov     y1, ynco
+                mov     m2, msaw
+                call    #chg
+                debug("BENCH112 chg nco-saw :: ", uhex_reg_array_(#ra, #4), " ", udec_(c), " ", uhex_(v))
+                mov     m1, mtri
+                mov     x1, xpwm
+                mov     y1, #30
+                mov     m2, msaw
+                call    #chg
+                debug("BENCH112 chg tri-saw :: ", uhex_reg_array_(#ra, #4), " ", udec_(c), " ", uhex_(v))
+                wrpin   #0, #41
+
+                mov     adr, hb
+                add     adr, ##(@hrv - @hub)
+                call    #hrun
+                debug("BENCH112 hub-rfvar :: ", uhex_(x), " ", udec_(c), " ", udec_(z), " ", uhex_(r))
+                mov     adr, hb
+                add     adr, ##(@hrs - @hub)
+                call    #hrun
+                debug("BENCH112 hub-rfvars :: ", uhex_(x), " ", udec_(c), " ", udec_(z), " ", uhex_(r))
+                mov     adr, hb
+                add     adr, ##(@hwf - @hub)
+                call    #sum4
+                mov     ra, v
+                call    #hrun
+                call    #sum4
+                debug("BENCH112 hub-wfbyte :: ", uhex_(r), " ", uhex_(ra), " ", uhex_(v))
+                debug("BENCH DONE")
+done            jmp     #done
+
+' P40 in mode wr with X = xv, Y = yv for 3000 clocks (P41's PWM started with it): c = IN, v = RDPIN
+tm              dirl    #41
+                dirh    #41
+                wrpin   wr, #40
+                wxpin   xv, #40
+                wypin   yv, #40
+                dirh    #40
+                waitx   ##3000
+                testp   #40                     wc
+                wrc     c
+                rdpin   v, #40
+                dirl    #40
+                wrpin   #0, #40
+                ret
+
+' P40: mode m1 with x1 / y1 for 1000 clocks, then WRPIN m2 with DIR high; 128 samples of its level, IN, RDPIN
+chg             dirl    #40
+                wrpin   m1, #40
+                wxpin   x1, #40
+                wypin   y1, #40
+                dirh    #40
+                waitx   ##1000
+                wrpin   m2, #40
+                mov     k, #0
+cg              rep     #2, #32
+                testp   #41                     wc
+                rcl     acc, #1
+                altd    k, #ra
+                mov     0-0, acc
+                incmod  k, #3                   wc
+        if_nc   jmp     #cg
+                testp   #40                     wc
+                wrc     c
+                rdpin   v, #40
+                dirl    #40
+                wrpin   #0, #40
+                ret
+
+' the hub routine at adr: x, C, Z, r as it leaves them
+hrun            mov     r, #0
+                mov     x, #0
+                call    adr
+                wrc     c
+                wrz     z
+                ret
+
+' v = the sum of the four longs behind adr's first
+sum4            mov     pp, adr
+                mov     v, #0
+                mov     k, #4
+s4              add     pp, #4
+                rdlong  x, pp
+                add     v, x
+                djnz    k, #s4
+                ret
+
+xtab            long    0, 4, 100, 500
+msaw            long    %01001_0 | %01 << 6
+mtri            long    %01000_0 | %01 << 6
+mnco            long    %00110_0 | %01 << 6
+mduty           long    %00111_0 | %01 << 6
+mpulse          long    %00100_0 | %01 << 6
+mtrans          long    %00101_0 | %01 << 6
+xpwm            long    100 << 16 | 2
+ynco            long    $0800_0000
+hb              res     1
+wr              res     1
+xv              res     1
+yv              res     1
+m1              res     1
+x1              res     1
+y1              res     1
+m2              res     1
+adr             res     1
+pp              res     1
+acc             res     1
+c               res     1
+z               res     1
+v               res     1
+x               res     1
+r               res     1
+k               res     1
+m               res     1
+ra              res     4
+rb              res     4
+
+                orgh
+hub
+hrv             rfvar   x                       wcz
+                or      r, #1
+                byte    $85, $01
+                or      r, #2
+                or      r, #4
+                ret
+                alignl
+hrs             rfvars  x                       wcz
+                or      r, #1
+                byte    $C0, $7F
+                or      r, #2
+                or      r, #4
+                ret
+                alignl
+hwf             wfbyte  #$5A
+                or      r, #1
+                or      r, #2
+                or      r, #4
+                ret

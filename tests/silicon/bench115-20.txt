@@ -1,0 +1,11 @@
+Cog0  INIT $0000_0000 $0000_0000 load
+Cog0  INIT $0000_0FA8 $0000_19C4 jump
+Cog0  INIT $0000_1890 $0000_0000 load
+Cog0  BENCH 115 START
+Cog0  BENCH115 dirh :: 18 17 16 23 22 21 20 19
+Cog0  BENCH115 wrpin x-first :: 17 16 23 22 21 20 19 18
+Cog0  BENCH115 wrpin x-after :: 17 16 23 22 21 20 19 18
+Cog0  BENCH115 dirh sync :: 20 19 18 25 24 23 22 21
+Cog0  BENCH115 wrpin x-first sync :: 19 18 25 24 23 22 21 20
+Cog0  BENCH115 wrpin x-after sync :: 19 18 25 24 23 22 21 20
+Cog0  BENCH DONE

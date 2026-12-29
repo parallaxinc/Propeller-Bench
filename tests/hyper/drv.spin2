@@ -1,0 +1,45 @@
+' tests/hyper-checks.js: the board on P16..P31 through rogloh's driver (tests/hyper/rogloh). _clkfreq and the flags are
+' set by the test (the two lines marked). Results from $7F004, $600D at $7F000 when done.
+CON _clkfreq = 200_000_000  ' <clkfreq>
+  FLAGS = 0                 ' <flags>
+  ERASE = 0                 ' <erase>
+  RAM = $1000_0000
+  FL  = $1200_0000
+  R   = $7F000
+OBJ mem : "hypermemory"
+VAR byte buf[80]
+PUB go() | i
+  long[R + 4] := mem.initHyperDriver(16, RAM, FL, FLAGS, _clkfreq, -1)
+  long[R + 8] := mem.readRamIR(RAM, 0, 0) | mem.readRamIR(RAM, 0, 1) << 16
+  long[R + 12] := mem.readRamCR(RAM, 0, 0) | mem.readRamIR(RAM, 1, 0) << 16
+  long[R + 16] := mem.readFlashInfo(FL, 1) | mem.readFlashInfo(FL, $E) << 16
+  long[R + 20] := mem.readFlashVCR(FL)
+  mem.writeLong(RAM + $100, $12345678)
+  long[R + 24] := mem.readLong(RAM + $100)
+  mem.writeLong(RAM + $104, 0)
+  mem.writeByte(RAM + $105, $AB)                 ' one byte: its neighbour is masked by RWDS
+  long[R + 28] := mem.readWord(RAM + $104)
+  repeat i from 0 to 72
+    buf[i] := i * 7 + 3
+  mem.write(@buf, RAM + $80_0FF1, 73)            ' die 1, an odd address, an odd count
+  bytefill(@buf, 0, 80)
+  long[R + 32] := mem.read(@buf, RAM + $80_0FF1, 73)
+  bytemove(R + $100, @buf, 80)
+  bytefill(@buf, 0, 80)
+  mem.read(@buf, FL + $4_0001, 37)               ' what the test put in the flash
+  bytemove(R + $200, @buf, 40)
+  long[R + 36] := mem.readFlashStatus(FL)
+  long[R + 40] := mem.programFlashLong(FL + $8_0000, $CAFEF00D)
+  long[R + 44] := mem.readLong(FL + $8_0000)
+  repeat i from 0 to 72
+    buf[i] := 200 - i
+  long[R + 48] := mem.programFlash(FL + $8_0100, @buf, 73, 0, 0)
+  bytefill(@buf, 0, 80)
+  mem.read(@buf, FL + $8_0100, 73)
+  bytemove(R + $300, @buf, 80)
+  if ERASE                                       ' <erase>
+    long[R + 52] := mem.eraseFlash(FL + $8_0000, mem.ERASE_SECTOR_256K)
+    long[R + 56] := mem.readLong(FL + $8_0000) + mem.readLong(FL + $8_0100)
+    long[R + 60] := mem.readLong(FL + $4_0000)
+  long[R] := $600D
+  repeat

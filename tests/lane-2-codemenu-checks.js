@@ -1,0 +1,89 @@
+// LANE 2 OF THE COMFORT AUDIT (24 Dec 2026): THE CODE'S OWN RIGHT-CLICK MENU - his word of 24 Dec 20:58 on docs/GESTURES.md's Q3 ("the browser's own menu never
+// comes up on the app ... on the code, the code's own"), built as lane 1's FOR-LANE-2 reads it: Cut, Copy, Paste, Select all, each dimmed when it cannot be done;
+// in a run, on a name, the name's three entries over them with a rule between; the Menu key (or Shift+F10) at the caret; a Paste the browser refuses says "Ctrl+V".
+// Before it a right click on the code outside a run gave the browser's menu (Back, Reload, Save as, Inspect), and in a run on a word that is no variable too.
+// It runs alone: node tests/lane-2-codemenu-checks.js   (the integrator registers it)
+const path = require('path');
+const SRC = 'CON _clkfreq = 20_000_000\nVAR long total\nPUB go() | i, k\n  k := 5\n  repeat\n    total += k\n    i++\n';
+module.exports = async function lane2CodeMenuChecks(ctx, DIST, check) {
+  const pg = await ctx.newPage(), errs = []; pg.on('pageerror', e => errs.push(e.message)); await pg.setViewportSize({ width: 1400, height: 900 });
+  await pg.goto(DIST); await pg.waitForFunction(() => window.PropellerBench && window.spin2vp2 && window.spin2build && window.spin2values);
+  const wait = ms => pg.waitForTimeout(ms), e = (f, a) => pg.evaluate(f, a), row = (rule, thing, ok, got) => check(`lane 2, the code's menu, rule ${rule}: ${thing}`, !!ok, got);
+  await e(s => { PropellerBench.open('menu.spin2', s, { top: true, replace: true }); }, SRC); await wait(700);
+  // where a character of the code is on the page
+  const at = (l, ch) => e(([l, ch]) => { const r = editor.scroller.getBoundingClientRect(), xs = editor.layout(l).xs; return [r.left + editor.gutterW + editor.padLeft - editor.scroller.scrollLeft + (xs[ch + 1] === undefined ? xs[ch] + 3 : (xs[ch] + xs[ch + 1]) / 2), r.top + (editor.tops[l] + editor.tops[l + 1]) / 2 - editor.scroller.scrollTop + (editor.valuesMode ? 8 : 0)]; }, [l, ch]);
+  const menu = () => e(() => { const m = document.querySelector('.name-menu'); return m ? { head: (m.querySelector('.nm-h') || {}).textContent || null, rule: !!m.querySelector('hr'), items: [...m.querySelectorAll('button')].map(b => [b.textContent, b.disabled, b.title, Math.round(b.getBoundingClientRect().height)]), box: (() => { const r = m.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top), Math.round(r.right), Math.round(r.bottom)]; })(), focus: m.contains(document.activeElement) ? document.activeElement.textContent || 'the menu' : 'outside' } : null; });
+  const right = async (l, ch) => { const p = await at(l, ch); await pg.mouse.click(p[0], p[1], { button: 'right' }); await pg.waitForSelector('.name-menu', { timeout: 3000 }).catch(() => {}); await wait(120); return menu(); };
+  const pick = async label => { await pg.click(`.name-menu button:text-is("${label}")`); await wait(250); }, sel = () => e(() => ({ a: [editor.sel.anchor.line, editor.sel.anchor.ch], h: [editor.sel.head.line, editor.sel.head.ch], text: editor.selectionText })), text = () => e(() => editor.text), status = () => e(() => ((document.getElementById('st-diag') || {}).textContent || '') + ' | ' + ((document.getElementById('bp-status') || {}).textContent || ''))      /* (stage 12: a menu's refusal is said in the page's own status line - window.benchSay - which is there when the bottom panel is put away) */, clip = () => e(() => navigator.clipboard.readText().catch(er => 'REFUSED'));
+  const labels = m => m ? m.items.map(i => i[0]).join('|') : null;
+
+  // ── the browser's leave not given: Paste does not fail silently ──
+  { await ctx.clearPermissions(); const m = await right(4, 3), p = m && m.items.find(i => i[0] === 'Paste'); let said = ''; if (p && !p[1]) { await pick('Paste'); said = await status(); } else await pg.keyboard.press('Escape'); await wait(150);
+    row('L', 'Paste without the browser\'s leave to read the clipboard is dimmed with "Ctrl+V pastes" in its hover, or says so in the status line when pressed - never nothing', !!p && (p[1] ? /Ctrl\+V pastes/.test(p[2]) : /Ctrl\+V pastes/.test(said)), { paste: p, said }); }
+  await ctx.grantPermissions(['clipboard-read', 'clipboard-write']);
+
+  // ── outside a run ──
+  { const m = await right(4, 3);
+    row('C', 'a right click on the code outside a run: the code\'s own menu - Cut this line, Copy this line, Paste, Select all (nothing is selected), no head', labels(m) === 'Cut this line|Copy this line|Paste|Select all' && !m.head && !m.rule && m.items.every(i => !i[1]), m);
+    row('B D', 'every entry is 25 px high at the least and its hover names its key', !!m && m.items.every(i => i[3] >= 25) && /Ctrl\+X/.test(m.items[0][2]) && /Ctrl\+C/.test(m.items[1][2]) && /Ctrl\+V/.test(m.items[2][2]) && /Ctrl\+A/.test(m.items[3][2]), m && m.items.map(i => [i[0], i[3], i[2]]));
+    const s0 = await sel(); await pick('Copy this line'); const c1 = await clip();
+    row('C', 'the right press put the cursor where the pointer was; Copy this line gives the clipboard that whole line', s0.a.join() === '4,3' && s0.h.join() === '4,3' && c1 === '  repeat\n', { cursor: s0, clipboard: c1 }); }
+  // a word selected: Cut and Copy are the selection's; a right press inside it keeps it
+  { const p = await at(5, 5); await pg.mouse.dblclick(p[0], p[1]); await wait(150); const s0 = await sel(); const m = await right(5, 6), s1 = await sel(); await pick('Copy'); const c = await clip();
+    row('C F', 'with a word selected the entries are Cut and Copy; the right press inside the selection keeps it; Copy gives the clipboard the word', s0.text === 'total' && labels(m) === 'Cut|Copy|Paste|Select all' && s1.text === 'total' && c === 'total', { selected: s0.text, m: labels(m), after: s1.text, clipboard: c });
+    // Paste where the pointer is (outside the selection: the cursor goes there), and Ctrl+Z takes it back
+    const t0 = await text(); await right(3, 8); await pick('Paste'); const l3 = await e(() => editor.buf.lines[3]), foc = await e(() => document.activeElement === editor.ta); await pg.keyboard.press('Control+z'); await wait(150); const back = (await text()) === t0;
+    row('C H J', 'Paste puts the clipboard\'s text where the pointer was pressed; the keyboard is in the code; Ctrl+Z takes it back', l3 === '  k := 5total' && foc && back, { line: l3, focusInCode: foc, undone: back });
+    // Cut takes the selection out; Ctrl+Z gives it back
+    const q = await at(5, 5); await pg.mouse.dblclick(q[0], q[1]); await wait(150); await right(5, 6); await pick('Cut'); const l5 = await e(() => editor.buf.lines[5]), c2 = await clip(); await pg.keyboard.press('Control+z'); await wait(150);
+    row('C H', 'Cut takes the selected word out to the clipboard; Ctrl+Z gives it back', l5 === '     += k' && c2 === 'total' && (await text()) === t0, { line: l5, clipboard: c2 });
+    await right(4, 3); await pick('Select all'); const all = await sel(); row('C', 'Select all selects the whole file', all.text === t0, { len: all.text.length, of: t0.length }); await e(() => editor.setSelection({ line: 0, ch: 0 }, { line: 0, ch: 0 })); }
+  // three ways out; the keyboard: the Menu key at the caret
+  { const out = {}; for (const how of ['Esc', 'press in the code', 'press on a button']) { const m = await right(4, 3); if (how === 'Esc') await pg.keyboard.press('Escape'); else if (how === 'press in the code') { const p = await at(1, 2); await pg.mouse.click(p[0], p[1]); } else await pg.click('#tb-compile, button:has-text("Compile")').catch(() => {}); await wait(250); out[how] = { up: !!m, gone: !(await menu()) }; }
+    row('A', 'the menu is left by Esc, a press in the code, a press on a button', Object.values(out).every(o => o.up && o.gone), out);
+    await e(() => { editor.focus(); editor.setSelection({ line: 5, ch: 6 }, { line: 5, ch: 6 }); }); await pg.keyboard.press('ContextMenu'); await pg.waitForSelector('.name-menu', { timeout: 3000 }).catch(() => {}); await wait(120); const m = await menu(), cp = await at(5, 6); await pg.keyboard.press('ArrowDown'); const f2 = (await menu()).focus; await pg.keyboard.press('Escape'); await wait(150); const foc = await e(() => document.activeElement === editor.ta);
+    row('J', 'the Menu key opens it at the caret with its first entry chosen; the arrows go through it; Esc gives the keyboard back to the code', !!m && m.focus === 'Cut this line' && f2 === 'Copy this line' && foc && Math.abs(m.box[0] - cp[0]) < 40 && m.box[1] > cp[1] - 4 && m.box[1] < cp[1] + 40, { m: m && [m.focus, m.box], caret: cp.map(Math.round), f2, foc }); }
+  // an empty file: what cannot be done is dimmed, with the reason
+  { await e(() => { PropellerBench.open('empty.spin2', '', { top: false }); }); await wait(500); const p = await e(() => { const r = editor.scroller.getBoundingClientRect(); return [r.left + editor.gutterW + 60, r.top + 60]; }); await pg.mouse.click(p[0], p[1], { button: 'right' }); await pg.waitForSelector('.name-menu', { timeout: 3000 }).catch(() => {}); const m = await menu(); await pg.keyboard.press('Escape'); await wait(150);
+    row('D', 'in a file with nothing in it Cut, Copy and Select all are dimmed and say why; Paste is not', !!m && m.items[0][1] && m.items[1][1] && m.items[3][1] && !m.items[2][1] && /nothing/.test(m.items[0][2]), m && m.items.map(i => i.slice(0, 3)));
+    await e(s => { PropellerBench.open('menu.spin2', s, { top: true, replace: true }); }, SRC); await wait(500); }
+  // the gutter keeps its own menu; the minimap has none of the code's
+  { const g = await e(() => { const r = editor.scroller.getBoundingClientRect(); return [r.left + 12, r.top + (editor.tops[4] + editor.tops[5]) / 2]; }); await pg.mouse.click(g[0], g[1], { button: 'right' }); await wait(300); const bp = !!(await pg.$('.bp-cogs')), nm = !!(await menu()); await pg.keyboard.press('Escape'); await wait(150);
+    const mm = await e(() => { const r = editor.mm.getBoundingClientRect(); return [r.left + r.width / 2, r.top + 30]; }); await pg.mouse.click(mm[0], mm[1], { button: 'right' }); await wait(300); const onMap = !!(await menu()); await pg.keyboard.press('Escape');
+    row('C', 'a right click on a line\'s number gives the breakpoint\'s menu as before, not the code\'s; on the minimap the code\'s menu does not come', bp && !nm && !onMap, { bp, nm, onMap }); }
+
+  // ── in a run, paused, Values on ──
+  for (const [chip, ext, src] of [['P2', '.spin2', SRC], ['P1', '.spin', SRC.replace('CON _clkfreq = 20_000_000', 'CON _clkmode = xtal1 + pll16x, _xinfreq = 5_000_000').replace('PUB go() |', 'PUB go |')]]) {
+    await e(async ([name, src]) => { if (spin2vp2.active) await spin2vp2.stop(); PropellerBench.open(name, src, { top: true, replace: true }); for (let i = 0; i < 200 && spin2build.busy; i++) await new Promise(r => setTimeout(r, 50)); editor.breakpoints.clear(); await spin2vp2.simulate({}); }, ['menu' + ext, src]);
+    await wait(700); await e(() => PropellerBench.tool('live_p2', { action: 'pause' }).catch(() => null)); await pg.waitForFunction(() => spin2vp2.debug, null, { timeout: 15000 }).catch(() => {}); await e(() => spin2values.set(true)); await pg.waitForFunction(() => (editor._valRects || []).length > 0, null, { timeout: 8000 }).catch(() => {}); await wait(700); await e(() => { editor.scroller.scrollTop = 0; }); await wait(600);
+    const mName = await right(5, 6); await pg.keyboard.press('Escape'); await wait(200); const mWord = await right(4, 4); await pg.keyboard.press('Escape'); await wait(200);
+    row('C', `in a run on the Virtual ${chip}, a right click on the name total: its three entries, the write-watch's three (v263), a rule, the code's four; on the word repeat: the code's four alone`, !!mName && /^total = /.test(mName.head || '') && mName.rule && labels(mName) === 'Change its value\u2026|Show in Memory|Copy its address (' + (/hub (\$[0-9A-F]+)/.exec(mName.head) || [])[1] + ')|Stop when written|Log when written|Which writes\u2026|Cut this line|Copy this line|Paste|Select all' && labels(mWord) === 'Cut this line|Copy this line|Paste|Select all' && !mWord.head, { name: mName && [mName.head, mName.rule, labels(mName)], word: mWord && [mWord.head, labels(mWord)] });
+    const q = await e(() => { const r0 = editor.scroller.getBoundingClientRect(), q = (editor._valRects || []).find(r => r.k.hub && !r.k.arr && !r.k.parts && /total \+= k/.test(editor.buf.lines[r.line])); return q ? [r0.left + q.x + q.w / 2, r0.top + q.y + q.h / 2] : null; }); await pg.mouse.click(q[0], q[1], { button: 'right' }); await pg.waitForSelector('.name-menu', { timeout: 3000 }).catch(() => {}); await wait(120); const mBox = await menu(); await pg.keyboard.press('Escape'); await wait(200);
+    row('C', `in a run on the Virtual ${chip}, a right click on the value's box: the name's three entries and the write-watch's three (v263) alone (a box is not code)`, !!mBox && mBox.items.length === 6 && labels(mBox).endsWith('Stop when written|Log when written|Which writes\u2026') && !/Cut this line|Select all/.test(labels(mBox)) /* (the one rule in it parts the write-watch's rows from the value's) */ && /^total = /.test(mBox.head || ''), mBox && [mBox.head, labels(mBox)]);
+    // the name's entry still works under the longer menu: Change its value..., 0x21, Enter
+    await right(5, 6); await pick('Change its value\u2026'); await pg.waitForSelector('.val-edit input', { timeout: 3000 }).catch(() => {}); await pg.keyboard.press('Control+A'); await pg.keyboard.type('0x21'); await pg.keyboard.press('Enter'); await wait(600); const v = await e(() => PropellerBench.tool('live_p2', { action: 'values' }).then(v => { for (const l of Object.values(v.lines || {})) for (const x of l) if (x.name === 'total') return x.value; return null; }).catch(() => null));
+    row('C K', `in a run on the Virtual ${chip}: Change its value... from the menu on the name writes 0x21`, String(v) === '33', { v });
+    await e(() => spin2vp2.stop()); await wait(300); }
+  await ctx.clearPermissions();
+  check('lane 2, the code\'s menu: no error on the page', errs.length === 0, errs);
+  // (v262; lane 1: "give out spin2values.codeItems()") THE CODE'S OWN FOUR, GIVEN OUT - and the Edit menu's four (lane 6's, src/app.js) are the same rows
+  { await e(async () => { if (window.spin2vp2 && spin2vp2.active) await spin2vp2.stop(); if (window.spin2values) spin2values.set(false); }); await e(() => { editor.focus(); editor.setSelection({ line: 2, ch: 0 }, { line: 2, ch: 0 }); }); await wait(150);
+    const read = () => e(async () => { const r = await spin2values.codeItems(); return r.map(x => [x.label, x.can !== false, x.title, typeof x.act]); });
+    const none = await read(); await e(() => { const t = editor.buf.lines[2], a = t.search(/\S/); editor.setSelection({ line: 2, ch: a }, { line: 2, ch: a + 3 }); }); const some = await read();
+    row('8', 'spin2values.codeItems() answers the four rows for the code as it stands: with nothing selected "Cut this line", "Copy this line", Paste, Select all; with a selection "Cut", "Copy"; each with its hover and its act', none.length === 4 && none.map(x => x[0]).join('|') === 'Cut this line|Copy this line|Paste|Select all' && some.map(x => x[0]).join('|') === 'Cut|Copy|Paste|Select all' && none.concat(some).every(x => x[2] && x[3] === 'function') && /Ctrl\+X/.test(some[0][2]) && /Ctrl\+A/.test(some[3][2]), { none, some });
+    // a row's act is the menu's own: Select all through it selects the whole file; Copy through it gives the clipboard the selection
+    await ctx.grantPermissions(['clipboard-read', 'clipboard-write']); await e(async () => { const r = await spin2values.codeItems(); await r[1].act(); }); const clip = await e(() => navigator.clipboard.readText()), want = await e(() => editor.selectionText);
+    await e(async () => { const r = await spin2values.codeItems(); await r[3].act(); }); const all = await e(() => editor.selectionText === editor.buf.lines.join('\n'));
+    row('8 C', 'a row\'s act does what the menu\'s entry does: Copy gives the clipboard the selected text, Select all selects the whole file', clip === want && want.length === 3 && all, { clip, want, all });
+    // the Edit menu's four rows, when it is opened, are these rows: the same words, the same dimming, the same hovers
+    const edit = await e(async () => { const b = document.querySelector('#tbm-edit > button, [data-menu="edit"], #tbm-edit button'); if (!document.getElementById('edit-cut')) return null; editor.setSelection({ line: 2, ch: 0 }, { line: 2, ch: 0 }); if (b) b.click(); await new Promise(r => setTimeout(r, 400)); const rows = await spin2values.codeItems(), ids = ['edit-cut', 'edit-copy', 'edit-paste', 'edit-all'];
+      const got = ids.map((id, i) => { const x = document.getElementById(id); return [x.textContent, !x.disabled, x.title, rows[i].label, rows[i].can !== false, rows[i].title]; }); if (b) b.click(); return got; });
+    if (edit) row('8', 'the Edit menu\'s Cut, Copy, Paste and Select all (lane 6\'s) are these four rows when it is opened: the same words ("Cut this line" with nothing selected), dimming and hovers', edit.every(x => x[0] === x[3] && x[1] === x[4] && x[2] === x[5]) && edit[0][0] === 'Cut this line', edit);
+    await e(() => { editor.setSelection({ line: 0, ch: 0 }, { line: 0, ch: 0 }); editor.focus(); }); }
+  await pg.close();
+};
+if (require.main === module) (async () => {
+  const { chromium } = require('playwright'); const b = await chromium.launch(), ctx = await b.newContext({ viewport: { width: 1400, height: 900 } });
+  let n = 0, bad = 0; const check = (name, ok, got) => { n++; if (!ok) bad++; console.log((ok ? 'ok   ' : 'FAIL ') + name + (ok ? '' : '\n     got ' + JSON.stringify(got).slice(0, 2400))); };
+  await module.exports(ctx, 'file://' + path.join(__dirname, '..', 'dist', 'p2-bench.html'), check); console.log(`${n - bad} of ${n}`); await b.close(); process.exit(bad ? 1 : 0);
+})();

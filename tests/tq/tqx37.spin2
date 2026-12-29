@@ -1,0 +1,333 @@
+' tqx37 (gen-x37.js): QMT, SE1 on a LUT read / write, SE2 on a lock, FBW, and the streamer's XFI / XMT / XRO as INT1's source.
+' A row: section, q :: c0 .. c7 less the first GETCT, 0, the routine's GETCT; its entries.
+CON _clkfreq = 200_000_000
+
+PUB go()
+  coginit(0, @bench, @hubbase)
+
+DAT             org
+bench           mov     ijmp1, #isr
+                mov     ptrb, ptra
+                mov     q, #0
+l0              call    #clear
+                mov     zz, #0
+                xstop
+                rdlong  t, ptrb
+                getct   t0
+                setint1 #15
+                getct   c0
+                getqx   x
+                getct   c1
+                getct   c2
+                getct   c3
+                getct   c4
+                getct   c5
+                getct   c6
+                getct   c7
+                waitx   #200
+                setint1 #0
+                call    #fixup
+                debug("TQX37 qmt-x ", udec_(q), " :: ", udec_reg_array_(#c0, #10), udec_(zz))
+                mov     q, #0
+l1              call    #clear
+                mov     zz, #0
+                xstop
+                rdlong  t, ptrb
+                getct   t0
+                setint1 #15
+                getct   c0
+                getqy   x
+                getct   c1
+                getct   c2
+                getct   c3
+                getct   c4
+                getct   c5
+                getct   c6
+                getct   c7
+                waitx   #200
+                setint1 #0
+                call    #fixup
+                debug("TQX37 qmt-y ", udec_(q), " :: ", udec_reg_array_(#c0, #10), udec_(zz))
+                mov     q, #0
+l2              call    #clear
+                mov     zz, #0
+                xstop
+                rdlong  t, ptrb
+                getct   t0
+                setint1 #15
+                getct   c0
+                qmul    x, x
+                getqx   x
+                getct   c1
+                getct   c2
+                getct   c3
+                getct   c4
+                getct   c5
+                getct   c6
+                getct   c7
+                waitx   #200
+                setint1 #0
+                call    #fixup
+                debug("TQX37 qmt-no ", udec_(q), " :: ", udec_reg_array_(#c0, #10), udec_(zz))
+                mov     q, #0
+l3              call    #clear
+                mov     zz, #0
+                xstop
+                setse1  #%000_00_01_00
+                rdlong  t, ptrb
+                getct   t0
+                setint1 #4
+                getct   c0
+                wrlut   x, a1fc
+                getct   c1
+                getct   c2
+                getct   c3
+                getct   c4
+                getct   c5
+                getct   c6
+                getct   c7
+                waitx   #200
+                setint1 #0
+                call    #fixup
+                debug("TQX37 lut-wr ", udec_(q), " :: ", udec_reg_array_(#c0, #10), udec_(zz))
+                mov     q, #0
+l4              call    #clear
+                mov     zz, #0
+                xstop
+                setse1  #%000_00_00_00
+                rdlong  t, ptrb
+                getct   t0
+                setint1 #4
+                getct   c0
+                rdlut   x, a1fc
+                getct   c1
+                getct   c2
+                getct   c3
+                getct   c4
+                getct   c5
+                getct   c6
+                getct   c7
+                waitx   #200
+                setint1 #0
+                call    #fixup
+                debug("TQX37 lut-rd ", udec_(q), " :: ", udec_reg_array_(#c0, #10), udec_(zz))
+                mov     q, #0
+l5              call    #clear
+                mov     zz, #0
+                xstop
+                lockrel #5
+                setse2  #%000_01_0101
+                rdlong  t, ptrb
+                getct   t0
+                setint1 #5
+                getct   c0
+                locktry #5                      wc
+                getct   c1
+                getct   c2
+                getct   c3
+                getct   c4
+                getct   c5
+                getct   c6
+                getct   c7
+                waitx   #200
+                setint1 #0
+                call    #fixup
+                debug("TQX37 lock-own ", udec_(q), " :: ", udec_reg_array_(#c0, #10), udec_(zz))
+                mov     q, #0
+l6              call    #clear
+                mov     zz, #0
+                xstop
+                locktry #5                      wc
+                setse2  #%000_10_0101
+                rdlong  t, ptrb
+                getct   t0
+                setint1 #5
+                getct   c0
+                lockrel #5
+                getct   c1
+                getct   c2
+                getct   c3
+                getct   c4
+                getct   c5
+                getct   c6
+                getct   c7
+                waitx   #200
+                setint1 #0
+                call    #fixup
+                debug("TQX37 lock-free ", udec_(q), " :: ", udec_reg_array_(#c0, #10), udec_(zz))
+                mov     q, #0
+l7              call    #clear
+                mov     zz, #0
+                xstop
+                rdlong  t, ptrb
+                getct   t0
+                setint1 #9
+                getct   c0
+                rdfast  #1, ptrb
+                getct   c1
+                rflong  x
+                rflong  x
+                rflong  x
+                rflong  x
+                rflong  x
+                rflong  x
+                rflong  x
+                rflong  x
+                rflong  x
+                getct   c2
+                rflong  x
+                rflong  x
+                rflong  x
+                rflong  x
+                rflong  x
+                rflong  x
+                rflong  x
+                rflong  x
+                rflong  x
+                getct   c3
+                getct   c4
+                getct   c5
+                getct   c6
+                getct   c7
+                waitx   #200
+                setint1 #0
+                call    #fixup
+                debug("TQX37 fbw ", udec_(q), " :: ", udec_reg_array_(#c0, #10), udec_(zz))
+                mov     q, #0
+l8              call    #clear
+                mov     zz, #0
+                xstop
+                setxfrq xf1
+                mov     x, xcmd
+                add     x, #10
+                add     x, q
+                rdlong  t, ptrb
+                getct   t0
+                setint1 #11
+                getct   c0
+                xinit   x, #0
+                getct   c1
+                getct   c2
+                getct   c3
+                waitx   #9
+                getct   c4
+                getct   c5
+                getct   c6
+                getct   c7
+                rdlong  y, ptrb
+                nop
+                nop
+                waitx   #200
+                setint1 #0
+                call    #fixup
+                debug("TQX37 xfi ", udec_(q), " :: ", udec_reg_array_(#c0, #10), udec_(zz))
+                add     q, #1
+                cmp     q, #60                  wc
+        if_c    jmp     #l8
+                mov     q, #0
+l9              call    #clear
+                mov     zz, #0
+                xstop
+                setxfrq xf1
+                mov     x, xcmd
+                add     x, #10
+                add     x, q
+                rdlong  t, ptrb
+                getct   t0
+                setint1 #10
+                getct   c0
+                xinit   x, #0
+                getct   c1
+                getct   c2
+                getct   c3
+                waitx   #9
+                getct   c4
+                getct   c5
+                getct   c6
+                getct   c7
+                rdlong  y, ptrb
+                nop
+                nop
+                waitx   #200
+                setint1 #0
+                call    #fixup
+                debug("TQX37 xmt ", udec_(q), " :: ", udec_reg_array_(#c0, #10), udec_(zz))
+                add     q, #1
+                cmp     q, #60                  wc
+        if_c    jmp     #l9
+                mov     q, #0
+l10             call    #clear
+                mov     zz, #0
+                xstop
+                setxfrq xf64
+                mov     y, q
+                shl     y, #26
+                mov     x, xcmd
+                add     x, #4
+                rdlong  t, ptrb
+                getct   t0
+                setint1 #12
+                getct   c0
+                xinit   x, y
+                getct   c1
+                getct   c2
+                getct   c3
+                waitx   #9
+                getct   c4
+                getct   c5
+                getct   c6
+                getct   c7
+                rdlong  y, ptrb
+                nop
+                nop
+                waitx   #200
+                setint1 #0
+                call    #fixup
+                debug("TQX37 xro ", udec_(q), " :: ", udec_reg_array_(#c0, #10), udec_(zz))
+                add     q, #1
+                cmp     q, #60                  wc
+        if_c    jmp     #l10
+                debug("BENCH DONE")
+done            jmp     #done
+isr             setint1 #0
+                getct   c9
+                add     zz, #1
+                reti1
+clear           mov     n, #9
+clr             altd    n, #c0
+                mov     0-0, #0
+                djnf    n, #clr
+                ret
+fixup           mov     n, #0
+fix             alts    n, #c0
+                mov     t, 0-0                  wz
+        if_nz   sub     t, t0
+                altd    n, #c0
+                mov     0-0, t
+                incmod  n, #9                   wc
+        if_nc   jmp     #fix
+                ret
+xcmd            long    X_IMM_32X1_1DAC1 | X_DACS_OFF
+xf1             long    $8000_0000
+xf64            long    $0400_0000
+a1fc            long    $1FC
+q               long    0
+n               long    0
+t               long    0
+t0              long    0
+x               long    0
+y               long    0
+zz              long    0
+c0              long    0
+c1              long    0
+c2              long    0
+c3              long    0
+c4              long    0
+c5              long    0
+c6              long    0
+c7              long    0
+c8              long    0
+c9              long    0
+
+                orgh
+hubbase         long    0[64]

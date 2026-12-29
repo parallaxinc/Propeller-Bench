@@ -1,0 +1,193 @@
+[p2run 2026-11-10 22:58:57 port COM5]
+Cog0  INIT $0000_0000 $0000_0000 load
+Cog0  INIT $0000_0FA8 $0000_5CEC jump
+Cog0  BENCH 60 START
+Cog0  BENCH60 level 990r3v 0 :: 2_972
+Cog0  BENCH60 level 990r3v 16 :: 3_640
+Cog0  BENCH60 level 990r3v 32 :: 4_313
+Cog0  BENCH60 level 990r3v 64 :: 5_657
+Cog0  BENCH60 level 990r3v 96 :: 7_000
+Cog0  BENCH60 level 990r3v 128 :: 8_345
+Cog0  BENCH60 level 990r3v 160 :: 9_693
+Cog0  BENCH60 level 990r3v 192 :: 11_038
+Cog0  BENCH60 level 990r3v 224 :: 12_385
+Cog0  BENCH60 level 990r3v 240 :: 13_058
+Cog0  BENCH60 level 990r3v 255 :: 13_690
+Cog0  BENCH60 level 600r2v 0 :: 2_966
+Cog0  BENCH60 level 600r2v 16 :: 3_350
+Cog0  BENCH60 level 600r2v 32 :: 3_734
+Cog0  BENCH60 level 600r2v 64 :: 4_504
+Cog0  BENCH60 level 600r2v 96 :: 5_272
+Cog0  BENCH60 level 600r2v 128 :: 6_043
+Cog0  BENCH60 level 600r2v 160 :: 6_811
+Cog0  BENCH60 level 600r2v 192 :: 7_581
+Cog0  BENCH60 level 600r2v 224 :: 8_350
+Cog0  BENCH60 level 600r2v 240 :: 8_734
+Cog0  BENCH60 level 600r2v 255 :: 9_096
+Cog0  BENCH60 level 124r3v 0 :: 2_960
+Cog0  BENCH60 level 124r3v 16 :: 3_633
+Cog0  BENCH60 level 124r3v 32 :: 4_307
+Cog0  BENCH60 level 124r3v 64 :: 5_653
+Cog0  BENCH60 level 124r3v 96 :: 6_996
+Cog0  BENCH60 level 124r3v 128 :: 8_342
+Cog0  BENCH60 level 124r3v 160 :: 9_687
+Cog0  BENCH60 level 124r3v 192 :: 11_036
+Cog0  BENCH60 level 124r3v 224 :: 12_387
+Cog0  BENCH60 level 124r3v 240 :: 13_064
+Cog0  BENCH60 level 124r3v 255 :: 13_700
+Cog0  BENCH60 level 75r2v 0 :: 2_961
+Cog0  BENCH60 level 75r2v 16 :: 3_368
+Cog0  BENCH60 level 75r2v 32 :: 3_774
+Cog0  BENCH60 level 75r2v 64 :: 4_588
+Cog0  BENCH60 level 75r2v 96 :: 5_400
+Cog0  BENCH60 level 75r2v 128 :: 6_214
+Cog0  BENCH60 level 75r2v 160 :: 7_026
+Cog0  BENCH60 level 75r2v 192 :: 7_841
+Cog0  BENCH60 level 75r2v 224 :: 8_655
+Cog0  BENCH60 level 75r2v 240 :: 9_061
+Cog0  BENCH60 level 75r2v 255 :: 9_446
+Cog0  BENCH60 load 990r3v 128 1k5-h :: 10_659
+Cog0  BENCH60 load 990r3v 128 1k5-l :: 6_010
+Cog0  BENCH60 load 990r3v 128 15k-h :: 8_724
+Cog0  BENCH60 load 990r3v 128 15k-l :: 7_970
+Cog0  BENCH60 load 990r3v 128 1ma-h :: 10_789
+Cog0  BENCH60 load 990r3v 128 1ma-l :: 5_861
+Cog0  BENCH60 load 990r3v 128 100ua-h :: 8_702
+Cog0  BENCH60 load 990r3v 128 100ua-l :: 7_991
+Cog0  BENCH60 load 990r3v 64 1k5-h :: 9_129
+Cog0  BENCH60 load 990r3v 192 1k5-l :: 7_532
+Cog0  BENCH60 load 600r2v 128 1k5-h :: 8_368
+Cog0  BENCH60 load 600r2v 128 1k5-l :: 5_105
+Cog0  BENCH60 load 600r2v 128 15k-h :: 6_362
+Cog0  BENCH60 load 600r2v 128 15k-l :: 5_916
+Cog0  BENCH60 load 600r2v 128 1ma-h :: 8_058
+Cog0  BENCH60 load 600r2v 128 1ma-l :: 4_997
+Cog0  BENCH60 load 600r2v 128 100ua-h :: 6_248
+Cog0  BENCH60 load 600r2v 128 100ua-l :: 5_851
+Cog0  BENCH60 load 600r2v 64 1k5-h :: 7_294
+Cog0  BENCH60 load 600r2v 192 1k5-l :: 6_171
+Cog0  BENCH60 load 124r3v 128 1k5-h :: 8_756
+Cog0  BENCH60 load 124r3v 128 1k5-l :: 7_925
+Cog0  BENCH60 load 124r3v 128 15k-h :: 8_385
+Cog0  BENCH60 load 124r3v 128 15k-l :: 8_298
+Cog0  BENCH60 load 124r3v 128 1ma-h :: 8_720
+Cog0  BENCH60 load 124r3v 128 1ma-l :: 7_965
+Cog0  BENCH60 load 124r3v 128 100ua-h :: 8_384
+Cog0  BENCH60 load 124r3v 128 100ua-l :: 8_304
+Cog0  BENCH60 load 124r3v 64 1k5-h :: 6_275
+Cog0  BENCH60 load 124r3v 192 1k5-l :: 10_409
+Cog0  BENCH60 load 75r2v 128 1k5-h :: 6_578
+Cog0  BENCH60 load 75r2v 128 1k5-l :: 6_057
+Cog0  BENCH60 load 75r2v 128 15k-h :: 6_254
+Cog0  BENCH60 load 75r2v 128 15k-l :: 6_199
+Cog0  BENCH60 load 75r2v 128 1ma-h :: 6_454
+Cog0  BENCH60 load 75r2v 128 1ma-l :: 6_040
+Cog0  BENCH60 load 75r2v 128 100ua-h :: 6_239
+Cog0  BENCH60 load 75r2v 128 100ua-l :: 6_193
+Cog0  BENCH60 load 75r2v 64 1k5-h :: 5_031
+Cog0  BENCH60 load 75r2v 192 1k5-l :: 7_602
+Cog0  BENCH60 own 990r3v 0,  - :: 2_987 2_982
+Cog0  BENCH60 own 990r3v 32,  - :: 4_333 4_322
+Cog0  BENCH60 own 990r3v 64,  - :: 5_684 5_664
+Cog0  BENCH60 own 990r3v 128,  - :: 8_382 8_347
+Cog0  BENCH60 own 990r3v 192,  - :: 11_084 11_037
+Cog0  BENCH60 own 990r3v 224,  - :: 12_435 12_381
+Cog0  BENCH60 own 990r3v 255,  - :: 13_746 13_681
+Cog0  BENCH60 own 990r3v 128,  1k5-h :: 10_702 10_655
+Cog0  BENCH60 own 990r3v 128,  1k5-l :: 6_039 6_011
+Cog0  BENCH60 own 600r2v 0,  - :: 2_980 2_973
+Cog0  BENCH60 own 600r2v 32,  - :: 3_752 3_740
+Cog0  BENCH60 own 600r2v 64,  - :: 4_520 4_510
+Cog0  BENCH60 own 600r2v 128,  - :: 6_066 6_045
+Cog0  BENCH60 own 600r2v 192,  - :: 7_615 7_583
+Cog0  BENCH60 own 600r2v 224,  - :: 8_387 8_350
+Cog0  BENCH60 own 600r2v 255,  - :: 9_136 9_095
+Cog0  BENCH60 own 600r2v 128,  1k5-h :: 8_395 8_367
+Cog0  BENCH60 own 600r2v 128,  1k5-l :: 5_124 5_105
+Cog0  BENCH60 own 124r3v 0,  - :: 2_968 2_962
+Cog0  BENCH60 own 124r3v 32,  - :: 4_323 4_313
+Cog0  BENCH60 own 124r3v 64,  - :: 5_676 5_656
+Cog0  BENCH60 own 124r3v 128,  - :: 8_380 8_344
+Cog0  BENCH60 own 124r3v 192,  - :: 11_090 11_039
+Cog0  BENCH60 own 124r3v 224,  - :: 12_447 12_387
+Cog0  BENCH60 own 124r3v 255,  - :: 13_763 13_700
+Cog0  BENCH60 own 124r3v 128,  1k5-h :: 8_791 8_755
+Cog0  BENCH60 own 124r3v 128,  1k5-l :: 7_962 7_923
+Cog0  BENCH60 own 75r2v 0,  - :: 2_966 2_961
+Cog0  BENCH60 own 75r2v 32,  - :: 3_787 3_778
+Cog0  BENCH60 own 75r2v 64,  - :: 4_603 4_588
+Cog0  BENCH60 own 75r2v 128,  - :: 6_236 6_213
+Cog0  BENCH60 own 75r2v 192,  - :: 7_872 7_838
+Cog0  BENCH60 own 75r2v 224,  - :: 8_690 8_652
+Cog0  BENCH60 own 75r2v 255,  - :: 9_483 9_446
+Cog0  BENCH60 own 75r2v 128,  1k5-h :: 6_594 6_579
+Cog0  BENCH60 own 75r2v 128,  1k5-l :: 6_079 6_056
+Cog1  INIT $0000_18B8 $0000_18B0 load
+Cog1  INIT $0000_18B8 $0000_18B0 load
+Cog0  BENCH60 settle logic 0 rise :: 8
+Cog0  BENCH60 settle logic 0 fall :: 8
+Cog1  INIT $0000_18B8 $0000_18B0 load
+Cog1  INIT $0000_18B8 $0000_18B0 load
+Cog0  BENCH60 settle 990r3v 8 rise :: 11
+Cog0  BENCH60 settle 990r3v 8 fall :: 9
+Cog1  INIT $0000_18B8 $0000_18B0 load
+Cog1  INIT $0000_18B8 $0000_18B0 load
+Cog0  BENCH60 settle 990r3v 9 rise :: 10
+Cog0  BENCH60 settle 990r3v 9 fall :: 9
+Cog1  INIT $0000_18B8 $0000_18B0 load
+Cog1  INIT $0000_18B8 $0000_18B0 load
+Cog0  BENCH60 settle 990r3v 11 rise :: 10
+Cog0  BENCH60 settle 990r3v 11 fall :: 9
+Cog1  INIT $0000_18B8 $0000_18B0 load
+Cog1  INIT $0000_18B8 $0000_18B0 load
+Cog0  BENCH60 settle 990r3v 15 rise :: 9
+Cog0  BENCH60 settle 990r3v 15 fall :: 9
+Cog1  INIT $0000_18B8 $0000_18B0 load
+Cog1  INIT $0000_18B8 $0000_18B0 load
+Cog0  BENCH60 settle 600r2v 12 rise :: -1
+Cog0  BENCH60 settle 600r2v 12 fall :: 0
+Cog1  INIT $0000_18B8 $0000_18B0 load
+Cog1  INIT $0000_18B8 $0000_18B0 load
+Cog0  BENCH60 settle 600r2v 13 rise :: 10
+Cog0  BENCH60 settle 600r2v 13 fall :: 9
+Cog1  INIT $0000_18B8 $0000_18B0 load
+Cog1  INIT $0000_18B8 $0000_18B0 load
+Cog0  BENCH60 settle 600r2v 14 rise :: 10
+Cog0  BENCH60 settle 600r2v 14 fall :: 9
+Cog1  INIT $0000_18B8 $0000_18B0 load
+Cog1  INIT $0000_18B8 $0000_18B0 load
+Cog0  BENCH60 settle 600r2v 15 rise :: 10
+Cog0  BENCH60 settle 600r2v 15 fall :: 9
+Cog1  INIT $0000_18B8 $0000_18B0 load
+Cog1  INIT $0000_18B8 $0000_18B0 load
+Cog0  BENCH60 settle 124r3v 8 rise :: 9
+Cog0  BENCH60 settle 124r3v 8 fall :: 9
+Cog1  INIT $0000_18B8 $0000_18B0 load
+Cog1  INIT $0000_18B8 $0000_18B0 load
+Cog0  BENCH60 settle 124r3v 9 rise :: 9
+Cog0  BENCH60 settle 124r3v 9 fall :: 9
+Cog1  INIT $0000_18B8 $0000_18B0 load
+Cog1  INIT $0000_18B8 $0000_18B0 load
+Cog0  BENCH60 settle 124r3v 11 rise :: 9
+Cog0  BENCH60 settle 124r3v 11 fall :: 9
+Cog1  INIT $0000_18B8 $0000_18B0 load
+Cog1  INIT $0000_18B8 $0000_18B0 load
+Cog0  BENCH60 settle 124r3v 15 rise :: 9
+Cog0  BENCH60 settle 124r3v 15 fall :: 9
+Cog1  INIT $0000_18B8 $0000_18B0 load
+Cog1  INIT $0000_18B8 $0000_18B0 load
+Cog0  BENCH60 settle 75r2v 12 rise :: 9
+Cog0  BENCH60 settle 75r2v 12 fall :: 9
+Cog1  INIT $0000_18B8 $0000_18B0 load
+Cog1  INIT $0000_18B8 $0000_18B0 load
+Cog0  BENCH60 settle 75r2v 13 rise :: 9
+Cog0  BENCH60 settle 75r2v 13 fall :: 9
+Cog1  INIT $0000_18B8 $0000_18B0 load
+Cog1  INIT $0000_18B8 $0000_18B0 load
+Cog0  BENCH60 settle 75r2v 14 rise :: 9
+Cog0  BENCH60 settle 75r2v 14 fall :: 9
+Cog1  INIT $0000_18B8 $0000_18B0 load
+Cog1  INIT $0000_18B8 $0000_18B0 load
+Cog0  BENCH60 settle 75r2v 15 rise :: 9
+Cog0  BENCH60 settle 75r2v 15 fall :: 9
+Cog0  BENCH DONE

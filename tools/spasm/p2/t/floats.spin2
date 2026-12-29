@@ -1,0 +1,103 @@
+{Spin2_v51}
+' floating point: the operators, the constants PNut works out (whole expressions only) and those left to run time
+CON _clkfreq = 20_000_000
+  CIRC = 3.14159265
+  TWO_C = CIRC * 2.0
+  HALF = 0.5
+  N = round(7.5)
+VAR long h, acc[4]
+PUB go() | x, y, z, i
+  x := 0.0
+  y := 1.0
+  z := 7.04394
+  ' constants: whole expressions, and parts of larger ones
+  put(fsqrt 7.04394)
+  put(x +. fsqrt 7.04394)
+  put(fsqrt 7.04394 +. x)
+  put((fsqrt 7.04394) +. x)
+  put(x +. (y := exp10 5.81355))
+  put(y ? fsqrt 7.04394 : 1.0)
+  put(lookup(1: exp10 5.81355, 2.0))
+  put(-.fsqrt 7.04394)
+  put(-1.5 +. TWO_C)
+  put(x +. -1.5)
+  put(-(1.5) + x)
+  put(abs -1.5)
+  put(1.0e-3 & $FFFF)
+  put(3.14159265 ^ x)
+  put(round(7.5) + trunc(CIRC) + N)
+  put(float(5) +. x)
+  put(2.0 pow 3.0 *. 2.0)
+  put(CIRC *. HALF)
+  ' constant float parts beside integer parts (PNut folds them only when the whole expression is constant)
+  put((-2 /. -45042))
+  put(x #> (-2 /. -45042))
+  put((-1.5 sca 694) #> (-2 /. -45042))
+  put((-1.5 sca 694))
+  put((1.5 sca 694) #> (fsqrt 7.04394))
+  put(x #> (fsqrt 7.04394))
+  put((x + 0) #> (fsqrt 7.04394))
+  put((1.5 + 0) #> (fsqrt 7.04394))
+  put((0 + 0) #> (fsqrt 7.04394))
+  put(0 #> (fsqrt 7.04394))
+  put(0 #> fsqrt 7.04394)
+  put(0.0 #> fsqrt 7.04394)
+  put((0 + 0) + (fsqrt 7.04394))
+  put(0 + fsqrt 7.04394)
+  put((1.5 & 0) + fsqrt 7.04394)
+  put((1.5 & 0) + (0.0 +. fsqrt 7.04394))
+  put((1.5 & 0) + (x +. fsqrt 7.04394))
+  put((-2 /. -45042) + x)
+  put(x + (-2 /. -45042))
+  put(x + -2 /. -45042)
+  put(-2 /. -45042 + x)
+  put(-2 /. y)
+  put(id(-2) /. -45042)
+  put((1.5 +. 2.5) & $FFFF00)
+  put(1.0e-3 & $FFFF)
+  put(round(1.0e-3 *. 4000.0) + (3.14159265 & 7))
+  put(x +. (1.5 +. 2.5) & $FFFF00)
+  long[$40000][0] := h
+  ' run time
+  put(fsqrt z)
+  put(z pow 0.5)
+  put(log2 z +. log10 z +. log z)
+  put(exp2 y +. exp10 y +. exp y)
+  put(z /. 3.0 -. y *. z)
+  put(round(z) + trunc(z) + round(-.z) + trunc(-.z))
+  put(nan(z) + nan(z /. x) + nan(fsqrt -.z))
+  put(float(-123456789) +. float(i))
+  put((z <. y) | (z >. y) & 2 | (z ==. z) & 4 | (z <>. z) & 8 | (y <=. z) & 16 | (y >=. z) & 32)
+  put(fabs(x -. z) *. -.y)
+  long[$40000][1] := h
+  ' a loop: a sum, a product, Newton's square root
+  repeat i from 1 to 40
+    acc[0] := acc[0] +. 1.0 /. float(i * i)
+    acc[1] := acc[1] +. float(i) *. 0.1
+  acc[2] := 2.0
+  repeat 8
+    acc[2] := (acc[2] +. 2.0 /. acc[2]) *. HALF
+  acc[3] := area(2.5) +. hyp(3.0, 4.0)
+  repeat i from 0 to 3
+    put(acc[i])
+  long[$40000][2] := h
+  long[$40000][3] := round(acc[0] *. 1000.0)
+  long[$40000][4] := round(hyp(3.0, 4.0))
+  if acc[2] *. acc[2] >. 1.9999 and acc[2] <. 1.5
+    long[$40000][5] := 1
+  long[$40000][6] := deep(5)
+  long[$40FF4] := getct()
+  long[$40FF0] := $600D
+  repeat
+PRI id(v) : r
+  return v
+PRI put(v)
+  h := (h rol 5) ^ v
+PRI area(r) : a
+  return CIRC *. r *. r
+PRI hyp(a, b) : c
+  return fsqrt(a *. a +. b *. b)
+PRI deep(m) : r
+  if m == 0
+    return 1.0
+  return float(m) *. deep(m - 1)

@@ -1,0 +1,80 @@
+' P2 bench batch 51: the raw-bitstream smart mode's period, and truly back-to-back raw windows.
+' bench49 / bench50 started raw mode with pinstart(.., %11_0101, 0): pin_snc.sv takes WYPIN as the period in the
+' periodic modes, and in raw mode its counter is 9 bits (the top 5 share Z with the bitstream), so Y = 0 should give
+' a window every 512 clocks, not 32. Here a PASM cog times the flag (GETCT at each, 8 periods) for Y = 0, 32, 100
+' and 600; then 256 raw longs are captured with Y = 32 (consecutive 32-clock windows), at GIO / VIO / mid 1x /
+' mid 100x / quarter 1x. P0 is a 16-bit DAC (990 ohm, 3.3 V) wired to P2; values multiples of 256 (no dither).
+' BENCH-WIRES 0-2 1-3
+' BENCH-CLOCKS 20_000_000 200_000_000
+'
+'   period Y :: 8 clock differences between successive flags
+'   raw NAME I :: 8 raw-bitstream longs, I = 0..31 (256 consecutive 32-clock windows)
+CON _clkfreq = 200_000_000
+    MID = 32768
+    N = 256
+
+VAR long buf[N]
+
+PUB go()
+  debug("BENCH 51 START")
+  pinstart(0, P_DAC_990R_3V | P_DAC_DITHER_PWM | P_OE, 256, MID)
+  period(0)
+  period(32)
+  period(100)
+  period(600)
+  raw(P_ADC_GIO, string("raw gio"))
+  raw(P_ADC_VIO, string("raw vio"))
+  raw(P_ADC_1X, string("raw mid-1x"))
+  raw(P_ADC_100X, string("raw mid-100x"))
+  wypin(0, MID / 2)
+  raw(P_ADC_1X, string("raw quarter-1x"))
+  debug("BENCH DONE")
+  repeat
+
+PRI period(y) | i
+  pinstart(2, P_ADC | P_ADC_1X, %11_0101, y)
+  waitus(200)
+  longfill(@buf, 0, 9)
+  coginit(COGEXEC_NEW, @tim, @buf)
+  waitms(5)
+  repeat i from 0 to 7
+    buf[i] := buf[i + 1] - buf[i]
+  debug("BENCH51 period ", udec_(y), " :: ", udec_long_array_(@buf, 8))
+
+PRI raw(mode, name) | i
+  pinstart(2, P_ADC | mode, %11_0101, 32)
+  waitus(200)
+  coginit(COGEXEC_NEW, @cap, @buf)
+  waitms(5)
+  repeat i from 0 to N / 8 - 1
+    debug("BENCH51 ", zstr_(name), " ", udec_(i), " :: ", uhex_long_array_(@buf[i * 8], 8))
+
+DAT     org
+tim     akpin   #2
+        mov     cn, #9
+.t      testp   #2 wc
+  if_nc jmp     #.t
+        getct   cx
+        akpin   #2
+        wrlong  cx, ptra++
+        djnz    cn, #.t
+        cogid   cx
+        cogstop cx
+cx      long    0
+cn      long    0
+
+        org
+cap     akpin   #2
+.w0     testp   #2 wc
+  if_nc jmp     #.w0
+        akpin   #2                              ' (from a window's end)
+        mov     dn, #N
+.l      testp   #2 wc
+  if_nc jmp     #.l
+        rdpin   dx, #2
+        wrlong  dx, ptra++
+        djnz    dn, #.l
+        cogid   dx
+        cogstop dx
+dx      long    0
+dn      long    0

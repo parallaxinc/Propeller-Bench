@@ -1,0 +1,5 @@
+pub go() | x
+  repeat
+    x := getrnd()
+    pinwrite(0 addpins 7, x)
+    waitms(100)

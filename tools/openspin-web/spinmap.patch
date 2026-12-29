@@ -1,0 +1,226 @@
+diff --git a/PropellerCompiler/CompileDatBlocks.cpp b/PropellerCompiler/CompileDatBlocks.cpp
+index 0497d0d..d20e8e8 100644
+--- a/PropellerCompiler/CompileDatBlocks.cpp
++++ b/PropellerCompiler/CompileDatBlocks.cpp
+@@ -724,6 +724,8 @@ bool CompileDatBlocks_AsmCondition(bool& bEof, int pass, bool bSymbol, bool bRes
+     return false;
+ }
+ 
++extern void SpinMap_Dat(bool bLabel);   // (P2 Bench: the source map, CompileSpin.cpp)
++
+ bool CompileDatBlocks()
+ {
+     int infoflag = 0;
+@@ -783,6 +785,11 @@ bool CompileDatBlocks()
+                     }
+ 
+                     g_pCompilerData->inf_finish = g_pCompilerData->source_finish;
++                    if (pass == 1)
++                    {
++                        int t = g_pElementizer->GetType();
++                        SpinMap_Dat(bLocal || t == type_dat_byte || t == type_dat_word || t == type_dat_long || t == type_dat_long_res);
++                    }
+ 
+                     if (g_pElementizer->GetType() == type_undefined) // undefined here means it's a symbol
+                     {
+diff --git a/PropellerCompiler/CompileSpin.cpp b/PropellerCompiler/CompileSpin.cpp
+index b37d0af..be00299 100644
+--- a/PropellerCompiler/CompileSpin.cpp
++++ b/PropellerCompiler/CompileSpin.cpp
+@@ -12,6 +12,7 @@
+ #include <stdio.h>
+ #include <stdlib.h>
+ #include <string.h>
++#include <stdarg.h>
+ 
+ #include "CompileSpin.h"
+ #include "PropellerCompiler.h"
+@@ -188,6 +189,35 @@ void PrintError(const char* pFilename, const char* pErrorString)
+     }
+ }
+ 
++// ---- P2 Bench: a source map (which bytes of each object came from which source line), written beside the output ----
++static char* s_pMap = 0; static int s_nMap = 0, s_nMapCap = 0;
++void SpinMap_Add(const char* pFormat, ...)
++{
++    char line[600];
++    va_list args; va_start(args, pFormat); int n = vsnprintf(line, sizeof(line), pFormat, args); va_end(args);
++    if (n < 0) return; if (n >= (int)sizeof(line)) n = sizeof(line) - 1;
++    if (s_nMap + n + 1 > s_nMapCap) { s_nMapCap = (s_nMap + n + 1) * 2 + 4096; s_pMap = (char*)realloc(s_pMap, s_nMapCap); }
++    memcpy(s_pMap + s_nMap, line, n); s_nMap += n; s_pMap[s_nMap] = 0;
++}
++// the line (from 1) of the element at source_start
++int SpinMap_Line()
++{
++    static char* s_pFor = 0; static int s_at = 0, s_line = 1;
++    char* pSource = s_pCompilerData->source; int to = s_pCompilerData->source_start;
++    if (pSource != s_pFor || to < s_at) { s_pFor = pSource; s_at = 0; s_line = 1; }
++    while (s_at < to) { if (pSource[s_at++] == 13) s_line++; }
++    return s_line;
++}
++int SpinMap_Mark() { return s_nMap; }
++void SpinMap_Rewind(int n) { if (n <= s_nMap) { s_nMap = n; if (s_pMap) s_pMap[n] = 0; } }
++static void SpinMap_Write()
++{
++    FILE* pFile = fopen("__spinmap__", "wb");
++    if (pFile) { if (s_nMap) fwrite(s_pMap, s_nMap, 1, pFile); fclose(pFile); }
++}
++
++extern void SpinMap_Objects();
++
+ static bool CheckForCircularReference(ObjectNode* pObjectNode)
+ {
+     ObjectNode* pCurrentNode = pObjectNode;
+@@ -257,6 +287,7 @@ static bool CompileRecursively(char* pFilename, int& nCompileIndex, ObjectNode*
+     }
+ 
+     // first pass on object
++    SpinMap_Add("F %s\n", pFilename);
+     const char* pErrorString = Compile1();
+     if (pErrorString != 0)
+     {
+@@ -305,6 +336,7 @@ static bool CompileRecursively(char* pFilename, int& nCompileIndex, ObjectNode*
+         {
+             *pExtension = 0;
+         }
++        SpinMap_Add("F %s\n", pFilename);
+         pErrorString = Compile1();
+         if (pErrorString != 0)
+         {
+@@ -354,6 +386,7 @@ static bool CompileRecursively(char* pFilename, int& nCompileIndex, ObjectNode*
+         }
+     }
+ 
++    SpinMap_Objects();
+     // second pass of object
+     pErrorString = Compile2();
+     if (pErrorString != 0)
+@@ -674,6 +707,7 @@ restart_compile:
+             goto restart_compile;
+         }
+         int bufferSize = 0;
++        SpinMap_Write();
+         if (!ComposeRAM(&s_pCompileResultBuffer, bufferSize))
+         {
+             return 0;
+diff --git a/PropellerCompiler/InstructionBlockCompiler.cpp b/PropellerCompiler/InstructionBlockCompiler.cpp
+index 838f70b..05ac9f2 100644
+--- a/PropellerCompiler/InstructionBlockCompiler.cpp
++++ b/PropellerCompiler/InstructionBlockCompiler.cpp
+@@ -35,6 +35,8 @@ static int s_column = 0;
+ // exported functions
+ //
+ 
++extern void SpinMap_Statement(); extern int SpinMap_Mark(); extern void SpinMap_Rewind(int);   // (P2 Bench: the source map, CompileSpin.cpp)
++
+ bool CompileTopBlock()
+ {
+     g_pCompilerData->bnest_ptr = 0;
+@@ -79,6 +81,7 @@ bool CompileBlock(int column)
+         {
+             break;
+         }
++        SpinMap_Statement();
+ 
+         if (g_pElementizer->GetType() == type_if)
+         {
+@@ -170,6 +173,7 @@ bool CompileIfOrIfNot_ElseCondition(int& addressCount, unsigned char byteCode)
+     {
+         return false;
+     }
++    SpinMap_Statement();
+     if (addressCount < (if_limit + 2))
+     {
+         return CompileIfOrIfNot_Condition(addressCount, byteCode);
+@@ -524,6 +528,7 @@ bool CompileRepeatPlain(int column, int param)
+             {
+                 s_bHasPost = true;
+                 BlockStack_Write(0, g_pCompilerData->obj_ptr); // set post-while/until 'next' address
++                SpinMap_Statement();
+                 if (!CompileExpression()) // compile post-while/until expression
+                 {
+                     return false;
+@@ -829,9 +834,11 @@ bool OptimizeBlock(int column, int param, bool (*pCompileFunction)(int, int))
+     int savedSourcePtr = g_pElementizer->GetSourcePtr();
+     int savedObjPtr = g_pCompilerData->obj_ptr;
+     int size = 0;
++    int savedMap = SpinMap_Mark();
+ 
+     for (;;)
+     {
++        SpinMap_Rewind(savedMap);
+         g_pElementizer->SetSourcePtr(savedSourcePtr);
+         g_pCompilerData->obj_ptr = savedObjPtr;
+ 
+diff --git a/PropellerCompiler/PropellerCompiler.cpp b/PropellerCompiler/PropellerCompiler.cpp
+index 513bc12..f58410b 100644
+--- a/PropellerCompiler/PropellerCompiler.cpp
++++ b/PropellerCompiler/PropellerCompiler.cpp
+@@ -266,6 +266,27 @@ bool GetErrorInfo(int& lineNumber, int& column, int& offsetToStartOfLine, int& o
+ // internal function definitions
+ //
+ 
++// ---- P2 Bench: the source map (CompileSpin.cpp) - the records that need the compiler's internals ----
++extern void SpinMap_Add(const char* pFormat, ...); extern int SpinMap_Line();
++// S: a Spin statement starts at this offset of the object; D: a DAT line (offset, cog address in bytes, its label)
++void SpinMap_Statement() { SpinMap_Add("S %d %d\n", g_pCompilerData->obj_ptr, SpinMap_Line()); }
++void SpinMap_Dat(bool bLabel)
++{
++    char name[symbol_limit + 2]; int n = 0;
++    if (bLabel) { n = g_pCompilerData->source_finish - g_pCompilerData->source_start; if (n > symbol_limit) n = symbol_limit; if (n < 0) n = 0; memcpy(name, g_pCompilerData->source + g_pCompilerData->source_start, n); }
++    name[n] = 0;
++    SpinMap_Add("D %d %d %d %s\n", g_pCompilerData->obj_ptr, g_pCompilerData->cog_org, SpinMap_Line(), name);
++}
++// O: the object table before the second pass, its entries still file indices
++void SpinMap_Objects()
++{
++    for (int i = 0; i < g_pCompilerData->obj_count; i++)
++    {
++        int nFile = *((int*)&(g_pCompilerData->obj[g_pCompilerData->obj_start + (i << 2)]));
++        if (nFile >= 0 && nFile < file_limit) SpinMap_Add("O %d %s\n", i, &(g_pCompilerData->obj_filenames[nFile << 8]));
++    }
++}
++
+ bool CompileDevBlocks()
+ {
+     g_pCompilerData->pre_files = 0;
+@@ -1142,6 +1163,7 @@ bool CompileVarBlocks()
+ 
+                         // add the symbol
+                         g_pSymbolEngine->AddSymbol(g_pCompilerData->symbolBackup, (nSize == 0) ? type_var_byte : ((nSize == 1) ? type_var_word : type_var_long), nValue);
++                        SpinMap_Add("V %s %d %d %d\n", g_pCompilerData->symbolBackup, nSize, nValue, nCount);
+ #ifdef RPE_DEBUG
+                         printf("var: %s %d (%d, %d)\n", g_pCompilerData->symbolBackup, nValue, nSize, nCount);
+ #endif
+@@ -1195,6 +1217,7 @@ bool CompileSubBlocks_Compile(int blockType, int &subCount, int &nMethodIndex)
+             {
+                 int saved_inf_start = g_pCompilerData->source_start;
+                 int saved_inf_data0 = g_pCompilerData->obj_ptr;
++                SpinMap_Add("M %d %d\n", g_pCompilerData->obj_ptr, SpinMap_Line());
+ 
+                 if (!g_pElementizer->GetNext(bEof))
+                 {
+@@ -1224,6 +1247,7 @@ bool CompileSubBlocks_Compile(int blockType, int &subCount, int &nMethodIndex)
+                             g_pElementizer->BackupSymbol();
+ 
+                             g_pSymbolEngine->AddSymbol(g_pCompilerData->symbolBackup, type_loc_long, locals, 0, true); // add to temp symbols
++                            SpinMap_Add("L %s %d\n", g_pCompilerData->symbolBackup, locals);
+ 
+                             g_pCompilerData->inf_start = g_pCompilerData->source_start;
+                             g_pCompilerData->inf_finish = g_pCompilerData->source_finish;
+@@ -1294,6 +1318,7 @@ bool CompileSubBlocks_Compile(int blockType, int &subCount, int &nMethodIndex)
+                         // we don't increment locals, because result local is already accounted for
+                         g_pElementizer->BackupSymbol();
+                         g_pSymbolEngine->AddSymbol(g_pCompilerData->symbolBackup, type_loc_long, 0, 0, true);
++                        SpinMap_Add("L %s 0\n", g_pCompilerData->symbolBackup);
+ #ifdef RPE_DEBUG
+                         printf("result: %s %d\n", g_pCompilerData->symbolBackup, 0);
+ #endif
+@@ -1342,6 +1367,7 @@ bool CompileSubBlocks_Compile(int blockType, int &subCount, int &nMethodIndex)
+                             }
+ 
+                             g_pSymbolEngine->AddSymbol(g_pCompilerData->symbolBackup, type_loc_long, locals, 0, true); // add to temp symbols
++                            SpinMap_Add("L %s %d\n", g_pCompilerData->symbolBackup, locals);
+ #ifdef RPE_DEBUG
+                             if (sizeOfThisLocal > 4)
+                             {

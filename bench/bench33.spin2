@@ -1,0 +1,176 @@
+' P2 bench batch 33: how many clocks the hub-control instructions take, at every hub phase. Each one runs after WAITX k
+' (k = 0..7), with CT taken right before and after it (the difference is its clocks + 2).
+' BENCH-CLOCKS 20_000_000 200_000_000
+'
+'   coginit :: COGINIT #1 (a cog that loops on JMP #$; stopped after)    cogstop :: COGSTOP #1 of that running cog
+'   cogid / cogidwc :: COGID D, COGID #1 WC                               cogatn :: COGATN #0
+'   locknew / lockret / locktry / lockrel :: on a lock from LOCKNEW (LOCKTRY of a free lock, LOCKREL of a held one)
+CON _clkfreq = 200_000_000
+
+VAR long sp
+
+PUB go()
+  sp := @stub
+  coginit(0, @bench, @sp)
+
+DAT             org
+bench           debug("BENCH 33 START")
+                rdlong  stubp, ptra
+                locknew lk                  wc
+                mov     k, #0
+.coginitk       nop
+                waitx   ##1000
+                waitx   k
+                getct   a
+                coginit #1, stubp
+                getct   b
+                cogstop #1
+                waitx   ##100_000
+                sub     b, a
+                altd    k, #res0
+                mov     0-0, b
+                add     k, #1
+                cmp     k, #8                       wc
+        if_c    jmp     #.coginitk
+                debug("BENCH33 coginit :: ", udec_(res0), " ", udec_(res1), " ", udec_(res2), " ", udec_(res3), " ", udec_(res4), " ", udec_(res5), " ", udec_(res6), " ", udec_(res7))
+                mov     k, #0
+.cogstopk       coginit #1, stubp
+                waitx   ##100_000
+                waitx   ##1000
+                waitx   k
+                getct   a
+                cogstop #1
+                getct   b
+                nop
+                sub     b, a
+                altd    k, #res0
+                mov     0-0, b
+                add     k, #1
+                cmp     k, #8                       wc
+        if_c    jmp     #.cogstopk
+                debug("BENCH33 cogstop :: ", udec_(res0), " ", udec_(res1), " ", udec_(res2), " ", udec_(res3), " ", udec_(res4), " ", udec_(res5), " ", udec_(res6), " ", udec_(res7))
+                mov     k, #0
+.cogidk         nop
+                waitx   ##1000
+                waitx   k
+                getct   a
+                cogid   r
+                getct   b
+                nop
+                sub     b, a
+                altd    k, #res0
+                mov     0-0, b
+                add     k, #1
+                cmp     k, #8                       wc
+        if_c    jmp     #.cogidk
+                debug("BENCH33 cogid :: ", udec_(res0), " ", udec_(res1), " ", udec_(res2), " ", udec_(res3), " ", udec_(res4), " ", udec_(res5), " ", udec_(res6), " ", udec_(res7))
+                mov     k, #0
+.cogidwck       nop
+                waitx   ##1000
+                waitx   k
+                getct   a
+                cogid   #1                  wc
+                getct   b
+                nop
+                sub     b, a
+                altd    k, #res0
+                mov     0-0, b
+                add     k, #1
+                cmp     k, #8                       wc
+        if_c    jmp     #.cogidwck
+                debug("BENCH33 cogidwc :: ", udec_(res0), " ", udec_(res1), " ", udec_(res2), " ", udec_(res3), " ", udec_(res4), " ", udec_(res5), " ", udec_(res6), " ", udec_(res7))
+                mov     k, #0
+.locknewk       nop
+                waitx   ##1000
+                waitx   k
+                getct   a
+                locknew lk                  wc
+                getct   b
+                lockret lk
+                sub     b, a
+                altd    k, #res0
+                mov     0-0, b
+                add     k, #1
+                cmp     k, #8                       wc
+        if_c    jmp     #.locknewk
+                debug("BENCH33 locknew :: ", udec_(res0), " ", udec_(res1), " ", udec_(res2), " ", udec_(res3), " ", udec_(res4), " ", udec_(res5), " ", udec_(res6), " ", udec_(res7))
+                mov     k, #0
+.lockretk       locknew lk                  wc
+                waitx   ##1000
+                waitx   k
+                getct   a
+                lockret lk
+                getct   b
+                nop
+                sub     b, a
+                altd    k, #res0
+                mov     0-0, b
+                add     k, #1
+                cmp     k, #8                       wc
+        if_c    jmp     #.lockretk
+                debug("BENCH33 lockret :: ", udec_(res0), " ", udec_(res1), " ", udec_(res2), " ", udec_(res3), " ", udec_(res4), " ", udec_(res5), " ", udec_(res6), " ", udec_(res7))
+                mov     k, #0
+.locktryk       nop
+                waitx   ##1000
+                waitx   k
+                getct   a
+                locktry lk                  wc
+                getct   b
+                lockrel lk
+                sub     b, a
+                altd    k, #res0
+                mov     0-0, b
+                add     k, #1
+                cmp     k, #8                       wc
+        if_c    jmp     #.locktryk
+                debug("BENCH33 locktry :: ", udec_(res0), " ", udec_(res1), " ", udec_(res2), " ", udec_(res3), " ", udec_(res4), " ", udec_(res5), " ", udec_(res6), " ", udec_(res7))
+                mov     k, #0
+.lockrelk       locktry lk                  wc
+                waitx   ##1000
+                waitx   k
+                getct   a
+                lockrel lk
+                getct   b
+                nop
+                sub     b, a
+                altd    k, #res0
+                mov     0-0, b
+                add     k, #1
+                cmp     k, #8                       wc
+        if_c    jmp     #.lockrelk
+                debug("BENCH33 lockrel :: ", udec_(res0), " ", udec_(res1), " ", udec_(res2), " ", udec_(res3), " ", udec_(res4), " ", udec_(res5), " ", udec_(res6), " ", udec_(res7))
+                mov     k, #0
+.cogatnk        nop
+                waitx   ##1000
+                waitx   k
+                getct   a
+                cogatn  #0
+                getct   b
+                nop
+                sub     b, a
+                altd    k, #res0
+                mov     0-0, b
+                add     k, #1
+                cmp     k, #8                       wc
+        if_c    jmp     #.cogatnk
+                debug("BENCH33 cogatn :: ", udec_(res0), " ", udec_(res1), " ", udec_(res2), " ", udec_(res3), " ", udec_(res4), " ", udec_(res5), " ", udec_(res6), " ", udec_(res7))
+                debug("BENCH DONE")
+                jmp     #$
+
+stubp           long    0
+k               long    0
+a               long    0
+b               long    0
+r               long    0
+lk              long    0
+res0            long    0
+res1            long    0
+res2            long    0
+res3            long    0
+res4            long    0
+res5            long    0
+res6            long    0
+res7            long    0
+
+                org
+stub            jmp     #$

@@ -1,0 +1,60 @@
+[p2run 2026-11-10 10:51:53 port COM5]
+Cog0  INIT $0000_0000 $0000_0000 load
+Cog0  INIT $0000_0FA8 $0000_1C40 jump
+Cog0  BENCH 52 START
+Cog0  BENCH52 full :: 19_984
+Cog0  BENCH52 sweep logic up :: 30_472 30_576 30_704
+Cog0  BENCH52 sweep logic dn :: 30_695 30_567 30_463
+Cog0  BENCH52 sweep logic-sync up :: 30_472 30_576 30_704
+Cog0  BENCH52 sweep logic-sync dn :: 30_695 30_567 30_463
+Cog0  BENCH52 sweep logic-inv up :: 30_472 30_576 30_704
+Cog0  BENCH52 sweep logic-inv dn :: 30_695 30_567 30_463
+Cog0  BENCH52 sweep schmitt up :: 40_712 40_712 40_712
+Cog0  BENCH52 sweep schmitt dn :: 22_263 22_263 22_263
+Cog0  BENCH52 sweep schmitt-sync up :: 40_712 40_712 40_712
+Cog0  BENCH52 sweep schmitt-sync dn :: 22_263 22_263 22_263
+Cog0  BENCH52 sweep logic-a-fb up :: 30_472 30_576 30_696
+Cog0  BENCH52 sweep logic-a-fb dn :: 30_695 30_575 30_463
+Cog0  BENCH52 sweep schmitt-a-fb up :: 40_712 40_712 40_712
+Cog0  BENCH52 sweep schmitt-a-fb dn :: 22_263 22_263 22_263
+Cog0  BENCH52 sweep level 000 up :: -1 -1 -1
+Cog0  BENCH52 sweep level 000 dn :: -1 -1 -1
+Cog0  BENCH52 sweep level 032 up :: 8_016 8_128 8_184
+Cog0  BENCH52 sweep level 032 dn :: 8_175 8_127 8_015
+Cog0  BENCH52 sweep level 064 up :: 16_168 16_272 16_360
+Cog0  BENCH52 sweep level 064 dn :: 16_351 16_263 16_159
+Cog0  BENCH52 sweep level 096 up :: 24_344 24_448 24_552
+Cog0  BENCH52 sweep level 096 dn :: 24_543 24_439 24_343
+Cog0  BENCH52 sweep level 128 up :: 32_528 32_600 32_712
+Cog0  BENCH52 sweep level 128 dn :: 32_711 32_591 32_519
+Cog0  BENCH52 sweep level 160 up :: 40_712 40_768 40_880
+Cog0  BENCH52 sweep level 160 dn :: 40_871 40_759 40_703
+Cog0  BENCH52 sweep level 192 up :: 48_704 48_808 48_880
+Cog0  BENCH52 sweep level 192 dn :: 48_871 48_799 48_695
+Cog0  BENCH52 sweep level 224 up :: 56_888 56_984 57_064
+Cog0  BENCH52 sweep level 224 dn :: 57_055 56_975 56_879
+Cog0  BENCH52 sweep level 255 up :: 64_816 64_912 64_992
+Cog0  BENCH52 sweep level 255 dn :: 64_983 64_903 64_807
+Cog0  BENCH52 sweep level-sync 128 up :: 32_520 32_592 32_704
+Cog0  BENCH52 sweep level-sync 128 dn :: 32_695 32_583 32_511
+Cog0  BENCH52 sweep level-a-fbn 128 up :: 32_528 32_600 32_712
+Cog0  BENCH52 sweep level-a-fbn 128 dn :: 32_703 32_591 32_519
+Cog0  BENCH52 sweep compare p3=16384 up :: 16_200 16_312 16_376
+Cog0  BENCH52 sweep compare p3=16384 dn :: 16_367 16_303 16_191
+Cog0  BENCH52 sweep compare p3=32768 up :: 32_560 32_672 32_760
+Cog0  BENCH52 sweep compare p3=32768 dn :: 32_751 32_671 32_551
+Cog0  BENCH52 sweep compare-sync p3=32768 up :: 32_560 32_672 32_760
+Cog0  BENCH52 sweep compare-sync p3=32768 dn :: 32_751 32_671 32_551
+Cog0  BENCH52 sweep compare p3=49152 up :: 48_944 49_040 49_128
+Cog0  BENCH52 sweep compare p3=49152 dn :: 49_119 49_031 48_935
+Cog0  BENCH52 sweep logic-b-fb up :: 30_248 30_384 30_608
+Cog0  BENCH52 sweep logic-b-fb dn :: 30_695 30_567 30_463
+Cog0  BENCH52 sweep schmitt-b-fb up :: 40_712 40_712 40_712
+Cog0  BENCH52 sweep schmitt-b-fb dn :: 22_263 22_263 22_263
+Cog0  BENCH52 sweep level-b-fbp 128 up :: 32_520 32_600 32_712
+Cog0  BENCH52 sweep level-b-fbp 128 dn :: 32_703 32_591 32_519
+Cog0  BENCH52 sweep level-b-fbn 64 up :: 16_168 16_272 16_360
+Cog0  BENCH52 sweep level-b-fbn 64 dn :: 16_351 16_263 16_159
+Cog0  BENCH52 sweep compare p2=16384 up :: 16_400 16_464 16_576
+Cog0  BENCH52 sweep compare p2=16384 dn :: 16_567 16_463 16_391
+Cog0  BENCH DONE

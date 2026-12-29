@@ -1,0 +1,199 @@
+' P2 bench batch 109 (v129): the pixel mixer (cog_pix.sv) - ADDPIX / MULPIX / BLNPIX / MIXPIX, SETPIV / SETPIX. Part 3
+' row 61 of docs/verilog-vs-simulator.md: no bench had used any of the six. Each byte of D becomes
+' (D * DMIX + S * SMIX + $FF) >> 8, held at $FF.
+'   add / mul / bln V :: four D, S pairs through ADDPIX / MULPIX / BLNPIX (SETPIV V = $00, $40, $80, $FF)
+'   add-imm :: ADDPIX x, #$FF on the four D
+'   mix P G :: MIXPIX on pair P (0, 1) with SETPIV $40 and SETPIX G << 3 | 0 .. 7 (DMIX = G, SMIX = 0 .. 7)
+'   sum :: 4000 pseudo-random D, S, V and mode through each of the four: the results rotated and XORed together
+'   clocks :: GETCT to GETCT around ADDPIX, MULPIX, BLNPIX, MIXPIX, SETPIV, SETPIX
+'   flags :: C and Z after ADDPIX with C = 1, Z = 0 before, and after a MIXPIX giving 0 with C = 0, Z = 1 before
+'   wide :: SETPIV ##$1234 seen through BLNPIX of 0 and $FFFFFFFF; SETPIX ##$FCE against SETPIX #%001110
+' No jumpers.
+' BENCH-CLOCKS 20_000_000 200_000_000
+CON _clkfreq = 200_000_000
+
+PUB go()
+  coginit(0, @bench, 0)
+
+DAT             org
+bench           debug("BENCH 109 START")
+                mov     tp, iadd
+                call    #four
+                debug("BENCH109 add :: ", uhex_reg_array_(#ra, #4))
+                mov     tp, imul
+                call    #four
+                debug("BENCH109 mul :: ", uhex_reg_array_(#ra, #4))
+                mov     tp, ibln
+                setpiv  #$00
+                call    #four
+                debug("BENCH109 bln 00 :: ", uhex_reg_array_(#ra, #4))
+                setpiv  #$40
+                call    #four
+                debug("BENCH109 bln 40 :: ", uhex_reg_array_(#ra, #4))
+                setpiv  #$80
+                call    #four
+                debug("BENCH109 bln 80 :: ", uhex_reg_array_(#ra, #4))
+                setpiv  #$FF
+                call    #four
+                debug("BENCH109 bln FF :: ", uhex_reg_array_(#ra, #4))
+                mov     tp, iimm
+                call    #four
+                debug("BENCH109 add-imm :: ", uhex_reg_array_(#ra, #4))
+
+                setpiv  #$40
+                mov     pr, #0
+mp              mov     g, #0
+mg              mov     k, #0
+mk              mov     m, g
+                shl     m, #3
+                or      m, k
+                setpix  m
+                alts    pr, #dtab
+                mov     x, 0-0
+                alts    pr, #stab
+                mov     y, 0-0
+                mixpix  x, y
+                altd    k, #ra
+                mov     0-0, x
+                incmod  k, #7                   wc
+        if_nc   jmp     #mk
+                debug("BENCH109 mix ", udec_(pr), " ", udec_(g), " :: ", uhex_reg_array_(#ra, #8))
+                incmod  g, #7                   wc
+        if_nc   jmp     #mg
+                incmod  pr, #1                  wc
+        if_nc   jmp     #mp
+
+                mov     tp, iadd
+                call    #rsum
+                mov     ra, sum
+                mov     tp, imul
+                call    #rsum
+                mov     ra+1, sum
+                mov     tp, ibln
+                call    #rsum
+                mov     ra+2, sum
+                mov     tp, imix
+                call    #rsum
+                mov     ra+3, sum
+                debug("BENCH109 sum :: ", uhex_reg_array_(#ra, #4))
+
+                mov     x, dtab
+                mov     y, stab
+                getct   t0
+                addpix  x, y
+                getct   t1
+                sub     t1, t0
+                mov     ra, t1
+                getct   t0
+                mulpix  x, y
+                getct   t1
+                sub     t1, t0
+                mov     ra+1, t1
+                getct   t0
+                blnpix  x, y
+                getct   t1
+                sub     t1, t0
+                mov     ra+2, t1
+                getct   t0
+                mixpix  x, y
+                getct   t1
+                sub     t1, t0
+                mov     ra+3, t1
+                getct   t0
+                setpiv  x
+                getct   t1
+                sub     t1, t0
+                mov     ra+4, t1
+                getct   t0
+                setpix  x
+                getct   t1
+                sub     t1, t0
+                mov     ra+5, t1
+                debug("BENCH109 clocks :: ", udec_reg_array_(#ra, #6))
+
+                mov     x, dtab
+                modcz   _set, _clr              wcz
+                addpix  x, y
+                wrc     ra
+                wrz     ra+1
+                setpix  #0
+                modcz   _clr, _set              wcz
+                mixpix  x, y
+                wrc     ra+2
+                wrz     ra+3
+                debug("BENCH109 flags :: ", udec_reg_array_(#ra, #4), " ", uhex_(x))
+
+                setpiv  ##$1234
+                mov     x, #0
+                mov     y, ##$FFFFFFFF
+                blnpix  x, y
+                mov     ra, x
+                setpix  ##$FCE
+                mov     x, dtab+1
+                mov     y, stab+1
+                mixpix  x, y
+                mov     ra+1, x
+                setpix  #%001110
+                mov     x, dtab+1
+                mixpix  x, y
+                mov     ra+2, x
+                debug("BENCH109 wide :: ", uhex_reg_array_(#ra, #3))
+                debug("BENCH DONE")
+done            jmp     #done
+
+' the four pairs through the instruction in tp
+four            mov     ins, tp
+                mov     k, #0
+fa              alts    k, #dtab
+                mov     x, 0-0
+                alts    k, #stab
+                mov     y, 0-0
+ins             addpix  x, y
+                altd    k, #ra
+                mov     0-0, x
+                incmod  k, #3                   wc
+        if_nc   jmp     #fa
+                ret
+
+' 4000 pseudo-random D, S, V, mode through the instruction in tp
+rsum            mov     ins2, tp
+                mov     st, seed
+                mov     sum, #0
+                mov     n, ##4000
+rs              xoro32  st
+                mov     x, 0-0
+                xoro32  st
+                mov     y, 0-0
+                xoro32  st
+                mov     v, 0-0
+                setpiv  v
+                shr     v, #8
+                setpix  v
+ins2            addpix  x, y
+                rol     sum, #1
+                xor     sum, x
+                djnz    n, #rs
+                ret
+
+iadd            addpix  x, y
+imul            mulpix  x, y
+ibln            blnpix  x, y
+imix            mixpix  x, y
+iimm            addpix  x, #$FF
+dtab            long    $FF_80_40_01, $12_34_56_78, $00_00_00_00, $FF_FF_FF_FF
+stab            long    $01_80_C0_FF, $9A_BC_DE_F0, $FF_FF_FF_FF, $FF_FF_FF_FF
+seed            long    $1234_5678
+tp              res     1
+pr              res     1
+g               res     1
+k               res     1
+m               res     1
+n               res     1
+x               res     1
+y               res     1
+v               res     1
+st              res     1
+sum             res     1
+t0              res     1
+t1              res     1
+ra              res     8

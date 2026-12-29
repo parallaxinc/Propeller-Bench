@@ -1,0 +1,2584 @@
+P2 Bench results — 11/7/2026, 12:26:37 PM
+Browser: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Safari/537.36
+Port: USB 1a86:55d3
+
+== bench1.spin2 @ 20 MHz — silicon ==
+BENCH 1 START
+BENCH pulse B4 C2 Y3 bits $3800_0000 in 24 0 0 0 z $0000_0000
+BENCH transition B4 Y5 bits $2BFF_FFFF in 24 0 0 0 z $0000_0001
+BENCH nco-freq B4 Y$40000000 bits $3333_3333 in 24 24 24 24 z $C000_0000
+BENCH nco-duty B4 Y$40000000 bits $0888_8888 in 24 24 24 24 z $C000_0000
+BENCH nco-freq B4 phase$8000 Y$10000000 bits $7F00_FF00 in 24 24 56 64 z $F000_0000
+BENCH pwm-saw B4 F4 Y2 bits $6666_6666 in 24 24 24 24 z $0004_0004
+BENCH pwm-tri B4 F4 Y2 bits $1E1E_1E1E in 24 24 24 32 z $0004_0004
+BENCH pwm-saw B2 F8 Y3 bits $6666_6666 in 24 24 24 24 z $0008_0008
+BENCH pulse B8 C0 Y2 bits $1E00_0000 in 24 0 0 0 z $0000_0000
+BENCH pulse B5 C2 Y6 bits $2700_0000 in 24 0 0 0 z $0000_0000
+BENCH pulse B5 C3 Y6 bits $2300_0000 in 24 0 0 0 z $0000_0000
+BENCH transition B5 Y7 bits $35BF_FFFF in 24 0 0 0 z $0000_0001
+BENCH nco-freq B5 Y$40000000 bits $39CE_739C in 24 24 32 24 z $C000_0000
+BENCH nco-duty B5 Y$40000000 bits $0421_0842 in 24 24 32 24 z $C000_0000
+BENCH pwm-saw B5 F4 Y1 bits $4210_8421 in 24 24 32 24 z $0004_0004
+BENCH pwm-tri B5 F3 Y1 bits $0C1C_1838 in 24 40 24 32 z $0003_0003
+BENCH DONE
+
+== bench1.spin2 @ 20 MHz — Virtual P2 (2.0M clocks) ==
+BENCH 1 START
+BENCH pulse B4 C2 Y3 bits $3800_0000 in 24 0 0 0 z $0000_0000
+BENCH transition B4 Y5 bits $2BFF_FFFF in 24 0 0 0 z $0000_0001
+BENCH nco-freq B4 Y$40000000 bits $3333_3333 in 24 24 24 24 z $C000_0000
+BENCH nco-duty B4 Y$40000000 bits $0888_8888 in 24 24 24 24 z $C000_0000
+BENCH nco-freq B4 phase$8000 Y$10000000 bits $7F00_FF00 in 24 24 56 64 z $F000_0000
+BENCH pwm-saw B4 F4 Y2 bits $6666_6666 in 24 24 24 24 z $0004_0004
+BENCH pwm-tri B4 F4 Y2 bits $1E1E_1E1E in 24 24 24 32 z $0004_0004
+BENCH pwm-saw B2 F8 Y3 bits $6666_6666 in 24 24 24 24 z $0008_0008
+BENCH pulse B8 C0 Y2 bits $1E00_0000 in 24 0 0 0 z $0000_0000
+BENCH pulse B5 C2 Y6 bits $0E40_0000 in 24 0 0 0 z $0000_0000
+BENCH pulse B5 C3 Y6 bits $0600_0000 in 24 0 0 0 z $0000_0000
+BENCH transition B5 Y7 bits $14BF_FFFF in 24 0 0 0 z $0000_0001
+BENCH nco-freq B5 Y$40000000 bits $18C6_318C in 24 24 32 24 z $C000_0000
+BENCH nco-duty B5 Y$40000000 bits $0421_0842 in 24 24 32 24 z $C000_0000
+BENCH pwm-saw B5 F4 Y1 bits $6318_C631 in 24 24 32 24 z $0004_0004
+BENCH pwm-tri B5 F3 Y1 bits $0C1C_1838 in 24 40 24 32 z $0003_0003
+BENCH DONE
+
+== bench1.spin2 @ 20 MHz — comparison: 11 of 16 tests match ==
+  pulse B5 C2 Y6
+      bits silicon $2700_0000     simulator $0E40_0000
+  pulse B5 C3 Y6
+      bits silicon $2300_0000     simulator $0600_0000
+  transition B5 Y7
+      bits silicon $35BF_FFFF     simulator $14BF_FFFF
+  nco-freq B5 Y$40000000
+      bits silicon $39CE_739C     simulator $18C6_318C
+  pwm-saw B5 F4 Y1
+      bits silicon $4210_8421     simulator $6318_C631
+
+-- bench1.spin2 @ 20 MHz source --
+' P2 bench batch 1: smart-pin output modes (pulse, transition, NCO frequency, NCO duty, PWM sawtooth/triangle).
+' The mode runs on P0; P1 watches P0 through its A-input selector (A = pin-1) and is sampled every 4 clocks,
+' 32 samples per test (base periods of 5 walk the sample phase, so edges show to the clock), starting 2 clocks after P0 leaves reset (Y is written again just after DIRH). Then the gaps between P0's first IN events are timed.
+' Only P0/P1 are used (nothing should be connected to them). Results go out as DEBUG lines.
+' BENCH-CLOCKS 20_000_000 200_000_000
+CON _clkfreq = 20000000
+
+PUB go()
+  coginit(0, @bench, @tests)                       ' PTRA = the test table's hub address
+
+DAT             org
+bench           wrpin   ##$7000_0000, #1            ' P1: no smart mode, A input = pin - 1 (P0)
+                debug("BENCH 1 START")
+
+                mov     base, ptra
+                mov     tp, ptra
+.next           rdlong  mode, tp                    ' each test: WRPIN mode, X, Y, name
+                add     tp, #4
+                rdlong  xv, tp
+                add     tp, #4
+                rdlong  yv, tp
+                add     tp, #4
+                rdlong  nm, tp
+                add     tp, #4
+                add     nm, base                    ' names are stored as offsets from the table
+                cmp     mode, ##$FFFF_FFFF          wz
+        if_z    jmp     #.done
+                fltl    #0                          ' reset P0, configure it
+                wrpin   mode, #0
+                wxpin   xv, #0
+                wypin   yv, #0                      ' (NCO/PWM keep Y through reset; pulse/transition need it after)
+                dirh    #0                          ' out of reset: sampling starts right away
+                wypin   yv, #0
+                rep     @.s, #32
+                testp   #1                          wc
+                rcl     bits, #1
+.s
+                ' time the first IN events (up to 4): a tight poll records each event's CT, the gaps are worked out after
+                getct   t0
+                mov     n, #4
+                mov     d1, #0
+                mov     d2, #0
+                mov     d3, #0
+                mov     d4, #0
+                mov     dp, #d1
+.ev             mov     lim, ##25_000               ' ~200k clocks before giving up on an event
+.w              testp   #0                          wc
+        if_c    jmp     #.got
+                djnz    lim, #.w
+                jmp     #.out
+.got            getct   t1
+                akpin   #0
+                altd    dp
+                mov     0-0, t1
+                add     dp, #1
+                djnz    n, #.ev
+.out            rdpin   zv, #0
+                tjz     d4, #.g3                    ' CTs → gaps (an event that never came reads 0)
+                sub     d4, d3
+.g3             tjz     d3, #.g2
+                sub     d3, d2
+.g2             tjz     d2, #.g1
+                sub     d2, d1
+.g1             tjz     d1, #.g0
+                sub     d1, t0
+.g0
+                debug("BENCH ", zstr_(nm), " bits ", uhex_long_(bits), " in ", udec_(d1), " ", udec_(d2), " ", udec_(d3), " ", udec_(d4), " z ", uhex_long_(zv))
+                fltl    #0
+                wrpin   #0, #0
+                jmp     #.next
+
+.done           debug("BENCH DONE")
+                jmp     #$
+
+mode            long    0
+xv              long    0
+yv              long    0
+nm              long    0
+bits            long    0
+t0              long    0
+t1              long    0
+lim             long    0
+n               long    0
+d1              long    0
+d2              long    0
+d3              long    0
+d4              long    0
+zv              long    0
+base            long    0
+tp              long    0
+dp              long    0
+
+                orgh
+tests           long    %01_00100_0, (2<<16) | 4, 3,                        s_pulse - tests
+                long    %01_00101_0, 4, 5,                                  s_trans - tests
+                long    %01_00110_0, 4, $4000_0000,                         s_ncof - tests
+                long    %01_00111_0, 4, $4000_0000,                         s_ncod - tests
+                long    %01_00110_0, $8000_0004, $1000_0000,                s_ncoph - tests
+                long    %01_01001_0, (4<<16) | 4, 2,                        s_saw - tests
+                long    %01_01000_0, (4<<16) | 4, 2,                        s_tri - tests
+                long    %01_01001_0, (8<<16) | 2, 3,                        s_saw2 - tests
+                long    %01_00100_0, (0<<16) | 8, 2,                        s_pulse0 - tests
+                long    %01_00100_0, (2<<16) | 5, 6,                        s_pulse5 - tests
+                long    %01_00100_0, (3<<16) | 5, 6,                        s_pulse5b - tests
+                long    %01_00101_0, 5, 7,                                  s_trans5 - tests
+                long    %01_00110_0, 5, $4000_0000,                         s_ncof5 - tests
+                long    %01_00111_0, 5, $4000_0000,                         s_ncod5 - tests
+                long    %01_01001_0, (4<<16) | 5, 1,                        s_saw5 - tests
+                long    %01_01000_0, (3<<16) | 5, 1,                        s_tri5 - tests
+                long    -1, 0, 0, 0
+
+s_pulse         byte    "pulse B4 C2 Y3", 0
+s_trans         byte    "transition B4 Y5", 0
+s_ncof          byte    "nco-freq B4 Y$40000000", 0
+s_ncod          byte    "nco-duty B4 Y$40000000", 0
+s_ncoph         byte    "nco-freq B4 phase$8000 Y$10000000", 0
+s_saw           byte    "pwm-saw B4 F4 Y2", 0
+s_tri           byte    "pwm-tri B4 F4 Y2", 0
+s_saw2          byte    "pwm-saw B2 F8 Y3", 0
+s_pulse0        byte    "pulse B8 C0 Y2", 0
+s_pulse5        byte    "pulse B5 C2 Y6", 0
+s_pulse5b       byte    "pulse B5 C3 Y6", 0
+s_trans5        byte    "transition B5 Y7", 0
+s_ncof5         byte    "nco-freq B5 Y$40000000", 0
+s_ncod5         byte    "nco-duty B5 Y$40000000", 0
+s_saw5          byte    "pwm-saw B5 F4 Y1", 0
+s_tri5          byte    "pwm-tri B5 F3 Y1", 0
+
+
+== bench1.spin2 @ 200 MHz — silicon ==
+BENCH 1 START
+BENCH pulse B4 C2 Y3 bits $3800_0000 in 24 0 0 0 z $0000_0000
+BENCH transition B4 Y5 bits $2BFF_FFFF in 24 0 0 0 z $0000_0001
+BENCH nco-freq B4 Y$40000000 bits $3333_3333 in 24 24 24 24 z $C000_0000
+BENCH nco-duty B4 Y$40000000 bits $0888_8888 in 24 24 24 24 z $C000_0000
+BENCH nco-freq B4 phase$8000 Y$10000000 bits $7F00_FF00 in 24 24 56 64 z $F000_0000
+BENCH pwm-saw B4 F4 Y2 bits $6666_6666 in 24 24 24 24 z $0004_0004
+BENCH pwm-tri B4 F4 Y2 bits $1E1E_1E1E in 24 24 24 32 z $0004_0004
+BENCH pwm-saw B2 F8 Y3 bits $6666_6666 in 24 24 24 24 z $0008_0008
+BENCH pulse B8 C0 Y2 bits $1E00_0000 in 24 0 0 0 z $0000_0000
+BENCH pulse B5 C2 Y6 bits $0E40_0000 in 24 0 0 0 z $0000_0000
+BENCH pulse B5 C3 Y6 bits $0600_0000 in 24 0 0 0 z $0000_0000
+BENCH transition B5 Y7 bits $14BF_FFFF in 24 0 0 0 z $0000_0001
+BENCH nco-freq B5 Y$40000000 bits $18C6_318C in 24 24 32 24 z $C000_0000
+BENCH nco-duty B5 Y$40000000 bits $0421_0842 in 24 24 32 24 z $C000_0000
+BENCH pwm-saw B5 F4 Y1 bits $6318_C631 in 24 24 32 24 z $0004_0004
+BENCH pwm-tri B5 F3 Y1 bits $0C1C_1838 in 24 40 24 32 z $0003_0003
+BENCH DONE
+
+== bench1.spin2 @ 200 MHz — Virtual P2 (4.0M clocks) ==
+BENCH 1 START
+BENCH pulse B4 C2 Y3 bits $3800_0000 in 24 0 0 0 z $0000_0000
+BENCH transition B4 Y5 bits $2BFF_FFFF in 24 0 0 0 z $0000_0001
+BENCH nco-freq B4 Y$40000000 bits $3333_3333 in 24 24 24 24 z $C000_0000
+BENCH nco-duty B4 Y$40000000 bits $0888_8888 in 24 24 24 24 z $C000_0000
+BENCH nco-freq B4 phase$8000 Y$10000000 bits $7F00_FF00 in 24 24 56 64 z $F000_0000
+BENCH pwm-saw B4 F4 Y2 bits $6666_6666 in 24 24 24 24 z $0004_0004
+BENCH pwm-tri B4 F4 Y2 bits $1E1E_1E1E in 24 24 24 32 z $0004_0004
+BENCH pwm-saw B2 F8 Y3 bits $6666_6666 in 24 24 24 24 z $0008_0008
+BENCH pulse B8 C0 Y2 bits $1E00_0000 in 24 0 0 0 z $0000_0000
+BENCH pulse B5 C2 Y6 bits $0E40_0000 in 24 0 0 0 z $0000_0000
+BENCH pulse B5 C3 Y6 bits $0600_0000 in 24 0 0 0 z $0000_0000
+BENCH transition B5 Y7 bits $14BF_FFFF in 24 0 0 0 z $0000_0001
+BENCH nco-freq B5 Y$40000000 bits $18C6_318C in 24 24 32 24 z $C000_0000
+BENCH nco-duty B5 Y$40000000 bits $0421_0842 in 24 24 32 24 z $C000_0000
+BENCH pwm-saw B5 F4 Y1 bits $6318_C631 in 24 24 32 24 z $0004_0004
+BENCH pwm-tri B5 F3 Y1 bits $0C1C_1838 in 24 40 24 32 z $0003_0003
+BENCH DONE
+
+== bench1.spin2 @ 200 MHz — comparison: 16 of 16 tests match ==
+  (all the same)
+
+-- bench1.spin2 @ 200 MHz source --
+' P2 bench batch 1: smart-pin output modes (pulse, transition, NCO frequency, NCO duty, PWM sawtooth/triangle).
+' The mode runs on P0; P1 watches P0 through its A-input selector (A = pin-1) and is sampled every 4 clocks,
+' 32 samples per test (base periods of 5 walk the sample phase, so edges show to the clock), starting 2 clocks after P0 leaves reset (Y is written again just after DIRH). Then the gaps between P0's first IN events are timed.
+' Only P0/P1 are used (nothing should be connected to them). Results go out as DEBUG lines.
+' BENCH-CLOCKS 20_000_000 200_000_000
+CON _clkfreq = 200000000
+
+PUB go()
+  coginit(0, @bench, @tests)                       ' PTRA = the test table's hub address
+
+DAT             org
+bench           wrpin   ##$7000_0000, #1            ' P1: no smart mode, A input = pin - 1 (P0)
+                debug("BENCH 1 START")
+
+                mov     base, ptra
+                mov     tp, ptra
+.next           rdlong  mode, tp                    ' each test: WRPIN mode, X, Y, name
+                add     tp, #4
+                rdlong  xv, tp
+                add     tp, #4
+                rdlong  yv, tp
+                add     tp, #4
+                rdlong  nm, tp
+                add     tp, #4
+                add     nm, base                    ' names are stored as offsets from the table
+                cmp     mode, ##$FFFF_FFFF          wz
+        if_z    jmp     #.done
+                fltl    #0                          ' reset P0, configure it
+                wrpin   mode, #0
+                wxpin   xv, #0
+                wypin   yv, #0                      ' (NCO/PWM keep Y through reset; pulse/transition need it after)
+                dirh    #0                          ' out of reset: sampling starts right away
+                wypin   yv, #0
+                rep     @.s, #32
+                testp   #1                          wc
+                rcl     bits, #1
+.s
+                ' time the first IN events (up to 4): a tight poll records each event's CT, the gaps are worked out after
+                getct   t0
+                mov     n, #4
+                mov     d1, #0
+                mov     d2, #0
+                mov     d3, #0
+                mov     d4, #0
+                mov     dp, #d1
+.ev             mov     lim, ##25_000               ' ~200k clocks before giving up on an event
+.w              testp   #0                          wc
+        if_c    jmp     #.got
+                djnz    lim, #.w
+                jmp     #.out
+.got            getct   t1
+                akpin   #0
+                altd    dp
+                mov     0-0, t1
+                add     dp, #1
+                djnz    n, #.ev
+.out            rdpin   zv, #0
+                tjz     d4, #.g3                    ' CTs → gaps (an event that never came reads 0)
+                sub     d4, d3
+.g3             tjz     d3, #.g2
+                sub     d3, d2
+.g2             tjz     d2, #.g1
+                sub     d2, d1
+.g1             tjz     d1, #.g0
+                sub     d1, t0
+.g0
+                debug("BENCH ", zstr_(nm), " bits ", uhex_long_(bits), " in ", udec_(d1), " ", udec_(d2), " ", udec_(d3), " ", udec_(d4), " z ", uhex_long_(zv))
+                fltl    #0
+                wrpin   #0, #0
+                jmp     #.next
+
+.done           debug("BENCH DONE")
+                jmp     #$
+
+mode            long    0
+xv              long    0
+yv              long    0
+nm              long    0
+bits            long    0
+t0              long    0
+t1              long    0
+lim             long    0
+n               long    0
+d1              long    0
+d2              long    0
+d3              long    0
+d4              long    0
+zv              long    0
+base            long    0
+tp              long    0
+dp              long    0
+
+                orgh
+tests           long    %01_00100_0, (2<<16) | 4, 3,                        s_pulse - tests
+                long    %01_00101_0, 4, 5,                                  s_trans - tests
+                long    %01_00110_0, 4, $4000_0000,                         s_ncof - tests
+                long    %01_00111_0, 4, $4000_0000,                         s_ncod - tests
+                long    %01_00110_0, $8000_0004, $1000_0000,                s_ncoph - tests
+                long    %01_01001_0, (4<<16) | 4, 2,                        s_saw - tests
+                long    %01_01000_0, (4<<16) | 4, 2,                        s_tri - tests
+                long    %01_01001_0, (8<<16) | 2, 3,                        s_saw2 - tests
+                long    %01_00100_0, (0<<16) | 8, 2,                        s_pulse0 - tests
+                long    %01_00100_0, (2<<16) | 5, 6,                        s_pulse5 - tests
+                long    %01_00100_0, (3<<16) | 5, 6,                        s_pulse5b - tests
+                long    %01_00101_0, 5, 7,                                  s_trans5 - tests
+                long    %01_00110_0, 5, $4000_0000,                         s_ncof5 - tests
+                long    %01_00111_0, 5, $4000_0000,                         s_ncod5 - tests
+                long    %01_01001_0, (4<<16) | 5, 1,                        s_saw5 - tests
+                long    %01_01000_0, (3<<16) | 5, 1,                        s_tri5 - tests
+                long    -1, 0, 0, 0
+
+s_pulse         byte    "pulse B4 C2 Y3", 0
+s_trans         byte    "transition B4 Y5", 0
+s_ncof          byte    "nco-freq B4 Y$40000000", 0
+s_ncod          byte    "nco-duty B4 Y$40000000", 0
+s_ncoph         byte    "nco-freq B4 phase$8000 Y$10000000", 0
+s_saw           byte    "pwm-saw B4 F4 Y2", 0
+s_tri           byte    "pwm-tri B4 F4 Y2", 0
+s_saw2          byte    "pwm-saw B2 F8 Y3", 0
+s_pulse0        byte    "pulse B8 C0 Y2", 0
+s_pulse5        byte    "pulse B5 C2 Y6", 0
+s_pulse5b       byte    "pulse B5 C3 Y6", 0
+s_trans5        byte    "transition B5 Y7", 0
+s_ncof5         byte    "nco-freq B5 Y$40000000", 0
+s_ncod5         byte    "nco-duty B5 Y$40000000", 0
+s_saw5          byte    "pwm-saw B5 F4 Y1", 0
+s_tri5          byte    "pwm-tri B5 F3 Y1", 0
+
+
+== bench2.spin2 @ 20 MHz — silicon ==
+BENCH 2 START
+BENCH2 pulse B4 C2 Y3 :: in $0FFF_FFFF in2 $1FFF_FFFF
+BENCH2 pulse B4 C2 Y3 :: za0 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH2 pulse B4 C2 Y3 :: za8 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH2 pulse B4 C2 Y3 :: zb0 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH2 pulse B4 C2 Y3 :: zb8 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH2 transition B4 Y5 :: in $07FF_FFFF in2 $0FFF_FFFF
+BENCH2 transition B4 Y5 :: za0 $0000_0001 $0000_0001 $0000_0001 $0000_0001 $0000_0001 $0000_0001 $0000_0001 $0000_0001
+BENCH2 transition B4 Y5 :: za8 $0000_0001 $0000_0001 $0000_0001 $0000_0001 $0000_0001 $0000_0001 $0000_0001 $0000_0001
+BENCH2 transition B4 Y5 :: zb0 $0000_0001 $0000_0001 $0000_0001 $0000_0001 $0000_0001 $0000_0001 $0000_0001 $0000_0001
+BENCH2 transition B4 Y5 :: zb8 $0000_0001 $0000_0001 $0000_0001 $0000_0001 $0000_0001 $0000_0001 $0000_0001 $0000_0001
+BENCH2 nco-freq B4 Y$40000000 :: in $0FFF_FFFF in2 $1FFF_FFFF
+BENCH2 nco-freq B4 Y$40000000 :: za0 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000
+BENCH2 nco-freq B4 Y$40000000 :: za8 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000
+BENCH2 nco-freq B4 Y$40000000 :: zb0 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000
+BENCH2 nco-freq B4 Y$40000000 :: zb8 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000
+BENCH2 nco-duty B4 Y$40000000 :: in $0FFF_FFFF in2 $1FFF_FFFF
+BENCH2 nco-duty B4 Y$40000000 :: za0 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000
+BENCH2 nco-duty B4 Y$40000000 :: za8 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000
+BENCH2 nco-duty B4 Y$40000000 :: zb0 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000
+BENCH2 nco-duty B4 Y$40000000 :: zb8 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000
+BENCH2 nco-freq B4 phase$8000 Y$10000000 :: in $00FF_FFFF in2 $01FF_FFFF
+BENCH2 nco-freq B4 phase$8000 Y$10000000 :: za0 $F000_0000 $F000_0000 $F000_0000 $F000_0000 $F000_0000 $F000_0000 $F000_0000 $F000_0000
+BENCH2 nco-freq B4 phase$8000 Y$10000000 :: za8 $F000_0000 $F000_0000 $F000_0000 $F000_0000 $F000_0000 $F000_0000 $F000_0000 $F000_0000
+BENCH2 nco-freq B4 phase$8000 Y$10000000 :: zb0 $F000_0000 $F000_0000 $F000_0000 $F000_0000 $F000_0000 $F000_0000 $F000_0000 $F000_0000
+BENCH2 nco-freq B4 phase$8000 Y$10000000 :: zb8 $F000_0000 $F000_0000 $F000_0000 $F000_0000 $F000_0000 $F000_0000 $F000_0000 $F000_0000
+BENCH2 pwm-saw B4 F4 Y2 :: in $0FFF_FFFF in2 $1FFF_FFFF
+BENCH2 pwm-saw B4 F4 Y2 :: za0 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004
+BENCH2 pwm-saw B4 F4 Y2 :: za8 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004
+BENCH2 pwm-saw B4 F4 Y2 :: zb0 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004
+BENCH2 pwm-saw B4 F4 Y2 :: zb8 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004
+BENCH2 pwm-tri B4 F4 Y2 :: in $00FF_FFFF in2 $01FF_FFFF
+BENCH2 pwm-tri B4 F4 Y2 :: za0 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004
+BENCH2 pwm-tri B4 F4 Y2 :: za8 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004
+BENCH2 pwm-tri B4 F4 Y2 :: zb0 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004
+BENCH2 pwm-tri B4 F4 Y2 :: zb8 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004
+BENCH2 pwm-saw B2 F8 Y3 :: in $0FFF_FFFF in2 $1FFF_FFFF
+BENCH2 pwm-saw B2 F8 Y3 :: za0 $0008_0008 $0008_0008 $0008_0008 $0008_0008 $0008_0008 $0008_0008 $0008_0008 $0008_0008
+BENCH2 pwm-saw B2 F8 Y3 :: za8 $0008_0008 $0008_0008 $0008_0008 $0008_0008 $0008_0008 $0008_0008 $0008_0008 $0008_0008
+BENCH2 pwm-saw B2 F8 Y3 :: zb0 $0008_0008 $0008_0008 $0008_0008 $0008_0008 $0008_0008 $0008_0008 $0008_0008 $0008_0008
+BENCH2 pwm-saw B2 F8 Y3 :: zb8 $0008_0008 $0008_0008 $0008_0008 $0008_0008 $0008_0008 $0008_0008 $0008_0008 $0008_0008
+BENCH2 pulse B8 C0 Y2 :: in $03FF_FFFF in2 $07FF_FFFF
+BENCH2 pulse B8 C0 Y2 :: za0 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH2 pulse B8 C0 Y2 :: za8 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH2 pulse B8 C0 Y2 :: zb0 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH2 pulse B8 C0 Y2 :: zb8 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH2 pulse B5 C2 Y6 :: in $00FF_FFFF in2 $00FF_FFFF
+BENCH2 pulse B5 C2 Y6 :: za0 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH2 pulse B5 C2 Y6 :: za8 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH2 pulse B5 C2 Y6 :: zb0 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH2 pulse B5 C2 Y6 :: zb8 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH2 pulse B5 C3 Y6 :: in $00FF_FFFF in2 $00FF_FFFF
+BENCH2 pulse B5 C3 Y6 :: za0 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH2 pulse B5 C3 Y6 :: za8 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH2 pulse B5 C3 Y6 :: zb0 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH2 pulse B5 C3 Y6 :: zb8 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH2 transition B5 Y7 :: in $00FF_FFFF in2 $00FF_FFFF
+BENCH2 transition B5 Y7 :: za0 $0000_0001 $0000_0001 $0000_0001 $0000_0001 $0000_0001 $0000_0001 $0000_0001 $0000_0001
+BENCH2 transition B5 Y7 :: za8 $0000_0001 $0000_0001 $0000_0001 $0000_0001 $0000_0001 $0000_0001 $0000_0001 $0000_0001
+BENCH2 transition B5 Y7 :: zb0 $0000_0001 $0000_0001 $0000_0001 $0000_0001 $0000_0001 $0000_0001 $0000_0001 $0000_0001
+BENCH2 transition B5 Y7 :: zb8 $0000_0001 $0000_0001 $0000_0001 $0000_0001 $0000_0001 $0000_0001 $0000_0001 $0000_0001
+BENCH2 nco-freq B5 Y$40000000 :: in $07FF_FFFF in2 $0FFF_FFFF
+BENCH2 nco-freq B5 Y$40000000 :: za0 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000
+BENCH2 nco-freq B5 Y$40000000 :: za8 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000
+BENCH2 nco-freq B5 Y$40000000 :: zb0 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000
+BENCH2 nco-freq B5 Y$40000000 :: zb8 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000
+BENCH2 nco-duty B5 Y$40000000 :: in $07FF_FFFF in2 $0FFF_FFFF
+BENCH2 nco-duty B5 Y$40000000 :: za0 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000
+BENCH2 nco-duty B5 Y$40000000 :: za8 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000
+BENCH2 nco-duty B5 Y$40000000 :: zb0 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000
+BENCH2 nco-duty B5 Y$40000000 :: zb8 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000
+BENCH2 pwm-saw B5 F4 Y1 :: in $07FF_FFFF in2 $0FFF_FFFF
+BENCH2 pwm-saw B5 F4 Y1 :: za0 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004
+BENCH2 pwm-saw B5 F4 Y1 :: za8 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004
+BENCH2 pwm-saw B5 F4 Y1 :: zb0 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004
+BENCH2 pwm-saw B5 F4 Y1 :: zb8 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004
+BENCH2 pwm-tri B5 F3 Y1 :: in $01FF_FFFF in2 $01FF_FFFF
+BENCH2 pwm-tri B5 F3 Y1 :: za0 $0003_0003 $0003_0003 $0003_0003 $0003_0003 $0003_0003 $0003_0003 $0003_0003 $0003_0003
+BENCH2 pwm-tri B5 F3 Y1 :: za8 $0003_0003 $0003_0003 $0003_0003 $0003_0003 $0003_0003 $0003_0003 $0003_0003 $0003_0003
+BENCH2 pwm-tri B5 F3 Y1 :: zb0 $0003_0003 $0003_0003 $0003_0003 $0003_0003 $0003_0003 $0003_0003 $0003_0003 $0003_0003
+BENCH2 pwm-tri B5 F3 Y1 :: zb8 $0003_0003 $0003_0003 $0003_0003 $0003_0003 $0003_0003 $0003_0003 $0003_0003 $0003_0003
+BENCH2 nco-freq B6 phase$1234 Y$01234567 :: in $0000_0000 in2 $0000_0000
+BENCH2 nco-freq B6 phase$1234 Y$01234567 :: za0 $FFFF_A5C8 $FFFF_A5C8 $FFFF_A5C8 $FFFF_A5C8 $FFFF_A5C8 $FFFF_A5C8 $FFFF_A5C8 $FFFF_A5C8
+BENCH2 nco-freq B6 phase$1234 Y$01234567 :: za8 $FFFF_A5C8 $FFFF_A5C8 $FFFF_A5C8 $FFFF_A5C8 $FFFF_A5C8 $FFFF_A5C8 $FFFF_A5C8 $FFFF_A5C8
+BENCH2 nco-freq B6 phase$1234 Y$01234567 :: zb0 $FFFF_9BDB $FFFF_9BDB $FFFF_9BDB $FFFF_9BDB $FFFF_9BDB $FFFF_9BDB $FFFF_9BDB $FFFF_9BDB
+BENCH2 nco-freq B6 phase$1234 Y$01234567 :: zb8 $FFFF_9BDB $FFFF_9BDB $FFFF_9BDB $FFFF_9BDB $FFFF_9BDB $FFFF_9BDB $FFFF_9BDB $FFFF_9BDB
+BENCH DONE
+
+== bench2.spin2 @ 20 MHz — Virtual P2 (4.0M clocks) ==
+BENCH 2 START
+BENCH2 pulse B4 C2 Y3 :: in $0FFF_FFFF in2 $1FFF_FFFF
+BENCH2 pulse B4 C2 Y3 :: za0 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH2 pulse B4 C2 Y3 :: za8 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH2 pulse B4 C2 Y3 :: zb0 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH2 pulse B4 C2 Y3 :: zb8 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH2 transition B4 Y5 :: in $07FF_FFFF in2 $0FFF_FFFF
+BENCH2 transition B4 Y5 :: za0 $0000_0001 $0000_0001 $0000_0001 $0000_0001 $0000_0001 $0000_0001 $0000_0001 $0000_0001
+BENCH2 transition B4 Y5 :: za8 $0000_0001 $0000_0001 $0000_0001 $0000_0001 $0000_0001 $0000_0001 $0000_0001 $0000_0001
+BENCH2 transition B4 Y5 :: zb0 $0000_0001 $0000_0001 $0000_0001 $0000_0001 $0000_0001 $0000_0001 $0000_0001 $0000_0001
+BENCH2 transition B4 Y5 :: zb8 $0000_0001 $0000_0001 $0000_0001 $0000_0001 $0000_0001 $0000_0001 $0000_0001 $0000_0001
+BENCH2 nco-freq B4 Y$40000000 :: in $0FFF_FFFF in2 $1FFF_FFFF
+BENCH2 nco-freq B4 Y$40000000 :: za0 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000
+BENCH2 nco-freq B4 Y$40000000 :: za8 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000
+BENCH2 nco-freq B4 Y$40000000 :: zb0 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000
+BENCH2 nco-freq B4 Y$40000000 :: zb8 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000
+BENCH2 nco-duty B4 Y$40000000 :: in $0FFF_FFFF in2 $1FFF_FFFF
+BENCH2 nco-duty B4 Y$40000000 :: za0 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000
+BENCH2 nco-duty B4 Y$40000000 :: za8 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000
+BENCH2 nco-duty B4 Y$40000000 :: zb0 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000
+BENCH2 nco-duty B4 Y$40000000 :: zb8 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000
+BENCH2 nco-freq B4 phase$8000 Y$10000000 :: in $00FF_FFFF in2 $01FF_FFFF
+BENCH2 nco-freq B4 phase$8000 Y$10000000 :: za0 $F000_0000 $F000_0000 $F000_0000 $F000_0000 $F000_0000 $F000_0000 $F000_0000 $F000_0000
+BENCH2 nco-freq B4 phase$8000 Y$10000000 :: za8 $F000_0000 $F000_0000 $F000_0000 $F000_0000 $F000_0000 $F000_0000 $F000_0000 $F000_0000
+BENCH2 nco-freq B4 phase$8000 Y$10000000 :: zb0 $F000_0000 $F000_0000 $F000_0000 $F000_0000 $F000_0000 $F000_0000 $F000_0000 $F000_0000
+BENCH2 nco-freq B4 phase$8000 Y$10000000 :: zb8 $F000_0000 $F000_0000 $F000_0000 $F000_0000 $F000_0000 $F000_0000 $F000_0000 $F000_0000
+BENCH2 pwm-saw B4 F4 Y2 :: in $0FFF_FFFF in2 $1FFF_FFFF
+BENCH2 pwm-saw B4 F4 Y2 :: za0 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004
+BENCH2 pwm-saw B4 F4 Y2 :: za8 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004
+BENCH2 pwm-saw B4 F4 Y2 :: zb0 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004
+BENCH2 pwm-saw B4 F4 Y2 :: zb8 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004
+BENCH2 pwm-tri B4 F4 Y2 :: in $00FF_FFFF in2 $01FF_FFFF
+BENCH2 pwm-tri B4 F4 Y2 :: za0 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004
+BENCH2 pwm-tri B4 F4 Y2 :: za8 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004
+BENCH2 pwm-tri B4 F4 Y2 :: zb0 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004
+BENCH2 pwm-tri B4 F4 Y2 :: zb8 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004
+BENCH2 pwm-saw B2 F8 Y3 :: in $0FFF_FFFF in2 $1FFF_FFFF
+BENCH2 pwm-saw B2 F8 Y3 :: za0 $0008_0008 $0008_0008 $0008_0008 $0008_0008 $0008_0008 $0008_0008 $0008_0008 $0008_0008
+BENCH2 pwm-saw B2 F8 Y3 :: za8 $0008_0008 $0008_0008 $0008_0008 $0008_0008 $0008_0008 $0008_0008 $0008_0008 $0008_0008
+BENCH2 pwm-saw B2 F8 Y3 :: zb0 $0008_0008 $0008_0008 $0008_0008 $0008_0008 $0008_0008 $0008_0008 $0008_0008 $0008_0008
+BENCH2 pwm-saw B2 F8 Y3 :: zb8 $0008_0008 $0008_0008 $0008_0008 $0008_0008 $0008_0008 $0008_0008 $0008_0008 $0008_0008
+BENCH2 pulse B8 C0 Y2 :: in $03FF_FFFF in2 $07FF_FFFF
+BENCH2 pulse B8 C0 Y2 :: za0 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH2 pulse B8 C0 Y2 :: za8 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH2 pulse B8 C0 Y2 :: zb0 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH2 pulse B8 C0 Y2 :: zb8 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH2 pulse B5 C2 Y6 :: in $00FF_FFFF in2 $00FF_FFFF
+BENCH2 pulse B5 C2 Y6 :: za0 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH2 pulse B5 C2 Y6 :: za8 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH2 pulse B5 C2 Y6 :: zb0 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH2 pulse B5 C2 Y6 :: zb8 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH2 pulse B5 C3 Y6 :: in $00FF_FFFF in2 $00FF_FFFF
+BENCH2 pulse B5 C3 Y6 :: za0 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH2 pulse B5 C3 Y6 :: za8 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH2 pulse B5 C3 Y6 :: zb0 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH2 pulse B5 C3 Y6 :: zb8 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH2 transition B5 Y7 :: in $00FF_FFFF in2 $00FF_FFFF
+BENCH2 transition B5 Y7 :: za0 $0000_0001 $0000_0001 $0000_0001 $0000_0001 $0000_0001 $0000_0001 $0000_0001 $0000_0001
+BENCH2 transition B5 Y7 :: za8 $0000_0001 $0000_0001 $0000_0001 $0000_0001 $0000_0001 $0000_0001 $0000_0001 $0000_0001
+BENCH2 transition B5 Y7 :: zb0 $0000_0001 $0000_0001 $0000_0001 $0000_0001 $0000_0001 $0000_0001 $0000_0001 $0000_0001
+BENCH2 transition B5 Y7 :: zb8 $0000_0001 $0000_0001 $0000_0001 $0000_0001 $0000_0001 $0000_0001 $0000_0001 $0000_0001
+BENCH2 nco-freq B5 Y$40000000 :: in $07FF_FFFF in2 $0FFF_FFFF
+BENCH2 nco-freq B5 Y$40000000 :: za0 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000
+BENCH2 nco-freq B5 Y$40000000 :: za8 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000
+BENCH2 nco-freq B5 Y$40000000 :: zb0 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000
+BENCH2 nco-freq B5 Y$40000000 :: zb8 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000
+BENCH2 nco-duty B5 Y$40000000 :: in $07FF_FFFF in2 $0FFF_FFFF
+BENCH2 nco-duty B5 Y$40000000 :: za0 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000
+BENCH2 nco-duty B5 Y$40000000 :: za8 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000
+BENCH2 nco-duty B5 Y$40000000 :: zb0 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000
+BENCH2 nco-duty B5 Y$40000000 :: zb8 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000
+BENCH2 pwm-saw B5 F4 Y1 :: in $07FF_FFFF in2 $0FFF_FFFF
+BENCH2 pwm-saw B5 F4 Y1 :: za0 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004
+BENCH2 pwm-saw B5 F4 Y1 :: za8 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004
+BENCH2 pwm-saw B5 F4 Y1 :: zb0 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004
+BENCH2 pwm-saw B5 F4 Y1 :: zb8 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004
+BENCH2 pwm-tri B5 F3 Y1 :: in $01FF_FFFF in2 $01FF_FFFF
+BENCH2 pwm-tri B5 F3 Y1 :: za0 $0003_0003 $0003_0003 $0003_0003 $0003_0003 $0003_0003 $0003_0003 $0003_0003 $0003_0003
+BENCH2 pwm-tri B5 F3 Y1 :: za8 $0003_0003 $0003_0003 $0003_0003 $0003_0003 $0003_0003 $0003_0003 $0003_0003 $0003_0003
+BENCH2 pwm-tri B5 F3 Y1 :: zb0 $0003_0003 $0003_0003 $0003_0003 $0003_0003 $0003_0003 $0003_0003 $0003_0003 $0003_0003
+BENCH2 pwm-tri B5 F3 Y1 :: zb8 $0003_0003 $0003_0003 $0003_0003 $0003_0003 $0003_0003 $0003_0003 $0003_0003 $0003_0003
+BENCH2 nco-freq B6 phase$1234 Y$01234567 :: in $0000_0000 in2 $0000_0000
+BENCH2 nco-freq B6 phase$1234 Y$01234567 :: za0 $FFFF_A54F $FFFF_A54F $FFFF_A54F $FFFF_A54F $FFFF_A54F $FFFF_A54F $FFFF_A54F $FFFF_A54F
+BENCH2 nco-freq B6 phase$1234 Y$01234567 :: za8 $FFFF_A54F $FFFF_A54F $FFFF_A54F $FFFF_A54F $FFFF_A54F $FFFF_A54F $FFFF_A54F $FFFF_A54F
+BENCH2 nco-freq B6 phase$1234 Y$01234567 :: zb0 $FFFF_9B62 $FFFF_9B62 $FFFF_9B62 $FFFF_9B62 $FFFF_9B62 $FFFF_9B62 $FFFF_9B62 $FFFF_9B62
+BENCH2 nco-freq B6 phase$1234 Y$01234567 :: zb8 $FFFF_9B62 $FFFF_9B62 $FFFF_9B62 $FFFF_9B62 $FFFF_9B62 $FFFF_9B62 $FFFF_9B62 $FFFF_9B62
+BENCH DONE
+
+== bench2.spin2 @ 20 MHz — comparison: 81 of 85 tests match ==
+  nco-freq B6 phase$1234 Y$01234567 :: za0
+      za0  silicon   $FFFF_A5C8 $FFFF_A5C8 $FFFF_A5C8 $FFFF_A5C8 $FFFF_A5C8 $FFFF_A5C8 $FFFF_A5C8 $FFFF_A5C8
+           simulator $FFFF_A54F $FFFF_A54F $FFFF_A54F $FFFF_A54F $FFFF_A54F $FFFF_A54F $FFFF_A54F $FFFF_A54F
+  nco-freq B6 phase$1234 Y$01234567 :: za8
+      za8  silicon   $FFFF_A5C8 $FFFF_A5C8 $FFFF_A5C8 $FFFF_A5C8 $FFFF_A5C8 $FFFF_A5C8 $FFFF_A5C8 $FFFF_A5C8
+           simulator $FFFF_A54F $FFFF_A54F $FFFF_A54F $FFFF_A54F $FFFF_A54F $FFFF_A54F $FFFF_A54F $FFFF_A54F
+  nco-freq B6 phase$1234 Y$01234567 :: zb0
+      zb0  silicon   $FFFF_9BDB $FFFF_9BDB $FFFF_9BDB $FFFF_9BDB $FFFF_9BDB $FFFF_9BDB $FFFF_9BDB $FFFF_9BDB
+           simulator $FFFF_9B62 $FFFF_9B62 $FFFF_9B62 $FFFF_9B62 $FFFF_9B62 $FFFF_9B62 $FFFF_9B62 $FFFF_9B62
+  nco-freq B6 phase$1234 Y$01234567 :: zb8
+      zb8  silicon   $FFFF_9BDB $FFFF_9BDB $FFFF_9BDB $FFFF_9BDB $FFFF_9BDB $FFFF_9BDB $FFFF_9BDB $FFFF_9BDB
+           simulator $FFFF_9B62 $FFFF_9B62 $FFFF_9B62 $FFFF_9B62 $FFFF_9B62 $FFFF_9B62 $FFFF_9B62 $FFFF_9B62
+
+-- bench2.spin2 @ 20 MHz source --
+' P2 bench batch 2: what the smart-pin output modes report to the cog, clock by clock.
+' The same 16 mode set-ups as batch 1 run on P0 (P1 is not used). For each one, three passes, each starting
+' the mode afresh (reset, WRPIN/WXPIN/WYPIN, DIRH, WYPIN again, then the pass begins at once):
+'   in   - P0's IN flag every 4 clocks, 32 samples (TESTP #0; IN stays up until acknowledged)
+'   in2  - the same, 2 clocks later (together they give the flag's rise to 2 clocks)
+'   za   - RQPIN (Z, no acknowledge) every 2 clocks, 16 reads, right from the start
+'   zb   - the same, from about 80 clocks later
+' Results go out as DEBUG lines "BENCH2 <test> :: <pass> ...".
+' BENCH-CLOCKS 20_000_000 200_000_000
+CON _clkfreq = 20000000
+
+PUB go()
+  coginit(0, @bench, @tests)                       ' PTRA = the test table's hub address
+
+DAT             org
+bench           debug("BENCH 2 START")
+                mov     base, ptra
+                mov     tp, ptra
+.next           rdlong  mode, tp
+                add     tp, #4
+                rdlong  xv, tp
+                add     tp, #4
+                rdlong  yv, tp
+                add     tp, #4
+                rdlong  nm, tp
+                add     tp, #4
+                add     nm, base
+                cmp     mode, ##$FFFF_FFFF          wz
+        if_z    jmp     #.done
+
+                call    #start                      ' pass in: IN every 4 clocks
+                rep     @.s1, #32
+                testp   #0                          wc
+                rcl     bits, #1
+.s1
+                call    #start                      ' pass in2: 2 clocks later
+                nop
+                rep     @.s2, #32
+                testp   #0                          wc
+                rcl     bits2, #1
+.s2
+                debug("BENCH2 ", zstr_(nm), " :: in ", uhex_long_(bits), " in2 ", uhex_long_(bits2))
+
+                call    #start                      ' pass za: Z every 2 clocks
+                call    #zread
+                debug("BENCH2 ", zstr_(nm), " :: za0 ", uhex_long_(r0), " ", uhex_long_(r1), " ", uhex_long_(r2), " ", uhex_long_(r3), " ", uhex_long_(r4), " ", uhex_long_(r5), " ", uhex_long_(r6), " ", uhex_long_(r7))
+                debug("BENCH2 ", zstr_(nm), " :: za8 ", uhex_long_(r8), " ", uhex_long_(r9), " ", uhex_long_(r10), " ", uhex_long_(r11), " ", uhex_long_(r12), " ", uhex_long_(r13), " ", uhex_long_(r14), " ", uhex_long_(r15))
+
+                call    #start                      ' pass zb: the same, later
+                waitx   #76
+                call    #zread
+                debug("BENCH2 ", zstr_(nm), " :: zb0 ", uhex_long_(r0), " ", uhex_long_(r1), " ", uhex_long_(r2), " ", uhex_long_(r3), " ", uhex_long_(r4), " ", uhex_long_(r5), " ", uhex_long_(r6), " ", uhex_long_(r7))
+                debug("BENCH2 ", zstr_(nm), " :: zb8 ", uhex_long_(r8), " ", uhex_long_(r9), " ", uhex_long_(r10), " ", uhex_long_(r11), " ", uhex_long_(r12), " ", uhex_long_(r13), " ", uhex_long_(r14), " ", uhex_long_(r15))
+
+                fltl    #0
+                wrpin   #0, #0
+                jmp     #.next
+
+.done           debug("BENCH DONE")
+                jmp     #$
+
+' reset P0, set the mode up, take it out of reset; returns straight away
+start           fltl    #0
+                wrpin   mode, #0
+                wxpin   xv, #0
+                wypin   yv, #0
+                dirh    #0
+        _ret_   wypin   yv, #0
+
+zread           rqpin   r0, #0
+                rqpin   r1, #0
+                rqpin   r2, #0
+                rqpin   r3, #0
+                rqpin   r4, #0
+                rqpin   r5, #0
+                rqpin   r6, #0
+                rqpin   r7, #0
+                rqpin   r8, #0
+                rqpin   r9, #0
+                rqpin   r10, #0
+                rqpin   r11, #0
+                rqpin   r12, #0
+                rqpin   r13, #0
+                rqpin   r14, #0
+        _ret_   rqpin   r15, #0
+
+mode            long    0
+xv              long    0
+yv              long    0
+nm              long    0
+bits            long    0
+bits2           long    0
+base            long    0
+tp              long    0
+r0              long    0
+r1              long    0
+r2              long    0
+r3              long    0
+r4              long    0
+r5              long    0
+r6              long    0
+r7              long    0
+r8              long    0
+r9              long    0
+r10             long    0
+r11             long    0
+r12             long    0
+r13             long    0
+r14             long    0
+r15             long    0
+
+                orgh
+tests           long    %01_00100_0, (2<<16) | 4, 3,                        s_pulse - tests
+                long    %01_00101_0, 4, 5,                                  s_trans - tests
+                long    %01_00110_0, 4, $4000_0000,                         s_ncof - tests
+                long    %01_00111_0, 4, $4000_0000,                         s_ncod - tests
+                long    %01_00110_0, $8000_0004, $1000_0000,                s_ncoph - tests
+                long    %01_01001_0, (4<<16) | 4, 2,                        s_saw - tests
+                long    %01_01000_0, (4<<16) | 4, 2,                        s_tri - tests
+                long    %01_01001_0, (8<<16) | 2, 3,                        s_saw2 - tests
+                long    %01_00100_0, (0<<16) | 8, 2,                        s_pulse0 - tests
+                long    %01_00100_0, (2<<16) | 5, 6,                        s_pulse5 - tests
+                long    %01_00100_0, (3<<16) | 5, 6,                        s_pulse5b - tests
+                long    %01_00101_0, 5, 7,                                  s_trans5 - tests
+                long    %01_00110_0, 5, $4000_0000,                         s_ncof5 - tests
+                long    %01_00111_0, 5, $4000_0000,                         s_ncod5 - tests
+                long    %01_01001_0, (4<<16) | 5, 1,                        s_saw5 - tests
+                long    %01_01000_0, (3<<16) | 5, 1,                        s_tri5 - tests
+                long    %01_00110_0, $1234_0006, $0123_4567,                s_ncoodd - tests
+                long    -1, 0, 0, 0
+
+s_pulse         byte    "pulse B4 C2 Y3", 0
+s_trans         byte    "transition B4 Y5", 0
+s_ncof          byte    "nco-freq B4 Y$40000000", 0
+s_ncod          byte    "nco-duty B4 Y$40000000", 0
+s_ncoph         byte    "nco-freq B4 phase$8000 Y$10000000", 0
+s_saw           byte    "pwm-saw B4 F4 Y2", 0
+s_tri           byte    "pwm-tri B4 F4 Y2", 0
+s_saw2          byte    "pwm-saw B2 F8 Y3", 0
+s_pulse0        byte    "pulse B8 C0 Y2", 0
+s_pulse5        byte    "pulse B5 C2 Y6", 0
+s_pulse5b       byte    "pulse B5 C3 Y6", 0
+s_trans5        byte    "transition B5 Y7", 0
+s_ncof5         byte    "nco-freq B5 Y$40000000", 0
+s_ncod5         byte    "nco-duty B5 Y$40000000", 0
+s_saw5          byte    "pwm-saw B5 F4 Y1", 0
+s_tri5          byte    "pwm-tri B5 F3 Y1", 0
+s_ncoodd        byte    "nco-freq B6 phase$1234 Y$01234567", 0
+
+
+== bench2.spin2 @ 200 MHz — silicon ==
+BENCH 2 START
+BENCH2 pulse B4 C2 Y3 :: in $0FFF_FFFF in2 $1FFF_FFFF
+BENCH2 pulse B4 C2 Y3 :: za0 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH2 pulse B4 C2 Y3 :: za8 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH2 pulse B4 C2 Y3 :: zb0 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH2 pulse B4 C2 Y3 :: zb8 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH2 transition B4 Y5 :: in $07FF_FFFF in2 $0FFF_FFFF
+BENCH2 transition B4 Y5 :: za0 $0000_0001 $0000_0001 $0000_0001 $0000_0001 $0000_0001 $0000_0001 $0000_0001 $0000_0001
+BENCH2 transition B4 Y5 :: za8 $0000_0001 $0000_0001 $0000_0001 $0000_0001 $0000_0001 $0000_0001 $0000_0001 $0000_0001
+BENCH2 transition B4 Y5 :: zb0 $0000_0001 $0000_0001 $0000_0001 $0000_0001 $0000_0001 $0000_0001 $0000_0001 $0000_0001
+BENCH2 transition B4 Y5 :: zb8 $0000_0001 $0000_0001 $0000_0001 $0000_0001 $0000_0001 $0000_0001 $0000_0001 $0000_0001
+BENCH2 nco-freq B4 Y$40000000 :: in $0FFF_FFFF in2 $1FFF_FFFF
+BENCH2 nco-freq B4 Y$40000000 :: za0 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000
+BENCH2 nco-freq B4 Y$40000000 :: za8 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000
+BENCH2 nco-freq B4 Y$40000000 :: zb0 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000
+BENCH2 nco-freq B4 Y$40000000 :: zb8 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000
+BENCH2 nco-duty B4 Y$40000000 :: in $0FFF_FFFF in2 $1FFF_FFFF
+BENCH2 nco-duty B4 Y$40000000 :: za0 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000
+BENCH2 nco-duty B4 Y$40000000 :: za8 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000
+BENCH2 nco-duty B4 Y$40000000 :: zb0 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000
+BENCH2 nco-duty B4 Y$40000000 :: zb8 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000
+BENCH2 nco-freq B4 phase$8000 Y$10000000 :: in $00FF_FFFF in2 $01FF_FFFF
+BENCH2 nco-freq B4 phase$8000 Y$10000000 :: za0 $F000_0000 $F000_0000 $F000_0000 $F000_0000 $F000_0000 $F000_0000 $F000_0000 $F000_0000
+BENCH2 nco-freq B4 phase$8000 Y$10000000 :: za8 $F000_0000 $F000_0000 $F000_0000 $F000_0000 $F000_0000 $F000_0000 $F000_0000 $F000_0000
+BENCH2 nco-freq B4 phase$8000 Y$10000000 :: zb0 $F000_0000 $F000_0000 $F000_0000 $F000_0000 $F000_0000 $F000_0000 $F000_0000 $F000_0000
+BENCH2 nco-freq B4 phase$8000 Y$10000000 :: zb8 $F000_0000 $F000_0000 $F000_0000 $F000_0000 $F000_0000 $F000_0000 $F000_0000 $F000_0000
+BENCH2 pwm-saw B4 F4 Y2 :: in $0FFF_FFFF in2 $1FFF_FFFF
+BENCH2 pwm-saw B4 F4 Y2 :: za0 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004
+BENCH2 pwm-saw B4 F4 Y2 :: za8 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004
+BENCH2 pwm-saw B4 F4 Y2 :: zb0 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004
+BENCH2 pwm-saw B4 F4 Y2 :: zb8 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004
+BENCH2 pwm-tri B4 F4 Y2 :: in $00FF_FFFF in2 $01FF_FFFF
+BENCH2 pwm-tri B4 F4 Y2 :: za0 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004
+BENCH2 pwm-tri B4 F4 Y2 :: za8 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004
+BENCH2 pwm-tri B4 F4 Y2 :: zb0 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004
+BENCH2 pwm-tri B4 F4 Y2 :: zb8 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004
+BENCH2 pwm-saw B2 F8 Y3 :: in $0FFF_FFFF in2 $1FFF_FFFF
+BENCH2 pwm-saw B2 F8 Y3 :: za0 $0008_0008 $0008_0008 $0008_0008 $0008_0008 $0008_0008 $0008_0008 $0008_0008 $0008_0008
+BENCH2 pwm-saw B2 F8 Y3 :: za8 $0008_0008 $0008_0008 $0008_0008 $0008_0008 $0008_0008 $0008_0008 $0008_0008 $0008_0008
+BENCH2 pwm-saw B2 F8 Y3 :: zb0 $0008_0008 $0008_0008 $0008_0008 $0008_0008 $0008_0008 $0008_0008 $0008_0008 $0008_0008
+BENCH2 pwm-saw B2 F8 Y3 :: zb8 $0008_0008 $0008_0008 $0008_0008 $0008_0008 $0008_0008 $0008_0008 $0008_0008 $0008_0008
+BENCH2 pulse B8 C0 Y2 :: in $03FF_FFFF in2 $07FF_FFFF
+BENCH2 pulse B8 C0 Y2 :: za0 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH2 pulse B8 C0 Y2 :: za8 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH2 pulse B8 C0 Y2 :: zb0 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH2 pulse B8 C0 Y2 :: zb8 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH2 pulse B5 C2 Y6 :: in $00FF_FFFF in2 $00FF_FFFF
+BENCH2 pulse B5 C2 Y6 :: za0 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH2 pulse B5 C2 Y6 :: za8 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH2 pulse B5 C2 Y6 :: zb0 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH2 pulse B5 C2 Y6 :: zb8 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH2 pulse B5 C3 Y6 :: in $00FF_FFFF in2 $00FF_FFFF
+BENCH2 pulse B5 C3 Y6 :: za0 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH2 pulse B5 C3 Y6 :: za8 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH2 pulse B5 C3 Y6 :: zb0 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH2 pulse B5 C3 Y6 :: zb8 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH2 transition B5 Y7 :: in $00FF_FFFF in2 $00FF_FFFF
+BENCH2 transition B5 Y7 :: za0 $0000_0001 $0000_0001 $0000_0001 $0000_0001 $0000_0001 $0000_0001 $0000_0001 $0000_0001
+BENCH2 transition B5 Y7 :: za8 $0000_0001 $0000_0001 $0000_0001 $0000_0001 $0000_0001 $0000_0001 $0000_0001 $0000_0001
+BENCH2 transition B5 Y7 :: zb0 $0000_0001 $0000_0001 $0000_0001 $0000_0001 $0000_0001 $0000_0001 $0000_0001 $0000_0001
+BENCH2 transition B5 Y7 :: zb8 $0000_0001 $0000_0001 $0000_0001 $0000_0001 $0000_0001 $0000_0001 $0000_0001 $0000_0001
+BENCH2 nco-freq B5 Y$40000000 :: in $07FF_FFFF in2 $0FFF_FFFF
+BENCH2 nco-freq B5 Y$40000000 :: za0 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000
+BENCH2 nco-freq B5 Y$40000000 :: za8 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000
+BENCH2 nco-freq B5 Y$40000000 :: zb0 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000
+BENCH2 nco-freq B5 Y$40000000 :: zb8 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000
+BENCH2 nco-duty B5 Y$40000000 :: in $07FF_FFFF in2 $0FFF_FFFF
+BENCH2 nco-duty B5 Y$40000000 :: za0 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000
+BENCH2 nco-duty B5 Y$40000000 :: za8 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000
+BENCH2 nco-duty B5 Y$40000000 :: zb0 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000
+BENCH2 nco-duty B5 Y$40000000 :: zb8 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000
+BENCH2 pwm-saw B5 F4 Y1 :: in $07FF_FFFF in2 $0FFF_FFFF
+BENCH2 pwm-saw B5 F4 Y1 :: za0 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004
+BENCH2 pwm-saw B5 F4 Y1 :: za8 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004
+BENCH2 pwm-saw B5 F4 Y1 :: zb0 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004
+BENCH2 pwm-saw B5 F4 Y1 :: zb8 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004
+BENCH2 pwm-tri B5 F3 Y1 :: in $01FF_FFFF in2 $01FF_FFFF
+BENCH2 pwm-tri B5 F3 Y1 :: za0 $0003_0003 $0003_0003 $0003_0003 $0003_0003 $0003_0003 $0003_0003 $0003_0003 $0003_0003
+BENCH2 pwm-tri B5 F3 Y1 :: za8 $0003_0003 $0003_0003 $0003_0003 $0003_0003 $0003_0003 $0003_0003 $0003_0003 $0003_0003
+BENCH2 pwm-tri B5 F3 Y1 :: zb0 $0003_0003 $0003_0003 $0003_0003 $0003_0003 $0003_0003 $0003_0003 $0003_0003 $0003_0003
+BENCH2 pwm-tri B5 F3 Y1 :: zb8 $0003_0003 $0003_0003 $0003_0003 $0003_0003 $0003_0003 $0003_0003 $0003_0003 $0003_0003
+BENCH2 nco-freq B6 phase$1234 Y$01234567 :: in $0000_0000 in2 $0000_0000
+BENCH2 nco-freq B6 phase$1234 Y$01234567 :: za0 $FFFF_8CBB $FFFF_8CBB $FFFF_8CBB $FFFF_8CBB $FFFF_8CBB $FFFF_8CBB $FFFF_8CBB $FFFF_8CBB
+BENCH2 nco-freq B6 phase$1234 Y$01234567 :: za8 $FFFF_8CBB $FFFF_8CBB $FFFF_8CBB $FFFF_8CBB $FFFF_8CBB $FFFF_8CBB $FFFF_8CBB $FFFF_8CBB
+BENCH2 nco-freq B6 phase$1234 Y$01234567 :: zb0 $FFFF_4286 $FFFF_4286 $FFFF_4286 $FFFF_4286 $FFFF_4286 $FFFF_4286 $FFFF_4286 $FFFF_4286
+BENCH2 nco-freq B6 phase$1234 Y$01234567 :: zb8 $FFFF_4286 $FFFF_4286 $FFFF_4286 $FFFF_4286 $FFFF_4286 $FFFF_4286 $FFFF_4286 $FFFF_4286
+BENCH DONE
+
+== bench2.spin2 @ 200 MHz — Virtual P2 (12.0M clocks) ==
+BENCH 2 START
+BENCH2 pulse B4 C2 Y3 :: in $0FFF_FFFF in2 $1FFF_FFFF
+BENCH2 pulse B4 C2 Y3 :: za0 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH2 pulse B4 C2 Y3 :: za8 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH2 pulse B4 C2 Y3 :: zb0 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH2 pulse B4 C2 Y3 :: zb8 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH2 transition B4 Y5 :: in $07FF_FFFF in2 $0FFF_FFFF
+BENCH2 transition B4 Y5 :: za0 $0000_0001 $0000_0001 $0000_0001 $0000_0001 $0000_0001 $0000_0001 $0000_0001 $0000_0001
+BENCH2 transition B4 Y5 :: za8 $0000_0001 $0000_0001 $0000_0001 $0000_0001 $0000_0001 $0000_0001 $0000_0001 $0000_0001
+BENCH2 transition B4 Y5 :: zb0 $0000_0001 $0000_0001 $0000_0001 $0000_0001 $0000_0001 $0000_0001 $0000_0001 $0000_0001
+BENCH2 transition B4 Y5 :: zb8 $0000_0001 $0000_0001 $0000_0001 $0000_0001 $0000_0001 $0000_0001 $0000_0001 $0000_0001
+BENCH2 nco-freq B4 Y$40000000 :: in $0FFF_FFFF in2 $1FFF_FFFF
+BENCH2 nco-freq B4 Y$40000000 :: za0 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000
+BENCH2 nco-freq B4 Y$40000000 :: za8 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000
+BENCH2 nco-freq B4 Y$40000000 :: zb0 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000
+BENCH2 nco-freq B4 Y$40000000 :: zb8 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000
+BENCH2 nco-duty B4 Y$40000000 :: in $0FFF_FFFF in2 $1FFF_FFFF
+BENCH2 nco-duty B4 Y$40000000 :: za0 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000
+BENCH2 nco-duty B4 Y$40000000 :: za8 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000
+BENCH2 nco-duty B4 Y$40000000 :: zb0 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000
+BENCH2 nco-duty B4 Y$40000000 :: zb8 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000
+BENCH2 nco-freq B4 phase$8000 Y$10000000 :: in $00FF_FFFF in2 $01FF_FFFF
+BENCH2 nco-freq B4 phase$8000 Y$10000000 :: za0 $F000_0000 $F000_0000 $F000_0000 $F000_0000 $F000_0000 $F000_0000 $F000_0000 $F000_0000
+BENCH2 nco-freq B4 phase$8000 Y$10000000 :: za8 $F000_0000 $F000_0000 $F000_0000 $F000_0000 $F000_0000 $F000_0000 $F000_0000 $F000_0000
+BENCH2 nco-freq B4 phase$8000 Y$10000000 :: zb0 $F000_0000 $F000_0000 $F000_0000 $F000_0000 $F000_0000 $F000_0000 $F000_0000 $F000_0000
+BENCH2 nco-freq B4 phase$8000 Y$10000000 :: zb8 $F000_0000 $F000_0000 $F000_0000 $F000_0000 $F000_0000 $F000_0000 $F000_0000 $F000_0000
+BENCH2 pwm-saw B4 F4 Y2 :: in $0FFF_FFFF in2 $1FFF_FFFF
+BENCH2 pwm-saw B4 F4 Y2 :: za0 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004
+BENCH2 pwm-saw B4 F4 Y2 :: za8 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004
+BENCH2 pwm-saw B4 F4 Y2 :: zb0 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004
+BENCH2 pwm-saw B4 F4 Y2 :: zb8 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004
+BENCH2 pwm-tri B4 F4 Y2 :: in $00FF_FFFF in2 $01FF_FFFF
+BENCH2 pwm-tri B4 F4 Y2 :: za0 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004
+BENCH2 pwm-tri B4 F4 Y2 :: za8 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004
+BENCH2 pwm-tri B4 F4 Y2 :: zb0 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004
+BENCH2 pwm-tri B4 F4 Y2 :: zb8 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004
+BENCH2 pwm-saw B2 F8 Y3 :: in $0FFF_FFFF in2 $1FFF_FFFF
+BENCH2 pwm-saw B2 F8 Y3 :: za0 $0008_0008 $0008_0008 $0008_0008 $0008_0008 $0008_0008 $0008_0008 $0008_0008 $0008_0008
+BENCH2 pwm-saw B2 F8 Y3 :: za8 $0008_0008 $0008_0008 $0008_0008 $0008_0008 $0008_0008 $0008_0008 $0008_0008 $0008_0008
+BENCH2 pwm-saw B2 F8 Y3 :: zb0 $0008_0008 $0008_0008 $0008_0008 $0008_0008 $0008_0008 $0008_0008 $0008_0008 $0008_0008
+BENCH2 pwm-saw B2 F8 Y3 :: zb8 $0008_0008 $0008_0008 $0008_0008 $0008_0008 $0008_0008 $0008_0008 $0008_0008 $0008_0008
+BENCH2 pulse B8 C0 Y2 :: in $03FF_FFFF in2 $07FF_FFFF
+BENCH2 pulse B8 C0 Y2 :: za0 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH2 pulse B8 C0 Y2 :: za8 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH2 pulse B8 C0 Y2 :: zb0 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH2 pulse B8 C0 Y2 :: zb8 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH2 pulse B5 C2 Y6 :: in $00FF_FFFF in2 $00FF_FFFF
+BENCH2 pulse B5 C2 Y6 :: za0 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH2 pulse B5 C2 Y6 :: za8 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH2 pulse B5 C2 Y6 :: zb0 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH2 pulse B5 C2 Y6 :: zb8 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH2 pulse B5 C3 Y6 :: in $00FF_FFFF in2 $00FF_FFFF
+BENCH2 pulse B5 C3 Y6 :: za0 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH2 pulse B5 C3 Y6 :: za8 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH2 pulse B5 C3 Y6 :: zb0 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH2 pulse B5 C3 Y6 :: zb8 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH2 transition B5 Y7 :: in $00FF_FFFF in2 $00FF_FFFF
+BENCH2 transition B5 Y7 :: za0 $0000_0001 $0000_0001 $0000_0001 $0000_0001 $0000_0001 $0000_0001 $0000_0001 $0000_0001
+BENCH2 transition B5 Y7 :: za8 $0000_0001 $0000_0001 $0000_0001 $0000_0001 $0000_0001 $0000_0001 $0000_0001 $0000_0001
+BENCH2 transition B5 Y7 :: zb0 $0000_0001 $0000_0001 $0000_0001 $0000_0001 $0000_0001 $0000_0001 $0000_0001 $0000_0001
+BENCH2 transition B5 Y7 :: zb8 $0000_0001 $0000_0001 $0000_0001 $0000_0001 $0000_0001 $0000_0001 $0000_0001 $0000_0001
+BENCH2 nco-freq B5 Y$40000000 :: in $07FF_FFFF in2 $0FFF_FFFF
+BENCH2 nco-freq B5 Y$40000000 :: za0 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000
+BENCH2 nco-freq B5 Y$40000000 :: za8 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000
+BENCH2 nco-freq B5 Y$40000000 :: zb0 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000
+BENCH2 nco-freq B5 Y$40000000 :: zb8 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000
+BENCH2 nco-duty B5 Y$40000000 :: in $07FF_FFFF in2 $0FFF_FFFF
+BENCH2 nco-duty B5 Y$40000000 :: za0 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000
+BENCH2 nco-duty B5 Y$40000000 :: za8 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000
+BENCH2 nco-duty B5 Y$40000000 :: zb0 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000
+BENCH2 nco-duty B5 Y$40000000 :: zb8 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000 $C000_0000
+BENCH2 pwm-saw B5 F4 Y1 :: in $07FF_FFFF in2 $0FFF_FFFF
+BENCH2 pwm-saw B5 F4 Y1 :: za0 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004
+BENCH2 pwm-saw B5 F4 Y1 :: za8 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004
+BENCH2 pwm-saw B5 F4 Y1 :: zb0 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004
+BENCH2 pwm-saw B5 F4 Y1 :: zb8 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004 $0004_0004
+BENCH2 pwm-tri B5 F3 Y1 :: in $01FF_FFFF in2 $01FF_FFFF
+BENCH2 pwm-tri B5 F3 Y1 :: za0 $0003_0003 $0003_0003 $0003_0003 $0003_0003 $0003_0003 $0003_0003 $0003_0003 $0003_0003
+BENCH2 pwm-tri B5 F3 Y1 :: za8 $0003_0003 $0003_0003 $0003_0003 $0003_0003 $0003_0003 $0003_0003 $0003_0003 $0003_0003
+BENCH2 pwm-tri B5 F3 Y1 :: zb0 $0003_0003 $0003_0003 $0003_0003 $0003_0003 $0003_0003 $0003_0003 $0003_0003 $0003_0003
+BENCH2 pwm-tri B5 F3 Y1 :: zb8 $0003_0003 $0003_0003 $0003_0003 $0003_0003 $0003_0003 $0003_0003 $0003_0003 $0003_0003
+BENCH2 nco-freq B6 phase$1234 Y$01234567 :: in $0000_0000 in2 $0000_0000
+BENCH2 nco-freq B6 phase$1234 Y$01234567 :: za0 $FFFF_8C42 $FFFF_8C42 $FFFF_8C42 $FFFF_8C42 $FFFF_8C42 $FFFF_8C42 $FFFF_8C42 $FFFF_8C42
+BENCH2 nco-freq B6 phase$1234 Y$01234567 :: za8 $FFFF_8C42 $FFFF_8C42 $FFFF_8C42 $FFFF_8C42 $FFFF_8C42 $FFFF_8C42 $FFFF_8C42 $FFFF_8C42
+BENCH2 nco-freq B6 phase$1234 Y$01234567 :: zb0 $FFFF_420D $FFFF_420D $FFFF_420D $FFFF_420D $FFFF_420D $FFFF_420D $FFFF_420D $FFFF_420D
+BENCH2 nco-freq B6 phase$1234 Y$01234567 :: zb8 $FFFF_420D $FFFF_420D $FFFF_420D $FFFF_420D $FFFF_420D $FFFF_420D $FFFF_420D $FFFF_420D
+BENCH DONE
+
+== bench2.spin2 @ 200 MHz — comparison: 81 of 85 tests match ==
+  nco-freq B6 phase$1234 Y$01234567 :: za0
+      za0  silicon   $FFFF_8CBB $FFFF_8CBB $FFFF_8CBB $FFFF_8CBB $FFFF_8CBB $FFFF_8CBB $FFFF_8CBB $FFFF_8CBB
+           simulator $FFFF_8C42 $FFFF_8C42 $FFFF_8C42 $FFFF_8C42 $FFFF_8C42 $FFFF_8C42 $FFFF_8C42 $FFFF_8C42
+  nco-freq B6 phase$1234 Y$01234567 :: za8
+      za8  silicon   $FFFF_8CBB $FFFF_8CBB $FFFF_8CBB $FFFF_8CBB $FFFF_8CBB $FFFF_8CBB $FFFF_8CBB $FFFF_8CBB
+           simulator $FFFF_8C42 $FFFF_8C42 $FFFF_8C42 $FFFF_8C42 $FFFF_8C42 $FFFF_8C42 $FFFF_8C42 $FFFF_8C42
+  nco-freq B6 phase$1234 Y$01234567 :: zb0
+      zb0  silicon   $FFFF_4286 $FFFF_4286 $FFFF_4286 $FFFF_4286 $FFFF_4286 $FFFF_4286 $FFFF_4286 $FFFF_4286
+           simulator $FFFF_420D $FFFF_420D $FFFF_420D $FFFF_420D $FFFF_420D $FFFF_420D $FFFF_420D $FFFF_420D
+  nco-freq B6 phase$1234 Y$01234567 :: zb8
+      zb8  silicon   $FFFF_4286 $FFFF_4286 $FFFF_4286 $FFFF_4286 $FFFF_4286 $FFFF_4286 $FFFF_4286 $FFFF_4286
+           simulator $FFFF_420D $FFFF_420D $FFFF_420D $FFFF_420D $FFFF_420D $FFFF_420D $FFFF_420D $FFFF_420D
+
+-- bench2.spin2 @ 200 MHz source --
+' P2 bench batch 2: what the smart-pin output modes report to the cog, clock by clock.
+' The same 16 mode set-ups as batch 1 run on P0 (P1 is not used). For each one, three passes, each starting
+' the mode afresh (reset, WRPIN/WXPIN/WYPIN, DIRH, WYPIN again, then the pass begins at once):
+'   in   - P0's IN flag every 4 clocks, 32 samples (TESTP #0; IN stays up until acknowledged)
+'   in2  - the same, 2 clocks later (together they give the flag's rise to 2 clocks)
+'   za   - RQPIN (Z, no acknowledge) every 2 clocks, 16 reads, right from the start
+'   zb   - the same, from about 80 clocks later
+' Results go out as DEBUG lines "BENCH2 <test> :: <pass> ...".
+' BENCH-CLOCKS 20_000_000 200_000_000
+CON _clkfreq = 200000000
+
+PUB go()
+  coginit(0, @bench, @tests)                       ' PTRA = the test table's hub address
+
+DAT             org
+bench           debug("BENCH 2 START")
+                mov     base, ptra
+                mov     tp, ptra
+.next           rdlong  mode, tp
+                add     tp, #4
+                rdlong  xv, tp
+                add     tp, #4
+                rdlong  yv, tp
+                add     tp, #4
+                rdlong  nm, tp
+                add     tp, #4
+                add     nm, base
+                cmp     mode, ##$FFFF_FFFF          wz
+        if_z    jmp     #.done
+
+                call    #start                      ' pass in: IN every 4 clocks
+                rep     @.s1, #32
+                testp   #0                          wc
+                rcl     bits, #1
+.s1
+                call    #start                      ' pass in2: 2 clocks later
+                nop
+                rep     @.s2, #32
+                testp   #0                          wc
+                rcl     bits2, #1
+.s2
+                debug("BENCH2 ", zstr_(nm), " :: in ", uhex_long_(bits), " in2 ", uhex_long_(bits2))
+
+                call    #start                      ' pass za: Z every 2 clocks
+                call    #zread
+                debug("BENCH2 ", zstr_(nm), " :: za0 ", uhex_long_(r0), " ", uhex_long_(r1), " ", uhex_long_(r2), " ", uhex_long_(r3), " ", uhex_long_(r4), " ", uhex_long_(r5), " ", uhex_long_(r6), " ", uhex_long_(r7))
+                debug("BENCH2 ", zstr_(nm), " :: za8 ", uhex_long_(r8), " ", uhex_long_(r9), " ", uhex_long_(r10), " ", uhex_long_(r11), " ", uhex_long_(r12), " ", uhex_long_(r13), " ", uhex_long_(r14), " ", uhex_long_(r15))
+
+                call    #start                      ' pass zb: the same, later
+                waitx   #76
+                call    #zread
+                debug("BENCH2 ", zstr_(nm), " :: zb0 ", uhex_long_(r0), " ", uhex_long_(r1), " ", uhex_long_(r2), " ", uhex_long_(r3), " ", uhex_long_(r4), " ", uhex_long_(r5), " ", uhex_long_(r6), " ", uhex_long_(r7))
+                debug("BENCH2 ", zstr_(nm), " :: zb8 ", uhex_long_(r8), " ", uhex_long_(r9), " ", uhex_long_(r10), " ", uhex_long_(r11), " ", uhex_long_(r12), " ", uhex_long_(r13), " ", uhex_long_(r14), " ", uhex_long_(r15))
+
+                fltl    #0
+                wrpin   #0, #0
+                jmp     #.next
+
+.done           debug("BENCH DONE")
+                jmp     #$
+
+' reset P0, set the mode up, take it out of reset; returns straight away
+start           fltl    #0
+                wrpin   mode, #0
+                wxpin   xv, #0
+                wypin   yv, #0
+                dirh    #0
+        _ret_   wypin   yv, #0
+
+zread           rqpin   r0, #0
+                rqpin   r1, #0
+                rqpin   r2, #0
+                rqpin   r3, #0
+                rqpin   r4, #0
+                rqpin   r5, #0
+                rqpin   r6, #0
+                rqpin   r7, #0
+                rqpin   r8, #0
+                rqpin   r9, #0
+                rqpin   r10, #0
+                rqpin   r11, #0
+                rqpin   r12, #0
+                rqpin   r13, #0
+                rqpin   r14, #0
+        _ret_   rqpin   r15, #0
+
+mode            long    0
+xv              long    0
+yv              long    0
+nm              long    0
+bits            long    0
+bits2           long    0
+base            long    0
+tp              long    0
+r0              long    0
+r1              long    0
+r2              long    0
+r3              long    0
+r4              long    0
+r5              long    0
+r6              long    0
+r7              long    0
+r8              long    0
+r9              long    0
+r10             long    0
+r11             long    0
+r12             long    0
+r13             long    0
+r14             long    0
+r15             long    0
+
+                orgh
+tests           long    %01_00100_0, (2<<16) | 4, 3,                        s_pulse - tests
+                long    %01_00101_0, 4, 5,                                  s_trans - tests
+                long    %01_00110_0, 4, $4000_0000,                         s_ncof - tests
+                long    %01_00111_0, 4, $4000_0000,                         s_ncod - tests
+                long    %01_00110_0, $8000_0004, $1000_0000,                s_ncoph - tests
+                long    %01_01001_0, (4<<16) | 4, 2,                        s_saw - tests
+                long    %01_01000_0, (4<<16) | 4, 2,                        s_tri - tests
+                long    %01_01001_0, (8<<16) | 2, 3,                        s_saw2 - tests
+                long    %01_00100_0, (0<<16) | 8, 2,                        s_pulse0 - tests
+                long    %01_00100_0, (2<<16) | 5, 6,                        s_pulse5 - tests
+                long    %01_00100_0, (3<<16) | 5, 6,                        s_pulse5b - tests
+                long    %01_00101_0, 5, 7,                                  s_trans5 - tests
+                long    %01_00110_0, 5, $4000_0000,                         s_ncof5 - tests
+                long    %01_00111_0, 5, $4000_0000,                         s_ncod5 - tests
+                long    %01_01001_0, (4<<16) | 5, 1,                        s_saw5 - tests
+                long    %01_01000_0, (3<<16) | 5, 1,                        s_tri5 - tests
+                long    %01_00110_0, $1234_0006, $0123_4567,                s_ncoodd - tests
+                long    -1, 0, 0, 0
+
+s_pulse         byte    "pulse B4 C2 Y3", 0
+s_trans         byte    "transition B4 Y5", 0
+s_ncof          byte    "nco-freq B4 Y$40000000", 0
+s_ncod          byte    "nco-duty B4 Y$40000000", 0
+s_ncoph         byte    "nco-freq B4 phase$8000 Y$10000000", 0
+s_saw           byte    "pwm-saw B4 F4 Y2", 0
+s_tri           byte    "pwm-tri B4 F4 Y2", 0
+s_saw2          byte    "pwm-saw B2 F8 Y3", 0
+s_pulse0        byte    "pulse B8 C0 Y2", 0
+s_pulse5        byte    "pulse B5 C2 Y6", 0
+s_pulse5b       byte    "pulse B5 C3 Y6", 0
+s_trans5        byte    "transition B5 Y7", 0
+s_ncof5         byte    "nco-freq B5 Y$40000000", 0
+s_ncod5         byte    "nco-duty B5 Y$40000000", 0
+s_saw5          byte    "pwm-saw B5 F4 Y1", 0
+s_tri5          byte    "pwm-tri B5 F3 Y1", 0
+s_ncoodd        byte    "nco-freq B6 phase$1234 Y$01234567", 0
+
+
+== bench3.spin2 @ 20 MHz — silicon ==
+BENCH 3 START
+BENCH3 loop P0 rise :: ina $0000_7777 $7777_7777
+BENCH3 loop P0 fall :: ina $7777_0000 $0000_0000
+BENCH3 loop P2 rise :: ina $0000_7777 $7777_7777
+BENCH3 loop P2 fall :: ina $7777_0000 $0000_0000
+BENCH3 loop P3 rise :: ina $0000_AAAA $AAAA_AAAA
+BENCH3 loop P3 fall :: ina $AAAA_0000 $0000_0000
+BENCH3 quadrature X0 B ahead :: in $0000_0000
+BENCH3 quadrature X0 B ahead :: z0 $0000_0000 $FFFF_FFFF $FFFF_FFFD $FFFF_FFFB $FFFF_FFFA $FFFF_FFF8 $FFFF_FFF7 $FFFF_FFF5
+BENCH3 quadrature X0 B ahead :: z8 $FFFF_FFF3 $FFFF_FFF2 $FFFF_FFF0 $FFFF_FFEF $FFFF_FFED $FFFF_FFEB $FFFF_FFEA $FFFF_FFE8
+BENCH3 quadrature X0 B ahead :: ev $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH3 quadrature X0 B ahead :: evt 0 0 0 0 0 0 0 0
+BENCH3 quadrature X0 B behind :: in $0000_0000
+BENCH3 quadrature X0 B behind :: z0 $0000_0000 $0000_0000 $0000_0002 $0000_0004 $0000_0005 $0000_0007 $0000_0008 $0000_000A
+BENCH3 quadrature X0 B behind :: z8 $0000_000C $0000_000D $0000_000F $0000_0010 $0000_0012 $0000_0014 $0000_0015 $0000_0017
+BENCH3 quadrature X0 B behind :: ev $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH3 quadrature X0 B behind :: evt 0 0 0 0 0 0 0 0
+BENCH3 quadrature X200 B ahead :: in $0007_FFFF
+BENCH3 quadrature X200 B ahead :: z0 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $FFFF_FFF7 $FFFF_FFF7
+BENCH3 quadrature X200 B ahead :: z8 $FFFF_FFF7 $FFFF_FFF7 $FFFF_FFF7 $FFFF_FFF7 $FFFF_FFF7 $FFFF_FFF6 $FFFF_FFF6 $FFFF_FFF6
+BENCH3 quadrature X200 B ahead :: ev $FFFF_FFF7 $FFFF_FFF6 $FFFF_FFF6 $FFFF_FFF6 $FFFF_FFF6 $FFFF_FFF6 $FFFF_FFF6 $FFFF_FFF6
+BENCH3 quadrature X200 B ahead :: evt 210 202 194 202 202 202 194 202
+BENCH3 A-rise & B-high X0 :: in $0000_0000
+BENCH3 A-rise & B-high X0 :: z0 $0000_0000 $0000_0000 $0000_0001 $0000_0001 $0000_0002 $0000_0002 $0000_0002 $0000_0003
+BENCH3 A-rise & B-high X0 :: z8 $0000_0003 $0000_0004 $0000_0004 $0000_0004 $0000_0005 $0000_0005 $0000_0006 $0000_0006
+BENCH3 A-rise & B-high X0 :: ev $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH3 A-rise & B-high X0 :: evt 0 0 0 0 0 0 0 0
+BENCH3 A-rise & B-high X160 :: in $003F_FFFF
+BENCH3 A-rise & B-high X160 :: z0 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0002 $0000_0002 $0000_0002
+BENCH3 A-rise & B-high X160 :: z8 $0000_0002 $0000_0002 $0000_0002 $0000_0002 $0000_0002 $0000_0002 $0000_0002 $0000_0002
+BENCH3 A-rise & B-high X160 :: ev $0000_0002 $0000_0002 $0000_0002 $0000_0002 $0000_0002 $0000_0002 $0000_0002 $0000_0002
+BENCH3 A-rise & B-high X160 :: evt 170 162 154 162 162 162 154 162
+BENCH3 A-rise B=dir X0 B ahead :: in $0000_0000
+BENCH3 A-rise B=dir X0 B ahead :: z0 $0000_0000 $0000_0000 $0000_0001 $0000_0001 $0000_0002 $0000_0002 $0000_0002 $0000_0003
+BENCH3 A-rise B=dir X0 B ahead :: z8 $0000_0003 $0000_0004 $0000_0004 $0000_0004 $0000_0005 $0000_0005 $0000_0006 $0000_0006
+BENCH3 A-rise B=dir X0 B ahead :: ev $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH3 A-rise B=dir X0 B ahead :: evt 0 0 0 0 0 0 0 0
+BENCH3 A-rise B=dir X0 B behind :: in $0000_0000
+BENCH3 A-rise B=dir X0 B behind :: z0 $0000_0000 $0000_0000 $FFFF_FFFF $FFFF_FFFF $FFFF_FFFE $FFFF_FFFE $FFFF_FFFE $FFFF_FFFD
+BENCH3 A-rise B=dir X0 B behind :: z8 $FFFF_FFFD $FFFF_FFFC $FFFF_FFFC $FFFF_FFFC $FFFF_FFFB $FFFF_FFFB $FFFF_FFFA $FFFF_FFFA
+BENCH3 A-rise B=dir X0 B behind :: ev $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH3 A-rise B=dir X0 B behind :: evt 0 0 0 0 0 0 0 0
+BENCH3 A-rises X0 :: in $0000_0000
+BENCH3 A-rises X0 :: z0 $0000_0000 $0000_0000 $0000_0001 $0000_0001 $0000_0002 $0000_0002 $0000_0002 $0000_0003
+BENCH3 A-rises X0 :: z8 $0000_0003 $0000_0004 $0000_0004 $0000_0004 $0000_0005 $0000_0005 $0000_0006 $0000_0006
+BENCH3 A-rises X0 :: ev $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH3 A-rises X0 :: evt 0 0 0 0 0 0 0 0
+BENCH3 A-rise up B-rise down X0 :: in $0000_0000
+BENCH3 A-rise up B-rise down X0 :: z0 $0000_0000 $FFFF_FFFF $0000_0000 $FFFF_FFFF $0000_0000 $0000_0000 $FFFF_FFFF $0000_0000
+BENCH3 A-rise up B-rise down X0 :: z8 $FFFF_FFFF $0000_0000 $0000_0000 $FFFF_FFFF $0000_0000 $FFFF_FFFF $0000_0000 $0000_0000
+BENCH3 A-rise up B-rise down X0 :: ev $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH3 A-rise up B-rise down X0 :: evt 0 0 0 0 0 0 0 0
+BENCH3 A-highs X0 :: in $0000_0000
+BENCH3 A-highs X0 :: z0 $0000_0000 $0000_0000 $0000_001D $0000_0028 $0000_0035 $0000_0050 $0000_0050 $0000_006D
+BENCH3 A-highs X0 :: z8 $0000_0078 $0000_0085 $0000_00A0 $0000_00A0 $0000_00BD $0000_00C8 $0000_00D5 $0000_00F0
+BENCH3 A-highs X0 :: ev $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH3 A-highs X0 :: evt 0 0 0 0 0 0 0 0
+BENCH3 A-highs X100 :: in $01FF_FFFF
+BENCH3 A-highs X100 :: z0 $0000_0000 $0000_0000 $0000_0000 $0000_0028 $0000_0028 $0000_0028 $0000_0028 $0000_0028
+BENCH3 A-highs X100 :: z8 $0000_0028 $0000_0028 $0000_0039 $0000_0039 $0000_0039 $0000_003C $0000_003C $0000_003C
+BENCH3 A-highs X100 :: ev $0000_0028 $0000_0028 $0000_0039 $0000_003C $0000_002B $0000_0028 $0000_0039 $0000_003C
+BENCH3 A-highs X100 :: evt 106 106 98 98 98 106 98 98
+BENCH3 A-high up B-high down X0 :: in $0000_0000
+BENCH3 A-high up B-high down X0 :: z0 $0000_0000 $FFFF_FFEF $FFFF_FFF5 $FFFF_FFFF $FFFF_FFEC $0000_0000 $FFFF_FFEF $FFFF_FFF5
+BENCH3 A-high up B-high down X0 :: z8 $FFFF_FFFF $FFFF_FFEC $0000_0000 $FFFF_FFEF $FFFF_FFF5 $FFFF_FFFF $FFFF_FFEC $0000_0000
+BENCH3 A-high up B-high down X0 :: ev $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH3 A-high up B-high down X0 :: evt 0 0 0 0 0 0 0 0
+BENCH3 time A states :: in $1FFF_FFFF
+BENCH3 time A states :: z0 $0000_0001 $0000_0001 $0000_002A $0000_0028 $0000_0028 $0000_0028 $0000_0028 $0000_0028
+BENCH3 time A states :: z8 $0000_0028 $0000_0028 $0000_0028 $0000_0028 $0000_0028 $0000_0028 $0000_0028 $0000_0028
+BENCH3 time A states :: ev $0000_002A $0000_0028 $0000_0028 $0000_0028 $0000_0028 $0000_0028 $0000_0028 $0000_0028
+BENCH3 time A states :: evt 50 42 42 34 42 42 42 34
+BENCH3 time A highs :: in $07FF_FFFF
+BENCH3 time A highs :: z0 $0000_0001 $0000_0001 $0000_0001 $0000_0028 $0000_0028 $0000_0028 $0000_0028 $0000_0028
+BENCH3 time A highs :: z8 $0000_0028 $0000_0028 $0000_0028 $0000_0028 $0000_0028 $0000_0028 $0000_0028 $0000_0028
+BENCH3 time A highs :: ev $0000_0028 $0000_0028 $0000_0028 $0000_0028 $0000_0028 $0000_0028 $0000_0028 $0000_0028
+BENCH3 time A highs :: evt 90 82 82 74 82 82 82 74
+BENCH3 time 3 A rises :: in $0007_FFFF
+BENCH3 time 3 A rises :: z0 $0000_0001 $0000_0001 $0000_0001 $0000_0001 $0000_0001 $0000_0001 $0000_0001 $0000_00CA
+BENCH3 time 3 A rises :: z8 $0000_00CA $0000_00CA $0000_00CA $0000_00CA $0000_00CA $0000_00CA $0000_00F0 $0000_00F0
+BENCH3 time 3 A rises :: ev $0000_00CA $0000_00F0 $0000_00F0 $0000_00F0 $0000_00F0 $0000_00F0 $0000_00F0 $0000_00F0
+BENCH3 time 3 A rises :: evt 210 242 242 234 242 242 242 234
+BENCH3 timeout 60 on A rise :: in $01FF_FFFF
+BENCH3 timeout 60 on A rise :: z0 $0000_0008 $0000_0028 $0000_001E $0000_003E $0000_000E $0000_002E $0000_004E $0000_001E
+BENCH3 timeout 60 on A rise :: z8 $0000_003E $0000_000E $0000_002E $0000_004E $0000_001E $0000_003E $0000_000E $0000_002E
+BENCH3 timeout 60 on A rise :: ev $0000_004E $0000_0048 $0000_004A $0000_004C $0000_004E $0000_0048 $0000_004A $0000_004C
+BENCH3 timeout 60 on A rise :: evt 114 74 82 82 82 74 82 82
+BENCH3 2 periods A-B count time :: in $000F_FFFF
+BENCH3 2 periods A-B count time :: z0 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0078 $0000_0078
+BENCH3 2 periods A-B count time :: z8 $0000_0078 $0000_0078 $0000_0078 $0000_0078 $0000_0078 $0000_0078 $0000_0078 $0000_0078
+BENCH3 2 periods A-B count time :: ev $0000_0078 $0000_0078 $0000_0078 $0000_0078 $0000_0078 $0000_0078 $0000_0078 $0000_0078
+BENCH3 2 periods A-B count time :: evt 194 154 162 162 162 154 162 162
+BENCH3 2 periods A-B count states :: in $000F_FFFF
+BENCH3 2 periods A-B count states :: z0 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0050 $0000_0050
+BENCH3 2 periods A-B count states :: z8 $0000_0050 $0000_0050 $0000_0050 $0000_0050 $0000_0050 $0000_0050 $0000_0050 $0000_0050
+BENCH3 2 periods A-B count states :: ev $0000_0050 $0000_0050 $0000_0050 $0000_0050 $0000_0050 $0000_0050 $0000_0050 $0000_0050
+BENCH3 2 periods A-B count states :: evt 194 154 162 162 162 154 162 162
+BENCH3 1 period A-A count time :: in $00FF_FFFF
+BENCH3 1 period A-A count time :: z0 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0050 $0000_0050 $0000_0050 $0000_0050
+BENCH3 1 period A-A count time :: z8 $0000_0050 $0000_0050 $0000_0050 $0000_0050 $0000_0050 $0000_0050 $0000_0050 $0000_0050
+BENCH3 1 period A-A count time :: ev $0000_0050 $0000_0050 $0000_0050 $0000_0050 $0000_0050 $0000_0050 $0000_0050 $0000_0050
+BENCH3 1 period A-A count time :: evt 130 82 82 74 82 82 82 74
+BENCH3 200+ clocks count time :: in $0000_7FFF
+BENCH3 200+ clocks count time :: z0 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH3 200+ clocks count time :: z8 $0000_00B4 $0000_00B4 $0000_00B4 $0000_00B4 $0000_00B4 $0000_00B4 $0000_00B4 $0000_00B4
+BENCH3 200+ clocks count time :: ev $0000_00B4 $0000_00B4 $0000_00B4 $0000_00B4 $0000_00B4 $0000_00B4 $0000_00B4 $0000_00B4
+BENCH3 200+ clocks count time :: evt 274 234 242 242 242 234 242 242
+BENCH3 200+ clocks count states :: in $0000_7FFF
+BENCH3 200+ clocks count states :: z0 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH3 200+ clocks count states :: z8 $0000_0078 $0000_0078 $0000_0078 $0000_0078 $0000_0078 $0000_0078 $0000_0078 $0000_0078
+BENCH3 200+ clocks count states :: ev $0000_0078 $0000_0078 $0000_0078 $0000_0078 $0000_0078 $0000_0078 $0000_0078 $0000_0078
+BENCH3 200+ clocks count states :: evt 274 234 242 242 242 234 242 242
+BENCH3 200+ clocks count periods :: in $0000_7FFF
+BENCH3 200+ clocks count periods :: z0 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH3 200+ clocks count periods :: z8 $0000_0003 $0000_0003 $0000_0003 $0000_0003 $0000_0003 $0000_0003 $0000_0003 $0000_0003
+BENCH3 200+ clocks count periods :: ev $0000_0003 $0000_0003 $0000_0003 $0000_0003 $0000_0003 $0000_0003 $0000_0003 $0000_0003
+BENCH3 200+ clocks count periods :: evt 274 234 242 242 242 234 242 242
+BENCH DONE
+
+== bench3.spin2 @ 20 MHz — Virtual P2 (4.0M clocks) ==
+BENCH 3 START
+BENCH3 loop P0 rise :: ina $7777_7777 $7777_7777
+BENCH3 loop P0 fall :: ina $0000_0000 $0000_0000
+BENCH3 loop P2 rise :: ina $7777_7777 $7777_7777
+BENCH3 loop P2 fall :: ina $0000_0000 $0000_0000
+BENCH3 loop P3 rise :: ina $AAAA_AAAA $AAAA_AAAA
+BENCH3 loop P3 fall :: ina $0000_0000 $0000_0000
+BENCH3 quadrature X0 B ahead :: in $0000_0000
+BENCH3 quadrature X0 B ahead :: z0 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH3 quadrature X0 B ahead :: z8 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH3 quadrature X0 B ahead :: ev $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH3 quadrature X0 B ahead :: evt 0 0 0 0 0 0 0 0
+BENCH3 quadrature X0 B behind :: in $0000_0000
+BENCH3 quadrature X0 B behind :: z0 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH3 quadrature X0 B behind :: z8 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH3 quadrature X0 B behind :: ev $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH3 quadrature X0 B behind :: evt 0 0 0 0 0 0 0 0
+BENCH3 quadrature X200 B ahead :: in $0000_0000
+BENCH3 quadrature X200 B ahead :: z0 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH3 quadrature X200 B ahead :: z8 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH3 quadrature X200 B ahead :: ev $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH3 quadrature X200 B ahead :: evt 0 0 0 0 0 0 0 0
+BENCH3 A-rise & B-high X0 :: in $0000_0000
+BENCH3 A-rise & B-high X0 :: z0 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH3 A-rise & B-high X0 :: z8 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH3 A-rise & B-high X0 :: ev $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH3 A-rise & B-high X0 :: evt 0 0 0 0 0 0 0 0
+BENCH3 A-rise & B-high X160 :: in $0000_0000
+BENCH3 A-rise & B-high X160 :: z0 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH3 A-rise & B-high X160 :: z8 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH3 A-rise & B-high X160 :: ev $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH3 A-rise & B-high X160 :: evt 0 0 0 0 0 0 0 0
+BENCH3 A-rise B=dir X0 B ahead :: in $0000_0000
+BENCH3 A-rise B=dir X0 B ahead :: z0 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH3 A-rise B=dir X0 B ahead :: z8 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH3 A-rise B=dir X0 B ahead :: ev $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH3 A-rise B=dir X0 B ahead :: evt 0 0 0 0 0 0 0 0
+BENCH3 A-rise B=dir X0 B behind :: in $0000_0000
+BENCH3 A-rise B=dir X0 B behind :: z0 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH3 A-rise B=dir X0 B behind :: z8 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH3 A-rise B=dir X0 B behind :: ev $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH3 A-rise B=dir X0 B behind :: evt 0 0 0 0 0 0 0 0
+BENCH3 A-rises X0 :: in $0000_0000
+BENCH3 A-rises X0 :: z0 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH3 A-rises X0 :: z8 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH3 A-rises X0 :: ev $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH3 A-rises X0 :: evt 0 0 0 0 0 0 0 0
+BENCH3 A-rise up B-rise down X0 :: in $0000_0000
+BENCH3 A-rise up B-rise down X0 :: z0 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH3 A-rise up B-rise down X0 :: z8 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH3 A-rise up B-rise down X0 :: ev $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH3 A-rise up B-rise down X0 :: evt 0 0 0 0 0 0 0 0
+BENCH3 A-highs X0 :: in $0000_0000
+BENCH3 A-highs X0 :: z0 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH3 A-highs X0 :: z8 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH3 A-highs X0 :: ev $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH3 A-highs X0 :: evt 0 0 0 0 0 0 0 0
+BENCH3 A-highs X100 :: in $0000_0000
+BENCH3 A-highs X100 :: z0 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH3 A-highs X100 :: z8 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH3 A-highs X100 :: ev $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH3 A-highs X100 :: evt 0 0 0 0 0 0 0 0
+BENCH3 A-high up B-high down X0 :: in $0000_0000
+BENCH3 A-high up B-high down X0 :: z0 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH3 A-high up B-high down X0 :: z8 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH3 A-high up B-high down X0 :: ev $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH3 A-high up B-high down X0 :: evt 0 0 0 0 0 0 0 0
+BENCH3 time A states :: in $0000_0000
+BENCH3 time A states :: z0 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH3 time A states :: z8 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH3 time A states :: ev $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH3 time A states :: evt 0 0 0 0 0 0 0 0
+BENCH3 time A highs :: in $0000_0000
+BENCH3 time A highs :: z0 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH3 time A highs :: z8 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH3 time A highs :: ev $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH3 time A highs :: evt 0 0 0 0 0 0 0 0
+BENCH3 time 3 A rises :: in $0000_0000
+BENCH3 time 3 A rises :: z0 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH3 time 3 A rises :: z8 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH3 time 3 A rises :: ev $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH3 time 3 A rises :: evt 0 0 0 0 0 0 0 0
+BENCH3 timeout 60 on A rise :: in $0000_0000
+BENCH3 timeout 60 on A rise :: z0 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH3 timeout 60 on A rise :: z8 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH3 timeout 60 on A rise :: ev $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH3 timeout 60 on A rise :: evt 0 0 0 0 0 0 0 0
+BENCH3 2 periods A-B count time :: in $0000_0000
+BENCH3 2 periods A-B count time :: z0 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH3 2 periods A-B count time :: z8 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH3 2 periods A-B count time :: ev $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH3 2 periods A-B count time :: evt 0 0 0 0 0 0 0 0
+BENCH3 2 periods A-B count states :: in $0000_0000
+BENCH3 2 periods A-B count states :: z0 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH3 2 periods A-B count states :: z8 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH3 2 periods A-B count states :: ev $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH3 2 periods A-B count states :: evt 0 0 0 0 0 0 0 0
+BENCH3 1 period A-A count time :: in $0000_0000
+BENCH3 1 period A-A count time :: z0 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH3 1 period A-A count time :: z8 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH3 1 period A-A count time :: ev $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH3 1 period A-A count time :: evt 0 0 0 0 0 0 0 0
+BENCH3 200+ clocks count time :: in $0000_0000
+BENCH3 200+ clocks count time :: z0 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH3 200+ clocks count time :: z8 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH3 200+ clocks count time :: ev $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH3 200+ clocks count time :: evt 0 0 0 0 0 0 0 0
+BENCH3 200+ clocks count states :: in $0000_0000
+BENCH3 200+ clocks count states :: z0 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH3 200+ clocks count states :: z8 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH3 200+ clocks count states :: ev $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH3 200+ clocks count states :: evt 0 0 0 0 0 0 0 0
+BENCH3 200+ clocks count periods :: in $0000_0000
+BENCH3 200+ clocks count periods :: z0 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH3 200+ clocks count periods :: z8 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH3 200+ clocks count periods :: ev $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH3 200+ clocks count periods :: evt 0 0 0 0 0 0 0 0
+BENCH DONE
+
+== bench3.spin2 @ 20 MHz — comparison: 30 of 116 tests match ==
+  loop P0 rise :: ina
+      ina  silicon $0000_7777 $7777_7777 simulator $7777_7777 $7777_7777
+  loop P0 fall :: ina
+      ina  silicon $7777_0000 $0000_0000 simulator $0000_0000 $0000_0000
+  loop P2 rise :: ina
+      ina  silicon $0000_7777 $7777_7777 simulator $7777_7777 $7777_7777
+  loop P2 fall :: ina
+      ina  silicon $7777_0000 $0000_0000 simulator $0000_0000 $0000_0000
+  loop P3 rise :: ina
+      ina  silicon $0000_AAAA $AAAA_AAAA simulator $AAAA_AAAA $AAAA_AAAA
+  loop P3 fall :: ina
+      ina  silicon $AAAA_0000 $0000_0000 simulator $0000_0000 $0000_0000
+  quadrature X0 B ahead :: z0
+      z0   silicon   $0000_0000 $FFFF_FFFF $FFFF_FFFD $FFFF_FFFB $FFFF_FFFA $FFFF_FFF8 $FFFF_FFF7 $FFFF_FFF5
+           simulator $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+  quadrature X0 B ahead :: z8
+      z8   silicon   $FFFF_FFF3 $FFFF_FFF2 $FFFF_FFF0 $FFFF_FFEF $FFFF_FFED $FFFF_FFEB $FFFF_FFEA $FFFF_FFE8
+           simulator $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+  quadrature X0 B behind :: z0
+      z0   silicon   $0000_0000 $0000_0000 $0000_0002 $0000_0004 $0000_0005 $0000_0007 $0000_0008 $0000_000A
+           simulator $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+  quadrature X0 B behind :: z8
+      z8   silicon   $0000_000C $0000_000D $0000_000F $0000_0010 $0000_0012 $0000_0014 $0000_0015 $0000_0017
+           simulator $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+  quadrature X200 B ahead :: in
+      in   silicon $0007_FFFF     simulator $0000_0000
+  quadrature X200 B ahead :: z0
+      z0   silicon   $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $FFFF_FFF7 $FFFF_FFF7
+           simulator $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+  quadrature X200 B ahead :: z8
+      z8   silicon   $FFFF_FFF7 $FFFF_FFF7 $FFFF_FFF7 $FFFF_FFF7 $FFFF_FFF7 $FFFF_FFF6 $FFFF_FFF6 $FFFF_FFF6
+           simulator $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+  quadrature X200 B ahead :: ev
+      ev   silicon   $FFFF_FFF7 $FFFF_FFF6 $FFFF_FFF6 $FFFF_FFF6 $FFFF_FFF6 $FFFF_FFF6 $FFFF_FFF6 $FFFF_FFF6
+           simulator $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+  quadrature X200 B ahead :: evt
+      evt  silicon   210 202 194 202 202 202 194 202
+           simulator 0 0 0 0 0 0 0 0
+  A-rise & B-high X0 :: z0
+      z0   silicon   $0000_0000 $0000_0000 $0000_0001 $0000_0001 $0000_0002 $0000_0002 $0000_0002 $0000_0003
+           simulator $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+  A-rise & B-high X0 :: z8
+      z8   silicon   $0000_0003 $0000_0004 $0000_0004 $0000_0004 $0000_0005 $0000_0005 $0000_0006 $0000_0006
+           simulator $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+  A-rise & B-high X160 :: in
+      in   silicon $003F_FFFF     simulator $0000_0000
+  A-rise & B-high X160 :: z0
+      z0   silicon   $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0002 $0000_0002 $0000_0002
+           simulator $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+  A-rise & B-high X160 :: z8
+      z8   silicon   $0000_0002 $0000_0002 $0000_0002 $0000_0002 $0000_0002 $0000_0002 $0000_0002 $0000_0002
+           simulator $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+  A-rise & B-high X160 :: ev
+      ev   silicon   $0000_0002 $0000_0002 $0000_0002 $0000_0002 $0000_0002 $0000_0002 $0000_0002 $0000_0002
+           simulator $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+  A-rise & B-high X160 :: evt
+      evt  silicon   170 162 154 162 162 162 154 162
+           simulator 0 0 0 0 0 0 0 0
+  A-rise B=dir X0 B ahead :: z0
+      z0   silicon   $0000_0000 $0000_0000 $0000_0001 $0000_0001 $0000_0002 $0000_0002 $0000_0002 $0000_0003
+           simulator $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+  A-rise B=dir X0 B ahead :: z8
+      z8   silicon   $0000_0003 $0000_0004 $0000_0004 $0000_0004 $0000_0005 $0000_0005 $0000_0006 $0000_0006
+           simulator $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+  A-rise B=dir X0 B behind :: z0
+      z0   silicon   $0000_0000 $0000_0000 $FFFF_FFFF $FFFF_FFFF $FFFF_FFFE $FFFF_FFFE $FFFF_FFFE $FFFF_FFFD
+           simulator $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+  A-rise B=dir X0 B behind :: z8
+      z8   silicon   $FFFF_FFFD $FFFF_FFFC $FFFF_FFFC $FFFF_FFFC $FFFF_FFFB $FFFF_FFFB $FFFF_FFFA $FFFF_FFFA
+           simulator $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+  A-rises X0 :: z0
+      z0   silicon   $0000_0000 $0000_0000 $0000_0001 $0000_0001 $0000_0002 $0000_0002 $0000_0002 $0000_0003
+           simulator $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+  A-rises X0 :: z8
+      z8   silicon   $0000_0003 $0000_0004 $0000_0004 $0000_0004 $0000_0005 $0000_0005 $0000_0006 $0000_0006
+           simulator $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+  A-rise up B-rise down X0 :: z0
+      z0   silicon   $0000_0000 $FFFF_FFFF $0000_0000 $FFFF_FFFF $0000_0000 $0000_0000 $FFFF_FFFF $0000_0000
+           simulator $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+  A-rise up B-rise down X0 :: z8
+      z8   silicon   $FFFF_FFFF $0000_0000 $0000_0000 $FFFF_FFFF $0000_0000 $FFFF_FFFF $0000_0000 $0000_0000
+           simulator $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+  A-highs X0 :: z0
+      z0   silicon   $0000_0000 $0000_0000 $0000_001D $0000_0028 $0000_0035 $0000_0050 $0000_0050 $0000_006D
+           simulator $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+  A-highs X0 :: z8
+      z8   silicon   $0000_0078 $0000_0085 $0000_00A0 $0000_00A0 $0000_00BD $0000_00C8 $0000_00D5 $0000_00F0
+           simulator $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+  A-highs X100 :: in
+      in   silicon $01FF_FFFF     simulator $0000_0000
+  A-highs X100 :: z0
+      z0   silicon   $0000_0000 $0000_0000 $0000_0000 $0000_0028 $0000_0028 $0000_0028 $0000_0028 $0000_0028
+           simulator $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+  A-highs X100 :: z8
+      z8   silicon   $0000_0028 $0000_0028 $0000_0039 $0000_0039 $0000_0039 $0000_003C $0000_003C $0000_003C
+           simulator $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+  A-highs X100 :: ev
+      ev   silicon   $0000_0028 $0000_0028 $0000_0039 $0000_003C $0000_002B $0000_0028 $0000_0039 $0000_003C
+           simulator $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+  A-highs X100 :: evt
+      evt  silicon   106 106 98 98 98 106 98 98
+           simulator 0 0 0 0 0 0 0 0
+  A-high up B-high down X0 :: z0
+      z0   silicon   $0000_0000 $FFFF_FFEF $FFFF_FFF5 $FFFF_FFFF $FFFF_FFEC $0000_0000 $FFFF_FFEF $FFFF_FFF5
+           simulator $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+  A-high up B-high down X0 :: z8
+      z8   silicon   $FFFF_FFFF $FFFF_FFEC $0000_0000 $FFFF_FFEF $FFFF_FFF5 $FFFF_FFFF $FFFF_FFEC $0000_0000
+           simulator $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+  time A states :: in
+      in   silicon $1FFF_FFFF     simulator $0000_0000
+  time A states :: z0
+      z0   silicon   $0000_0001 $0000_0001 $0000_002A $0000_0028 $0000_0028 $0000_0028 $0000_0028 $0000_0028
+           simulator $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+  time A states :: z8
+      z8   silicon   $0000_0028 $0000_0028 $0000_0028 $0000_0028 $0000_0028 $0000_0028 $0000_0028 $0000_0028
+           simulator $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+  time A states :: ev
+      ev   silicon   $0000_002A $0000_0028 $0000_0028 $0000_0028 $0000_0028 $0000_0028 $0000_0028 $0000_0028
+           simulator $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+  time A states :: evt
+      evt  silicon 50 42 42 34 42 42 42 34 simulator 0 0 0 0 0 0 0 0
+  time A highs :: in
+      in   silicon $07FF_FFFF     simulator $0000_0000
+  time A highs :: z0
+      z0   silicon   $0000_0001 $0000_0001 $0000_0001 $0000_0028 $0000_0028 $0000_0028 $0000_0028 $0000_0028
+           simulator $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+  time A highs :: z8
+      z8   silicon   $0000_0028 $0000_0028 $0000_0028 $0000_0028 $0000_0028 $0000_0028 $0000_0028 $0000_0028
+           simulator $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+  time A highs :: ev
+      ev   silicon   $0000_0028 $0000_0028 $0000_0028 $0000_0028 $0000_0028 $0000_0028 $0000_0028 $0000_0028
+           simulator $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+  time A highs :: evt
+      evt  silicon 90 82 82 74 82 82 82 74 simulator 0 0 0 0 0 0 0 0
+  time 3 A rises :: in
+      in   silicon $0007_FFFF     simulator $0000_0000
+  time 3 A rises :: z0
+      z0   silicon   $0000_0001 $0000_0001 $0000_0001 $0000_0001 $0000_0001 $0000_0001 $0000_0001 $0000_00CA
+           simulator $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+  time 3 A rises :: z8
+      z8   silicon   $0000_00CA $0000_00CA $0000_00CA $0000_00CA $0000_00CA $0000_00CA $0000_00F0 $0000_00F0
+           simulator $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+  time 3 A rises :: ev
+      ev   silicon   $0000_00CA $0000_00F0 $0000_00F0 $0000_00F0 $0000_00F0 $0000_00F0 $0000_00F0 $0000_00F0
+           simulator $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+  time 3 A rises :: evt
+      evt  silicon   210 242 242 234 242 242 242 234
+           simulator 0 0 0 0 0 0 0 0
+  timeout 60 on A rise :: in
+      in   silicon $01FF_FFFF     simulator $0000_0000
+  timeout 60 on A rise :: z0
+      z0   silicon   $0000_0008 $0000_0028 $0000_001E $0000_003E $0000_000E $0000_002E $0000_004E $0000_001E
+           simulator $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+  timeout 60 on A rise :: z8
+      z8   silicon   $0000_003E $0000_000E $0000_002E $0000_004E $0000_001E $0000_003E $0000_000E $0000_002E
+           simulator $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+  timeout 60 on A rise :: ev
+      ev   silicon   $0000_004E $0000_0048 $0000_004A $0000_004C $0000_004E $0000_0048 $0000_004A $0000_004C
+           simulator $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+  timeout 60 on A rise :: evt
+      evt  silicon 114 74 82 82 82 74 82 82 simulator 0 0 0 0 0 0 0 0
+  2 periods A-B count time :: in
+      in   silicon $000F_FFFF     simulator $0000_0000
+  2 periods A-B count time :: z0
+      z0   silicon   $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0078 $0000_0078
+           simulator $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+  2 periods A-B count time :: z8
+      z8   silicon   $0000_0078 $0000_0078 $0000_0078 $0000_0078 $0000_0078 $0000_0078 $0000_0078 $0000_0078
+           simulator $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+  2 periods A-B count time :: ev
+      ev   silicon   $0000_0078 $0000_0078 $0000_0078 $0000_0078 $0000_0078 $0000_0078 $0000_0078 $0000_0078
+           simulator $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+  2 periods A-B count time :: evt
+      evt  silicon   194 154 162 162 162 154 162 162
+           simulator 0 0 0 0 0 0 0 0
+  2 periods A-B count states :: in
+      in   silicon $000F_FFFF     simulator $0000_0000
+  2 periods A-B count states :: z0
+      z0   silicon   $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0050 $0000_0050
+           simulator $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+  2 periods A-B count states :: z8
+      z8   silicon   $0000_0050 $0000_0050 $0000_0050 $0000_0050 $0000_0050 $0000_0050 $0000_0050 $0000_0050
+           simulator $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+  2 periods A-B count states :: ev
+      ev   silicon   $0000_0050 $0000_0050 $0000_0050 $0000_0050 $0000_0050 $0000_0050 $0000_0050 $0000_0050
+           simulator $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+  2 periods A-B count states :: evt
+      evt  silicon   194 154 162 162 162 154 162 162
+           simulator 0 0 0 0 0 0 0 0
+  1 period A-A count time :: in
+      in   silicon $00FF_FFFF     simulator $0000_0000
+  1 period A-A count time :: z0
+      z0   silicon   $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0050 $0000_0050 $0000_0050 $0000_0050
+           simulator $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+  1 period A-A count time :: z8
+      z8   silicon   $0000_0050 $0000_0050 $0000_0050 $0000_0050 $0000_0050 $0000_0050 $0000_0050 $0000_0050
+           simulator $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+  1 period A-A count time :: ev
+      ev   silicon   $0000_0050 $0000_0050 $0000_0050 $0000_0050 $0000_0050 $0000_0050 $0000_0050 $0000_0050
+           simulator $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+  1 period A-A count time :: evt
+      evt  silicon 130 82 82 74 82 82 82 74 simulator 0 0 0 0 0 0 0 0
+  200+ clocks count time :: in
+      in   silicon $0000_7FFF     simulator $0000_0000
+  200+ clocks count time :: z8
+      z8   silicon   $0000_00B4 $0000_00B4 $0000_00B4 $0000_00B4 $0000_00B4 $0000_00B4 $0000_00B4 $0000_00B4
+           simulator $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+  200+ clocks count time :: ev
+      ev   silicon   $0000_00B4 $0000_00B4 $0000_00B4 $0000_00B4 $0000_00B4 $0000_00B4 $0000_00B4 $0000_00B4
+           simulator $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+  200+ clocks count time :: evt
+      evt  silicon   274 234 242 242 242 234 242 242
+           simulator 0 0 0 0 0 0 0 0
+  200+ clocks count states :: in
+      in   silicon $0000_7FFF     simulator $0000_0000
+  200+ clocks count states :: z8
+      z8   silicon   $0000_0078 $0000_0078 $0000_0078 $0000_0078 $0000_0078 $0000_0078 $0000_0078 $0000_0078
+           simulator $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+  200+ clocks count states :: ev
+      ev   silicon   $0000_0078 $0000_0078 $0000_0078 $0000_0078 $0000_0078 $0000_0078 $0000_0078 $0000_0078
+           simulator $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+  200+ clocks count states :: evt
+      evt  silicon   274 234 242 242 242 234 242 242
+           simulator 0 0 0 0 0 0 0 0
+  200+ clocks count periods :: in
+      in   silicon $0000_7FFF     simulator $0000_0000
+  200+ clocks count periods :: z8
+      z8   silicon   $0000_0003 $0000_0003 $0000_0003 $0000_0003 $0000_0003 $0000_0003 $0000_0003 $0000_0003
+           simulator $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+  200+ clocks count periods :: ev
+      ev   silicon   $0000_0003 $0000_0003 $0000_0003 $0000_0003 $0000_0003 $0000_0003 $0000_0003 $0000_0003
+           simulator $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+  200+ clocks count periods :: evt
+      evt  silicon   274 234 242 242 242 234 242 242
+           simulator 0 0 0 0 0 0 0 0
+
+-- bench3.spin2 @ 20 MHz source --
+' P2 bench batch 3: real wires. Needs two jumpers: P0-P2 and P1-P3.
+' BENCH-WIRES 0-2 1-3
+' BENCH-CLOCKS 20_000_000 200_000_000
+'
+' Part A, loop-back: one pin is driven with DRVH/DRVL and INA is read every 2 clocks for 32 clocks, right after.
+'   Each nibble of the result is P3 P2 P1 P0 at one read (first read = top nibble of the first long).
+'   P1's A input is set to P0 (pin-1) for the P0/P2 passes, so bit 1 shows the A-input path next to the wire (bit 2).
+' Part B, input smart modes on P2 (A = P2, fed by P0 over the wire; B = P3, fed by P1 over the wire).
+'   P0 and P1 are NCO square waves (base 5 clocks, Y $1000_0000: an 80-clock period), P1 a quarter period
+'   ahead or behind. P2's output stays disabled (TT = %00), so nothing fights the wires.
+'   Passes: in = P2's IN every 16 clocks (32 samples); z0/z8 = RQPIN every 32 clocks (16 reads);
+'   ev = up to 8 events: the value RDPIN gave and the clocks since the previous event (wait 4000 clocks max).
+CON _clkfreq = 20000000
+
+PUB go()
+  coginit(0, @bench, @tests)
+
+DAT             org
+bench           debug("BENCH 3 START")
+                mov     base, ptra
+
+' ── part A ──
+                fltl    #0 addpins 3
+                wrpin   #0, #0 addpins 3
+                wrpin   ##$7000_0000, #1            ' P1: A input = P0
+                drvl    #3                          ' P3 low (P1's pad, so P1's own level is steady)
+                drvl    #0
+                waitx   #100
+                mov     pass, i_p0h
+                call    #pass
+                call    #pack
+                debug("BENCH3 loop P0 rise :: ina ", uhex_long_(acc0), " ", uhex_long_(acc1))
+                waitx   #100
+                mov     pass, i_p0l
+                call    #pass
+                call    #pack
+                debug("BENCH3 loop P0 fall :: ina ", uhex_long_(acc0), " ", uhex_long_(acc1))
+                fltl    #0                          ' now drive P2 instead, P0 listens
+                drvl    #2
+                waitx   #100
+                mov     pass, i_p2h
+                call    #pass
+                call    #pack
+                debug("BENCH3 loop P2 rise :: ina ", uhex_long_(acc0), " ", uhex_long_(acc1))
+                waitx   #100
+                mov     pass, i_p2l
+                call    #pass
+                call    #pack
+                debug("BENCH3 loop P2 fall :: ina ", uhex_long_(acc0), " ", uhex_long_(acc1))
+                fltl    #2                          ' drive P3, P1 (plain input now) listens
+                drvl    #0
+                wrpin   #0, #1
+                waitx   #100
+                mov     pass, i_p3h
+                call    #pass
+                call    #pack
+                debug("BENCH3 loop P3 rise :: ina ", uhex_long_(acc0), " ", uhex_long_(acc1))
+                waitx   #100
+                mov     pass, i_p3l
+                call    #pass
+                call    #pack
+                debug("BENCH3 loop P3 fall :: ina ", uhex_long_(acc0), " ", uhex_long_(acc1))
+                fltl    #0 addpins 3
+                wrpin   #0, #0 addpins 3
+
+' ── part B ──
+                mov     tp, base
+.next           rdlong  mode, tp
+                add     tp, #4
+                rdlong  xv, tp
+                add     tp, #4
+                rdlong  yv, tp
+                add     tp, #4
+                rdlong  ph, tp                      ' P1's phase (X[31:16] of its NCO)
+                add     tp, #4
+                rdlong  nm, tp
+                add     tp, #4
+                add     nm, base
+                cmp     mode, ##$FFFF_FFFF          wz
+        if_z    jmp     #.done
+
+                call    #start                      ' pass in
+                rep     @.s1, #32
+                testp   #2                          wc
+                rcl     bits, #1
+                waitx   #10
+.s1
+                debug("BENCH3 ", zstr_(nm), " :: in ", uhex_long_(bits))
+
+                call    #start                      ' pass z: RQPIN every 32 clocks
+                mov     rp, #r0
+                rep     @.s2, #16
+                altd    rp
+                rqpin   0-0, #2
+                add     rp, #1
+                waitx   #24
+.s2
+                debug("BENCH3 ", zstr_(nm), " :: z0 ", uhex_long_(r0), " ", uhex_long_(r1), " ", uhex_long_(r2), " ", uhex_long_(r3), " ", uhex_long_(r4), " ", uhex_long_(r5), " ", uhex_long_(r6), " ", uhex_long_(r7))
+                debug("BENCH3 ", zstr_(nm), " :: z8 ", uhex_long_(r8), " ", uhex_long_(r9), " ", uhex_long_(r10), " ", uhex_long_(r11), " ", uhex_long_(r12), " ", uhex_long_(r13), " ", uhex_long_(r14), " ", uhex_long_(r15))
+
+                call    #start                      ' pass ev: events, RDPIN (acknowledges), clocks between
+                getct   t0
+                mov     n, #8
+                mov     rp, #r0
+                mov     dp, #r8
+                mov     r0, #0
+                mov     r1, #0
+                mov     r2, #0
+                mov     r3, #0
+                mov     r4, #0
+                mov     r5, #0
+                mov     r6, #0
+                mov     r7, #0
+                mov     r8, #0
+                mov     r9, #0
+                mov     r10, #0
+                mov     r11, #0
+                mov     r12, #0
+                mov     r13, #0
+                mov     r14, #0
+                mov     r15, #0
+.ev             mov     lim, ##1000                 ' ~4000+ clocks
+.w              testp   #2                          wc
+        if_c    jmp     #.got
+                djnz    lim, #.w
+                jmp     #.out
+.got            getct   t1
+                altd    rp
+                rdpin   0-0, #2
+                mov     dd, t1
+                sub     dd, t0
+                mov     t0, t1
+                altd    dp
+                mov     0-0, dd
+                add     rp, #1
+                add     dp, #1
+                djnz    n, #.ev
+.out            debug("BENCH3 ", zstr_(nm), " :: ev ", uhex_long_(r0), " ", uhex_long_(r1), " ", uhex_long_(r2), " ", uhex_long_(r3), " ", uhex_long_(r4), " ", uhex_long_(r5), " ", uhex_long_(r6), " ", uhex_long_(r7))
+                debug("BENCH3 ", zstr_(nm), " :: evt ", udec_(r8), " ", udec_(r9), " ", udec_(r10), " ", udec_(r11), " ", udec_(r12), " ", udec_(r13), " ", udec_(r14), " ", udec_(r15))
+                fltl    #0 addpins 3
+                wrpin   #0, #0 addpins 3
+                jmp     #.next
+
+.done           debug("BENCH DONE")
+                jmp     #$
+
+' part B: reset all four pins, set P2's mode, then start P2, then the two generators together
+start           fltl    #0 addpins 3
+                wrpin   #0, #3                      ' P3 plain input (P1 drives it)
+                wrpin   gmode, #0
+                wxpin   gx, #0
+                wypin   gy, #0
+                wrpin   gmode, #1
+                mov     t, ph
+                shl     t, #16
+                or      t, gx
+                wxpin   t, #1
+                wypin   gy, #1
+                wrpin   mode, #2
+                wxpin   xv, #2
+                wypin   yv, #2
+                dirh    #2
+        _ret_   dirh    #0 addpins 1
+
+' part A: the drive instruction goes in the first slot, then INA every 2 clocks
+pass            nop
+                mov     r0, ina
+                mov     r1, ina
+                mov     r2, ina
+                mov     r3, ina
+                mov     r4, ina
+                mov     r5, ina
+                mov     r6, ina
+                mov     r7, ina
+                mov     r8, ina
+                mov     r9, ina
+                mov     r10, ina
+                mov     r11, ina
+                mov     r12, ina
+                mov     r13, ina
+                mov     r14, ina
+        _ret_   mov     r15, ina
+
+' r0..r15 → acc0/acc1, one nibble (P3..P0) per read
+pack            mov     acc0, #0
+                mov     acc1, #0
+                mov     i, #0
+.l              alts    i, #r0
+                mov     t, 0-0
+                cmp     i, #8                       wc
+        if_c    rolnib  acc0, t, #0
+        if_nc   rolnib  acc1, t, #0
+                add     i, #1
+                cmp     i, #16                      wz
+        if_nz   jmp     #.l
+                ret
+
+i_p0h           drvh    #0
+i_p0l           drvl    #0
+i_p2h           drvh    #2
+i_p2l           drvl    #2
+i_p3h           drvh    #3
+i_p3l           drvl    #3
+gmode           long    %01_00110_0                 ' generators: NCO frequency, output enabled
+gx              long    5
+gy              long    $1000_0000
+mode            long    0
+xv              long    0
+yv              long    0
+ph              long    0
+nm              long    0
+bits            long    0
+base            long    0
+tp              long    0
+t               long    0
+t0              long    0
+t1              long    0
+dd              long    0
+dp              long    0
+rp              long    0
+n               long    0
+i               long    0
+lim             long    0
+acc0            long    0
+acc1            long    0
+r0              long    0
+r1              long    0
+r2              long    0
+r3              long    0
+r4              long    0
+r5              long    0
+r6              long    0
+r7              long    0
+r8              long    0
+r9              long    0
+r10             long    0
+r11             long    0
+r12             long    0
+r13             long    0
+r14             long    0
+r15             long    0
+
+' P2 modes: output disabled (TT %00), A = P2 itself, B = pin+1 (P3)
+                orgh
+tests           long    $0100_0000 | %01011_0, 0,      0,     $4000,  s_q1 - tests
+                long    $0100_0000 | %01011_0, 0,      0,     $C000,  s_q2 - tests
+                long    $0100_0000 | %01011_0, 200,    0,     $4000,  s_q3 - tests
+                long    $0100_0000 | %01100_0, 0,      0,     $4000,  s_c1 - tests
+                long    $0100_0000 | %01100_0, 160,    0,     $4000,  s_c2 - tests
+                long    $0100_0000 | %01101_0, 0,      0,     $4000,  s_c3 - tests
+                long    $0100_0000 | %01101_0, 0,      0,     $C000,  s_c4 - tests
+                long    $0100_0000 | %01110_0, 0,      0,     $4000,  s_c5 - tests
+                long    $0100_0000 | %01110_0, 0,      1,     $4000,  s_c6 - tests
+                long    $0100_0000 | %01111_0, 0,      0,     $4000,  s_c7 - tests
+                long    $0100_0000 | %01111_0, 100,    0,     $4000,  s_c8 - tests
+                long    $0100_0000 | %01111_0, 0,      1,     $4000,  s_c9 - tests
+                long    $0100_0000 | %10000_0, 0,      0,     $4000,  s_t1 - tests
+                long    $0100_0000 | %10001_0, 0,      0,     $4000,  s_t2 - tests
+                long    $0100_0000 | %10010_0, 3,      %001,  $4000,  s_t3 - tests
+                long    $0100_0000 | %10010_0, 60,     %101,  $4000,  s_t4 - tests
+                long    $0100_0000 | %10011_0, 2,      %00,   $4000,  s_p1 - tests
+                long    $0100_0000 | %10100_0, 2,      %00,   $4000,  s_p2 - tests
+                long    $0000_0000 | %10011_0, 1,      %00,   $4000,  s_p3 - tests
+                long    $0100_0000 | %10101_0, 200,    %00,   $4000,  s_p4 - tests
+                long    $0100_0000 | %10110_0, 200,    %00,   $4000,  s_p5 - tests
+                long    $0100_0000 | %10111_0, 200,    %00,   $4000,  s_p6 - tests
+                long    -1, 0, 0, 0, 0
+
+s_q1            byte    "quadrature X0 B ahead", 0
+s_q2            byte    "quadrature X0 B behind", 0
+s_q3            byte    "quadrature X200 B ahead", 0
+s_c1            byte    "A-rise & B-high X0", 0
+s_c2            byte    "A-rise & B-high X160", 0
+s_c3            byte    "A-rise B=dir X0 B ahead", 0
+s_c4            byte    "A-rise B=dir X0 B behind", 0
+s_c5            byte    "A-rises X0", 0
+s_c6            byte    "A-rise up B-rise down X0", 0
+s_c7            byte    "A-highs X0", 0
+s_c8            byte    "A-highs X100", 0
+s_c9            byte    "A-high up B-high down X0", 0
+s_t1            byte    "time A states", 0
+s_t2            byte    "time A highs", 0
+s_t3            byte    "time 3 A rises", 0
+s_t4            byte    "timeout 60 on A rise", 0
+s_p1            byte    "2 periods A-B count time", 0
+s_p2            byte    "2 periods A-B count states", 0
+s_p3            byte    "1 period A-A count time", 0
+s_p4            byte    "200+ clocks count time", 0
+s_p5            byte    "200+ clocks count states", 0
+s_p6            byte    "200+ clocks count periods", 0
+
+
+== bench3.spin2 @ 200 MHz — silicon ==
+BENCH 3 START
+BENCH3 loop P0 rise :: ina $0000_7777 $7777_7777
+BENCH3 loop P0 fall :: ina $7777_0000 $0000_0000
+BENCH3 loop P2 rise :: ina $0000_7777 $7777_7777
+BENCH3 loop P2 fall :: ina $7777_0000 $0000_0000
+BENCH3 loop P3 rise :: ina $0000_AAAA $AAAA_AAAA
+BENCH3 loop P3 fall :: ina $AAAA_0000 $0000_0000
+BENCH3 quadrature X0 B ahead :: in $0000_0000
+BENCH3 quadrature X0 B ahead :: z0 $0000_0000 $FFFF_FFFF $FFFF_FFFD $FFFF_FFFC $FFFF_FFFA $FFFF_FFF8 $FFFF_FFF7 $FFFF_FFF5
+BENCH3 quadrature X0 B ahead :: z8 $FFFF_FFF4 $FFFF_FFF2 $FFFF_FFF0 $FFFF_FFEF $FFFF_FFED $FFFF_FFEC $FFFF_FFEA $FFFF_FFE8
+BENCH3 quadrature X0 B ahead :: ev $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH3 quadrature X0 B ahead :: evt 0 0 0 0 0 0 0 0
+BENCH3 quadrature X0 B behind :: in $0000_0000
+BENCH3 quadrature X0 B behind :: z0 $0000_0000 $0000_0000 $0000_0002 $0000_0003 $0000_0005 $0000_0007 $0000_0008 $0000_000A
+BENCH3 quadrature X0 B behind :: z8 $0000_000B $0000_000D $0000_000F $0000_0010 $0000_0012 $0000_0013 $0000_0015 $0000_0017
+BENCH3 quadrature X0 B behind :: ev $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH3 quadrature X0 B behind :: evt 0 0 0 0 0 0 0 0
+BENCH3 quadrature X200 B ahead :: in $0007_FFFF
+BENCH3 quadrature X200 B ahead :: z0 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $FFFF_FFF7 $FFFF_FFF7
+BENCH3 quadrature X200 B ahead :: z8 $FFFF_FFF7 $FFFF_FFF7 $FFFF_FFF7 $FFFF_FFF7 $FFFF_FFF7 $FFFF_FFF6 $FFFF_FFF6 $FFFF_FFF6
+BENCH3 quadrature X200 B ahead :: ev $FFFF_FFF7 $FFFF_FFF6 $FFFF_FFF6 $FFFF_FFF6 $FFFF_FFF6 $FFFF_FFF6 $FFFF_FFF6 $FFFF_FFF6
+BENCH3 quadrature X200 B ahead :: evt 210 202 194 202 202 202 194 202
+BENCH3 A-rise & B-high X0 :: in $0000_0000
+BENCH3 A-rise & B-high X0 :: z0 $0000_0000 $0000_0000 $0000_0001 $0000_0001 $0000_0002 $0000_0002 $0000_0002 $0000_0003
+BENCH3 A-rise & B-high X0 :: z8 $0000_0003 $0000_0004 $0000_0004 $0000_0004 $0000_0005 $0000_0005 $0000_0006 $0000_0006
+BENCH3 A-rise & B-high X0 :: ev $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH3 A-rise & B-high X0 :: evt 0 0 0 0 0 0 0 0
+BENCH3 A-rise & B-high X160 :: in $003F_FFFF
+BENCH3 A-rise & B-high X160 :: z0 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0002 $0000_0002 $0000_0002
+BENCH3 A-rise & B-high X160 :: z8 $0000_0002 $0000_0002 $0000_0002 $0000_0002 $0000_0002 $0000_0002 $0000_0002 $0000_0002
+BENCH3 A-rise & B-high X160 :: ev $0000_0002 $0000_0002 $0000_0002 $0000_0002 $0000_0002 $0000_0002 $0000_0002 $0000_0002
+BENCH3 A-rise & B-high X160 :: evt 170 162 154 162 162 162 154 162
+BENCH3 A-rise B=dir X0 B ahead :: in $0000_0000
+BENCH3 A-rise B=dir X0 B ahead :: z0 $0000_0000 $0000_0000 $0000_0001 $0000_0001 $0000_0002 $0000_0002 $0000_0002 $0000_0003
+BENCH3 A-rise B=dir X0 B ahead :: z8 $0000_0003 $0000_0004 $0000_0004 $0000_0004 $0000_0005 $0000_0005 $0000_0006 $0000_0006
+BENCH3 A-rise B=dir X0 B ahead :: ev $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH3 A-rise B=dir X0 B ahead :: evt 0 0 0 0 0 0 0 0
+BENCH3 A-rise B=dir X0 B behind :: in $0000_0000
+BENCH3 A-rise B=dir X0 B behind :: z0 $0000_0000 $0000_0000 $FFFF_FFFF $FFFF_FFFF $FFFF_FFFE $FFFF_FFFE $FFFF_FFFE $FFFF_FFFD
+BENCH3 A-rise B=dir X0 B behind :: z8 $FFFF_FFFD $FFFF_FFFC $FFFF_FFFC $FFFF_FFFC $FFFF_FFFB $FFFF_FFFB $FFFF_FFFA $FFFF_FFFA
+BENCH3 A-rise B=dir X0 B behind :: ev $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH3 A-rise B=dir X0 B behind :: evt 0 0 0 0 0 0 0 0
+BENCH3 A-rises X0 :: in $0000_0000
+BENCH3 A-rises X0 :: z0 $0000_0000 $0000_0000 $0000_0001 $0000_0001 $0000_0002 $0000_0002 $0000_0002 $0000_0003
+BENCH3 A-rises X0 :: z8 $0000_0003 $0000_0004 $0000_0004 $0000_0004 $0000_0005 $0000_0005 $0000_0006 $0000_0006
+BENCH3 A-rises X0 :: ev $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH3 A-rises X0 :: evt 0 0 0 0 0 0 0 0
+BENCH3 A-rise up B-rise down X0 :: in $0000_0000
+BENCH3 A-rise up B-rise down X0 :: z0 $0000_0000 $FFFF_FFFF $0000_0000 $0000_0000 $0000_0000 $0000_0000 $FFFF_FFFF $0000_0000
+BENCH3 A-rise up B-rise down X0 :: z8 $0000_0000 $0000_0000 $0000_0000 $FFFF_FFFF $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH3 A-rise up B-rise down X0 :: ev $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH3 A-rise up B-rise down X0 :: evt 0 0 0 0 0 0 0 0
+BENCH3 A-highs X0 :: in $0000_0000
+BENCH3 A-highs X0 :: z0 $0000_0000 $0000_0000 $0000_001C $0000_0028 $0000_0034 $0000_0050 $0000_0050 $0000_006C
+BENCH3 A-highs X0 :: z8 $0000_0078 $0000_0084 $0000_00A0 $0000_00A0 $0000_00BC $0000_00C8 $0000_00D4 $0000_00F0
+BENCH3 A-highs X0 :: ev $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH3 A-highs X0 :: evt 0 0 0 0 0 0 0 0
+BENCH3 A-highs X100 :: in $01FF_FFFF
+BENCH3 A-highs X100 :: z0 $0000_0000 $0000_0000 $0000_0000 $0000_0028 $0000_0028 $0000_0028 $0000_0028 $0000_0028
+BENCH3 A-highs X100 :: z8 $0000_0028 $0000_0028 $0000_0038 $0000_0038 $0000_0038 $0000_003C $0000_003C $0000_003C
+BENCH3 A-highs X100 :: ev $0000_0028 $0000_0028 $0000_0038 $0000_003C $0000_002C $0000_0028 $0000_0038 $0000_003C
+BENCH3 A-highs X100 :: evt 106 106 98 98 98 106 98 98
+BENCH3 A-high up B-high down X0 :: in $0000_0000
+BENCH3 A-high up B-high down X0 :: z0 $0000_0000 $FFFF_FFF0 $FFFF_FFF4 $0000_0000 $FFFF_FFEC $0000_0000 $FFFF_FFF0 $FFFF_FFF4
+BENCH3 A-high up B-high down X0 :: z8 $0000_0000 $FFFF_FFEC $0000_0000 $FFFF_FFF0 $FFFF_FFF4 $0000_0000 $FFFF_FFEC $0000_0000
+BENCH3 A-high up B-high down X0 :: ev $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH3 A-high up B-high down X0 :: evt 0 0 0 0 0 0 0 0
+BENCH3 time A states :: in $1FFF_FFFF
+BENCH3 time A states :: z0 $0000_0001 $0000_0001 $0000_002B $0000_0028 $0000_0028 $0000_0028 $0000_0028 $0000_0028
+BENCH3 time A states :: z8 $0000_0028 $0000_0028 $0000_0028 $0000_0028 $0000_0028 $0000_0028 $0000_0028 $0000_0028
+BENCH3 time A states :: ev $0000_002B $0000_0028 $0000_0028 $0000_0028 $0000_0028 $0000_0028 $0000_0028 $0000_0028
+BENCH3 time A states :: evt 50 42 42 34 42 42 42 34
+BENCH3 time A highs :: in $07FF_FFFF
+BENCH3 time A highs :: z0 $0000_0001 $0000_0001 $0000_0001 $0000_0028 $0000_0028 $0000_0028 $0000_0028 $0000_0028
+BENCH3 time A highs :: z8 $0000_0028 $0000_0028 $0000_0028 $0000_0028 $0000_0028 $0000_0028 $0000_0028 $0000_0028
+BENCH3 time A highs :: ev $0000_0028 $0000_0028 $0000_0028 $0000_0028 $0000_0028 $0000_0028 $0000_0028 $0000_0028
+BENCH3 time A highs :: evt 90 82 82 74 82 82 82 74
+BENCH3 time 3 A rises :: in $0007_FFFF
+BENCH3 time 3 A rises :: z0 $0000_0001 $0000_0001 $0000_0001 $0000_0001 $0000_0001 $0000_0001 $0000_0001 $0000_00CB
+BENCH3 time 3 A rises :: z8 $0000_00CB $0000_00CB $0000_00CB $0000_00CB $0000_00CB $0000_00CB $0000_00F0 $0000_00F0
+BENCH3 time 3 A rises :: ev $0000_00CB $0000_00F0 $0000_00F0 $0000_00F0 $0000_00F0 $0000_00F0 $0000_00F0 $0000_00F0
+BENCH3 time 3 A rises :: evt 210 242 242 234 242 242 242 234
+BENCH3 timeout 60 on A rise :: in $01FF_FFFF
+BENCH3 timeout 60 on A rise :: z0 $0000_0008 $0000_0028 $0000_001D $0000_003D $0000_000D $0000_002D $0000_004D $0000_001D
+BENCH3 timeout 60 on A rise :: z8 $0000_003D $0000_000D $0000_002D $0000_004D $0000_001D $0000_003D $0000_000D $0000_002D
+BENCH3 timeout 60 on A rise :: ev $0000_004D $0000_004F $0000_0049 $0000_004B $0000_004D $0000_004F $0000_0049 $0000_004B
+BENCH3 timeout 60 on A rise :: evt 114 82 74 82 82 82 74 82
+BENCH3 2 periods A-B count time :: in $000F_FFFF
+BENCH3 2 periods A-B count time :: z0 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0078 $0000_0078
+BENCH3 2 periods A-B count time :: z8 $0000_0078 $0000_0078 $0000_0078 $0000_0078 $0000_0078 $0000_0078 $0000_0078 $0000_0078
+BENCH3 2 periods A-B count time :: ev $0000_0078 $0000_0078 $0000_0078 $0000_0078 $0000_0078 $0000_0078 $0000_0078 $0000_0078
+BENCH3 2 periods A-B count time :: evt 194 154 162 162 162 154 162 162
+BENCH3 2 periods A-B count states :: in $000F_FFFF
+BENCH3 2 periods A-B count states :: z0 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0050 $0000_0050
+BENCH3 2 periods A-B count states :: z8 $0000_0050 $0000_0050 $0000_0050 $0000_0050 $0000_0050 $0000_0050 $0000_0050 $0000_0050
+BENCH3 2 periods A-B count states :: ev $0000_0050 $0000_0050 $0000_0050 $0000_0050 $0000_0050 $0000_0050 $0000_0050 $0000_0050
+BENCH3 2 periods A-B count states :: evt 194 154 162 162 162 154 162 162
+BENCH3 1 period A-A count time :: in $00FF_FFFF
+BENCH3 1 period A-A count time :: z0 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0050 $0000_0050 $0000_0050 $0000_0050
+BENCH3 1 period A-A count time :: z8 $0000_0050 $0000_0050 $0000_0050 $0000_0050 $0000_0050 $0000_0050 $0000_0050 $0000_0050
+BENCH3 1 period A-A count time :: ev $0000_0050 $0000_0050 $0000_0050 $0000_0050 $0000_0050 $0000_0050 $0000_0050 $0000_0050
+BENCH3 1 period A-A count time :: evt 130 82 82 74 82 82 82 74
+BENCH3 200+ clocks count time :: in $0000_7FFF
+BENCH3 200+ clocks count time :: z0 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH3 200+ clocks count time :: z8 $0000_00B4 $0000_00B4 $0000_00B4 $0000_00B4 $0000_00B4 $0000_00B4 $0000_00B4 $0000_00B4
+BENCH3 200+ clocks count time :: ev $0000_00B4 $0000_00B4 $0000_00B4 $0000_00B4 $0000_00B4 $0000_00B4 $0000_00B4 $0000_00B4
+BENCH3 200+ clocks count time :: evt 274 234 242 242 242 234 242 242
+BENCH3 200+ clocks count states :: in $0000_7FFF
+BENCH3 200+ clocks count states :: z0 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH3 200+ clocks count states :: z8 $0000_0078 $0000_0078 $0000_0078 $0000_0078 $0000_0078 $0000_0078 $0000_0078 $0000_0078
+BENCH3 200+ clocks count states :: ev $0000_0078 $0000_0078 $0000_0078 $0000_0078 $0000_0078 $0000_0078 $0000_0078 $0000_0078
+BENCH3 200+ clocks count states :: evt 274 234 242 242 242 234 242 242
+BENCH3 200+ clocks count periods :: in $0000_7FFF
+BENCH3 200+ clocks count periods :: z0 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH3 200+ clocks count periods :: z8 $0000_0003 $0000_0003 $0000_0003 $0000_0003 $0000_0003 $0000_0003 $0000_0003 $0000_0003
+BENCH3 200+ clocks count periods :: ev $0000_0003 $0000_0003 $0000_0003 $0000_0003 $0000_0003 $0000_0003 $0000_0003 $0000_0003
+BENCH3 200+ clocks count periods :: evt 274 234 242 242 242 234 242 242
+BENCH DONE
+
+== bench3.spin2 @ 200 MHz — Virtual P2 (14.0M clocks) ==
+BENCH 3 START
+BENCH3 loop P0 rise :: ina $7777_7777 $7777_7777
+BENCH3 loop P0 fall :: ina $0000_0000 $0000_0000
+BENCH3 loop P2 rise :: ina $7777_7777 $7777_7777
+BENCH3 loop P2 fall :: ina $0000_0000 $0000_0000
+BENCH3 loop P3 rise :: ina $AAAA_AAAA $AAAA_AAAA
+BENCH3 loop P3 fall :: ina $0000_0000 $0000_0000
+BENCH3 quadrature X0 B ahead :: in $0000_0000
+BENCH3 quadrature X0 B ahead :: z0 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH3 quadrature X0 B ahead :: z8 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH3 quadrature X0 B ahead :: ev $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH3 quadrature X0 B ahead :: evt 0 0 0 0 0 0 0 0
+BENCH3 quadrature X0 B behind :: in $0000_0000
+BENCH3 quadrature X0 B behind :: z0 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH3 quadrature X0 B behind :: z8 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH3 quadrature X0 B behind :: ev $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH3 quadrature X0 B behind :: evt 0 0 0 0 0 0 0 0
+BENCH3 quadrature X200 B ahead :: in $0000_0000
+BENCH3 quadrature X200 B ahead :: z0 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH3 quadrature X200 B ahead :: z8 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH3 quadrature X200 B ahead :: ev $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH3 quadrature X200 B ahead :: evt 0 0 0 0 0 0 0 0
+BENCH3 A-rise & B-high X0 :: in $0000_0000
+BENCH3 A-rise & B-high X0 :: z0 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH3 A-rise & B-high X0 :: z8 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH3 A-rise & B-high X0 :: ev $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH3 A-rise & B-high X0 :: evt 0 0 0 0 0 0 0 0
+BENCH3 A-rise & B-high X160 :: in $0000_0000
+BENCH3 A-rise & B-high X160 :: z0 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH3 A-rise & B-high X160 :: z8 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH3 A-rise & B-high X160 :: ev $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH3 A-rise & B-high X160 :: evt 0 0 0 0 0 0 0 0
+BENCH3 A-rise B=dir X0 B ahead :: in $0000_0000
+BENCH3 A-rise B=dir X0 B ahead :: z0 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH3 A-rise B=dir X0 B ahead :: z8 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH3 A-rise B=dir X0 B ahead :: ev $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH3 A-rise B=dir X0 B ahead :: evt 0 0 0 0 0 0 0 0
+BENCH3 A-rise B=dir X0 B behind :: in $0000_0000
+BENCH3 A-rise B=dir X0 B behind :: z0 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH3 A-rise B=dir X0 B behind :: z8 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH3 A-rise B=dir X0 B behind :: ev $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH3 A-rise B=dir X0 B behind :: evt 0 0 0 0 0 0 0 0
+BENCH3 A-rises X0 :: in $0000_0000
+BENCH3 A-rises X0 :: z0 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH3 A-rises X0 :: z8 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH3 A-rises X0 :: ev $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH3 A-rises X0 :: evt 0 0 0 0 0 0 0 0
+BENCH3 A-rise up B-rise down X0 :: in $0000_0000
+BENCH3 A-rise up B-rise down X0 :: z0 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH3 A-rise up B-rise down X0 :: z8 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH3 A-rise up B-rise down X0 :: ev $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH3 A-rise up B-rise down X0 :: evt 0 0 0 0 0 0 0 0
+BENCH3 A-highs X0 :: in $0000_0000
+BENCH3 A-highs X0 :: z0 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH3 A-highs X0 :: z8 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH3 A-highs X0 :: ev $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH3 A-highs X0 :: evt 0 0 0 0 0 0 0 0
+BENCH3 A-highs X100 :: in $0000_0000
+BENCH3 A-highs X100 :: z0 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH3 A-highs X100 :: z8 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH3 A-highs X100 :: ev $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH3 A-highs X100 :: evt 0 0 0 0 0 0 0 0
+BENCH3 A-high up B-high down X0 :: in $0000_0000
+BENCH3 A-high up B-high down X0 :: z0 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH3 A-high up B-high down X0 :: z8 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH3 A-high up B-high down X0 :: ev $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH3 A-high up B-high down X0 :: evt 0 0 0 0 0 0 0 0
+BENCH3 time A states :: in $0000_0000
+BENCH3 time A states :: z0 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH3 time A states :: z8 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH3 time A states :: ev $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH3 time A states :: evt 0 0 0 0 0 0 0 0
+BENCH3 time A highs :: in $0000_0000
+BENCH3 time A highs :: z0 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH3 time A highs :: z8 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH3 time A highs :: ev $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH3 time A highs :: evt 0 0 0 0 0 0 0 0
+BENCH3 time 3 A rises :: in $0000_0000
+BENCH3 time 3 A rises :: z0 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH3 time 3 A rises :: z8 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH3 time 3 A rises :: ev $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH3 time 3 A rises :: evt 0 0 0 0 0 0 0 0
+BENCH3 timeout 60 on A rise :: in $0000_0000
+BENCH3 timeout 60 on A rise :: z0 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH3 timeout 60 on A rise :: z8 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH3 timeout 60 on A rise :: ev $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH3 timeout 60 on A rise :: evt 0 0 0 0 0 0 0 0
+BENCH3 2 periods A-B count time :: in $0000_0000
+BENCH3 2 periods A-B count time :: z0 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH3 2 periods A-B count time :: z8 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH3 2 periods A-B count time :: ev $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH3 2 periods A-B count time :: evt 0 0 0 0 0 0 0 0
+BENCH3 2 periods A-B count states :: in $0000_0000
+BENCH3 2 periods A-B count states :: z0 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH3 2 periods A-B count states :: z8 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH3 2 periods A-B count states :: ev $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH3 2 periods A-B count states :: evt 0 0 0 0 0 0 0 0
+BENCH3 1 period A-A count time :: in $0000_0000
+BENCH3 1 period A-A count time :: z0 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH3 1 period A-A count time :: z8 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH3 1 period A-A count time :: ev $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH3 1 period A-A count time :: evt 0 0 0 0 0 0 0 0
+BENCH3 200+ clocks count time :: in $0000_0000
+BENCH3 200+ clocks count time :: z0 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH3 200+ clocks count time :: z8 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH3 200+ clocks count time :: ev $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH3 200+ clocks count time :: evt 0 0 0 0 0 0 0 0
+BENCH3 200+ clocks count states :: in $0000_0000
+BENCH3 200+ clocks count states :: z0 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH3 200+ clocks count states :: z8 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH3 200+ clocks count states :: ev $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH3 200+ clocks count states :: evt 0 0 0 0 0 0 0 0
+BENCH3 200+ clocks count periods :: in $0000_0000
+BENCH3 200+ clocks count periods :: z0 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH3 200+ clocks count periods :: z8 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH3 200+ clocks count periods :: ev $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+BENCH3 200+ clocks count periods :: evt 0 0 0 0 0 0 0 0
+BENCH DONE
+
+== bench3.spin2 @ 200 MHz — comparison: 30 of 116 tests match ==
+  loop P0 rise :: ina
+      ina  silicon $0000_7777 $7777_7777 simulator $7777_7777 $7777_7777
+  loop P0 fall :: ina
+      ina  silicon $7777_0000 $0000_0000 simulator $0000_0000 $0000_0000
+  loop P2 rise :: ina
+      ina  silicon $0000_7777 $7777_7777 simulator $7777_7777 $7777_7777
+  loop P2 fall :: ina
+      ina  silicon $7777_0000 $0000_0000 simulator $0000_0000 $0000_0000
+  loop P3 rise :: ina
+      ina  silicon $0000_AAAA $AAAA_AAAA simulator $AAAA_AAAA $AAAA_AAAA
+  loop P3 fall :: ina
+      ina  silicon $AAAA_0000 $0000_0000 simulator $0000_0000 $0000_0000
+  quadrature X0 B ahead :: z0
+      z0   silicon   $0000_0000 $FFFF_FFFF $FFFF_FFFD $FFFF_FFFC $FFFF_FFFA $FFFF_FFF8 $FFFF_FFF7 $FFFF_FFF5
+           simulator $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+  quadrature X0 B ahead :: z8
+      z8   silicon   $FFFF_FFF4 $FFFF_FFF2 $FFFF_FFF0 $FFFF_FFEF $FFFF_FFED $FFFF_FFEC $FFFF_FFEA $FFFF_FFE8
+           simulator $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+  quadrature X0 B behind :: z0
+      z0   silicon   $0000_0000 $0000_0000 $0000_0002 $0000_0003 $0000_0005 $0000_0007 $0000_0008 $0000_000A
+           simulator $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+  quadrature X0 B behind :: z8
+      z8   silicon   $0000_000B $0000_000D $0000_000F $0000_0010 $0000_0012 $0000_0013 $0000_0015 $0000_0017
+           simulator $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+  quadrature X200 B ahead :: in
+      in   silicon $0007_FFFF     simulator $0000_0000
+  quadrature X200 B ahead :: z0
+      z0   silicon   $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $FFFF_FFF7 $FFFF_FFF7
+           simulator $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+  quadrature X200 B ahead :: z8
+      z8   silicon   $FFFF_FFF7 $FFFF_FFF7 $FFFF_FFF7 $FFFF_FFF7 $FFFF_FFF7 $FFFF_FFF6 $FFFF_FFF6 $FFFF_FFF6
+           simulator $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+  quadrature X200 B ahead :: ev
+      ev   silicon   $FFFF_FFF7 $FFFF_FFF6 $FFFF_FFF6 $FFFF_FFF6 $FFFF_FFF6 $FFFF_FFF6 $FFFF_FFF6 $FFFF_FFF6
+           simulator $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+  quadrature X200 B ahead :: evt
+      evt  silicon   210 202 194 202 202 202 194 202
+           simulator 0 0 0 0 0 0 0 0
+  A-rise & B-high X0 :: z0
+      z0   silicon   $0000_0000 $0000_0000 $0000_0001 $0000_0001 $0000_0002 $0000_0002 $0000_0002 $0000_0003
+           simulator $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+  A-rise & B-high X0 :: z8
+      z8   silicon   $0000_0003 $0000_0004 $0000_0004 $0000_0004 $0000_0005 $0000_0005 $0000_0006 $0000_0006
+           simulator $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+  A-rise & B-high X160 :: in
+      in   silicon $003F_FFFF     simulator $0000_0000
+  A-rise & B-high X160 :: z0
+      z0   silicon   $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0002 $0000_0002 $0000_0002
+           simulator $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+  A-rise & B-high X160 :: z8
+      z8   silicon   $0000_0002 $0000_0002 $0000_0002 $0000_0002 $0000_0002 $0000_0002 $0000_0002 $0000_0002
+           simulator $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+  A-rise & B-high X160 :: ev
+      ev   silicon   $0000_0002 $0000_0002 $0000_0002 $0000_0002 $0000_0002 $0000_0002 $0000_0002 $0000_0002
+           simulator $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+  A-rise & B-high X160 :: evt
+      evt  silicon   170 162 154 162 162 162 154 162
+           simulator 0 0 0 0 0 0 0 0
+  A-rise B=dir X0 B ahead :: z0
+      z0   silicon   $0000_0000 $0000_0000 $0000_0001 $0000_0001 $0000_0002 $0000_0002 $0000_0002 $0000_0003
+           simulator $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+  A-rise B=dir X0 B ahead :: z8
+      z8   silicon   $0000_0003 $0000_0004 $0000_0004 $0000_0004 $0000_0005 $0000_0005 $0000_0006 $0000_0006
+           simulator $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+  A-rise B=dir X0 B behind :: z0
+      z0   silicon   $0000_0000 $0000_0000 $FFFF_FFFF $FFFF_FFFF $FFFF_FFFE $FFFF_FFFE $FFFF_FFFE $FFFF_FFFD
+           simulator $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+  A-rise B=dir X0 B behind :: z8
+      z8   silicon   $FFFF_FFFD $FFFF_FFFC $FFFF_FFFC $FFFF_FFFC $FFFF_FFFB $FFFF_FFFB $FFFF_FFFA $FFFF_FFFA
+           simulator $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+  A-rises X0 :: z0
+      z0   silicon   $0000_0000 $0000_0000 $0000_0001 $0000_0001 $0000_0002 $0000_0002 $0000_0002 $0000_0003
+           simulator $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+  A-rises X0 :: z8
+      z8   silicon   $0000_0003 $0000_0004 $0000_0004 $0000_0004 $0000_0005 $0000_0005 $0000_0006 $0000_0006
+           simulator $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+  A-rise up B-rise down X0 :: z0
+      z0   silicon   $0000_0000 $FFFF_FFFF $0000_0000 $0000_0000 $0000_0000 $0000_0000 $FFFF_FFFF $0000_0000
+           simulator $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+  A-rise up B-rise down X0 :: z8
+      z8   silicon   $0000_0000 $0000_0000 $0000_0000 $FFFF_FFFF $0000_0000 $0000_0000 $0000_0000 $0000_0000
+           simulator $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+  A-highs X0 :: z0
+      z0   silicon   $0000_0000 $0000_0000 $0000_001C $0000_0028 $0000_0034 $0000_0050 $0000_0050 $0000_006C
+           simulator $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+  A-highs X0 :: z8
+      z8   silicon   $0000_0078 $0000_0084 $0000_00A0 $0000_00A0 $0000_00BC $0000_00C8 $0000_00D4 $0000_00F0
+           simulator $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+  A-highs X100 :: in
+      in   silicon $01FF_FFFF     simulator $0000_0000
+  A-highs X100 :: z0
+      z0   silicon   $0000_0000 $0000_0000 $0000_0000 $0000_0028 $0000_0028 $0000_0028 $0000_0028 $0000_0028
+           simulator $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+  A-highs X100 :: z8
+      z8   silicon   $0000_0028 $0000_0028 $0000_0038 $0000_0038 $0000_0038 $0000_003C $0000_003C $0000_003C
+           simulator $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+  A-highs X100 :: ev
+      ev   silicon   $0000_0028 $0000_0028 $0000_0038 $0000_003C $0000_002C $0000_0028 $0000_0038 $0000_003C
+           simulator $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+  A-highs X100 :: evt
+      evt  silicon   106 106 98 98 98 106 98 98
+           simulator 0 0 0 0 0 0 0 0
+  A-high up B-high down X0 :: z0
+      z0   silicon   $0000_0000 $FFFF_FFF0 $FFFF_FFF4 $0000_0000 $FFFF_FFEC $0000_0000 $FFFF_FFF0 $FFFF_FFF4
+           simulator $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+  A-high up B-high down X0 :: z8
+      z8   silicon   $0000_0000 $FFFF_FFEC $0000_0000 $FFFF_FFF0 $FFFF_FFF4 $0000_0000 $FFFF_FFEC $0000_0000
+           simulator $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+  time A states :: in
+      in   silicon $1FFF_FFFF     simulator $0000_0000
+  time A states :: z0
+      z0   silicon   $0000_0001 $0000_0001 $0000_002B $0000_0028 $0000_0028 $0000_0028 $0000_0028 $0000_0028
+           simulator $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+  time A states :: z8
+      z8   silicon   $0000_0028 $0000_0028 $0000_0028 $0000_0028 $0000_0028 $0000_0028 $0000_0028 $0000_0028
+           simulator $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+  time A states :: ev
+      ev   silicon   $0000_002B $0000_0028 $0000_0028 $0000_0028 $0000_0028 $0000_0028 $0000_0028 $0000_0028
+           simulator $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+  time A states :: evt
+      evt  silicon 50 42 42 34 42 42 42 34 simulator 0 0 0 0 0 0 0 0
+  time A highs :: in
+      in   silicon $07FF_FFFF     simulator $0000_0000
+  time A highs :: z0
+      z0   silicon   $0000_0001 $0000_0001 $0000_0001 $0000_0028 $0000_0028 $0000_0028 $0000_0028 $0000_0028
+           simulator $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+  time A highs :: z8
+      z8   silicon   $0000_0028 $0000_0028 $0000_0028 $0000_0028 $0000_0028 $0000_0028 $0000_0028 $0000_0028
+           simulator $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+  time A highs :: ev
+      ev   silicon   $0000_0028 $0000_0028 $0000_0028 $0000_0028 $0000_0028 $0000_0028 $0000_0028 $0000_0028
+           simulator $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+  time A highs :: evt
+      evt  silicon 90 82 82 74 82 82 82 74 simulator 0 0 0 0 0 0 0 0
+  time 3 A rises :: in
+      in   silicon $0007_FFFF     simulator $0000_0000
+  time 3 A rises :: z0
+      z0   silicon   $0000_0001 $0000_0001 $0000_0001 $0000_0001 $0000_0001 $0000_0001 $0000_0001 $0000_00CB
+           simulator $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+  time 3 A rises :: z8
+      z8   silicon   $0000_00CB $0000_00CB $0000_00CB $0000_00CB $0000_00CB $0000_00CB $0000_00F0 $0000_00F0
+           simulator $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+  time 3 A rises :: ev
+      ev   silicon   $0000_00CB $0000_00F0 $0000_00F0 $0000_00F0 $0000_00F0 $0000_00F0 $0000_00F0 $0000_00F0
+           simulator $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+  time 3 A rises :: evt
+      evt  silicon   210 242 242 234 242 242 242 234
+           simulator 0 0 0 0 0 0 0 0
+  timeout 60 on A rise :: in
+      in   silicon $01FF_FFFF     simulator $0000_0000
+  timeout 60 on A rise :: z0
+      z0   silicon   $0000_0008 $0000_0028 $0000_001D $0000_003D $0000_000D $0000_002D $0000_004D $0000_001D
+           simulator $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+  timeout 60 on A rise :: z8
+      z8   silicon   $0000_003D $0000_000D $0000_002D $0000_004D $0000_001D $0000_003D $0000_000D $0000_002D
+           simulator $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+  timeout 60 on A rise :: ev
+      ev   silicon   $0000_004D $0000_004F $0000_0049 $0000_004B $0000_004D $0000_004F $0000_0049 $0000_004B
+           simulator $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+  timeout 60 on A rise :: evt
+      evt  silicon 114 82 74 82 82 82 74 82 simulator 0 0 0 0 0 0 0 0
+  2 periods A-B count time :: in
+      in   silicon $000F_FFFF     simulator $0000_0000
+  2 periods A-B count time :: z0
+      z0   silicon   $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0078 $0000_0078
+           simulator $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+  2 periods A-B count time :: z8
+      z8   silicon   $0000_0078 $0000_0078 $0000_0078 $0000_0078 $0000_0078 $0000_0078 $0000_0078 $0000_0078
+           simulator $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+  2 periods A-B count time :: ev
+      ev   silicon   $0000_0078 $0000_0078 $0000_0078 $0000_0078 $0000_0078 $0000_0078 $0000_0078 $0000_0078
+           simulator $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+  2 periods A-B count time :: evt
+      evt  silicon   194 154 162 162 162 154 162 162
+           simulator 0 0 0 0 0 0 0 0
+  2 periods A-B count states :: in
+      in   silicon $000F_FFFF     simulator $0000_0000
+  2 periods A-B count states :: z0
+      z0   silicon   $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0050 $0000_0050
+           simulator $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+  2 periods A-B count states :: z8
+      z8   silicon   $0000_0050 $0000_0050 $0000_0050 $0000_0050 $0000_0050 $0000_0050 $0000_0050 $0000_0050
+           simulator $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+  2 periods A-B count states :: ev
+      ev   silicon   $0000_0050 $0000_0050 $0000_0050 $0000_0050 $0000_0050 $0000_0050 $0000_0050 $0000_0050
+           simulator $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+  2 periods A-B count states :: evt
+      evt  silicon   194 154 162 162 162 154 162 162
+           simulator 0 0 0 0 0 0 0 0
+  1 period A-A count time :: in
+      in   silicon $00FF_FFFF     simulator $0000_0000
+  1 period A-A count time :: z0
+      z0   silicon   $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0050 $0000_0050 $0000_0050 $0000_0050
+           simulator $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+  1 period A-A count time :: z8
+      z8   silicon   $0000_0050 $0000_0050 $0000_0050 $0000_0050 $0000_0050 $0000_0050 $0000_0050 $0000_0050
+           simulator $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+  1 period A-A count time :: ev
+      ev   silicon   $0000_0050 $0000_0050 $0000_0050 $0000_0050 $0000_0050 $0000_0050 $0000_0050 $0000_0050
+           simulator $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+  1 period A-A count time :: evt
+      evt  silicon 130 82 82 74 82 82 82 74 simulator 0 0 0 0 0 0 0 0
+  200+ clocks count time :: in
+      in   silicon $0000_7FFF     simulator $0000_0000
+  200+ clocks count time :: z8
+      z8   silicon   $0000_00B4 $0000_00B4 $0000_00B4 $0000_00B4 $0000_00B4 $0000_00B4 $0000_00B4 $0000_00B4
+           simulator $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+  200+ clocks count time :: ev
+      ev   silicon   $0000_00B4 $0000_00B4 $0000_00B4 $0000_00B4 $0000_00B4 $0000_00B4 $0000_00B4 $0000_00B4
+           simulator $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+  200+ clocks count time :: evt
+      evt  silicon   274 234 242 242 242 234 242 242
+           simulator 0 0 0 0 0 0 0 0
+  200+ clocks count states :: in
+      in   silicon $0000_7FFF     simulator $0000_0000
+  200+ clocks count states :: z8
+      z8   silicon   $0000_0078 $0000_0078 $0000_0078 $0000_0078 $0000_0078 $0000_0078 $0000_0078 $0000_0078
+           simulator $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+  200+ clocks count states :: ev
+      ev   silicon   $0000_0078 $0000_0078 $0000_0078 $0000_0078 $0000_0078 $0000_0078 $0000_0078 $0000_0078
+           simulator $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+  200+ clocks count states :: evt
+      evt  silicon   274 234 242 242 242 234 242 242
+           simulator 0 0 0 0 0 0 0 0
+  200+ clocks count periods :: in
+      in   silicon $0000_7FFF     simulator $0000_0000
+  200+ clocks count periods :: z8
+      z8   silicon   $0000_0003 $0000_0003 $0000_0003 $0000_0003 $0000_0003 $0000_0003 $0000_0003 $0000_0003
+           simulator $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+  200+ clocks count periods :: ev
+      ev   silicon   $0000_0003 $0000_0003 $0000_0003 $0000_0003 $0000_0003 $0000_0003 $0000_0003 $0000_0003
+           simulator $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000
+  200+ clocks count periods :: evt
+      evt  silicon   274 234 242 242 242 234 242 242
+           simulator 0 0 0 0 0 0 0 0
+
+-- bench3.spin2 @ 200 MHz source --
+' P2 bench batch 3: real wires. Needs two jumpers: P0-P2 and P1-P3.
+' BENCH-WIRES 0-2 1-3
+' BENCH-CLOCKS 20_000_000 200_000_000
+'
+' Part A, loop-back: one pin is driven with DRVH/DRVL and INA is read every 2 clocks for 32 clocks, right after.
+'   Each nibble of the result is P3 P2 P1 P0 at one read (first read = top nibble of the first long).
+'   P1's A input is set to P0 (pin-1) for the P0/P2 passes, so bit 1 shows the A-input path next to the wire (bit 2).
+' Part B, input smart modes on P2 (A = P2, fed by P0 over the wire; B = P3, fed by P1 over the wire).
+'   P0 and P1 are NCO square waves (base 5 clocks, Y $1000_0000: an 80-clock period), P1 a quarter period
+'   ahead or behind. P2's output stays disabled (TT = %00), so nothing fights the wires.
+'   Passes: in = P2's IN every 16 clocks (32 samples); z0/z8 = RQPIN every 32 clocks (16 reads);
+'   ev = up to 8 events: the value RDPIN gave and the clocks since the previous event (wait 4000 clocks max).
+CON _clkfreq = 200000000
+
+PUB go()
+  coginit(0, @bench, @tests)
+
+DAT             org
+bench           debug("BENCH 3 START")
+                mov     base, ptra
+
+' ── part A ──
+                fltl    #0 addpins 3
+                wrpin   #0, #0 addpins 3
+                wrpin   ##$7000_0000, #1            ' P1: A input = P0
+                drvl    #3                          ' P3 low (P1's pad, so P1's own level is steady)
+                drvl    #0
+                waitx   #100
+                mov     pass, i_p0h
+                call    #pass
+                call    #pack
+                debug("BENCH3 loop P0 rise :: ina ", uhex_long_(acc0), " ", uhex_long_(acc1))
+                waitx   #100
+                mov     pass, i_p0l
+                call    #pass
+                call    #pack
+                debug("BENCH3 loop P0 fall :: ina ", uhex_long_(acc0), " ", uhex_long_(acc1))
+                fltl    #0                          ' now drive P2 instead, P0 listens
+                drvl    #2
+                waitx   #100
+                mov     pass, i_p2h
+                call    #pass
+                call    #pack
+                debug("BENCH3 loop P2 rise :: ina ", uhex_long_(acc0), " ", uhex_long_(acc1))
+                waitx   #100
+                mov     pass, i_p2l
+                call    #pass
+                call    #pack
+                debug("BENCH3 loop P2 fall :: ina ", uhex_long_(acc0), " ", uhex_long_(acc1))
+                fltl    #2                          ' drive P3, P1 (plain input now) listens
+                drvl    #0
+                wrpin   #0, #1
+                waitx   #100
+                mov     pass, i_p3h
+                call    #pass
+                call    #pack
+                debug("BENCH3 loop P3 rise :: ina ", uhex_long_(acc0), " ", uhex_long_(acc1))
+                waitx   #100
+                mov     pass, i_p3l
+                call    #pass
+                call    #pack
+                debug("BENCH3 loop P3 fall :: ina ", uhex_long_(acc0), " ", uhex_long_(acc1))
+                fltl    #0 addpins 3
+                wrpin   #0, #0 addpins 3
+
+' ── part B ──
+                mov     tp, base
+.next           rdlong  mode, tp
+                add     tp, #4
+                rdlong  xv, tp
+                add     tp, #4
+                rdlong  yv, tp
+                add     tp, #4
+                rdlong  ph, tp                      ' P1's phase (X[31:16] of its NCO)
+                add     tp, #4
+                rdlong  nm, tp
+                add     tp, #4
+                add     nm, base
+                cmp     mode, ##$FFFF_FFFF          wz
+        if_z    jmp     #.done
+
+                call    #start                      ' pass in
+                rep     @.s1, #32
+                testp   #2                          wc
+                rcl     bits, #1
+                waitx   #10
+.s1
+                debug("BENCH3 ", zstr_(nm), " :: in ", uhex_long_(bits))
+
+                call    #start                      ' pass z: RQPIN every 32 clocks
+                mov     rp, #r0
+                rep     @.s2, #16
+                altd    rp
+                rqpin   0-0, #2
+                add     rp, #1
+                waitx   #24
+.s2
+                debug("BENCH3 ", zstr_(nm), " :: z0 ", uhex_long_(r0), " ", uhex_long_(r1), " ", uhex_long_(r2), " ", uhex_long_(r3), " ", uhex_long_(r4), " ", uhex_long_(r5), " ", uhex_long_(r6), " ", uhex_long_(r7))
+                debug("BENCH3 ", zstr_(nm), " :: z8 ", uhex_long_(r8), " ", uhex_long_(r9), " ", uhex_long_(r10), " ", uhex_long_(r11), " ", uhex_long_(r12), " ", uhex_long_(r13), " ", uhex_long_(r14), " ", uhex_long_(r15))
+
+                call    #start                      ' pass ev: events, RDPIN (acknowledges), clocks between
+                getct   t0
+                mov     n, #8
+                mov     rp, #r0
+                mov     dp, #r8
+                mov     r0, #0
+                mov     r1, #0
+                mov     r2, #0
+                mov     r3, #0
+                mov     r4, #0
+                mov     r5, #0
+                mov     r6, #0
+                mov     r7, #0
+                mov     r8, #0
+                mov     r9, #0
+                mov     r10, #0
+                mov     r11, #0
+                mov     r12, #0
+                mov     r13, #0
+                mov     r14, #0
+                mov     r15, #0
+.ev             mov     lim, ##1000                 ' ~4000+ clocks
+.w              testp   #2                          wc
+        if_c    jmp     #.got
+                djnz    lim, #.w
+                jmp     #.out
+.got            getct   t1
+                altd    rp
+                rdpin   0-0, #2
+                mov     dd, t1
+                sub     dd, t0
+                mov     t0, t1
+                altd    dp
+                mov     0-0, dd
+                add     rp, #1
+                add     dp, #1
+                djnz    n, #.ev
+.out            debug("BENCH3 ", zstr_(nm), " :: ev ", uhex_long_(r0), " ", uhex_long_(r1), " ", uhex_long_(r2), " ", uhex_long_(r3), " ", uhex_long_(r4), " ", uhex_long_(r5), " ", uhex_long_(r6), " ", uhex_long_(r7))
+                debug("BENCH3 ", zstr_(nm), " :: evt ", udec_(r8), " ", udec_(r9), " ", udec_(r10), " ", udec_(r11), " ", udec_(r12), " ", udec_(r13), " ", udec_(r14), " ", udec_(r15))
+                fltl    #0 addpins 3
+                wrpin   #0, #0 addpins 3
+                jmp     #.next
+
+.done           debug("BENCH DONE")
+                jmp     #$
+
+' part B: reset all four pins, set P2's mode, then start P2, then the two generators together
+start           fltl    #0 addpins 3
+                wrpin   #0, #3                      ' P3 plain input (P1 drives it)
+                wrpin   gmode, #0
+                wxpin   gx, #0
+                wypin   gy, #0
+                wrpin   gmode, #1
+                mov     t, ph
+                shl     t, #16
+                or      t, gx
+                wxpin   t, #1
+                wypin   gy, #1
+                wrpin   mode, #2
+                wxpin   xv, #2
+                wypin   yv, #2
+                dirh    #2
+        _ret_   dirh    #0 addpins 1
+
+' part A: the drive instruction goes in the first slot, then INA every 2 clocks
+pass            nop
+                mov     r0, ina
+                mov     r1, ina
+                mov     r2, ina
+                mov     r3, ina
+                mov     r4, ina
+                mov     r5, ina
+                mov     r6, ina
+                mov     r7, ina
+                mov     r8, ina
+                mov     r9, ina
+                mov     r10, ina
+                mov     r11, ina
+                mov     r12, ina
+                mov     r13, ina
+                mov     r14, ina
+        _ret_   mov     r15, ina
+
+' r0..r15 → acc0/acc1, one nibble (P3..P0) per read
+pack            mov     acc0, #0
+                mov     acc1, #0
+                mov     i, #0
+.l              alts    i, #r0
+                mov     t, 0-0
+                cmp     i, #8                       wc
+        if_c    rolnib  acc0, t, #0
+        if_nc   rolnib  acc1, t, #0
+                add     i, #1
+                cmp     i, #16                      wz
+        if_nz   jmp     #.l
+                ret
+
+i_p0h           drvh    #0
+i_p0l           drvl    #0
+i_p2h           drvh    #2
+i_p2l           drvl    #2
+i_p3h           drvh    #3
+i_p3l           drvl    #3
+gmode           long    %01_00110_0                 ' generators: NCO frequency, output enabled
+gx              long    5
+gy              long    $1000_0000
+mode            long    0
+xv              long    0
+yv              long    0
+ph              long    0
+nm              long    0
+bits            long    0
+base            long    0
+tp              long    0
+t               long    0
+t0              long    0
+t1              long    0
+dd              long    0
+dp              long    0
+rp              long    0
+n               long    0
+i               long    0
+lim             long    0
+acc0            long    0
+acc1            long    0
+r0              long    0
+r1              long    0
+r2              long    0
+r3              long    0
+r4              long    0
+r5              long    0
+r6              long    0
+r7              long    0
+r8              long    0
+r9              long    0
+r10             long    0
+r11             long    0
+r12             long    0
+r13             long    0
+r14             long    0
+r15             long    0
+
+' P2 modes: output disabled (TT %00), A = P2 itself, B = pin+1 (P3)
+                orgh
+tests           long    $0100_0000 | %01011_0, 0,      0,     $4000,  s_q1 - tests
+                long    $0100_0000 | %01011_0, 0,      0,     $C000,  s_q2 - tests
+                long    $0100_0000 | %01011_0, 200,    0,     $4000,  s_q3 - tests
+                long    $0100_0000 | %01100_0, 0,      0,     $4000,  s_c1 - tests
+                long    $0100_0000 | %01100_0, 160,    0,     $4000,  s_c2 - tests
+                long    $0100_0000 | %01101_0, 0,      0,     $4000,  s_c3 - tests
+                long    $0100_0000 | %01101_0, 0,      0,     $C000,  s_c4 - tests
+                long    $0100_0000 | %01110_0, 0,      0,     $4000,  s_c5 - tests
+                long    $0100_0000 | %01110_0, 0,      1,     $4000,  s_c6 - tests
+                long    $0100_0000 | %01111_0, 0,      0,     $4000,  s_c7 - tests
+                long    $0100_0000 | %01111_0, 100,    0,     $4000,  s_c8 - tests
+                long    $0100_0000 | %01111_0, 0,      1,     $4000,  s_c9 - tests
+                long    $0100_0000 | %10000_0, 0,      0,     $4000,  s_t1 - tests
+                long    $0100_0000 | %10001_0, 0,      0,     $4000,  s_t2 - tests
+                long    $0100_0000 | %10010_0, 3,      %001,  $4000,  s_t3 - tests
+                long    $0100_0000 | %10010_0, 60,     %101,  $4000,  s_t4 - tests
+                long    $0100_0000 | %10011_0, 2,      %00,   $4000,  s_p1 - tests
+                long    $0100_0000 | %10100_0, 2,      %00,   $4000,  s_p2 - tests
+                long    $0000_0000 | %10011_0, 1,      %00,   $4000,  s_p3 - tests
+                long    $0100_0000 | %10101_0, 200,    %00,   $4000,  s_p4 - tests
+                long    $0100_0000 | %10110_0, 200,    %00,   $4000,  s_p5 - tests
+                long    $0100_0000 | %10111_0, 200,    %00,   $4000,  s_p6 - tests
+                long    -1, 0, 0, 0, 0
+
+s_q1            byte    "quadrature X0 B ahead", 0
+s_q2            byte    "quadrature X0 B behind", 0
+s_q3            byte    "quadrature X200 B ahead", 0
+s_c1            byte    "A-rise & B-high X0", 0
+s_c2            byte    "A-rise & B-high X160", 0
+s_c3            byte    "A-rise B=dir X0 B ahead", 0
+s_c4            byte    "A-rise B=dir X0 B behind", 0
+s_c5            byte    "A-rises X0", 0
+s_c6            byte    "A-rise up B-rise down X0", 0
+s_c7            byte    "A-highs X0", 0
+s_c8            byte    "A-highs X100", 0
+s_c9            byte    "A-high up B-high down X0", 0
+s_t1            byte    "time A states", 0
+s_t2            byte    "time A highs", 0
+s_t3            byte    "time 3 A rises", 0
+s_t4            byte    "timeout 60 on A rise", 0
+s_p1            byte    "2 periods A-B count time", 0
+s_p2            byte    "2 periods A-B count states", 0
+s_p3            byte    "1 period A-A count time", 0
+s_p4            byte    "200+ clocks count time", 0
+s_p5            byte    "200+ clocks count states", 0
+s_p6            byte    "200+ clocks count periods", 0
+

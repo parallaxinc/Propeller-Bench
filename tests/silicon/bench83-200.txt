@@ -1,0 +1,9 @@
+Cog0  INIT $0000_0000 $0000_0000 load
+Cog0  INIT $0000_0FA8 $0000_19F0 jump
+Cog0  INIT $0000_1890 $0000_0000 load
+Cog0  BENCH83 ct1 :: 0 1 1
+Cog0  BENCH83 after-debug :: 1 4
+Cog0  BENCH83 level :: 1 1 1 1
+Cog0  BENCH83 fresh :: 1 0 0 0 0 0 0 0
+Cog0  BENCH83 timeout :: 1 1 3 1 1 1 1
+Cog0  BENCH DONE

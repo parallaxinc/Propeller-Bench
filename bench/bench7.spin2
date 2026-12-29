@@ -1,0 +1,110 @@
+' P2 bench batch 7: timing between cogs through hub RAM, and how long DEBUG statements take. No jumpers needed.
+' BENCH-CLOCKS 20_000_000 200_000_000
+'
+'   hub  k    - cog 1 waits k clocks (k = 0..15, so every hub-slot phase is covered), takes CT, WRLONGs it; cog 0
+'               spins on RDLONG of that long and takes CT the moment it changes. Printed: cog 0's CT minus cog 1's
+'               (the WRLONG-to-RDLONG latency as seen by a polling loop), and the same with WRBYTE.
+'   debug     - CT before and after a few DEBUG statements: clocks each one costs the program.
+CON _clkfreq = 200_000_000
+
+VAR long mail, seq, done, wra
+
+PUB go()
+  wra := @writer
+  coginit(0, @bench, @mail)
+
+DAT             org
+bench           debug("BENCH 7 START")
+                mov     mp, ptra                    ' @mail, @seq, @done in a row
+                mov     sp, ptra
+                add     sp, #4
+                mov     dp, ptra
+                add     dp, #8
+                mov     wa, ptra
+                add     wa, #12
+                rdlong  wa, wa                      ' @writer
+                mov     k, #0
+.k              wrlong  #0, mp
+                wrlong  k, sp                       ' cog 1's wait for this round
+                wrlong  #0, dp
+                setq    mp                          ' cog 1's PTRA = @mail
+                coginit #1, wa
+                ' spin until the long changes
+.w1             rdlong  x, mp                       wz
+        if_z    jmp     #.w1
+                getct   t2
+                sub     t2, x
+                ' second half: the same with a byte (cog 1 clears the long, then writes a byte and its CT into done)
+.w2             rdlong  y, mp                       wz
+        if_nz   jmp     #.w2
+.w3             rdbyte  z, mp                       wz
+        if_z    jmp     #.w3
+                getct   t3
+.w4             rdlong  y, dp                       wz
+        if_z    jmp     #.w4
+                sub     t3, y
+                debug("BENCH7 hub ", udec_(k), " :: long ", udec_(t2), " byte ", udec_(t3))
+                cogstop #1
+                add     k, #1
+                cmp     k, #16                      wc
+        if_c    jmp     #.k
+
+                ' DEBUG cost: CT around statements
+                getct   a
+                debug("x")
+                getct   b
+                sub     b, a
+                getct   a
+                debug("BENCH7 probe ", uhex_long_(a))
+                getct   c
+                sub     c, a
+                getct   a
+                debug(udec(k), udec(x), udec(y))
+                getct   d
+                sub     d, a
+                debug("BENCH7 debug :: short ", udec_(b), " hex ", udec_(c), " three ", udec_(d))
+                debug("BENCH DONE")
+                jmp     #$
+
+wa              long    0
+mp              long    0
+sp              long    0
+dp              long    0
+k               long    0
+x               long    0
+y               long    0
+z               long    0
+t2              long    0
+t3              long    0
+a               long    0
+b               long    0
+c               long    0
+d               long    0
+
+' cog 1: wait k, write CT as a long; then wait k again, write the byte 1 and mark when (CT into done)
+                org
+writer          mov     wm, ptra
+                mov     ws, wm
+                add     ws, #4
+                mov     wd, wm
+                add     wd, #8
+                rdlong  wk, ws
+                waitx   ##2000                      ' let cog 0 reach its loop
+                waitx   wk
+                getct   wt
+                wrlong  wt, wm
+                waitx   ##2000
+                wrlong  #0, wm                      ' clear the long (cog 0 now waits on done)
+                waitx   ##1000
+                waitx   wk
+                getct   wt
+                wrbyte  #1, wm
+                waitx   #100
+                wrlong  wt, wd
+                jmp     #$
+
+wm              long    0
+ws              long    0
+wd              long    0
+wk              long    0
+wt              long    0

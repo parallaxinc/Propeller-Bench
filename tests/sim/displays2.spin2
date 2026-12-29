@@ -1,0 +1,22 @@
+CON _clkfreq = 200_000_000
+
+PUB go() | i, x, y, v
+
+  debug(`LOGIC MyLogic SAMPLES 32 'clk' 'data' 'cnt' 4 RANGE)
+  debug(`SCOPE_XY MyXY SIZE 80 RANGE 1000 SAMPLES 64 'xy')
+  debug(`FFT MyFFT SIZE 256 120 SAMPLES 256 0 63)
+  debug(`MyFFT 'sig' 0 1000 120 0 %0011)
+  debug(`SPECTRO MySpec SAMPLES 256 0 63 DEPTH 120 RANGE 1000 RATE 64)
+  debug(`BITMAP MyBits SIZE 32 32 DOTSIZE 4 RGB8)
+  debug(`MIDI MyMidi SIZE 2 RANGE 48 72)
+  debug(`MyMidi $90 60 100 64 127 67 40)
+
+  repeat i from 0 to 1023
+    debug(`MyBits `(i * 7))
+  repeat i from 0 to 799
+    x, y := polxy(1000, i << 25)
+    v := (x * 3 / 4) + (qsin(500, i, 23))
+    debug(`MyLogic `(i & 1 | (i >> 3 & 1) << 1 | (i >> 2 & 15) << 2))
+    debug(`MyXY `(x, y / 2))
+    debug(`MyFFT `(v))
+    debug(`MySpec `(v))

@@ -1,0 +1,132 @@
+' P2 bench batch 87 (v110, item 6): streamer and FIFO rows of docs/verilog-vs-simulator.md the simulator has
+' differently from cog_xfr.sv / cog_mem.sv, measured before any change. XFRQ = $1000_0000 (16 clocks a sample).
+'   xstop :: POLLXFI 20 clocks after an XSTOP of a running command; POLLXRO 200 clocks after it (cleared first)
+'   xrl :: POLLXRL after a LUT-offset command that reads LUT $1FF; then again after it is set and one more XINIT
+'          (an X command does not clear XRL: cog.sv)
+'   xmt :: POLLXMT 20 clocks after an XINIT that throws away a buffered XCONT (cleared before the XINIT)
+'   lazy :: a 16-sample 8-pin WFBYTE capture of $A5 into $EE-filled hub, no WAITXFI / POLLXFI: the bytes at +0 and
+'           +15 read 600 clocks after the XINIT, and GETPTR - $2000 then
+'   getptr :: WRFAST #1 (one 64-byte block), a 100-sample capture, WAITXFI: GETPTR - $2000
+'   unaligned :: RDFAST #1,$1001 over hub bytes = their address's low byte: the 59th .. 66th RFBYTE
+'   fastfrq :: SETXFRQ $C000_0000, 16 immediate samples: the clocks from XINIT to WAITXFI's return
+' No jumpers.
+' BENCH-CLOCKS 20_000_000 200_000_000
+CON _clkfreq = 200_000_000
+
+PUB go()
+  coginit(0, @bench, 0)
+
+DAT             org
+bench           debug("BENCH 87 START")
+                drvl    #8 addpins 7
+                or      outa, ##$A500
+                setxfrq ##$1000_0000
+
+                xinit   immcmd, #0                          ' 1000 samples: running
+                waitx   #200
+                pollxfi
+                xstop
+                waitx   #20
+                pollxfi                         wc
+                wrc     r0
+                pollxro
+                waitx   #200
+                pollxro                         wc
+                wrc     r1
+                debug("BENCH87 xstop :: ", udec_(r0), " ", udec_(r1))
+
+                pollxrl
+                xinit   lutcmd, #$1F                        ' 4 x 8-bit offsets from LUT $1E0: the first is $1FF
+                waitxfi
+                waitx   #20
+                pollxrl                         wc
+                wrc     r0
+                xinit   lutcmd, #$1F
+                waitxfi
+                waitx   #20                                 ' (XRL set again)
+                xinit   imm4, #0
+                waitxfi
+                pollxrl                         wc
+                wrc     r1
+                debug("BENCH87 xrl :: ", udec_(r0), " ", udec_(r1))
+
+                xinit   immcmd, #0
+                xcont   immcmd, #0                          ' buffered
+                waitx   #40
+                pollxmt
+                xinit   imm4, #0                            ' the buffered one is thrown away
+                waitx   #20
+                pollxmt                         wc
+                wrc     r0
+                waitxfi
+                debug("BENCH87 xmt :: ", udec_(r0))
+
+                call    #fill
+                wrfast  #0, ##$2000
+                xinit   cap16, #0
+                waitx   ##600
+                rdbyte  r0, ##$2000
+                rdbyte  r1, ##$200F
+                getptr  r2
+                sub     r2, ##$2000
+                debug("BENCH87 lazy :: ", uhex_byte_(r0), " ", uhex_byte_(r1), " ", sdec_(r2))
+
+                call    #fill
+                wrfast  #1, ##$2000
+                xinit   cap100, #0
+                waitxfi
+                waitx   #50
+                getptr  r0
+                sub     r0, ##$2000
+                debug("BENCH87 getptr :: ", sdec_(r0))
+
+                mov     ad, ##$1000                         ' hub bytes = the low byte of their address
+                mov     ix, #0
+.h              wrbyte  ix, ad
+                add     ad, #1
+                incmod  ix, #255                wc
+        if_nc   jmp     #.h
+                rdfast  #1, ##$1001
+                mov     ix, #0
+.r              rfbyte  v
+                cmp     ix, #58                 wc
+        if_nc   altd    ix, #rb - 58
+        if_nc   mov     0-0, v
+                add     ix, #1
+                cmp     ix, #66                 wc
+        if_c    jmp     #.r
+                debug("BENCH87 unaligned :: ", uhex_reg_array_(#rb, #8))
+
+                setxfrq ##$C000_0000
+                getct   t0
+                xinit   imm16, #0
+                waitxfi
+                getct   t1
+                sub     t1, t0
+                debug("BENCH87 fastfrq :: ", udec_(t1))
+                debug("BENCH DONE")
+.l              jmp     #.l
+
+fill            mov     ad, ##$2000
+                mov     ix, #128
+.f              wrlong  ee, ad
+                add     ad, #4
+                djnz    ix, #.f
+                ret
+
+immcmd          long    $6F06_0000 | 1000                   ' imm 8 pins 4 DACs, no pin output (e = 0), 1000 samples
+imm4            long    $6F06_0000 | 4
+imm16           long    $6F06_0000 | 16
+lutcmd          long    $3F0F_0000 | 4                      ' imm -> LUT, 8-bit offsets, LUT base $1E0
+cap16           long    $EF06_0000 | 9 << 20 | 16           ' 8 pins from P8 -> WFBYTE
+cap100          long    $EF06_0000 | 9 << 20 | 100
+ee              long    $EEEE_EEEE
+r0              res     1
+r1              res     1
+r2              res     1
+t0              res     1
+t1              res     1
+ix              res     1
+ad              res     1
+v               res     1
+rb              res     8

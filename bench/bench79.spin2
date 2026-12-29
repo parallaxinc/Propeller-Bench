@@ -1,0 +1,473 @@
+' P2 bench batch 79: the hub FIFO against RDLONG / WRLONG (cog_mem.sv: the FIFO's hub reads have priority, a random
+' access whose slot falls on one waits 8 clocks more). Every number is a GETCT difference around one instruction
+' (2 = nothing in between). q = 0 .. 7 is the data long's address, $5000 + 4 q: its hub slot.
+'   rdfast A :: RDFAST #0 to $5000 / $5004 / $5001 (A = 0, 1, 2) started P = 0 .. 7 clocks after a hub-aligned RDLONG
+'   after N :: RDLONG of long q, N + 2 clocks after a RDFAST of $4000 (the FIFO still filling), N = 0, 2 .. 26
+'   pop K M :: RDFAST, a long wait (the FIFO full), 0 / 6 / 7 RFLONGs (K = 0, 1, 2), M + 2 clocks, then RDLONG of long q
+'   hubrd N :: hub-exec: a branch into hub code, N NOPs, RDLONG of long q (N = 0 .. 15)
+'   hubwr N :: the same with WRLONG
+'   hubblk N :: the same with SETQ #15 + RDLONG (N = 0, 2 .. 14)
+'   hubblw N :: the same with SETQ #15 + WRLONG (N = 0 .. 15)
+'   hubfill :: hub-exec, the Spin2 interpreter's LONGFILL loop 16 times (MOV, FLE, SUB, DJF not taken, SETQ and RDLONG
+'              with a false condition, SETQ #15 + WRLONG to long q, DJNZ back), from GETCT to GETCT; hubfil2 without the two false ones
+'   retblk / retwr / retrd :: hub code calls a cog routine that ends in _RET_ on SETQ #15 + WRLONG / WRLONG / RDLONG of
+'              long q: from the GETCT before the CALL to the one after the return
+'   qdiv / qrep / qabs / qmul :: cog-exec, P = 0 .. 7 clocks after a hub-aligned RDLONG: QDIV + GETQX; the same in REP #2, #1;
+'              the interpreter's divide (ABS, TESTB, ABS, REP, QDIV, GETQX, NEG); QMUL + GETQX
+'   hubrun Q :: hub-exec, 24 NOPs, then nine RDLONGs of long Q with a GETCT after each: the eight differences
+' No jumpers.
+' BENCH-CLOCKS 20_000_000 200_000_000
+CON _clkfreq = 200_000_000
+
+PUB go()
+  coginit(0, @bench, @hub)
+
+DAT             org
+bench           debug("BENCH 79 START")
+                mov     u, #0
+a0              mov     q, #0
+a1              alts    u, #atab
+                mov     pa, 0-0
+                rdlong  x, d4000                     ' (hub-aligned)
+                waitx   q
+                getct   t0
+                rdfast  #0, pa
+                getct   t1
+                call    #store
+                incmod  q, #7                   wc
+        if_nc   jmp     #a1
+                debug("BENCH79 rdfast ", udec_(u), " :: ", udec_reg_array_(#rsl, #8))
+                add     u, #1
+                cmp     u, #3                   wc
+        if_c    jmp     #a0
+
+                mov     u, #0
+b0              mov     q, #0
+b1              call    #setpa
+                rdfast  #0, d4000
+                waitx   u
+                getct   t0
+                rdlong  x, pa
+                getct   t1
+                call    #store
+                incmod  q, #7                   wc
+        if_nc   jmp     #b1
+                debug("BENCH79 after ", udec_(u), " :: ", udec_reg_array_(#rsl, #8))
+                add     u, #2
+                cmp     u, #28                  wc
+        if_c    jmp     #b0
+
+                mov     k, #0
+c00             mov     u, #0
+c0              mov     q, #0
+c1              call    #setpa
+                rdfast  #0, d4000
+                waitx   #60
+                cmp     k, #1                   wc
+        if_nc   rflong  x
+        if_nc   rflong  x
+        if_nc   rflong  x
+        if_nc   rflong  x
+        if_nc   rflong  x
+        if_nc   rflong  x
+                cmp     k, #2                   wc
+        if_nc   rflong  x
+                waitx   u
+                getct   t0
+                rdlong  x, pa
+                getct   t1
+                call    #store
+                incmod  q, #7                   wc
+        if_nc   jmp     #c1
+                debug("BENCH79 pop ", udec_(k), " ", udec_(u), " :: ", udec_reg_array_(#rsl, #8))
+                add     u, #1
+                cmp     u, #13                  wc
+        if_c    jmp     #c0
+                add     k, #1
+                cmp     k, #3                   wc
+        if_c    jmp     #c00
+
+                mov     u, #0
+d0              mov     q, #0
+d1              call    #setpa
+                mov     pb, #(@hubD - @hub)
+                call    #gohub
+                call    #store
+                incmod  q, #7                   wc
+        if_nc   jmp     #d1
+                debug("BENCH79 hubrd ", udec_(u), " :: ", udec_reg_array_(#rsl, #8))
+                add     u, #1
+                cmp     u, #16                  wc
+        if_c    jmp     #d0
+
+                mov     u, #0
+f0              mov     q, #0
+f1              call    #setpa
+                mov     pb, #(@hubF - @hub)
+                call    #gohub
+                call    #store
+                incmod  q, #7                   wc
+        if_nc   jmp     #f1
+                debug("BENCH79 hubwr ", udec_(u), " :: ", udec_reg_array_(#rsl, #8))
+                add     u, #1
+                cmp     u, #16                  wc
+        if_c    jmp     #f0
+
+                mov     u, #0
+g0              mov     q, #0
+g1              call    #setpa
+                mov     pb, #(@hubG - @hub)
+                call    #gohub
+                call    #store
+                incmod  q, #7                   wc
+        if_nc   jmp     #g1
+                debug("BENCH79 hubblk ", udec_(u), " :: ", udec_reg_array_(#rsl, #8))
+                add     u, #2
+                cmp     u, #16                  wc
+        if_c    jmp     #g0
+
+                mov     u, #0
+w0              mov     q, #0
+w1              call    #setpa
+                mov     pb, #(@hubH - @hub)
+                call    #gohub
+                call    #store
+                incmod  q, #7                   wc
+        if_nc   jmp     #w1
+                debug("BENCH79 hubblw ", udec_(u), " :: ", udec_reg_array_(#rsl, #8))
+                add     u, #1
+                cmp     u, #16                  wc
+        if_c    jmp     #w0
+
+                mov     u, #16
+                mov     q, #0
+l1              call    #setpa
+                mov     pb, ##(@hubL - @hub)
+                call    #gohub
+                call    #store
+                incmod  q, #7                   wc
+        if_nc   jmp     #l1
+                debug("BENCH79 hubfill :: ", udec_reg_array_(#rsl, #8))
+
+                mov     u, #16
+                mov     q, #0
+m1              call    #setpa
+                mov     pb, ##(@hubM - @hub)
+                call    #gohub
+                call    #store
+                incmod  q, #7                   wc
+        if_nc   jmp     #m1
+                debug("BENCH79 hubfil2 :: ", udec_reg_array_(#rsl, #8))
+
+                mov     u, #16
+                mov     q, #0
+r1              call    #setpa
+                mov     pb, ##(@hubR1 - @hub)
+                call    #gohub
+                call    #store
+                incmod  q, #7                   wc
+        if_nc   jmp     #r1
+                debug("BENCH79 retblk :: ", udec_reg_array_(#rsl, #8))
+
+                mov     u, #16
+                mov     q, #0
+r2              call    #setpa
+                mov     pb, ##(@hubR2 - @hub)
+                call    #gohub
+                call    #store
+                incmod  q, #7                   wc
+        if_nc   jmp     #r2
+                debug("BENCH79 retwr :: ", udec_reg_array_(#rsl, #8))
+
+                mov     u, #16
+                mov     q, #0
+r3              call    #setpa
+                mov     pb, ##(@hubR3 - @hub)
+                call    #gohub
+                call    #store
+                incmod  q, #7                   wc
+        if_nc   jmp     #r3
+                debug("BENCH79 retrd :: ", udec_reg_array_(#rsl, #8))
+
+                mov     q, #0
+q1              rdlong  x, d4000
+                waitx   q
+                getct   t0
+                qdiv    big, #7
+                getqx   x
+                getct   t1
+                call    #store
+                incmod  q, #7                   wc
+        if_nc   jmp     #q1
+                debug("BENCH79 qdiv :: ", udec_reg_array_(#rsl, #8))
+
+                mov     q, #0
+q2              rdlong  x, d4000
+                waitx   q
+                getct   t0
+                rep     #2, #1
+                qdiv    big, #7
+                getqx   x
+                getct   t1
+                call    #store
+                incmod  q, #7                   wc
+        if_nc   jmp     #q2
+                debug("BENCH79 qrep :: ", udec_reg_array_(#rsl, #8))
+
+                mov     q, #0
+q3              rdlong  x, d4000
+                waitx   q
+                getct   t0
+                abs     x, big                  wc
+                testb   x, #31                  wc
+                abs     x, big
+                rep     #2, #1
+                qdiv    big, #7
+                getqx   x
+        if_c    neg     x
+                getct   t1
+                call    #store
+                incmod  q, #7                   wc
+        if_nc   jmp     #q3
+                debug("BENCH79 qabs :: ", udec_reg_array_(#rsl, #8))
+
+                mov     q, #0
+q4              rdlong  x, d4000
+                waitx   q
+                getct   t0
+                qmul    big, #7
+                getqx   x
+                getct   t1
+                call    #store
+                incmod  q, #7                   wc
+        if_nc   jmp     #q4
+                debug("BENCH79 qmul :: ", udec_reg_array_(#rsl, #8))
+
+                mov     q, #0
+h1              call    #setpa
+                mov     pb, ptra
+                add     pb, ##(@hubE - @hub)
+                call    pb
+                sub     e8, e7
+                sub     e7, e6
+                sub     e6, e5
+                sub     e5, e4
+                sub     e4, e3
+                sub     e3, e2
+                sub     e2, e1
+                sub     e1, e0
+                debug("BENCH79 hubrun ", udec_(q), " :: ", udec_reg_array_(#e1, #8))
+                incmod  q, #7                   wc
+        if_nc   jmp     #h1
+                debug("BENCH DONE")
+                jmp     #$
+
+setpa           mov     pa, q                        ' the data long: $5000 + 4 q
+                shl     pa, #2
+        _ret_   add     pa, d5000
+
+gohub           add     pb, ptra                     ' enter 16 - u NOPs... u NOPs before the access
+                mov     t, #16
+                sub     t, u
+                shl     t, #2
+                add     pb, t
+                jmp     pb                           ' (its RET returns to gohub's caller)
+
+store           mov     t, t1
+                sub     t, t0
+                altd    q, #rsl
+        _ret_   mov     0-0, t
+
+cretblk         setq    #15
+        _ret_   wrlong  buf, pa
+cretwr  _ret_   wrlong  x, pa
+cretrd  _ret_   rdlong  x, pa
+
+atab            long    $5000, $5004, $5001
+d4000           long    $4000
+d5000           long    $5000
+big             long    1_000_000
+u               long    0
+q               long    0
+k               long    0
+t               long    0
+x               long    0
+t0              long    0
+t1              long    0
+rsl             long    0[8]
+e0              long    0
+e1              long    0
+e2              long    0
+e3              long    0
+e4              long    0
+e5              long    0
+e6              long    0
+e7              long    0
+e8              long    0
+buf             long    0[16]
+
+                orgh
+hub
+hubD            nop
+                nop
+                nop
+                nop
+                nop
+                nop
+                nop
+                nop
+                nop
+                nop
+                nop
+                nop
+                nop
+                nop
+                nop
+                nop
+                getct   t0
+                rdlong  x, pa
+                getct   t1
+                ret
+hubF            nop
+                nop
+                nop
+                nop
+                nop
+                nop
+                nop
+                nop
+                nop
+                nop
+                nop
+                nop
+                nop
+                nop
+                nop
+                nop
+                getct   t0
+                wrlong  x, pa
+                getct   t1
+                ret
+hubG            nop
+                nop
+                nop
+                nop
+                nop
+                nop
+                nop
+                nop
+                nop
+                nop
+                nop
+                nop
+                nop
+                nop
+                nop
+                nop
+                getct   t0
+                setq    #15
+                rdlong  buf, pa
+                getct   t1
+                ret
+hubH            nop
+                nop
+                nop
+                nop
+                nop
+                nop
+                nop
+                nop
+                nop
+                nop
+                nop
+                nop
+                nop
+                nop
+                nop
+                nop
+                getct   t0
+                setq    #15
+                wrlong  buf, pa
+                getct   t1
+                ret
+hubE            nop
+                nop
+                nop
+                nop
+                nop
+                nop
+                nop
+                nop
+                nop
+                nop
+                nop
+                nop
+                nop
+                nop
+                nop
+                nop
+                nop
+                nop
+                nop
+                nop
+                nop
+                nop
+                nop
+                nop
+                rdlong  x, pa
+                getct   e0
+                rdlong  x, pa
+                getct   e1
+                rdlong  x, pa
+                getct   e2
+                rdlong  x, pa
+                getct   e3
+                rdlong  x, pa
+                getct   e4
+                rdlong  x, pa
+                getct   e5
+                rdlong  x, pa
+                getct   e6
+                rdlong  x, pa
+                getct   e7
+                rdlong  x, pa
+                getct   e8
+                ret
+hubL            getct   t0
+                modcz   _clr, _clr              wcz
+                mov     k, #16
+.lp             mov     x, #16
+                fle     x, k
+                sub     t, #0
+                djf     big, #.out
+        if_z    setq    #15
+        if_z    rdlong  buf, pa
+                setq    #15
+                wrlong  buf, pa
+                djnz    k, #.lp
+.out            getct   t1
+                ret
+hubM            getct   t0
+                modcz   _clr, _clr              wcz
+                mov     k, #16
+.lp             mov     x, #16
+                fle     x, k
+                sub     t, #0
+                djf     big, #.out
+                setq    #15
+                wrlong  buf, pa
+                djnz    k, #.lp
+.out            getct   t1
+                ret
+hubR1           getct   t0
+                call    #cretblk
+                getct   t1
+                ret
+hubR2           getct   t0
+                call    #cretwr
+                getct   t1
+                ret
+hubR3           getct   t0
+                call    #cretrd
+                getct   t1
+                ret

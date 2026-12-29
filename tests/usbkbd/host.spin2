@@ -1,0 +1,217 @@
+' A small USB host for the tests (v258-pre3): a low-speed device on DM / DP is found, reset, given address 1, asked for its
+' descriptors, configured as a HID keyboard and polled on endpoint 1. The transactions are PASM in hub (txn); the
+' sequence is Spin2. What it finds goes to R: tests/usbkbd-checks.js reads it there. Asked of it below R:
+' long[R - 4] = how many reports to wait for, long[R - 8] = the LEDs to set, long[R - 12] = the idle rate (x 4 ms).
+CON _clkfreq = 180_000_000
+    DM = 16
+    DP = 17
+    R = $7F000
+    NCO = 546                                    ' 1.5 Mbit/s at 180 MHz: 1_500_000 / 180_000_000 * 65536
+    IPD = 480                                    ' four low-speed bit times
+    P_SETUP = $2D, P_IN = $69, P_OUT = $E1, P_DATA0 = $C3, P_DATA1 = $4B, P_ACK = $D2, P_NAK = $5A, P_STALL = $1E
+
+VAR byte tx[16], rx[32], adr, buf[80]
+
+PUB go() | n, k, got, t
+  longfill(R, 0, 20)
+  wrpin(DM addpins 1, %1_11011_0 + 1 << 16)
+  wxpin(DM, %10 << 14 + NCO)                     ' host, low speed
+  pinl(DM addpins 1)
+  wypin(DM, 0)                                   ' idle: the two 15 k pull-downs
+  repeat until rqpin(DM) & 3                     ' J or K: something is plugged in
+  waitms(2)
+  long[R] := rqpin(DM) & $FF
+  wypin(DM, 1)                                   ' SE0: the bus reset
+  waitms(10)
+  wypin(DM, 0)
+  waitms(2)
+  long[R + 4] := rqpin(DM) & $FF
+  ' the first 8 bytes of the device descriptor at address 0, then the address
+  long[R + 8] := control($80, 6, $0100, 0, 8, @buf)
+  bytemove(R + $40, @buf, 8)
+  long[R + 12] := control($00, 5, 1, 0, 0, 0)
+  adr := 1
+  waitms(2)
+  long[R + 16] := control($80, 6, $0100, 0, 18, R + $50)
+  long[R + 20] := control($80, 6, $0200, 0, 255, R + $70)
+  long[R + 24] := control($80, 6, $0302, $0409, 255, R + $A0)
+  long[R + 28] := control($00, 9, 1, 0, 0, 0)
+  long[R + 32] := control($81, 6, $2200, 0, 63, R + $200)
+  long[R + 36] := control($21, 10, long[R - 12] << 8, 0, 0, 0)   ' SET_IDLE: 0 = reports only on a change, else x 4 ms
+  buf[0] := long[R - 8]                          ' the LEDs the test asks for
+  long[R + 40] := control($21, 9, $0200, 0, 1, @buf)
+  long[R + 44] := control($80, 6, $0600, 0, 10, @buf)     ' a device qualifier: a low-speed device has none (STALL)
+  long[R + 48] := control($A1, 3, 0, 0, 1, R + $F0)       ' GET_PROTOCOL
+  ' poll endpoint 1 each millisecond: every report goes to R + $300, eight bytes each
+  n := 0
+  t := getct()
+  repeat
+    got := xact(token(P_IN, adr, 1), 0, 0)
+    if got == 11 and crc16(@rx + 1, 8) == rx[9] | rx[10] << 8
+      bytemove(R + $300 + n * 8, @rx + 1, 8)
+      byte[R + $2C0 + n] := rx[0]
+      n++
+      long[R + 52] := n
+    elseif got == 1 and rx[0] == P_NAK
+      long[R + 56]++
+    else
+      long[R + 72]++
+    if n >= long[R - 4]
+      quit
+    waitct(t += clkfreq / 1000)
+  long[R + 60] := $600D
+  repeat
+
+PRI control(bm, rq, val, idx, len, pdata) : n | got, k, tries
+  tx[0] := P_DATA0
+  tx[1] := bm
+  tx[2] := rq
+  tx[3] := val
+  tx[4] := val >> 8
+  tx[5] := idx
+  tx[6] := idx >> 8
+  tx[7] := len
+  tx[8] := len >> 8
+  got := xact(token(P_SETUP, adr, 0), @tx, 8)
+  if got <> 1 or rx[0] <> P_ACK
+    return -1
+  if len and bm & $80
+    k := P_DATA1
+    repeat
+      got := xact(token(P_IN, adr, 0), 0, 0)
+      if got == 1 and rx[0] == P_NAK
+        if ++tries > 100
+          return -3
+        next
+      if got == 1 and rx[0] == P_STALL
+        return -9
+      if got < 3 or rx[0] <> k or crc16(@rx + 1, got - 3) <> rx[got - 2] | rx[got - 1] << 8
+        return -2
+      bytemove(pdata + n, @rx + 1, got - 3)
+      n += got - 3
+      k ^= P_DATA0 ^ P_DATA1
+    until got - 3 < 8 or n >= len
+    tx[0] := P_DATA1
+    got := xact(token(P_OUT, adr, 0), @tx, 0)
+    if got <> 1 or rx[0] <> P_ACK
+      return -4
+    return
+  if len
+    tx[0] := P_DATA1
+    bytemove(@tx + 1, pdata, len)
+    got := xact(token(P_OUT, adr, 0), @tx, len)
+    if got <> 1 or rx[0] <> P_ACK
+      return -5
+  repeat
+    got := xact(token(P_IN, adr, 0), 0, 0)
+    if got == 1 and rx[0] == P_STALL
+      return -9
+    if got == 3 and rx[0] == P_DATA1
+      return len
+  until ++tries > 100
+  return -6
+
+PRI token(pid, a, ep) : t | v, c, i, b
+  v := a | ep << 7
+  c := $1F
+  repeat i from 0 to 10
+    b := (v >> i ^ c) & 1
+    c >>= 1
+    if b
+      c ^= $14
+  c := !c & $1F
+  return pid | v << 8 | c << 19
+
+PRI crc16(p, n) : c | i
+  c := $FFFF
+  if n > 0
+    repeat i from 0 to n - 1
+      c ^= byte[p][i]
+      repeat 8
+        c := c & 1 ? c >> 1 ^ $A001 : c >> 1
+  return !c & $FFFF
+
+' a token, then (pd <> 0) a data packet of pd[0] = its PID and n bytes (the CRC16 is put after them here); the answer
+' is left in rx and its length returned (0 = nothing came). A data packet that comes is ACKed.
+PRI xact(tk, pd, n) : got | c
+  pr2 := 0
+  if pd
+    c := crc16(pd + 1, n)
+    byte[pd][n + 1] := c
+    byte[pd][n + 2] := c >> 8
+    pr2 := n + 3
+  pr0 := tk
+  pr1 := pd
+  pr3 := @rx
+  call(@txn)
+  return pr4
+
+DAT             orgh
+txn
+.idle           rqpin   pr5, #DM
+                testb   pr5, #0         wc
+        if_nc   jmp     #.idle
+                mov     pr6, #$80
+                call    #txb
+                mov     pb, #3
+.tk             getbyte pr6, pr0, #0
+                shr     pr0, #8
+                call    #txb
+                djnz    pb, #.tk
+                call    #txend
+                tjz     pr2, #.rx
+                waitx   ##IPD
+                mov     pr6, #$80
+                call    #txb
+                mov     ptra, pr1
+.dt             rdbyte  pr6, ptra++
+                call    #txb
+                djnz    pr2, #.dt
+                call    #txend
+.rx             mov     pr4, #0
+                mov     ptrb, pr3
+                mov     pb, ##600
+.sop            rqpin   pr5, #DM
+                testb   pr5, #4         wc
+        if_c    jmp     #.in
+                djnz    pb, #.sop
+                ret
+.in             mov     pr7, #0
+                mov     pb, ##20000
+.nx             rqpin   pr5, #DM
+                mov     pa, pr5
+                and     pa, #$80
+                cmp     pa, pr7         wz
+        if_z    jmp     #.noby
+                xor     pr7, #$80
+                getbyte pa, pr5, #1
+                wrbyte  pa, ptrb++
+                add     pr4, #1
+                jmp     #.nx
+.noby           testb   pr5, #5         wc
+        if_c    jmp     #.end
+                djnz    pb, #.nx
+                ret
+.end            rdbyte  pa, pr3
+                cmp     pa, #P_DATA0    wz
+        if_nz   cmp     pa, #P_DATA1    wz
+        if_nz   ret
+                waitx   ##IPD
+                mov     pr6, #$80
+                call    #txb
+                mov     pr6, #P_ACK
+                call    #txb
+                call    #txend
+                ret
+
+txb             testp   #DP             wc
+        if_nc   jmp     #txb
+                akpin   #DP
+        _ret_   wypin   pr6, #DM
+
+txend           testp   #DP             wc
+        if_nc   jmp     #txend
+.e              rqpin   pr5, #DM
+                testb   pr5, #5         wc
+        if_nc   jmp     #.e
+                ret

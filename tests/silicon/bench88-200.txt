@@ -1,0 +1,10 @@
+Cog0  INIT $0000_0000 $0000_0000 load
+Cog0  INIT $0000_0FA8 $0000_1A48 jump
+Cog0  INIT $0000_1890 $0000_1A30 load
+Cog0  BENCH 88 START
+Cog0  BENCH88 wrfast-close :: 7 7 7 7 7 7 :: 14 21 21 17 21 17
+Cog0  BENCH88 wrfast-nowait :: 8
+Cog0  BENCH88 rdfast-nowait :: $00 $00 $11 1
+Cog0  BENCH88 hubset :: 12 7 6 13 12 11 10 9
+Cog0  BENCH88 pins-clear :: 1 0 0
+Cog0  BENCH DONE

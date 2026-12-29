@@ -1,0 +1,120 @@
+{Spin2_v45}
+CON
+  _clkfreq = 200_000_000
+VAR
+  LONG sourceData[80], destData[80], k
+
+PUB Main() | r, n
+  debug("TQ 11 0 ", udec_(L0(1)), " ", udec_(L0(2)), " ", udec_(L0(3)), " ", udec_(L0(64)))
+  debug("TQ 11 1 ", udec_(L1(1)), " ", udec_(L1(2)), " ", udec_(L1(3)), " ", udec_(L1(64)))
+  debug("TQ 11 2 ", udec_(L2(1)), " ", udec_(L2(2)), " ", udec_(L2(3)), " ", udec_(L2(64)))
+  debug("TQ 11 3 ", udec_(L3(1)), " ", udec_(L3(2)), " ", udec_(L3(3)), " ", udec_(L3(64)))
+  debug("TQ 11 4 ", udec_(L4(1)), " ", udec_(L4(2)), " ", udec_(L4(3)), " ", udec_(L4(64)))
+  debug("TQ 11 5 ", udec_(L5(1)), " ", udec_(L5(2)), " ", udec_(L5(3)), " ", udec_(L5(64)))
+  debug("TQ 11 6 ", udec_(L6(1)), " ", udec_(L6(2)), " ", udec_(L6(3)), " ", udec_(L6(64)))
+  debug("TQ 11 7 ", udec_(L7(1)), " ", udec_(L7(2)), " ", udec_(L7(3)), " ", udec_(L7(64)))
+  debug("TQ 11 8 ", udec_(L8(1)), " ", udec_(L8(2)), " ", udec_(L8(3)), " ", udec_(L8(64)))
+  debug("TQ 11 9 ", udec_(L9(1)), " ", udec_(L9(2)), " ", udec_(L9(3)), " ", udec_(L9(64)))
+  debug("BENCH DONE")
+
+PRI L0(n) : e | i, t
+  k++
+  k++
+  k++
+  k++
+  k++
+  t := getct()
+  repeat i from 1 to n
+    byte[@sourceData+1] := i
+    word[@destData+1] := word[@sourceData+3]
+    k := k * 3 + i
+  e := getct()-t
+
+PRI L1(n) : e | i, t
+  k++
+  k++
+  k++
+  t := getct()
+  repeat i from 1 to n
+    long[@sourceData+3] := i
+    long[@destData+3] := long[@sourceData+3]
+  e := getct()-t
+
+PRI L2(n) : e | i, t
+  k++
+  t := getct()
+  repeat i from 1 to n
+    long[@sourceData] := i
+  e := getct()-t
+
+PRI L3(n) : e | i, t
+  k++
+  k++
+  k++
+  k++
+  k++
+  k++
+  t := getct()
+  repeat i from 1 to n
+    sourceData[i & 15] := destData[(i+1) & 15] + i
+    destData[i & 7] += 3
+  e := getct()-t
+
+PRI L4(n) : e | i, t
+  k++
+  k++
+  k++
+  k++
+  t := getct()
+  repeat i from 1 to n
+    byte[@sourceData+1] := i
+    word[@destData+1] := word[@sourceData+3]
+    k := k * 3 + i
+  e := getct()-t
+
+PRI L5(n) : e | i, t
+  k++
+  k++
+  t := getct()
+  repeat i from 1 to n
+    long[@sourceData+3] := i
+    long[@destData+3] := long[@sourceData+3]
+  e := getct()-t
+
+PRI L6(n) : e | i, t
+  t := getct()
+  repeat i from 1 to n
+    long[@sourceData] := i
+  e := getct()-t
+
+PRI L7(n) : e | i, t
+  k++
+  k++
+  k++
+  k++
+  k++
+  t := getct()
+  repeat i from 1 to n
+    sourceData[i & 15] := destData[(i+1) & 15] + i
+    destData[i & 7] += 3
+  e := getct()-t
+
+PRI L8(n) : e | i, t
+  k++
+  k++
+  k++
+  t := getct()
+  repeat i from 1 to n
+    byte[@sourceData+1] := i
+    word[@destData+1] := word[@sourceData+3]
+    k := k * 3 + i
+  e := getct()-t
+
+PRI L9(n) : e | i, t
+  k++
+  t := getct()
+  repeat i from 1 to n
+    long[@sourceData+3] := i
+    long[@destData+3] := long[@sourceData+3]
+  e := getct()-t
+

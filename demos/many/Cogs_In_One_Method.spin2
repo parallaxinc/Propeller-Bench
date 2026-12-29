@@ -1,0 +1,21 @@
+{{ Cogs_In_One_Method.spin2
+
+  Eight cogs in the same method, each with its own local w (100, 200 .. 800).
+  Run it on the Virtual P2, pause, switch Values on: the box over w has one value
+  a cog. Right-click or double-click a value in that box: the menu and the field
+  are for the cog whose value you pointed at.
+}}
+CON _clkfreq = 20_000_000
+
+VAR long stk[7 * 48]
+
+PUB go() | i
+  repeat i from 0 to 6
+    cogspin(NEWCOG, work(i + 2), @stk[i * 48])
+  waitms(2)
+  work(1)
+
+PRI work(a) | w
+  w := a * 100
+  repeat
+    w += 0

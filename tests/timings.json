@@ -1,0 +1,1188 @@
+{
+ "at": "2026-12-25T12:13:56.343Z",
+ "by": "tests/fast.js",
+ "units": [
+  {
+   "name": "silicon",
+   "kind": "program",
+   "s": 804.5,
+   "checks": 244
+  },
+  {
+   "name": "smoke",
+   "kind": "program",
+   "s": 2.9,
+   "checks": 2
+  },
+  {
+   "name": "editor",
+   "kind": "section",
+   "s": 3.9,
+   "checks": 77
+  },
+  {
+   "name": "sdcard-checks",
+   "kind": "module",
+   "s": 92.1,
+   "checks": 10
+  },
+  {
+   "name": "step3-checks",
+   "kind": "module",
+   "s": 2.8,
+   "checks": 3
+  },
+  {
+   "name": "app-guide-checks",
+   "kind": "module",
+   "s": 4.7,
+   "checks": 6
+  },
+  {
+   "name": "assistant-live-checks",
+   "kind": "module",
+   "s": 6.5,
+   "checks": 8
+  },
+  {
+   "name": "assistant-boot-checks",
+   "kind": "module",
+   "s": 8.1,
+   "checks": 5
+  },
+  {
+   "name": "fast-serial-checks",
+   "kind": "module",
+   "s": 3,
+   "checks": 2
+  },
+  {
+   "name": "dock-checks",
+   "kind": "module",
+   "s": 2.8,
+   "checks": 2
+  },
+  {
+   "name": "scope-pan-checks",
+   "kind": "module",
+   "s": 5.3,
+   "checks": 2
+  },
+  {
+   "name": "style-glass-checks",
+   "kind": "module",
+   "s": 1.1,
+   "checks": 3
+  },
+  {
+   "name": "p1-editor-checks",
+   "kind": "module",
+   "s": 0.8,
+   "checks": 9
+  },
+  {
+   "name": "p1-monitor-checks",
+   "kind": "module",
+   "s": 26.1,
+   "checks": 13
+  },
+  {
+   "name": "kb-window-checks",
+   "kind": "module",
+   "s": 4.1,
+   "checks": 7
+  },
+  {
+   "name": "p1-realdebug-checks",
+   "kind": "module",
+   "s": 165.4,
+   "checks": 42
+  },
+  {
+   "name": "board-ai-checks",
+   "kind": "module",
+   "s": 108.5,
+   "checks": 37
+  },
+  {
+   "name": "values-checks",
+   "kind": "module",
+   "s": 46.1,
+   "checks": 34
+  },
+  {
+   "name": "statusbar-checks",
+   "kind": "module",
+   "s": 1.1,
+   "checks": 3
+  },
+  {
+   "name": "bpcog-checks",
+   "kind": "module",
+   "s": 27.7,
+   "checks": 5
+  },
+  {
+   "name": "rdview-checks",
+   "kind": "module",
+   "s": 6.2,
+   "checks": 5
+  },
+  {
+   "name": "values-ai-checks",
+   "kind": "module",
+   "s": 0.7,
+   "checks": 2
+  },
+  {
+   "name": "p1-sreg-checks",
+   "kind": "module",
+   "s": 19.5,
+   "checks": 16
+  },
+  {
+   "name": "p1-cogfail-checks",
+   "kind": "module",
+   "s": 42.1,
+   "checks": 4
+  },
+  {
+   "name": "place-checks",
+   "kind": "module",
+   "s": 4.6,
+   "checks": 4
+  },
+  {
+   "name": "pinmap-checks",
+   "kind": "module",
+   "s": 13.6,
+   "checks": 13
+  },
+  {
+   "name": "minimap-checks",
+   "kind": "module",
+   "s": 2.2,
+   "checks": 6
+  },
+  {
+   "name": "space-audit",
+   "kind": "module",
+   "s": 258.2,
+   "checks": 58
+  },
+  {
+   "name": "structptr-checks",
+   "kind": "module",
+   "s": 4.7,
+   "checks": 6
+  },
+  {
+   "name": "helper-checks",
+   "kind": "module",
+   "s": 25.9,
+   "checks": 28
+  },
+  {
+   "name": "p1-sim-checks",
+   "kind": "module",
+   "s": 5.3,
+   "checks": 8
+  },
+  {
+   "name": "p1 simulator",
+   "kind": "section",
+   "s": 6.6,
+   "checks": 7
+  },
+  {
+   "name": "simulator",
+   "kind": "section",
+   "s": 71.9,
+   "checks": 120
+  },
+  {
+   "name": "source debugger",
+   "kind": "section",
+   "s": 14.3,
+   "checks": 42
+  },
+  {
+   "name": "analog input",
+   "kind": "section",
+   "s": 7,
+   "checks": 5
+  },
+  {
+   "name": "breadboard",
+   "kind": "section",
+   "s": 34.8,
+   "checks": 15
+  },
+  {
+   "name": "scope",
+   "kind": "section",
+   "s": 12.1,
+   "checks": 8
+  },
+  {
+   "name": "smart pin window",
+   "kind": "section",
+   "s": 42.1,
+   "checks": 22
+  },
+  {
+   "name": "reopen",
+   "kind": "section",
+   "s": 0.3,
+   "checks": 1
+  },
+  {
+   "name": "decoders",
+   "kind": "section",
+   "s": 0.3,
+   "checks": 3
+  },
+  {
+   "name": "listen",
+   "kind": "section",
+   "s": 0.5,
+   "checks": 2
+  },
+  {
+   "name": "monitor",
+   "kind": "section",
+   "s": 0.2,
+   "checks": 1
+  },
+  {
+   "name": "hdmi",
+   "kind": "section",
+   "s": 0.5,
+   "checks": 2
+  },
+  {
+   "name": "vga",
+   "kind": "section",
+   "s": 6.4,
+   "checks": 5
+  },
+  {
+   "name": "hdtv",
+   "kind": "section",
+   "s": 28.1,
+   "checks": 1
+  },
+  {
+   "name": "monitors",
+   "kind": "section",
+   "s": 0.2,
+   "checks": 2
+  },
+  {
+   "name": "hdmi audio",
+   "kind": "section",
+   "s": 2.4,
+   "checks": 2
+  },
+  {
+   "name": "ntsc / pal",
+   "kind": "section",
+   "s": 7.1,
+   "checks": 7
+  },
+  {
+   "name": "colour killer",
+   "kind": "section",
+   "s": 1.5,
+   "checks": 1
+  },
+  {
+   "name": "interlace",
+   "kind": "section",
+   "s": 6.4,
+   "checks": 2
+  },
+  {
+   "name": "composite by hand",
+   "kind": "section",
+   "s": 13,
+   "checks": 1
+  },
+  {
+   "name": "profiler",
+   "kind": "section",
+   "s": 0.8,
+   "checks": 3
+  },
+  {
+   "name": "assistant",
+   "kind": "section",
+   "s": 0.7,
+   "checks": 8
+  },
+  {
+   "name": "framed",
+   "kind": "section",
+   "s": 1.4,
+   "checks": 6
+  },
+  {
+   "name": "tabs",
+   "kind": "section",
+   "s": 1.4,
+   "checks": 10
+  },
+  {
+   "name": "drawing",
+   "kind": "section",
+   "s": 0.1,
+   "checks": 2
+  },
+  {
+   "name": "serial-faults",
+   "kind": "module",
+   "s": 8.5,
+   "checks": 24
+  },
+  {
+   "name": "term-checks",
+   "kind": "module",
+   "s": 9.4,
+   "checks": 8
+  },
+  {
+   "name": "debug-section",
+   "kind": "module",
+   "s": 44.1,
+   "checks": 30
+  },
+  {
+   "name": "psram-checks",
+   "kind": "module",
+   "s": 5.7,
+   "checks": 14
+  },
+  {
+   "name": "flash-checks",
+   "kind": "module",
+   "s": 12.1,
+   "checks": 14
+  },
+  {
+   "name": "sd-checks",
+   "kind": "module",
+   "s": 19.9,
+   "checks": 17
+  },
+  {
+   "name": "boot-checks",
+   "kind": "module",
+   "s": 38.6,
+   "checks": 29
+  },
+  {
+   "name": "pc-input-checks",
+   "kind": "module",
+   "s": 3.2,
+   "checks": 4
+  },
+  {
+   "name": "p1-compile-checks",
+   "kind": "module",
+   "s": 0.7,
+   "checks": 12
+  },
+  {
+   "name": "p1-load-checks",
+   "kind": "module",
+   "s": 5.4,
+   "checks": 12
+  },
+  {
+   "name": "p1-virtual-checks",
+   "kind": "module",
+   "s": 6.1,
+   "checks": 9
+  },
+  {
+   "name": "p1-debug-checks",
+   "kind": "module",
+   "s": 59,
+   "checks": 18
+  },
+  {
+   "name": "p1-spin-checks",
+   "kind": "module",
+   "s": 10.9,
+   "checks": 18
+  },
+  {
+   "name": "asw-checks",
+   "kind": "module",
+   "s": 9.2,
+   "checks": 12
+  },
+  {
+   "name": "bb-pwm-checks",
+   "kind": "module",
+   "s": 10.9,
+   "checks": 7
+  },
+  {
+   "name": "p1-silicon-checks",
+   "kind": "module",
+   "s": 18.8,
+   "checks": 5
+  },
+  {
+   "name": "bjt-checks",
+   "kind": "module",
+   "s": 3.7,
+   "checks": 8
+  },
+  {
+   "name": "inductor-checks",
+   "kind": "module",
+   "s": 7.7,
+   "checks": 6
+  },
+  {
+   "name": "solver-checks",
+   "kind": "module",
+   "s": 0.6,
+   "checks": 5
+  },
+  {
+   "name": "memfile-checks",
+   "kind": "module",
+   "s": 3.3,
+   "checks": 5
+  },
+  {
+   "name": "memtool-checks",
+   "kind": "module",
+   "s": 29.6,
+   "checks": 13
+  },
+  {
+   "name": "scope-block-checks",
+   "kind": "module",
+   "s": 3.4,
+   "checks": 6
+  },
+  {
+   "name": "hv-checks",
+   "kind": "module",
+   "s": 3.6,
+   "checks": 8
+  },
+  {
+   "name": "assistant-p1-checks",
+   "kind": "module",
+   "s": 5.3,
+   "checks": 9
+  },
+  {
+   "name": "assistant-board-checks",
+   "kind": "module",
+   "s": 5.2,
+   "checks": 4
+  },
+  {
+   "name": "bench-api-checks",
+   "kind": "module",
+   "s": 0.6,
+   "checks": 3
+  },
+  {
+   "name": "frontdoor-checks",
+   "kind": "module",
+   "s": 4.2,
+   "checks": 6
+  },
+  {
+   "name": "scope-drag-checks",
+   "kind": "module",
+   "s": 1.6,
+   "checks": 1
+  },
+  {
+   "name": "lint-checks",
+   "kind": "module",
+   "s": 0.8,
+   "checks": 3
+  },
+  {
+   "name": "style-fade-checks",
+   "kind": "module",
+   "s": 3.2,
+   "checks": 2
+  },
+  {
+   "name": "figures-checks",
+   "kind": "module",
+   "s": 105.4,
+   "checks": 13
+  },
+  {
+   "name": "p1-windows-checks",
+   "kind": "module",
+   "s": 7,
+   "checks": 12
+  },
+  {
+   "name": "p1-odds-checks",
+   "kind": "module",
+   "s": 15.3,
+   "checks": 8
+  },
+  {
+   "name": "complete-checks",
+   "kind": "module",
+   "s": 6.9,
+   "checks": 6
+  },
+  {
+   "name": "p1-pasmdebug-checks",
+   "kind": "module",
+   "s": 72.4,
+   "checks": 18
+  },
+  {
+   "name": "p1-capture-checks",
+   "kind": "module",
+   "s": 63.4,
+   "checks": 6
+  },
+  {
+   "name": "runstate-checks",
+   "kind": "module",
+   "s": 7.8,
+   "checks": 3
+  },
+  {
+   "name": "theme-checks",
+   "kind": "module",
+   "s": 7.4,
+   "checks": 12
+  },
+  {
+   "name": "bpcond-checks",
+   "kind": "module",
+   "s": 6,
+   "checks": 7
+  },
+  {
+   "name": "remember-checks",
+   "kind": "module",
+   "s": 2.6,
+   "checks": 3
+  },
+  {
+   "name": "arrpane-checks",
+   "kind": "module",
+   "s": 24,
+   "checks": 29
+  },
+  {
+   "name": "p1-watchpool-checks",
+   "kind": "module",
+   "s": 48.3,
+   "checks": 5
+  },
+  {
+   "name": "assistant-loop-checks",
+   "kind": "module",
+   "s": 0.4,
+   "checks": 9
+  },
+  {
+   "name": "bitfield-checks",
+   "kind": "module",
+   "s": 6.6,
+   "checks": 4
+  },
+  {
+   "name": "valtags-checks",
+   "kind": "module",
+   "s": 9.3,
+   "checks": 5
+  },
+  {
+   "name": "outside-checks",
+   "kind": "module",
+   "s": 77.2,
+   "checks": 19
+  },
+  {
+   "name": "assistant-tool-limits-checks",
+   "kind": "module",
+   "s": 0.9,
+   "checks": 1
+  },
+  {
+   "name": "topbar-checks",
+   "kind": "module",
+   "s": 14.2,
+   "checks": 6
+  },
+  {
+   "name": "aibar-checks",
+   "kind": "module",
+   "s": 9.1,
+   "checks": 9
+  },
+  {
+   "name": "fet-checks",
+   "kind": "module",
+   "s": 5.9,
+   "checks": 8
+  },
+  {
+   "name": "addon-checks",
+   "kind": "module",
+   "s": 74.9,
+   "checks": 39
+  },
+  {
+   "name": "sub-checks",
+   "kind": "module",
+   "s": 38.1,
+   "checks": 12
+  },
+  {
+   "name": "kb-corrections-checks",
+   "kind": "module",
+   "s": 0.2,
+   "checks": 2
+  },
+  {
+   "name": "lpin-checks",
+   "kind": "module",
+   "s": 3.9,
+   "checks": 5
+  },
+  {
+   "name": "rnd-checks",
+   "kind": "module",
+   "s": 0.1,
+   "checks": 1
+  },
+  {
+   "name": "memwheel-checks",
+   "kind": "module",
+   "s": 18.4,
+   "checks": 1
+  },
+  {
+   "name": "mempoke-checks",
+   "kind": "module",
+   "s": 38,
+   "checks": 2
+  },
+  {
+   "name": "status-checks",
+   "kind": "module",
+   "s": 3.8,
+   "checks": 4
+  },
+  {
+   "name": "board-checks",
+   "kind": "module",
+   "s": 5.4,
+   "checks": 8
+  },
+  {
+   "name": "listen-p1-checks",
+   "kind": "module",
+   "s": 5,
+   "checks": 4
+  },
+  {
+   "name": "p1-exec-checks",
+   "kind": "module",
+   "s": 107.6,
+   "checks": 10
+  },
+  {
+   "name": "listen-p2-checks",
+   "kind": "module",
+   "s": 121,
+   "checks": 7
+  },
+  {
+   "name": "scope-more-checks",
+   "kind": "module",
+   "s": 18.5,
+   "checks": 4
+  },
+  {
+   "name": "addon-fit-checks",
+   "kind": "module",
+   "s": 3.6,
+   "checks": 3
+  },
+  {
+   "name": "board-p2-checks",
+   "kind": "module",
+   "s": 19.4,
+   "checks": 6
+  },
+  {
+   "name": "help-checks",
+   "kind": "module",
+   "s": 3.8,
+   "checks": 5
+  },
+  {
+   "name": "popout-checks",
+   "kind": "module",
+   "s": 20.9,
+   "checks": 5
+  },
+  {
+   "name": "pst-checks",
+   "kind": "module",
+   "s": 8.7,
+   "checks": 6
+  },
+  {
+   "name": "start-checks",
+   "kind": "module",
+   "s": 6.1,
+   "checks": 9
+  },
+  {
+   "name": "system-checks",
+   "kind": "module",
+   "s": 2.2,
+   "checks": 8
+  },
+  {
+   "name": "psram-drv-checks",
+   "kind": "module",
+   "s": 0.1,
+   "checks": 2
+  },
+  {
+   "name": "folder-input-checks",
+   "kind": "module",
+   "s": 1.5,
+   "checks": 5
+  },
+  {
+   "name": "p1-profile-checks",
+   "kind": "module",
+   "s": 5.4,
+   "checks": 11
+  },
+  {
+   "name": "shape-checks",
+   "kind": "module",
+   "s": 67.6,
+   "checks": 5
+  },
+  {
+   "name": "blank-stop-checks",
+   "kind": "module",
+   "s": 68.1,
+   "checks": 13
+  },
+  {
+   "name": "addon-editor-checks",
+   "kind": "module",
+   "s": 33.1,
+   "checks": 24
+  },
+  {
+   "name": "card-name-checks",
+   "kind": "module",
+   "s": 34.1,
+   "checks": 6
+  },
+  {
+   "name": "p1-analog-checks",
+   "kind": "module",
+   "s": 14.4,
+   "checks": 5
+  },
+  {
+   "name": "diagram-char-checks",
+   "kind": "module",
+   "s": 3.8,
+   "checks": 5
+  },
+  {
+   "name": "addon-tools-checks",
+   "kind": "module",
+   "s": 3,
+   "checks": 4
+  },
+  {
+   "name": "fold-request-checks",
+   "kind": "module",
+   "s": 0.5,
+   "checks": 1
+  },
+  {
+   "name": "hex-convert-checks",
+   "kind": "module",
+   "s": 11.3,
+   "checks": 6
+  },
+  {
+   "name": "addon-load-checks",
+   "kind": "module",
+   "s": 14.7,
+   "checks": 7
+  },
+  {
+   "name": "spasm-addon-checks",
+   "kind": "module",
+   "s": 9.1,
+   "checks": 7
+  },
+  {
+   "name": "sharerun-checks",
+   "kind": "module",
+   "s": 36.9,
+   "checks": 8
+  },
+  {
+   "name": "diagram-tool-checks",
+   "kind": "module",
+   "s": 30.6,
+   "checks": 53
+  },
+  {
+   "name": "baud-checks",
+   "kind": "module",
+   "s": 15.1,
+   "checks": 7
+  },
+  {
+   "name": "iofx-checks",
+   "kind": "module",
+   "s": 9.1,
+   "checks": 5
+  },
+  {
+   "name": "addon-float-checks",
+   "kind": "module",
+   "s": 3.6,
+   "checks": 10
+  },
+  {
+   "name": "disk-change-checks",
+   "kind": "module",
+   "s": 6.6,
+   "checks": 5
+  },
+  {
+   "name": "schematic-checks",
+   "kind": "module",
+   "s": 19.3,
+   "checks": 33
+  },
+  {
+   "name": "addon-memory-checks",
+   "kind": "module",
+   "s": 42.4,
+   "checks": 15
+  },
+  {
+   "name": "tq",
+   "kind": "program",
+   "s": 96.3,
+   "checks": 0
+  },
+  {
+   "name": "addon-late-checks",
+   "kind": "module",
+   "s": 2.9,
+   "checks": 4
+  },
+  {
+   "name": "addon-window-api-checks",
+   "kind": "module",
+   "s": 9.9,
+   "checks": 5
+  },
+  {
+   "name": "fly-name-checks",
+   "kind": "module",
+   "s": 84.4,
+   "checks": 11
+  },
+  {
+   "name": "folder-keep-checks",
+   "kind": "module",
+   "s": 18.7,
+   "checks": 7
+  },
+  {
+   "name": "pan-checks",
+   "kind": "module",
+   "s": 3.4,
+   "checks": 4
+  },
+  {
+   "name": "board-mem-checks",
+   "kind": "module",
+   "s": 4.5,
+   "checks": 3
+  },
+  {
+   "name": "tabicon-checks",
+   "kind": "module",
+   "s": 5.8,
+   "checks": 1
+  },
+  {
+   "name": "addon-use-checks",
+   "kind": "module",
+   "s": 16.5,
+   "checks": 11
+  },
+  {
+   "name": "host-api-checks",
+   "kind": "module",
+   "s": 5.1,
+   "checks": 3
+  },
+  {
+   "name": "diagram-color-checks",
+   "kind": "module",
+   "s": 2.8,
+   "checks": 3
+  },
+  {
+   "name": "live-schematic-checks",
+   "kind": "module",
+   "s": 17.4,
+   "checks": 13
+  },
+  {
+   "name": "bb-parts258-checks",
+   "kind": "module",
+   "s": 0.1,
+   "checks": 8
+  },
+  {
+   "name": "bb-amps-checks",
+   "kind": "module",
+   "s": 16.5,
+   "checks": 7
+  },
+  {
+   "name": "usbkbd-checks",
+   "kind": "module",
+   "s": 23.6,
+   "checks": 17
+  },
+  {
+   "name": "hyper-checks",
+   "kind": "module",
+   "s": 24.7,
+   "checks": 37
+  },
+  {
+   "name": "p1-solve-real-checks",
+   "kind": "module",
+   "s": 313.8,
+   "checks": 23
+  },
+  {
+   "name": "callpath-checks",
+   "kind": "module",
+   "s": 34.7,
+   "checks": 18
+  },
+  {
+   "name": "side-grip-checks",
+   "kind": "module",
+   "s": 4.1,
+   "checks": 8
+  },
+  {
+   "name": "names-memory-checks",
+   "kind": "module",
+   "s": 20.8,
+   "checks": 51
+  },
+  {
+   "name": "appmap-profile-checks",
+   "kind": "module",
+   "s": 4.5,
+   "checks": 17
+  },
+  {
+   "name": "appmap-checks",
+   "kind": "module",
+   "s": 15.9,
+   "checks": 30
+  },
+  {
+   "name": "p1-gen-moves-checks",
+   "kind": "module",
+   "s": 3.9,
+   "checks": 1
+  },
+  {
+   "name": "sd-native-checks",
+   "kind": "module",
+   "s": 6.3,
+   "checks": 11
+  },
+  {
+   "name": "lut-share-checks",
+   "kind": "module",
+   "s": 2.2,
+   "checks": 7
+  },
+  {
+   "name": "solve-checks",
+   "kind": "module",
+   "s": 77.2,
+   "checks": 34
+  },
+  {
+   "name": "hubset-reset-checks",
+   "kind": "module",
+   "s": 8,
+   "checks": 6
+  },
+  {
+   "name": "fly-room-checks",
+   "kind": "module",
+   "s": 11.9,
+   "checks": 2
+  },
+  {
+   "name": "fields-checks",
+   "kind": "module",
+   "s": 19.1,
+   "checks": 11
+  },
+  {
+   "name": "shortscreen-checks",
+   "kind": "module",
+   "s": 2.4,
+   "checks": 4
+  },
+  {
+   "name": "addon-look-checks",
+   "kind": "module",
+   "s": 32.2,
+   "checks": 11
+  },
+  {
+   "name": "lane-2-gutter-checks",
+   "kind": "module",
+   "s": 39.8,
+   "checks": 35
+  },
+  {
+   "name": "lane-2-editor-checks",
+   "kind": "module",
+   "s": 17.9,
+   "checks": 21
+  },
+  {
+   "name": "lane-5-breadboard-checks",
+   "kind": "module",
+   "s": 171.3,
+   "checks": 39
+  },
+  {
+   "name": "lane-5-board-checks",
+   "kind": "module",
+   "s": 7.4,
+   "checks": 5
+  },
+  {
+   "name": "lane-2-values-checks",
+   "kind": "module",
+   "s": 149.4,
+   "checks": 75
+  },
+  {
+   "name": "lane-2-panels-checks",
+   "kind": "module",
+   "s": 36,
+   "checks": 24
+  },
+  {
+   "name": "lane-2-real-p1-checks",
+   "kind": "module",
+   "s": 57.3,
+   "checks": 12
+  },
+  {
+   "name": "lane-5-addons-checks",
+   "kind": "module",
+   "s": 37.9,
+   "checks": 34
+  },
+  {
+   "name": "lane-6-comfort-checks",
+   "kind": "module",
+   "s": 39.5,
+   "checks": 50
+  },
+  {
+   "name": "lane-3-debugger-checks",
+   "kind": "module",
+   "s": 583.1,
+   "checks": 114
+  },
+  {
+   "name": "lane-6-keys-checks",
+   "kind": "module",
+   "s": 39.6,
+   "checks": 44
+  },
+  {
+   "name": "lane-4-comfort-checks",
+   "kind": "module",
+   "s": 82.2,
+   "checks": 37
+  },
+  {
+   "name": "lane-2-codemenu-checks",
+   "kind": "module",
+   "s": 17.3,
+   "checks": 19
+  },
+  {
+   "name": "lane-2-widebox-checks",
+   "kind": "module",
+   "s": 17.1,
+   "checks": 19
+  },
+  {
+   "name": "lane-2-textmenu-checks",
+   "kind": "module",
+   "s": 29.6,
+   "checks": 33
+  },
+  {
+   "name": "lane-6-newcomer-checks",
+   "kind": "module",
+   "s": 16.4,
+   "checks": 19
+  },
+  {
+   "name": "lane-2-newcomer-checks",
+   "kind": "module",
+   "s": 30.8,
+   "checks": 15
+  },
+  {
+   "name": "lane-5-live-checks",
+   "kind": "module",
+   "s": 7.7,
+   "checks": 5
+  }
+ ]
+}

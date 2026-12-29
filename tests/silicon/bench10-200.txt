@@ -1,0 +1,80 @@
+[p2run 2026-11-07 20:49:12 port COM5]
+Cog0  INIT $0000_0000 $0000_0000 load
+Cog0  INIT $0000_0FA8 $0000_1E0C jump
+Cog0  INIT $0000_1890 $0000_1DE4 load
+Cog0  BENCH 10 START
+Cog0  BENCH10 ct-wait 4 :: 12
+Cog0  BENCH10 ct-wait 17 :: 21
+Cog0  BENCH10 ct-wait 30 :: 34
+Cog0  BENCH10 ct-wait 43 :: 47
+Cog0  BENCH10 ct-wait 56 :: 60
+Cog0  BENCH10 ct-level :: 1 1 0
+Cog0  BENCH10 se-rise :: 16
+Cog0  BENCH10 se-early :: 0 1 1
+Cog0  BENCH10 se-fall 0 :: 0
+Cog0  BENCH10 se-fall 1 :: 0
+Cog0  BENCH10 se-fall 2 :: 0
+Cog0  BENCH10 se-fall 3 :: 0
+Cog0  BENCH10 se-fall 4 :: 0
+Cog0  BENCH10 se-fall 5 :: 0
+Cog0  BENCH10 se-fall 6 :: 0
+Cog0  BENCH10 se-fall 7 :: 0
+Cog0  BENCH10 se-fall 8 :: 1
+Cog0  BENCH10 se-fall 9 :: 1
+Cog0  BENCH10 se-fall 10 :: 1
+Cog0  BENCH10 se-fall 11 :: 1
+Cog0  BENCH10 se-fall 12 :: 1
+Cog0  BENCH10 se-fall 13 :: 1
+Cog0  BENCH10 se-fall 14 :: 1
+Cog0  BENCH10 lut :: 0 1
+Cog0  BENCH10 lock :: 1 1
+Cog0  BENCH10 pat 0 :: 0 0
+Cog0  BENCH10 pat 1 :: 0 0
+Cog0  BENCH10 pat 2 :: 0 0
+Cog0  BENCH10 pat 3 :: 0 0
+Cog0  BENCH10 pat 4 :: 0 0
+Cog0  BENCH10 pat 5 :: 0 0
+Cog0  BENCH10 pat 6 :: 0 0
+Cog0  BENCH10 pat 7 :: 0 0
+Cog0  BENCH10 pat 8 :: 0 0
+Cog0  BENCH10 pat 9 :: 0 0
+Cog0  BENCH10 pat 10 :: 0 0
+Cog0  BENCH10 pat 11 :: 0 0
+Cog0  BENCH10 pat 12 :: 0 0
+Cog0  BENCH10 pat 13 :: 0 0
+Cog0  BENCH10 pat 14 :: 0 0
+Cog0  BENCH10 pat2 0 :: 0 0
+Cog0  BENCH10 pat2 1 :: 0 0
+Cog0  BENCH10 pat2 2 :: 0 0
+Cog0  BENCH10 pat2 3 :: 0 0
+Cog0  BENCH10 pat2 4 :: 0 0
+Cog0  BENCH10 pat2 5 :: 0 0
+Cog0  BENCH10 pat2 6 :: 0 0
+Cog0  BENCH10 pat2 7 :: 1 1
+Cog0  BENCH10 pat2 8 :: 1 1
+Cog0  BENCH10 pat2 9 :: 1 1
+Cog0  BENCH10 pat2 10 :: 1 1
+Cog0  BENCH10 pat2 11 :: 1 1
+Cog0  BENCH10 pat2 12 :: 1 1
+Cog0  BENCH10 pat2 13 :: 1 1
+Cog0  BENCH10 pat2 14 :: 1 1
+Cog0  BENCH10 int-ct 6 :: 16 1
+Cog0  BENCH10 int-ct 13 :: 22 1
+Cog0  BENCH10 int-ct 20 :: 28 1
+Cog0  BENCH10 int-ct 27 :: 36 1
+Cog0  BENCH10 int-ct 34 :: 42 1
+Cog0  BENCH10 int-trg nop :: 10 1
+Cog0  BENCH10 int-trg waitx :: 30 1
+Cog0  BENCH10 int-stall :: 10 1
+Cog0  BENCH10 int-prio :: $12
+Cog0  BENCH10 int-nix :: 0
+Cog0  BENCH10 int-se :: 20 1
+Cog0  BENCH10 int-nest :: $21A
+Cog0  BENCH10 int-resi :: 17 $12
+Cog0  BENCH10 wait-to :: 1 103
+Cog0  BENCH10 pollint :: 1 0
+Cog1  INIT $0000_1DE4 $00CD_305A load
+Cog0  BENCH10 atn :: 8
+Cog1  INIT $0000_1DE4 $00D3_B27C load
+Cog0  BENCH10 int-atn :: 12
+Cog0  BENCH DONE

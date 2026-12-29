@@ -1,0 +1,42 @@
+' Smart pin outputs in the Virtual P2's trace (v96): each pin as the pin has it.
+'   P0  an NCO, 3-clock base period, its frequency stepped every 16 loops
+'   P4  a sawtooth PWM, its duty written every loop
+'   P8  pulses, inverted (P_INVERT_OUTPUT), re-armed by WYPIN every loop: five to a train
+'   P10 transitions, six to a train, re-armed every loop
+'   P12 an NCO toggling every clock or two: too many edges to keep at full speed - the trace shades it ("busy");
+'       in slow motion, or paused and stepped by Clock, every edge is drawn
+'   P5  toggled by the cog itself
+CON _clkfreq = 200_000_000
+DAT     org
+        wrpin   ##P_NCO_FREQ | P_OE, #0
+        wxpin   #3, #0
+        wypin   ##$0400_0000, #0
+        dirh    #0
+        wrpin   ##P_PWM_SAWTOOTH | P_OE, #4
+        wxpin   ##(50 << 16) | 3, #4
+        wypin   #20, #4
+        dirh    #4
+        wrpin   ##P_PULSE | P_OE | P_INVERT_OUTPUT, #8
+        wxpin   ##(3 << 16) | 7, #8
+        dirh    #8
+        wrpin   ##P_TRANSITION | P_OE, #10
+        wxpin   #9, #10
+        dirh    #10
+        wrpin   ##P_NCO_FREQ | P_OE, #12
+        wxpin   #1, #12
+        wypin   ##$C000_0000, #12
+        dirh    #12
+        dirh    #5
+.l      wypin   #5, #8
+        wypin   #6, #10
+        outnot  #5
+        add     n, #1
+        and     n, #63
+        wypin   n, #4
+        test    n, #15 wz
+ if_z   wypin   f, #0
+ if_z   add     f, ##$0100_0000
+        waitx   #197
+        jmp     #.l
+n       long    0
+f       long    $0500_0000

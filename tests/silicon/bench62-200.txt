@@ -1,0 +1,380 @@
+Cog0  INIT $0000_0000 $0000_0000 load
+Cog0  INIT $0000_0FA8 $0000_1B10 jump
+Cog0  BENCH 62 START
+Cog0  BENCH62 ref P0 gio :: 2_948
+Cog0  BENCH62 ref P0 vio :: 13_739
+Cog0  BENCH62 dac P0 16 :: 3_640
+Cog0  BENCH62 dac P0 128 :: 8_353
+Cog0  BENCH62 dac P0 240 :: 13_097
+Cog0  BENCH62 thr P0 :: -1
+Cog0  BENCH62 ref P1 gio :: 2_744
+Cog0  BENCH62 ref P1 vio :: 13_518
+Cog0  BENCH62 dac P1 16 :: 3_453
+Cog0  BENCH62 dac P1 128 :: 8_152
+Cog0  BENCH62 dac P1 240 :: 12_850
+Cog0  BENCH62 thr P1 :: -1
+Cog0  BENCH62 ref P2 gio :: 2_932
+Cog0  BENCH62 ref P2 vio :: 13_670
+Cog0  BENCH62 dac P2 16 :: 3_629
+Cog0  BENCH62 dac P2 128 :: 8_315
+Cog0  BENCH62 dac P2 240 :: 13_035
+Cog0  BENCH62 thr P2 :: -1
+Cog0  BENCH62 ref P3 gio :: 2_682
+Cog0  BENCH62 ref P3 vio :: 13_545
+Cog0  BENCH62 dac P3 16 :: 3_395
+Cog0  BENCH62 dac P3 128 :: 8_136
+Cog0  BENCH62 dac P3 240 :: 12_902
+Cog0  BENCH62 thr P3 :: -1
+Cog0  BENCH62 ref P4 gio :: 3_076
+Cog0  BENCH62 ref P4 vio :: 13_795
+Cog0  BENCH62 dac P4 16 :: 3_769
+Cog0  BENCH62 dac P4 128 :: 8_453
+Cog0  BENCH62 dac P4 240 :: 13_147
+Cog0  BENCH62 thr P4 :: -1
+Cog0  BENCH62 ref P5 gio :: 2_345
+Cog0  BENCH62 ref P5 vio :: 13_427
+Cog0  BENCH62 dac P5 16 :: 3_096
+Cog0  BENCH62 dac P5 128 :: 7_892
+Cog0  BENCH62 dac P5 240 :: 12_746
+Cog0  BENCH62 thr P5 :: -1
+Cog0  BENCH62 ref P6 gio :: 2_993
+Cog0  BENCH62 ref P6 vio :: 13_684
+Cog0  BENCH62 dac P6 16 :: 3_676
+Cog0  BENCH62 dac P6 128 :: 8_359
+Cog0  BENCH62 dac P6 240 :: 13_056
+Cog0  BENCH62 thr P6 :: -1
+Cog0  BENCH62 ref P7 gio :: 3_072
+Cog0  BENCH62 ref P7 vio :: 13_902
+Cog0  BENCH62 dac P7 16 :: 3_786
+Cog0  BENCH62 dac P7 128 :: 8_505
+Cog0  BENCH62 dac P7 240 :: 13_250
+Cog0  BENCH62 thr P7 :: -1
+Cog0  BENCH62 ref P8 gio :: 2_947
+Cog0  BENCH62 ref P8 vio :: 13_766
+Cog0  BENCH62 dac P8 16 :: 3_661
+Cog0  BENCH62 dac P8 128 :: 8_355
+Cog0  BENCH62 dac P8 240 :: 13_104
+Cog0  BENCH62 thr P8 :: -1
+Cog0  BENCH62 ref P9 gio :: 3_129
+Cog0  BENCH62 ref P9 vio :: 13_965
+Cog0  BENCH62 dac P9 16 :: 3_854
+Cog0  BENCH62 dac P9 128 :: 8_577
+Cog0  BENCH62 dac P9 240 :: 13_320
+Cog0  BENCH62 thr P9 :: -1
+Cog0  BENCH62 ref P10 gio :: 2_777
+Cog0  BENCH62 ref P10 vio :: 13_455
+Cog0  BENCH62 dac P10 16 :: 3_475
+Cog0  BENCH62 dac P10 128 :: 8_144
+Cog0  BENCH62 dac P10 240 :: 12_827
+Cog0  BENCH62 thr P10 :: -1
+Cog0  BENCH62 ref P11 gio :: 2_897
+Cog0  BENCH62 ref P11 vio :: 13_510
+Cog0  BENCH62 dac P11 16 :: 3_590
+Cog0  BENCH62 dac P11 128 :: 8_220
+Cog0  BENCH62 dac P11 240 :: 12_864
+Cog0  BENCH62 thr P11 :: -1
+Cog0  BENCH62 ref P12 gio :: 2_670
+Cog0  BENCH62 ref P12 vio :: 13_579
+Cog0  BENCH62 dac P12 16 :: 3_360
+Cog0  BENCH62 dac P12 128 :: 8_125
+Cog0  BENCH62 dac P12 240 :: 12_922
+Cog0  BENCH62 thr P12 :: -1
+Cog0  BENCH62 ref P13 gio :: 2_820
+Cog0  BENCH62 ref P13 vio :: 13_516
+Cog0  BENCH62 dac P13 16 :: 3_514
+Cog0  BENCH62 dac P13 128 :: 8_185
+Cog0  BENCH62 dac P13 240 :: 12_879
+Cog0  BENCH62 thr P13 :: -1
+Cog0  BENCH62 ref P14 gio :: 3_190
+Cog0  BENCH62 ref P14 vio :: 13_812
+Cog0  BENCH62 dac P14 16 :: 3_899
+Cog0  BENCH62 dac P14 128 :: 8_508
+Cog0  BENCH62 dac P14 240 :: 13_154
+Cog0  BENCH62 thr P14 :: -1
+Cog0  BENCH62 ref P15 gio :: 2_836
+Cog0  BENCH62 ref P15 vio :: 13_723
+Cog0  BENCH62 dac P15 16 :: 3_549
+Cog0  BENCH62 dac P15 128 :: 8_302
+Cog0  BENCH62 dac P15 240 :: 13_072
+Cog0  BENCH62 thr P15 :: -1
+Cog0  BENCH62 ref P16 gio :: 2_914
+Cog0  BENCH62 ref P16 vio :: 13_560
+Cog0  BENCH62 dac P16 16 :: 3_621
+Cog0  BENCH62 dac P16 128 :: 8_255
+Cog0  BENCH62 dac P16 240 :: 12_926
+Cog0  BENCH62 thr P16 :: -1
+Cog0  BENCH62 ref P17 gio :: 2_798
+Cog0  BENCH62 ref P17 vio :: 13_605
+Cog0  BENCH62 dac P17 16 :: 3_503
+Cog0  BENCH62 dac P17 128 :: 8_200
+Cog0  BENCH62 dac P17 240 :: 12_958
+Cog0  BENCH62 thr P17 :: -1
+Cog0  BENCH62 ref P18 gio :: 2_608
+Cog0  BENCH62 ref P18 vio :: 13_470
+Cog0  BENCH62 dac P18 16 :: 3_310
+Cog0  BENCH62 dac P18 128 :: 8_051
+Cog0  BENCH62 dac P18 240 :: 12_815
+Cog0  BENCH62 thr P18 :: -1
+Cog0  BENCH62 ref P19 gio :: 2_404
+Cog0  BENCH62 ref P19 vio :: 13_163
+Cog0  BENCH62 dac P19 16 :: 3_088
+Cog0  BENCH62 dac P19 128 :: 7_798
+Cog0  BENCH62 dac P19 240 :: 12_531
+Cog0  BENCH62 thr P19 :: -1
+Cog0  BENCH62 ref P20 gio :: 2_739
+Cog0  BENCH62 ref P20 vio :: 13_436
+Cog0  BENCH62 dac P20 16 :: 3_445
+Cog0  BENCH62 dac P20 128 :: 8_089
+Cog0  BENCH62 dac P20 240 :: 12_768
+Cog0  BENCH62 thr P20 :: -1
+Cog0  BENCH62 ref P21 gio :: 2_629
+Cog0  BENCH62 ref P21 vio :: 13_339
+Cog0  BENCH62 dac P21 16 :: 3_313
+Cog0  BENCH62 dac P21 128 :: 7_993
+Cog0  BENCH62 dac P21 240 :: 12_698
+Cog0  BENCH62 thr P21 :: -1
+Cog0  BENCH62 ref P22 gio :: 2_958
+Cog0  BENCH62 ref P22 vio :: 13_730
+Cog0  BENCH62 dac P22 16 :: 3_675
+Cog0  BENCH62 dac P22 128 :: 8_375
+Cog0  BENCH62 dac P22 240 :: 13_102
+Cog0  BENCH62 thr P22 :: -1
+Cog0  BENCH62 ref P23 gio :: 2_594
+Cog0  BENCH62 ref P23 vio :: 13_282
+Cog0  BENCH62 dac P23 16 :: 3_288
+Cog0  BENCH62 dac P23 128 :: 7_966
+Cog0  BENCH62 dac P23 240 :: 12_672
+Cog0  BENCH62 thr P23 :: -1
+Cog0  BENCH62 ref P24 gio :: 2_869
+Cog0  BENCH62 ref P24 vio :: 13_650
+Cog0  BENCH62 dac P24 16 :: 3_564
+Cog0  BENCH62 dac P24 128 :: 8_270
+Cog0  BENCH62 dac P24 240 :: 13_018
+Cog0  BENCH62 thr P24 :: -1
+Cog0  BENCH62 ref P25 gio :: 3_092
+Cog0  BENCH62 ref P25 vio :: 13_875
+Cog0  BENCH62 dac P25 16 :: 3_788
+Cog0  BENCH62 dac P25 128 :: 8_489
+Cog0  BENCH62 dac P25 240 :: 13_223
+Cog0  BENCH62 thr P25 :: -1
+Cog0  BENCH62 ref P26 gio :: 2_894
+Cog0  BENCH62 ref P26 vio :: 13_563
+Cog0  BENCH62 dac P26 16 :: 3_578
+Cog0  BENCH62 dac P26 128 :: 8_246
+Cog0  BENCH62 dac P26 240 :: 12_934
+Cog0  BENCH62 thr P26 :: -1
+Cog0  BENCH62 ref P27 gio :: 2_559
+Cog0  BENCH62 ref P27 vio :: 13_388
+Cog0  BENCH62 dac P27 16 :: 3_251
+Cog0  BENCH62 dac P27 128 :: 7_992
+Cog0  BENCH62 dac P27 240 :: 12_749
+Cog0  BENCH62 thr P27 :: -1
+Cog0  BENCH62 ref P28 gio :: 3_290
+Cog0  BENCH62 ref P28 vio :: 13_903
+Cog0  BENCH62 dac P28 16 :: 3_977
+Cog0  BENCH62 dac P28 128 :: 8_626
+Cog0  BENCH62 dac P28 240 :: 13_289
+Cog0  BENCH62 thr P28 :: -1
+Cog0  BENCH62 ref P29 gio :: 2_699
+Cog0  BENCH62 ref P29 vio :: 13_548
+Cog0  BENCH62 dac P29 16 :: 3_406
+Cog0  BENCH62 dac P29 128 :: 8_143
+Cog0  BENCH62 dac P29 240 :: 12_904
+Cog0  BENCH62 thr P29 :: -1
+Cog0  BENCH62 ref P30 gio :: 3_105
+Cog0  BENCH62 ref P30 vio :: 13_822
+Cog0  BENCH62 dac P30 16 :: 3_785
+Cog0  BENCH62 dac P30 128 :: 8_487
+Cog0  BENCH62 dac P30 240 :: 13_203
+Cog0  BENCH62 thr P30 :: -1
+Cog0  BENCH62 ref P31 gio :: 2_731
+Cog0  BENCH62 ref P31 vio :: 13_680
+Cog0  BENCH62 dac P31 16 :: 3_451
+Cog0  BENCH62 dac P31 128 :: 8_211
+Cog0  BENCH62 dac P31 240 :: 13_025
+Cog0  BENCH62 thr P31 :: -1
+Cog0  BENCH62 ref P32 gio :: 2_596
+Cog0  BENCH62 ref P32 vio :: 13_453
+Cog0  BENCH62 dac P32 16 :: 3_308
+Cog0  BENCH62 dac P32 128 :: 8_054
+Cog0  BENCH62 dac P32 240 :: 12_797
+Cog0  BENCH62 thr P32 :: -1
+Cog0  BENCH62 ref P33 gio :: 2_684
+Cog0  BENCH62 ref P33 vio :: 13_492
+Cog0  BENCH62 dac P33 16 :: 3_374
+Cog0  BENCH62 dac P33 128 :: 8_105
+Cog0  BENCH62 dac P33 240 :: 12_842
+Cog0  BENCH62 thr P33 :: -1
+Cog0  BENCH62 ref P34 gio :: 2_471
+Cog0  BENCH62 ref P34 vio :: 13_367
+Cog0  BENCH62 dac P34 16 :: 3_163
+Cog0  BENCH62 dac P34 128 :: 7_939
+Cog0  BENCH62 dac P34 240 :: 12_742
+Cog0  BENCH62 thr P34 :: -1
+Cog0  BENCH62 ref P35 gio :: 2_788
+Cog0  BENCH62 ref P35 vio :: 13_536
+Cog0  BENCH62 dac P35 16 :: 3_493
+Cog0  BENCH62 dac P35 128 :: 8_178
+Cog0  BENCH62 dac P35 240 :: 12_889
+Cog0  BENCH62 thr P35 :: -1
+Cog0  BENCH62 ref P36 gio :: 2_665
+Cog0  BENCH62 ref P36 vio :: 13_596
+Cog0  BENCH62 dac P36 16 :: 3_371
+Cog0  BENCH62 dac P36 128 :: 8_154
+Cog0  BENCH62 dac P36 240 :: 12_946
+Cog0  BENCH62 thr P36 :: -1
+Cog0  BENCH62 ref P37 gio :: 2_549
+Cog0  BENCH62 ref P37 vio :: 13_588
+Cog0  BENCH62 dac P37 16 :: 3_265
+Cog0  BENCH62 dac P37 128 :: 8_090
+Cog0  BENCH62 dac P37 240 :: 12_946
+Cog0  BENCH62 thr P37 :: -1
+Cog0  BENCH62 ref P38 gio :: 2_692
+Cog0  BENCH62 ref P38 vio :: 13_574
+Cog0  BENCH62 dac P38 16 :: 3_416
+Cog0  BENCH62 dac P38 128 :: 8_169
+Cog0  BENCH62 dac P38 240 :: 12_931
+Cog0  BENCH62 thr P38 :: -1
+Cog0  BENCH62 ref P39 gio :: 3_023
+Cog0  BENCH62 ref P39 vio :: 13_714
+Cog0  BENCH62 dac P39 16 :: 3_711
+Cog0  BENCH62 dac P39 128 :: 8_377
+Cog0  BENCH62 dac P39 240 :: 13_076
+Cog0  BENCH62 thr P39 :: -1
+Cog0  BENCH62 ref P40 gio :: 2_896
+Cog0  BENCH62 ref P40 vio :: 13_475
+Cog0  BENCH62 dac P40 16 :: 3_593
+Cog0  BENCH62 dac P40 128 :: 8_201
+Cog0  BENCH62 dac P40 240 :: 12_830
+Cog0  BENCH62 thr P40 :: -1
+Cog0  BENCH62 ref P41 gio :: 2_412
+Cog0  BENCH62 ref P41 vio :: 13_264
+Cog0  BENCH62 dac P41 16 :: 3_090
+Cog0  BENCH62 dac P41 128 :: 7_837
+Cog0  BENCH62 dac P41 240 :: 12_616
+Cog0  BENCH62 thr P41 :: -1
+Cog0  BENCH62 ref P42 gio :: 2_587
+Cog0  BENCH62 ref P42 vio :: 13_454
+Cog0  BENCH62 dac P42 16 :: 3_295
+Cog0  BENCH62 dac P42 128 :: 8_030
+Cog0  BENCH62 dac P42 240 :: 12_784
+Cog0  BENCH62 thr P42 :: -1
+Cog0  BENCH62 ref P43 gio :: 2_905
+Cog0  BENCH62 ref P43 vio :: 13_743
+Cog0  BENCH62 dac P43 16 :: 3_589
+Cog0  BENCH62 dac P43 128 :: 8_335
+Cog0  BENCH62 dac P43 240 :: 13_105
+Cog0  BENCH62 thr P43 :: -1
+Cog0  BENCH62 ref P44 gio :: 2_667
+Cog0  BENCH62 ref P44 vio :: 13_442
+Cog0  BENCH62 dac P44 16 :: 3_367
+Cog0  BENCH62 dac P44 128 :: 8_069
+Cog0  BENCH62 dac P44 240 :: 12_796
+Cog0  BENCH62 thr P44 :: -1
+Cog0  BENCH62 ref P45 gio :: 2_318
+Cog0  BENCH62 ref P45 vio :: 13_082
+Cog0  BENCH62 dac P45 16 :: 3_028
+Cog0  BENCH62 dac P45 128 :: 7_717
+Cog0  BENCH62 dac P45 240 :: 12_416
+Cog0  BENCH62 thr P45 :: -1
+Cog0  BENCH62 ref P46 gio :: 2_776
+Cog0  BENCH62 ref P46 vio :: 13_664
+Cog0  BENCH62 dac P46 16 :: 3_460
+Cog0  BENCH62 dac P46 128 :: 8_229
+Cog0  BENCH62 dac P46 240 :: 13_023
+Cog0  BENCH62 thr P46 :: -1
+Cog0  BENCH62 ref P47 gio :: 2_243
+Cog0  BENCH62 ref P47 vio :: 13_110
+Cog0  BENCH62 dac P47 16 :: 2_956
+Cog0  BENCH62 dac P47 128 :: 7_687
+Cog0  BENCH62 dac P47 240 :: 12_460
+Cog0  BENCH62 thr P47 :: -1
+Cog0  BENCH62 ref P48 gio :: 2_811
+Cog0  BENCH62 ref P48 vio :: 13_628
+Cog0  BENCH62 dac P48 16 :: 3_523
+Cog0  BENCH62 dac P48 128 :: 8_228
+Cog0  BENCH62 dac P48 240 :: 12_959
+Cog0  BENCH62 thr P48 :: -1
+Cog0  BENCH62 ref P49 gio :: 2_689
+Cog0  BENCH62 ref P49 vio :: 13_320
+Cog0  BENCH62 dac P49 16 :: 3_383
+Cog0  BENCH62 dac P49 128 :: 8_018
+Cog0  BENCH62 dac P49 240 :: 12_684
+Cog0  BENCH62 thr P49 :: -1
+Cog0  BENCH62 ref P50 gio :: 3_066
+Cog0  BENCH62 ref P50 vio :: 13_788
+Cog0  BENCH62 dac P50 16 :: 3_787
+Cog0  BENCH62 dac P50 128 :: 8_462
+Cog0  BENCH62 dac P50 240 :: 13_152
+Cog0  BENCH62 thr P50 :: -1
+Cog0  BENCH62 ref P51 gio :: 2_688
+Cog0  BENCH62 ref P51 vio :: 13_550
+Cog0  BENCH62 dac P51 16 :: 3_404
+Cog0  BENCH62 dac P51 128 :: 8_145
+Cog0  BENCH62 dac P51 240 :: 12_908
+Cog0  BENCH62 thr P51 :: -1
+Cog0  BENCH62 ref P52 gio :: 3_089
+Cog0  BENCH62 ref P52 vio :: 13_788
+Cog0  BENCH62 dac P52 16 :: 3_794
+Cog0  BENCH62 dac P52 128 :: 8_449
+Cog0  BENCH62 dac P52 240 :: 13_149
+Cog0  BENCH62 thr P52 :: -1
+Cog0  BENCH62 ref P53 gio :: 2_815
+Cog0  BENCH62 ref P53 vio :: 13_586
+Cog0  BENCH62 dac P53 16 :: 3_505
+Cog0  BENCH62 dac P53 128 :: 8_218
+Cog0  BENCH62 dac P53 240 :: 12_936
+Cog0  BENCH62 thr P53 :: -1
+Cog0  BENCH62 ref P54 gio :: 2_927
+Cog0  BENCH62 ref P54 vio :: 13_778
+Cog0  BENCH62 dac P54 16 :: 3_615
+Cog0  BENCH62 dac P54 128 :: 8_361
+Cog0  BENCH62 dac P54 240 :: 13_134
+Cog0  BENCH62 thr P54 :: -1
+Cog0  BENCH62 ref P55 gio :: 2_847
+Cog0  BENCH62 ref P55 vio :: 13_731
+Cog0  BENCH62 dac P55 16 :: 3_563
+Cog0  BENCH62 dac P55 128 :: 8_317
+Cog0  BENCH62 dac P55 240 :: 13_078
+Cog0  BENCH62 thr P55 :: -1
+Cog0  BENCH62 pad P2 logic up :: 30_577
+Cog0  BENCH62 pad P2 logic dn :: 30_580
+Cog0  BENCH62 pad P2 schmitt up :: 40_713
+Cog0  BENCH62 pad P2 schmitt dn :: 22_267
+Cog0  BENCH62 pad P2 level064 up :: 16_263
+Cog0  BENCH62 pad P2 level064 dn :: 16_264
+Cog0  BENCH62 pad P2 level128 up :: 32_596
+Cog0  BENCH62 pad P2 level128 dn :: 32_597
+Cog0  BENCH62 pad P2 level192 up :: 48_802
+Cog0  BENCH62 pad P2 level192 dn :: 48_803
+Cog0  BENCH62 pad P0 logic up :: 31_072
+Cog0  BENCH62 pad P0 logic dn :: 31_080
+Cog0  BENCH62 pad P0 schmitt up :: 40_995
+Cog0  BENCH62 pad P0 schmitt dn :: 22_269
+Cog0  BENCH62 pad P0 level064 up :: 16_271
+Cog0  BENCH62 pad P0 level064 dn :: 16_272
+Cog0  BENCH62 pad P0 level128 up :: 32_587
+Cog0  BENCH62 pad P0 level128 dn :: 32_587
+Cog0  BENCH62 pad P0 level192 up :: 48_953
+Cog0  BENCH62 pad P0 level192 dn :: 48_956
+Cog0  BENCH62 pad P3 logic up :: 30_590
+Cog0  BENCH62 pad P3 logic dn :: 30_592
+Cog0  BENCH62 pad P3 schmitt up :: 40_963
+Cog0  BENCH62 pad P3 schmitt dn :: 22_271
+Cog0  BENCH62 pad P3 level064 up :: 16_393
+Cog0  BENCH62 pad P3 level064 dn :: 16_399
+Cog0  BENCH62 pad P3 level128 up :: 32_628
+Cog0  BENCH62 pad P3 level128 dn :: 32_628
+Cog0  BENCH62 pad P3 level192 up :: 49_004
+Cog0  BENCH62 pad P3 level192 dn :: 49_005
+Cog0  BENCH62 pad P1 logic up :: 31_129
+Cog0  BENCH62 pad P1 logic dn :: 31_145
+Cog0  BENCH62 pad P1 schmitt up :: 40_708
+Cog0  BENCH62 pad P1 schmitt dn :: 22_260
+Cog0  BENCH62 pad P1 level064 up :: 16_291
+Cog0  BENCH62 pad P1 level064 dn :: 16_291
+Cog0  BENCH62 pad P1 level128 up :: 32_636
+Cog0  BENCH62 pad P1 level128 dn :: 32_636
+Cog0  BENCH62 pad P1 level192 up :: 48_971
+Cog0  BENCH62 pad P1 level192 dn :: 48_973
+Cog0  BENCH DONE

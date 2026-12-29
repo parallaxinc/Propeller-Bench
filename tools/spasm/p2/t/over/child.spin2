@@ -1,0 +1,5 @@
+CON N = 2, M = N + 1
+PUB get(i) : r
+  return tab[i] + N * 100 + M
+DAT
+tab     long    N, N * 3, M

@@ -1,0 +1,32 @@
+' An object's DAT is one for all its instances: what one instance writes there the others read
+CON _clkfreq = 20_000_000
+OBJ a : "cnt"
+    b : "cnt"
+    c[3] : "cnt"
+    d : "cnt" | STP = 10
+    e : "cnt" | STP = 10
+    f : "cnt" | STP = 1
+    g : "cnt" | SPARE = 9
+PUB go() | i
+  a.setv(5)
+  long[$40000] := b.getv()            ' b sees what a wrote
+  b.bump()
+  c[1].bump()
+  long[$40004] := a.getv()
+  repeat i from 0 to 2
+    c[i].own(i + 1)
+    c[i].bump()
+  long[$40008] := c[0].getv()
+  long[$4000C] := c[0].mine() + c[1].mine() * 10 + c[2].mine() * 100   ' the VARs are each instance's own
+  d.bump()
+  long[$40010] := e.getv()            ' d and e are one object (the same constants), another than a
+  long[$40014] := a.getv()
+  long[$40018] := a.tabsum() + e.tabsum()
+  byte[a.txt()][0] := "X"
+  long[$4001C] := byte[b.txt()][0] + c[2].namelen() + d.namelen()
+  f.setv(77)                          ' f is given the value STP has anyway: the same object as a
+  long[$40020] := a.getv() + f.getv()
+  g.setv(31)                          ' g is given a constant nothing in the object names: the same object as a
+  long[$40024] := a.getv() + g.getv()
+  long[$40FF0] := $600D
+  repeat

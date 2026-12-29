@@ -1,0 +1,229 @@
+' tqx6: skip patterns across JMP (absolute, relative), CALL #\abs, a SKIPF start, SKIP (slow): every instruction a GETCT.
+' A row: section, the pattern's number, c0 .. c9 less the first GETCT (0 = did not run).
+CON _clkfreq = 200_000_000
+
+PUB go()
+  coginit(0, @bench, 0)
+
+DAT             org
+bench
+                mov     q, #0
+s0lp           mov     pat, q
+                shl     pat, #2 + 10
+                or      pat, #s0seq
+                call    #clear
+                getct   t0
+                call    #s0do
+                getct   c9
+                skipf   #0
+                call    #fixup
+                debug("TQX6 jabs ", udec_(q), " :: ", udec_reg_array_(#c0, #10))
+                add     q, #1
+                cmp     q, #16                  wc
+        if_c    jmp     #s0lp
+                mov     q, #0
+s1lp           mov     pat, q
+                shl     pat, #2 + 10
+                or      pat, #s1seq
+                call    #clear
+                getct   t0
+                call    #s1do
+                getct   c9
+                skipf   #0
+                call    #fixup
+                debug("TQX6 jrel ", udec_(q), " :: ", udec_reg_array_(#c0, #10))
+                add     q, #1
+                cmp     q, #16                  wc
+        if_c    jmp     #s1lp
+                mov     q, #0
+s2lp           mov     pat, q
+                shl     pat, #2 + 10
+                or      pat, #s2seq
+                call    #clear
+                getct   t0
+                call    #s2do
+                getct   c9
+                skipf   #0
+                call    #fixup
+                debug("TQX6 cabs ", udec_(q), " :: ", udec_reg_array_(#c0, #10))
+                add     q, #1
+                cmp     q, #32                  wc
+        if_c    jmp     #s2lp
+                mov     q, #0
+s3lp           mov     pat, q
+                shl     pat, #2
+                call    #clear
+                getct   t0
+                call    #s3do
+                getct   c9
+                skipf   #0
+                call    #fixup
+                debug("TQX6 sfst ", udec_(q), " :: ", udec_reg_array_(#c0, #10))
+                add     q, #1
+                cmp     q, #16                  wc
+        if_c    jmp     #s3lp
+                mov     q, #0
+s4lp           mov     pat, q
+                shl     pat, #2
+                call    #clear
+                getct   t0
+                call    #s4do
+                getct   c9
+                skipf   #0
+                call    #fixup
+                debug("TQX6 slow ", udec_(q), " :: ", udec_reg_array_(#c0, #10))
+                add     q, #1
+                cmp     q, #16                  wc
+        if_c    jmp     #s4lp
+                mov     q, #0
+s5lp           mov     pat, q
+                shl     pat, #0 + 10
+                or      pat, #s5seq
+                call    #clear
+                getct   t0
+                call    #s5do
+                getct   c9
+                skipf   #0
+                call    #fixup
+                debug("TQX6 cal2 ", udec_(q), " :: ", udec_reg_array_(#c0, #10))
+                add     q, #1
+                cmp     q, #32                  wc
+        if_c    jmp     #s5lp
+                mov     q, #0
+s6lp           mov     pat, q
+                shl     pat, #10 + 10
+                or      pat, ##(%1111111100) << 10
+                or      pat, #s6seq
+                call    #clear
+                getct   t0
+                call    #s6do
+                getct   c9
+                skipf   #0
+                call    #fixup
+                debug("TQX6 long ", udec_(q), " :: ", udec_reg_array_(#c0, #10))
+                add     q, #1
+                cmp     q, #8                  wc
+        if_c    jmp     #s6lp
+                debug("BENCH DONE")
+                jmp     #$
+
+clear           mov     n, #9
+clr             altd    n, #c0
+                mov     0-0, #0
+                djnf    n, #clr
+                ret
+fixup           mov     n, #0
+fix             alts    n, #c0
+                mov     t, 0-0                  wz
+        if_nz   sub     t, t0
+                altd    n, #c0
+                mov     0-0, t
+                incmod  n, #9                   wc
+        if_nc   jmp     #fix
+                ret
+s0do            execf   pat
+s0seq           getct   c0
+                jmp     #\KA
+                getct   c1
+                getct   c2
+                nop
+                nop
+KA              getct   c3
+                getct   c4
+                getct   c5
+                getct   c6
+                add     zz, #1
+                add     zz, #1
+        _ret_   getct   c8
+s1do            execf   pat
+s1seq           getct   c0
+                jmp     #KB
+                getct   c1
+                getct   c2
+                nop
+                nop
+KB              getct   c3
+                getct   c4
+                getct   c5
+                getct   c6
+                add     zz, #1
+                add     zz, #1
+        _ret_   getct   c8
+s2do            execf   pat
+s2seq           getct   c0
+                call    #\sbr
+                getct   c3
+                getct   c4
+                getct   c5
+                getct   c6
+                getct   c7
+                add     zz, #1
+                add     zz, #1
+        _ret_   getct   c8
+s3do            skipf    pat
+                getct   c0
+                call    #\sbr
+                getct   c3
+                getct   c4
+                getct   c5
+                getct   c6
+                add     zz, #1
+                add     zz, #1
+        _ret_   getct   c8
+s4do            skip    pat
+                getct   c0
+                call    #\sbr
+                getct   c3
+                getct   c4
+                getct   c5
+                getct   c6
+                add     zz, #1
+                add     zz, #1
+        _ret_   getct   c8
+s5do            execf   pat
+s5seq           getct   c0
+                getct   c3
+                call    #\sbr
+                getct   c4
+                getct   c5
+                add     zz, #1
+                add     zz, #1
+                add     zz, #1
+        _ret_   getct   c8
+s6do            execf   pat
+s6seq           getct   c0
+                call    #\sbr
+                getct   c3
+                getct   c3
+                getct   c3
+                getct   c3
+                getct   c3
+                getct   c3
+                getct   c3
+                getct   c3
+                getct   c4
+                getct   c5
+                getct   c6
+                add     zz, #1
+                add     zz, #1
+        _ret_   getct   c8
+sbr             getct   c1
+        _ret_   getct   c2
+                nop
+                nop
+pat             long    0
+zz              long    0
+q               long    0
+n               long    0
+t               long    0
+t0              long    0
+c0              long    0
+c1              long    0
+c2              long    0
+c3              long    0
+c4              long    0
+c5              long    0
+c6              long    0
+c7              long    0
+c8              long    0
+c9              long    0

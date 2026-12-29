@@ -1,0 +1,23 @@
+'' table_maker_demo.spin2 - a sine out of a table, on the P2's DEBUG scope
+''
+'' 1. Tools, Add-ons: Add from a file - table_maker.addon.txt
+'' 2. Its Open button: its window. Press "Make an object": sine_table.spin2 comes in a tab,
+''    and  sine : "sine_table"  into the OBJ section below.
+'' 3. Take the quote off the line marked below, and Run P2 with DEBUG ticked.
+''
+'' The block keeps the table's settings with this program (the add-on's window writes them here):
+{ addon table_maker  name=sine count=256 size=word signed=1 scale=32767 offset=0
+  y = sin(2*pi*x)
+}
+
+CON
+  _clkfreq = 200_000_000
+
+PUB main() | i, v
+  debug(`SCOPE s SIZE 512 256 SAMPLES 256 's' -32768 32767 200 20 AUTO)
+  repeat
+    repeat i from 0 to 255
+      v := 0
+'     v := sine.at(i)                   ' <- take the quote off once the object is made
+      debug(`s `(v))
+      waitms(2)

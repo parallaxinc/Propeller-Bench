@@ -1,0 +1,80 @@
+{Spin2_v47}
+' tasks: TASKSPIN / TASKNEXT / TASKHALT / TASKCONT / TASKSTOP / TASKCHK / TASKID / TASKHLT, the same as bytecode and compiled
+CON _clkfreq = 20_000_000
+VAR stk[8 * 60]
+  long logp, total, turns, done
+  byte order[200]
+
+PUB go() | i, t, x, k
+  log(taskid())
+  repeat 3 with i
+    t := taskspin(newtask, worker(i + 1, 4 + i), @stk[i * 60])
+    log($100 + t)
+  t := taskspin(5, counter(@total, 7), @stk[3 * 60])
+  log($200 + t)
+  log(taskchk(0) + taskchk(1) << 4 + taskchk(5) << 8 + taskchk(9) << 12)
+  repeat 6
+    tasknext()
+    log($300 + turns)
+  taskhalt(2)
+  log($400 + taskchk(2))
+  log(taskhlt)
+  repeat 4
+    tasknext()
+  taskcont(2)
+  log($500 + taskchk(2))
+  x := wait(3, 10)
+  log($600 + x)
+  taskstop(5)
+  log($700 + taskchk(5) + total << 8)
+  t := taskspin(newtask, deep(4), @stk[4 * 60])
+  log($800 + t)
+  repeat until done == 4
+    tasknext()
+  log($900 + total)
+  repeat i from 0 to 9
+    log(taskchk(i))
+  k := 0
+  repeat i from 0 to logp - 1
+    k := k * 33 + order[i]
+  long[$40000][60] := k
+  long[$40000][61] := logp
+  long[$40FF0] := $600D
+  repeat
+
+PRI log(v)
+  if logp < 200
+    order[logp] := v
+  long[$40000][logp++ <# 59] := v
+
+PRI worker(id, n) | i, acc
+  log($1000 + id << 4 + taskid())
+  repeat i from 1 to n
+    acc += wait(id, i)
+    turns++
+    log($2000 + id << 8 + i)
+  log($3000 + acc)
+  done++
+
+PRI wait(id, n) : r | j
+  ' a method that two tasks are inside at once: its variables are each task's own
+  repeat j from 1 to n
+    r += id * j
+    tasknext()
+
+PRI counter(p, stepv) | c
+  repeat
+    long[p] += stepv
+    c++
+    if c == 3
+      taskhalt(thistask)
+      log($4000 + c)
+    tasknext()
+
+PRI deep(n) : r
+  if n
+    tasknext()
+    r := deep(n - 1) + n
+  else
+    log($5000 + taskid())
+    done++

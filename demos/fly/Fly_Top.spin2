@@ -1,0 +1,18 @@
+' Fly_Top.spin2 - the top of three levels of objects: Fly_Top -> Fly_Mid -> Fly_Leaf
+' Step (F7) from the yellow line: the debugger goes down through the objects and back up.
+' Over (F6) goes over a call without showing what is inside it.
+
+CON _clkfreq = 200_000_000
+
+OBJ mid : "Fly_Mid"
+
+VAR long x
+
+PUB go() | i
+  repeat
+    x := mid.put(i++)
+    pinwrite(0 addpins 7, x)
+    if i > 12
+      mid.clear()
+      i := 0
+    waitms(1)

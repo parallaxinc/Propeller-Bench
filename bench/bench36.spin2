@@ -1,0 +1,111 @@
+' P2 bench batch 36: the hub's sys slot as each cog sees it. Cog n (1..4) syncs to a hub RAM slot (RDLONG of a fixed
+' long), waits k clocks (k = 0..7), then times LOCKTRY WC and COGID D (CT before and after: clocks + 2) and writes
+' the results to hub; cog 0 prints them. RDLONG + WAITX put each measurement at a known place in the RAM slot cycle.
+' BENCH-CLOCKS 20_000_000 200_000_000
+'
+'   cogN locktry :: eight costs (k = 0..7)     cogN cogid :: eight costs
+CON _clkfreq = 200_000_000
+
+VAR long par[3], rbuf[16], dflag
+
+PUB go()
+  par[1] := @rbuf
+  par[2] := @meas_img
+  coginit(0, @bench, @par)
+
+DAT             org
+bench           debug("BENCH 36 START")
+                mov     pp, ptra
+                locknew lk                  wc
+                wrlong  lk, pp
+                mov     t, pp
+                add     t, #8
+                rdlong  ip, t
+                mov     n, #1
+.cog            mov     t, pp
+                add     t, #4
+                rdlong  rp, t
+                mov     dp, rp
+                add     dp, #64             ' @done
+                wrlong  #0, dp
+                setq    pp
+                coginit n, ip
+.w              rdlong  t, dp               wz
+        if_z    jmp     #.w
+                cogstop n
+                setq    #15
+                rdlong  r0, rp
+                debug("BENCH36 cog", udec_(n), " locktry :: ", udec_(r0), " ", udec_(r1), " ", udec_(r2), " ", udec_(r3), " ", udec_(r4), " ", udec_(r5), " ", udec_(r6), " ", udec_(r7))
+                debug("BENCH36 cog", udec_(n), " cogid :: ", udec_(r8), " ", udec_(r9), " ", udec_(r10), " ", udec_(r11), " ", udec_(r12), " ", udec_(r13), " ", udec_(r14), " ", udec_(r15))
+                waitx   ##200_000
+                add     n, #1
+                cmp     n, #5               wc
+        if_c    jmp     #.cog
+                debug("BENCH DONE")
+                jmp     #$
+
+pp              long    0
+lk              long    0
+n               long    0
+t               long    0
+rp              long    0
+dp              long    0
+ip              long    0
+r0              long    0
+r1              long    0
+r2              long    0
+r3              long    0
+r4              long    0
+r5              long    0
+r6              long    0
+r7              long    0
+r8              long    0
+r9              long    0
+r10             long    0
+r11             long    0
+r12             long    0
+r13             long    0
+r14             long    0
+r15             long    0
+
+                org
+meas_img        rdlong  mlk, ptra++
+                rdlong  mrp, ptra
+                mov     mdp, mrp
+                add     mdp, #64
+                waitx   ##100_000           ' let the INIT line go out first
+                mov     mk, #0
+.a              rdlong  mt, mrp             ' sync to a hub slot
+                waitx   mk
+                getct   ma
+                locktry mlk                 wc
+                getct   mb
+                lockrel mlk
+                sub     mb, ma
+                mov     mt, mk
+                shl     mt, #2
+                add     mt, mrp
+                wrlong  mb, mt
+                rdlong  mt, mrp
+                waitx   mk
+                getct   ma
+                cogid   mt
+                getct   mb
+                sub     mb, ma
+                mov     mt, mk
+                add     mt, #8
+                shl     mt, #2
+                add     mt, mrp
+                wrlong  mb, mt
+                add     mk, #1
+                cmp     mk, #8              wc
+        if_c    jmp     #.a
+                wrlong  #1, mdp
+                jmp     #$
+mlk             long    0
+mrp             long    0
+mdp             long    0
+mk              long    0
+mt              long    0
+ma              long    0
+mb              long    0

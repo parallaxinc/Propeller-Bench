@@ -1,0 +1,169 @@
+' tqx22 (gen-x15.js): the NIXINT hazard - INT1, cog code; sections: 0 ct-rep, 1 ct-rp2, 2 rise-rep, 3 rise-rp2, 4 high-rep, 5 high-rp2
+' A row: section, q :: entries, passes, the interrupt states at the first pass (GETBRK WCZ), IRET1 at the first pass.
+CON _clkfreq = 200_000_000
+
+PUB go()
+  coginit(1, @cog1, @hubbase)
+  waitms(20)
+  coginit(0, @bench, @hubbase)
+
+DAT             org
+bench           mov     ijmp1, #isr
+                mov     pdesc, ptra
+                add     pdesc, #4
+                mov     hp, ##(@hseq - @hubbase)
+                add     hp, ptra
+                mov     sn, #0
+seclp           rdlong  d0, pdesc
+                add     pdesc, #4
+                rdlong  d1, pdesc
+                add     pdesc, #4
+                rdlong  sem, pdesc
+                add     pdesc, #4
+                mov     i, d0
+                and     i, #$1FF
+                alts    i
+                mov     x, 0-0
+                mov     cset, x
+                mov     i, d0
+                shr     i, #9
+                and     i, #$1FF
+                alts    i
+                mov     x, 0-0
+                mov     cv0, x
+                mov     i, d0
+                shr     i, #18
+                and     i, #$1FF
+                alts    i
+                mov     x, 0-0
+                mov     cv1, x
+                mov     i, d1
+                and     i, #$1FF
+                alts    i
+                mov     x, 0-0
+                mov     cv2, x
+                mov     base, d1
+                shr     base, #11
+                mov     q, #0
+qlp             mov     ent, #0
+                mov     cnt, #0
+                mov     b0, #0
+                mov     i0, #0
+                setse1  sem
+                rdlong  x, ptra
+                getct   t0
+                mov     tt, t0
+                add     tt, base
+                add     tt, q
+                mov     x, t0
+                add     x, #150
+                addct2  x, #0
+                testb   d1, #9                  wc
+        if_c    wrlong  tt, ptra
+        if_nc   addct1  tt, #0
+                call    #cseq
+resume          stalli
+                setint1 #0
+                nixint1
+                allowi
+                waitx   ##4000
+                and     i0, ##$FFFFF
+                debug("TQX22 ", udec_(sn), " ", udec_(q), " :: ", udec_(ent), " ", udec_(cnt), " ", uhex_(b0), " ", uhex_(i0))
+                add     q, #1
+                cmp     q, #40                wc
+        if_c    jmp     #qlp
+                add     sn, #1
+                cmp     sn, #6               wc
+        if_c    jmp     #seclp
+                debug("TQX22 isr is at ", uhex_(aisr), ", resume at ", uhex_(ares))
+                debug("BENCH DONE")
+done            jmp     #done
+isr             add     ent, #1
+                setint1 #0
+                getbrk  tmp                     wcz
+                cmp     cnt, #0                 wz
+        if_z    mov     b0, tmp
+        if_z    mov     i0, iret1
+                add     cnt, #1
+                cmp     cnt, lim                wz
+        if_z    mov     iret1, #resume
+                reti1
+cseq            waitct2
+cset            nop
+                getct   c0
+                getct   c1
+cv0             nop
+cv1             nop
+cv2             nop
+                nop
+                nop
+                nop
+                nop
+                waitx   #80
+                ret
+tRep            rep     #1, #1
+tRep2           rep     #2, #1
+tNop            nop
+tStl            stalli
+tAlw            allowi
+tSc             setint1 #1
+tSs             setint1 #4
+tSz             setint1 #0
+tN              nixint1
+aisr            long    isr
+ares            long    resume
+lim             long    20_000
+pdesc           long    0
+hp              long    0
+sn              long    0
+q               long    0
+d0              long    0
+d1              long    0
+sem             long    0
+base            long    0
+i               long    0
+x               long    0
+y               long    0
+ent             long    0
+cnt             long    0
+b0              long    0
+i0              long    0
+tmp             long    0
+t0              long    0
+tt              long    0
+c0              long    0
+c1              long    0
+
+                org
+cog1            rdlong  r1, ptra                wz
+        if_z    jmp     #cog1
+                addct1  r1, #0
+                waitct1
+                drvh    #20
+                waitx   #300
+                drvl    #20
+                wrlong  #0, ptra
+                jmp     #cog1
+r1              long    0
+
+                orgh
+hubbase         long    0
+                long    tSc | tRep << 9 | tN << 18, tNop | 0 << 9 | 140 << 11, 0
+                long    tSc | tRep2 << 9 | tNop << 18, tN | 0 << 9 | 140 << 11, 0
+                long    tSs | tRep << 9 | tN << 18, tNop | 1 << 9 | 130 << 11, 84
+                long    tSs | tRep2 << 9 | tNop << 18, tN | 1 << 9 | 130 << 11, 84
+                long    tSs | tRep << 9 | tN << 18, tNop | 1 << 9 | 130 << 11, 404
+                long    tSs | tRep2 << 9 | tNop << 18, tN | 1 << 9 | 130 << 11, 404
+hseq            waitct2
+hset            nop
+                getct   c0
+                getct   c1
+hv0             nop
+hv1             nop
+hv2             nop
+                nop
+                nop
+                nop
+                nop
+                waitx   #80
+                ret

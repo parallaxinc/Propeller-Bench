@@ -1,0 +1,26 @@
+[p2run 2026-11-09 03:14:21 port COM5]
+Cog0  INIT $0000_0000 $0000_0000 load
+Cog0  INIT $0000_0FA8 $0000_19F0 jump
+Cog0  INIT $0000_1890 $0000_1A08 load
+Cog0  BENCH 23 START
+Cog0  BENCH23 sop :: 0 0 0 122
+Cog0  BENCH23 sop :: 0 0 1 123
+Cog0  BENCH23 sop :: 0 0 2 124
+Cog0  BENCH23 sop :: 0 0 3 125
+Cog0  BENCH23 sop :: 0 0 4 126
+Cog0  BENCH23 sop :: 0 0 5 127
+Cog0  BENCH23 sop :: 0 0 6 138
+Cog0  BENCH23 sop :: 0 0 7 139
+Cog0  BENCH23 sop :: 0 0 8 140
+Cog0  BENCH23 sop :: 0 0 9 141
+Cog0  BENCH23 sop :: 0 2 0 122
+Cog0  BENCH23 sop :: 0 2 1 123
+Cog0  BENCH23 sop :: 0 2 2 124
+Cog0  BENCH23 sop :: 0 2 3 125
+Cog0  BENCH23 sop :: 0 2 4 126
+Cog0  BENCH23 sop :: 0 2 5 127
+Cog0  BENCH23 sop :: 0 2 6 138
+Cog0  BENCH23 sop :: 0 2 7 139
+Cog0  BENCH23 sop :: 0 2 8 140
+Cog0  BENCH23 sop :: 0 2 9 141
+Cog0  BENCH DONE

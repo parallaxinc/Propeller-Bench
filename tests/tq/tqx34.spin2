@@ -1,0 +1,472 @@
+' tqx34 (gen-x34.js): skip patterns on the ways into and around hub code. A row: section, pattern :: c0 .. c9 less the first GETCT.
+CON _clkfreq = 200_000_000
+
+PUB go()
+  coginit(0, @bench, @hubbase)
+
+DAT             org
+bench
+                mov     hp0, ##(@H0 - @hubbase)
+                add     hp0, ptra
+                mov     hp1, ##(@H1 - @hubbase)
+                add     hp1, ptra
+                mov     hp2, ##(@H2 - @hubbase)
+                add     hp2, ptra
+                mov     hp3, ##(@H3 - @hubbase)
+                add     hp3, ptra
+                mov     hp4, ##(@H4 - @hubbase)
+                add     hp4, ptra
+                mov     hp5, ##(@H5 - @hubbase)
+                add     hp5, ptra
+                mov     hp6, ##(@H6 - @hubbase)
+                add     hp6, ptra
+                mov     hp7, ##(@H7 - @hubbase)
+                add     hp7, ptra
+                mov     hp8, ##(@H8 - @hubbase)
+                add     hp8, ptra
+                mov     hp9, ##(@H9 - @hubbase)
+                add     hp9, ptra
+                mov     hp10, ##(@H10 - @hubbase)
+                add     hp10, ptra
+                mov     hp11, ##(@H11 - @hubbase)
+                add     hp11, ptra
+                mov     hpx, ##(@HX - @hubbase)
+                add     hpx, ptra
+                mov     q, #0
+l0              mov     pat, q
+                call    #clear
+                getct   t0
+                call    hp0
+                getct   c9
+                skipf   #0
+                call    #fixup
+                debug("TQX34 hjh-f ", udec_(q), " :: ", udec_reg_array_(#c0, #10))
+                add     q, #1
+                cmp     q, #64                  wc
+        if_c    jmp     #l0
+                mov     q, #0
+l1              mov     pat, q
+                call    #clear
+                getct   t0
+                call    hp1
+                getct   c9
+                skipf   #0
+                call    #fixup
+                debug("TQX34 hjh-s ", udec_(q), " :: ", udec_reg_array_(#c0, #10))
+                add     q, #1
+                cmp     q, #64                  wc
+        if_c    jmp     #l1
+                mov     q, #0
+l2              mov     pat, q
+                call    #clear
+                getct   t0
+                call    hp2
+                getct   c9
+                skipf   #0
+                call    #fixup
+                debug("TQX34 hch-f ", udec_(q), " :: ", udec_reg_array_(#c0, #10))
+                add     q, #1
+                cmp     q, #64                  wc
+        if_c    jmp     #l2
+                mov     q, #0
+l3              mov     pat, q
+                call    #clear
+                getct   t0
+                call    hp3
+                getct   c9
+                skipf   #0
+                call    #fixup
+                debug("TQX34 hch-s ", udec_(q), " :: ", udec_reg_array_(#c0, #10))
+                add     q, #1
+                cmp     q, #64                  wc
+        if_c    jmp     #l3
+                mov     q, #0
+l4              mov     pat, q
+                call    #clear
+                getct   t0
+                call    hp4
+                getct   c9
+                skipf   #0
+                call    #fixup
+                debug("TQX34 hcr-f ", udec_(q), " :: ", udec_reg_array_(#c0, #10))
+                add     q, #1
+                cmp     q, #64                  wc
+        if_c    jmp     #l4
+                mov     q, #0
+l5              mov     pat, q
+                call    #clear
+                getct   t0
+                call    hp5
+                getct   c9
+                skipf   #0
+                call    #fixup
+                debug("TQX34 hcr-s ", udec_(q), " :: ", udec_reg_array_(#c0, #10))
+                add     q, #1
+                cmp     q, #64                  wc
+        if_c    jmp     #l5
+                mov     q, #0
+l6              mov     pat, q
+                call    #clear
+                getct   t0
+                call    hp6
+                getct   c9
+                skipf   #0
+                call    #fixup
+                debug("TQX34 hcc-f ", udec_(q), " :: ", udec_reg_array_(#c0, #10))
+                add     q, #1
+                cmp     q, #64                  wc
+        if_c    jmp     #l6
+                mov     q, #0
+l7              mov     pat, q
+                call    #clear
+                getct   t0
+                call    hp7
+                getct   c9
+                skipf   #0
+                call    #fixup
+                debug("TQX34 hcc-s ", udec_(q), " :: ", udec_reg_array_(#c0, #10))
+                add     q, #1
+                cmp     q, #64                  wc
+        if_c    jmp     #l7
+                mov     q, #0
+l8              mov     pat, q
+                call    #clear
+                getct   t0
+                call    hp8
+                getct   c9
+                skipf   #0
+                call    #fixup
+                debug("TQX34 hdj-f ", udec_(q), " :: ", udec_reg_array_(#c0, #10))
+                add     q, #1
+                cmp     q, #64                  wc
+        if_c    jmp     #l8
+                mov     q, #0
+l9              mov     pat, q
+                call    #clear
+                getct   t0
+                call    hp9
+                getct   c9
+                skipf   #0
+                call    #fixup
+                debug("TQX34 hdj-s ", udec_(q), " :: ", udec_reg_array_(#c0, #10))
+                add     q, #1
+                cmp     q, #64                  wc
+        if_c    jmp     #l9
+                mov     q, #0
+l10             mov     pat, q
+                call    #clear
+                getct   t0
+                call    hp10
+                getct   c9
+                skipf   #0
+                call    #fixup
+                debug("TQX34 hjc-f ", udec_(q), " :: ", udec_reg_array_(#c0, #10))
+                add     q, #1
+                cmp     q, #64                  wc
+        if_c    jmp     #l10
+                mov     q, #0
+l11             mov     pat, q
+                call    #clear
+                getct   t0
+                call    hp11
+                getct   c9
+                skipf   #0
+                call    #fixup
+                debug("TQX34 hjc-s ", udec_(q), " :: ", udec_reg_array_(#c0, #10))
+                add     q, #1
+                cmp     q, #64                  wc
+        if_c    jmp     #l11
+                mov     q, #0
+lcskipf         mov     pat, q
+                call    #clear
+                getct   t0
+                call    #csskipf
+                getct   c9
+                skipf   #0
+                call    #fixup
+                debug("TQX34 cjh-f ", udec_(q), " :: ", udec_reg_array_(#c0, #10))
+                add     q, #1
+                cmp     q, #64                  wc
+        if_c    jmp     #lcskipf
+                mov     q, #0
+lcskip          mov     pat, q
+                call    #clear
+                getct   t0
+                call    #csskip
+                getct   c9
+                skipf   #0
+                call    #fixup
+                debug("TQX34 cjh-s ", udec_(q), " :: ", udec_reg_array_(#c0, #10))
+                add     q, #1
+                cmp     q, #64                  wc
+        if_c    jmp     #lcskip
+                debug("BENCH DONE")
+done            jmp     #done
+csskipf         skipf   pat
+                getct   c0
+                jmp     hpx
+                getct   c1
+                getct   c2
+                nop
+                nop
+                nop
+                nop
+                ret
+csskip          skip    pat
+                getct   c0
+                jmp     hpx
+                getct   c1
+                getct   c2
+                nop
+                nop
+                nop
+                nop
+                ret
+ck              getct   c3
+                getct   c4
+                getct   c5
+                getct   c6
+                nop
+                nop
+                nop
+                nop
+                ret
+sbr             getct   c1
+                getct   c2
+                ret
+clear           mov     n, #9
+clr             altd    n, #c0
+                mov     0-0, #0
+                djnf    n, #clr
+                ret
+fixup           mov     n, #0
+fix             alts    n, #c0
+                mov     t, 0-0                  wz
+        if_nz   sub     t, t0
+                altd    n, #c0
+                mov     0-0, t
+                incmod  n, #9                   wc
+        if_nc   jmp     #fix
+                ret
+pat             long    0
+q               long    0
+n               long    0
+n2              long    0
+t               long    0
+t0              long    0
+hpx             long    0
+hp0             long    0
+hp1             long    0
+hp2             long    0
+hp3             long    0
+hp4             long    0
+hp5             long    0
+hp6             long    0
+hp7             long    0
+hp8             long    0
+hp9             long    0
+hp10            long    0
+hp11            long    0
+c0              long    0
+c1              long    0
+c2              long    0
+c3              long    0
+c4              long    0
+c5              long    0
+c6              long    0
+c7              long    0
+c8              long    0
+c9              long    0
+                orgh
+hubbase
+H0              skipf   pat
+                getct   c0
+                jmp     #H0b
+                getct   c1
+                getct   c2
+H0b             getct   c3
+                getct   c4
+                getct   c5
+                getct   c6
+                nop
+                nop
+                nop
+                nop
+                ret
+                nop
+                nop
+H1              skip    pat
+                getct   c0
+                jmp     #H1b
+                getct   c1
+                getct   c2
+H1b             getct   c3
+                getct   c4
+                getct   c5
+                getct   c6
+                nop
+                nop
+                nop
+                nop
+                ret
+                nop
+                nop
+H2              skipf   pat
+                getct   c0
+                call    #H2s
+                getct   c3
+                getct   c4
+                getct   c5
+                getct   c6
+                nop
+                nop
+                nop
+                nop
+                ret
+H2s             getct   c1
+                getct   c2
+                ret
+                nop
+                nop
+H3              skip    pat
+                getct   c0
+                call    #H3s
+                getct   c3
+                getct   c4
+                getct   c5
+                getct   c6
+                nop
+                nop
+                nop
+                nop
+                ret
+H3s             getct   c1
+                getct   c2
+                ret
+                nop
+                nop
+H4              skipf   pat
+                getct   c0
+                call    #H4s
+                getct   c3
+                getct   c4
+                getct   c5
+                getct   c6
+                nop
+                nop
+                nop
+                nop
+                ret
+H4s             getct   c1
+        _ret_   getct   c2
+                nop
+                nop
+H5              skip    pat
+                getct   c0
+                call    #H5s
+                getct   c3
+                getct   c4
+                getct   c5
+                getct   c6
+                nop
+                nop
+                nop
+                nop
+                ret
+H5s             getct   c1
+        _ret_   getct   c2
+                nop
+                nop
+H6              skipf   pat
+                getct   c0
+                call    #\sbr
+                getct   c3
+                getct   c4
+                getct   c5
+                getct   c6
+                nop
+                nop
+                nop
+                nop
+                ret
+                nop
+                nop
+H7              skip    pat
+                getct   c0
+                call    #\sbr
+                getct   c3
+                getct   c4
+                getct   c5
+                getct   c6
+                nop
+                nop
+                nop
+                nop
+                ret
+                nop
+                nop
+H8              mov     n2, #2
+                skipf   pat
+                getct   c0
+H8l             getct   c1
+                djnz    n2, #H8l
+                getct   c2
+                getct   c3
+                getct   c4
+                getct   c5
+                nop
+                nop
+                nop
+                nop
+                ret
+                nop
+                nop
+H9              mov     n2, #2
+                skip    pat
+                getct   c0
+H9l             getct   c1
+                djnz    n2, #H9l
+                getct   c2
+                getct   c3
+                getct   c4
+                getct   c5
+                nop
+                nop
+                nop
+                nop
+                ret
+                nop
+                nop
+H10             skipf   pat
+                getct   c0
+                jmp     #\ck
+                getct   c1
+                getct   c2
+                nop
+                nop
+                nop
+                nop
+                ret
+                nop
+                nop
+H11             skip    pat
+                getct   c0
+                jmp     #\ck
+                getct   c1
+                getct   c2
+                nop
+                nop
+                nop
+                nop
+                ret
+                nop
+                nop
+HX              getct   c3
+                getct   c4
+                getct   c5
+                getct   c6
+                nop
+                nop
+                nop
+                nop
+                ret

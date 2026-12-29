@@ -1,0 +1,64 @@
+Cog0  INIT $0000_0000 $0000_0000 load
+Cog0  INIT $0000_0FA8 $0000_1BB4 jump
+Cog0  BENCH 63 START
+Cog0  BENCH63 tx rqpin idle :: $0000_0000 in 0
+Cog0  BENCH63 tx in after wypin :: 0
+Cog0  BENCH63 tx rqpin mid A5 :: $5000_000A
+Cog0  BENCH63 tx rqpin done A5 :: $D280_0000 in 1
+Cog0  BENCH63 tx ack idle polls :: 0
+Cog0  BENCH63 tx wait shift :: 1_000
+Cog0  BENCH63 tx ack shifting polls :: 0
+Cog0  BENCH63 tx rqpin shifting 5A :: $AD00_0000
+Cog0  BENCH63 tx rqpin done 5A :: $AD00_0000 in 0
+Cog0  BENCH63 tx rdpin :: $AD00_0000
+Cog0  BENCH63 tx rdpin ack polls :: 0
+Cog0  BENCH63 tx unacked polls :: 1_000
+Cog0  BENCH63 sweep in idle :: %11111111_11111110
+Cog0  BENCH63 sweep in busy :: %00000000_00000000
+Cog0  BENCH63 sweep z 0 :: $D500_0000
+Cog0  BENCH63 sweep z 1 :: $FFFF_FF00
+Cog0  BENCH63 sweep z 2 :: $FFFF_FF00
+Cog0  BENCH63 sweep z 3 :: $FFFF_FF00
+Cog0  BENCH63 sweep z 4 :: $FFFF_FF00
+Cog0  BENCH63 sweep z 5 :: $FFFF_FF00
+Cog0  BENCH63 sweep z 6 :: $FFFF_FF00
+Cog0  BENCH63 sweep z 7 :: $FFFF_FF00
+Cog0  BENCH63 sweep z 8 :: $FFFF_FF00
+Cog0  BENCH63 sweep z 9 :: $FFFF_FF00
+Cog0  BENCH63 sweep z 10 :: $FFFF_FF00
+Cog0  BENCH63 sweep z 11 :: $FFFF_FF00
+Cog0  BENCH63 sweep z 12 :: $FFFF_FF00
+Cog0  BENCH63 sweep z 13 :: $FFFF_FF00
+Cog0  BENCH63 sweep z 14 :: $FFFF_FF00
+Cog0  BENCH63 sweep z 15 :: $FFFF_FF00
+Cog0  BENCH63 sweep z 16 :: $FFFF_FF00
+Cog0  BENCH63 sweep z 17 :: $7FFF_FF80
+Cog0  BENCH63 sweep z 18 :: $7FFF_FF80
+Cog0  BENCH63 sweep z 19 :: $7FFF_FF80
+Cog0  BENCH63 sweep z 20 :: $7FFF_FF80
+Cog0  BENCH63 sweep z 21 :: $7FFF_FF80
+Cog0  BENCH63 sweep z 22 :: $7FFF_FF80
+Cog0  BENCH63 sweep z 23 :: $7FFF_FF80
+Cog0  BENCH63 sweep z 24 :: $7FFF_FF80
+Cog0  BENCH63 sweep z 25 :: $3FFF_FFC0
+Cog0  BENCH63 sweep z 26 :: $3FFF_FFC0
+Cog0  BENCH63 sweep z 27 :: $3FFF_FFC0
+Cog0  BENCH63 sweep z 28 :: $3FFF_FFC0
+Cog0  BENCH63 sweep z 29 :: $3FFF_FFC0
+Cog0  BENCH63 sweep z 30 :: $3FFF_FFC0
+Cog0  BENCH63 sweep z 31 :: $3FFF_FFC0
+Cog0  BENCH63 repo set :: $1234_5678 in 1
+Cog0  BENCH63 repo reset :: $1234_5678 in 0
+Cog0  BENCH63 repo wx in reset :: $1234_5678 in 0
+Cog0  BENCH63 repo dirh :: $1234_5678 in 0
+Cog0  BENCH63 updown r 384 :: rises 1_102 updown 1_102
+Cog0  BENCH63 updown r 385 :: rises 1_105 updown 1_105
+Cog0  BENCH63 updown r 386 :: rises 1_108 updown 1_108
+Cog0  BENCH63 updown r 387 :: rises 1_111 updown 1_111
+Cog0  BENCH63 updown r 388 :: rises 1_113 updown 1_113
+Cog0  BENCH63 updown r 389 :: rises 1_116 updown 1_116
+Cog0  BENCH63 updown r 390 :: rises 1_119 updown 1_119
+Cog0  BENCH63 updown r 391 :: rises 1_122 updown 1_122
+Cog0  BENCH63 updown r 700 :: rises 2_005 updown 2_005
+Cog0  BENCH63 updown r 77 :: rises 225 updown 225
+Cog0  BENCH DONE

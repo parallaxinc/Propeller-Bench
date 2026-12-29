@@ -1,0 +1,21 @@
+CON SCALE = 3
+    #10, TEN, ELEVEN
+VAR long acc, hist[4]
+    byte n
+PUB start(v) : r
+  acc := v
+  n := 0
+  return SCALE
+PUB plus(v) : r
+  acc += v * SCALE
+  hist[n++ & 3] := v
+  return acc
+PUB total() : t | i
+  repeat i from 0 to 3
+    t += hist[i]
+  t += acc + tab[1] + n
+PUB name() : p
+  return @label
+DAT
+tab   long 5, 7, 9
+label byte "child", 0

@@ -1,0 +1,342 @@
+' P2 bench batch 107 (v123): the CORDIC's result pair over a cog restart, and a GETQX racing a new result (v121's
+' two FOR A BENCH items, from cog.sv: qx_czr / qx_got are reset by the chip's reset only, qinv by !ena too).
+' Built WITHOUT DEBUG (a restarted cog's DEBUG start-up would come first); it prints through P62 (2 Mbaud), as bench101.
+' Cog 1 runs in hub-exec: a first part, then it restarts itself (COGINIT of its own number) into a second part that
+' does GETQX twice (100 clocks apart) and writes: the first value, the clocks GETCT .. GETQX .. GETCT, QMT after it,
+' the second value, QMT after it.
+'   kept    :: QMUL 2 x 3, its result there and not read, restart; GETQX at once
+'   late    :: (6 read) QMUL 6 x 7, restart at once; GETQX 100 clocks later
+'   early   :: QMUL 6 x 7, restart at once; GETQX at once (the result still in the pipeline)
+'   mixed   :: QMUL 6 x 7, restart at once; QMUL 10 x 10, GETQX at once
+'   stopped :: QMUL 6 x 7, COGSTOP of itself; started again by cog 0 20000 clocks later, GETQX at once
+'   self-hub :: cog 1: WAITX 0 .. 7, GETCT, WRLONG of it, COGINIT of itself in hub-exec: the clocks to the new
+'              program's first instruction, a GETCT (bench101's measure, the cog restarting itself)
+'   self-cog :: the same into cog-exec (the 504 longs loaded first)
+'   self-slot :: self-hub with WAITX 0, into eight copies of the second part 7 longs apart (every hub RAM slot)
+'   race    :: cog 0: QMUL 3 x 5, QMUL 7 x 11, WAITX 36 .. 59, GETQX, GETQX. A value = first result << 24 | its
+'              clocks << 16 | QMT << 15 | second result << 8 | its clocks (clocks: GETCT to GETCT, so 2 more)
+' No jumpers.
+' BENCH-NODEBUG
+' BENCH-CLOCKS 20_000_000 200_000_000
+CON _clkfreq = 200_000_000
+    QA = $1E0
+    QB = $1E1
+    QC = $1E2
+    QD = $1E3
+    QE = $1E4
+    QF = $1E5
+    QX = $1E6
+
+PUB go()
+  coginit(0, @bench, @msgs)
+
+DAT             org
+bench           wrpin   #%01_11110_0, #62                   ' async serial transmit, output on
+                wxpin   ##((_clkfreq / 2_000_000) << 16) | 7, #62
+                dirh    #62
+                waitx   ##_clkfreq / 10
+                mov     hb, ptra
+                call    #str
+                call    #str
+
+                mov     a1, ##(@k1 - @msgs)                 ' kept
+                mov     a2, ##(@s2 - @msgs)
+                mov     two, #0
+                call    #runc
+                mov     a1, ##(@l1 - @msgs)                 ' late
+                mov     a2, ##(@lt2 - @msgs)
+                call    #runc
+                mov     a1, ##(@l1 - @msgs)                 ' early
+                mov     a2, ##(@s2 - @msgs)
+                call    #runc
+                mov     a1, ##(@l1 - @msgs)                 ' mixed
+                mov     a2, ##(@m2 - @msgs)
+                call    #runc
+                mov     a1, ##(@st1 - @msgs)                ' stopped
+                mov     a2, ##(@s2 - @msgs)
+                mov     two, #1
+                call    #runc
+
+                mov     a1, ##(@sf1 - @msgs)                ' self-hub
+                mov     a2, ##(@hx2 - @msgs)
+                mov     stp, #0
+                mov     qm, #7
+                call    #runs
+                mov     a1, ##(@sc1 - @msgs)                ' self-cog
+                mov     a2, ##(@cx2 - @msgs)
+                call    #runs
+
+                mov     a1, ##(@sf1 - @msgs)                ' self-slot
+                mov     a2, ##(@hs2 - @msgs)
+                mov     stp, #28
+                mov     qm, #0
+                call    #runs
+
+                mov     q, #0                               ' race
+.r              mov     w, #36
+                add     w, q
+                qmul    #3, #5
+                qmul    #7, #11
+                waitx   w
+                getct   t0
+                getqx   r0
+                getct   t1
+                getqx   r1
+                getct   t2
+                pollqmt                 wc
+                wrc     v
+                shl     v, #15
+                sub     t2, t1
+                sub     t1, t0
+                shl     r0, #24
+                shl     t1, #16
+                shl     r1, #8
+                or      v, r0
+                or      v, t1
+                or      v, r1
+                or      v, t2
+                call    #hex
+                waitx   #200
+                incmod  q, #23          wc
+        if_nc   jmp     #.r
+                call    #str
+.l              jmp     #.l
+
+runc            add     a1, hb
+                add     a2, hb
+                mov     pp, rsp
+                mov     n, #5
+.c              wrlong  mark, pp
+                add     pp, #4
+                djnz    n, #.c
+                mov     pp, rsp
+                add     pp, #28
+                wrlong  a2, pp
+                setq    rsp
+                coginit #%10_0001, a1
+                waitx   ##20000
+                tjz     two, #.p
+                setq    rsp
+                coginit #%10_0001, a2
+                waitx   ##20000
+.p              mov     pp, rsp
+                mov     n, #5
+.q              rdlong  v, pp
+                add     pp, #4
+                call    #hex
+                djnz    n, #.q
+                call    #str
+                ret
+
+runs            add     a1, hb
+                add     a2, hb
+                mov     q, #0
+.s              mov     pp, rsp
+                add     pp, #24
+                mov     w, q
+                and     w, qm
+                wrlong  w, pp
+                add     pp, #4
+                wrlong  a2, pp
+                setq    rsp
+                coginit #%10_0001, a1
+                waitx   ##20000
+                rdlong  v, rsp
+                call    #hex
+                add     a2, stp
+                incmod  q, #7           wc
+        if_nc   jmp     #.s
+                call    #str
+                ret
+
+str             rdbyte  ch, ptra++      wz
+        if_z    ret
+                call    #tx
+                jmp     #str
+
+hex             mov     ch, #" "
+                call    #tx
+                mov     ch, #"$"
+                call    #tx
+                mov     k, #8
+.h              rol     v, #4
+                mov     ch, v
+                and     ch, #15
+                cmp     ch, #10         wc
+        if_c    add     ch, #"0"
+        if_nc   add     ch, #"A" - 10
+                call    #tx
+                djnz    k, #.h
+                ret
+
+tx              wypin   ch, #62
+                waitx   #30
+.w              rdpin   x, #62          wc
+        if_c    jmp     #.w
+                ret
+
+rsp             long    $4F00
+mark            long    $EEEEEEEE
+hb              res     1
+a1              res     1
+a2              res     1
+two             res     1
+stp             res     1
+qm              res     1
+pp              res     1
+n               res     1
+q               res     1
+w               res     1
+t0              res     1
+t1              res     1
+t2              res     1
+r0              res     1
+r1              res     1
+k               res     1
+x               res     1
+v               res     1
+ch              res     1
+
+                orgh
+msgs            byte    "BENCH 107 START", 13, 10, 0
+                byte    "BENCH107 kept ::", 0
+                byte    13, 10, "BENCH107 late ::", 0
+                byte    13, 10, "BENCH107 early ::", 0
+                byte    13, 10, "BENCH107 mixed ::", 0
+                byte    13, 10, "BENCH107 stopped ::", 0
+                byte    13, 10, "BENCH107 self-hub ::", 0
+                byte    13, 10, "BENCH107 self-cog ::", 0
+                byte    13, 10, "BENCH107 self-slot ::", 0
+                byte    13, 10, "BENCH107 race ::", 0
+                byte    13, 10, "BENCH DONE", 13, 10, 0
+                alignl
+k1              rdlong  QX, ptra[7]
+                qmul    #2, #3
+                waitx   #100
+                setq    ptra
+                coginit #%10_0001, QX
+
+l1              qmul    #2, #3
+                waitx   #100
+                getqx   QA
+                rdlong  QX, ptra[7]
+                qmul    #6, #7
+                setq    ptra
+                coginit #%10_0001, QX
+
+st1             qmul    #2, #3
+                waitx   #100
+                getqx   QA
+                qmul    #6, #7
+                cogid   QX
+                cogstop QX
+
+lt2             waitx   #100
+                jmp     #s2
+
+m2              qmul    #10, #10
+s2              getct   QA
+                getqx   QB
+                getct   QC
+                sub     QC, QA
+                pollqmt                 wc
+                wrc     QD
+                waitx   #100
+                getqx   QE
+                pollqmt                 wc
+                wrc     QF
+                wrlong  QB, ptra[0]
+                wrlong  QC, ptra[1]
+                wrlong  QD, ptra[2]
+                wrlong  QE, ptra[3]
+                wrlong  QF, ptra[4]
+                cogid   QX
+                cogstop QX
+
+sf1             rdlong  QF, ptra[6]
+                rdlong  QX, ptra[7]
+                waitx   QF
+                getct   QA
+                wrlong  QA, ptra[5]
+                setq    ptra
+                coginit #%10_0001, QX
+
+sc1             rdlong  QF, ptra[6]
+                rdlong  QX, ptra[7]
+                waitx   QF
+                getct   QA
+                wrlong  QA, ptra[5]
+                setq    ptra
+                coginit #%00_0001, QX
+
+hx2             getct   QB
+                rdlong  QA, ptra[5]
+                sub     QB, QA
+                wrlong  QB, ptra[0]
+                cogid   QX
+                cogstop QX
+
+hs2             getct   QB
+                rdlong  QA, ptra[5]
+                sub     QB, QA
+                wrlong  QB, ptra[0]
+                cogid   QX
+                cogstop QX
+                long    0
+                getct   QB
+                rdlong  QA, ptra[5]
+                sub     QB, QA
+                wrlong  QB, ptra[0]
+                cogid   QX
+                cogstop QX
+                long    0
+                getct   QB
+                rdlong  QA, ptra[5]
+                sub     QB, QA
+                wrlong  QB, ptra[0]
+                cogid   QX
+                cogstop QX
+                long    0
+                getct   QB
+                rdlong  QA, ptra[5]
+                sub     QB, QA
+                wrlong  QB, ptra[0]
+                cogid   QX
+                cogstop QX
+                long    0
+                getct   QB
+                rdlong  QA, ptra[5]
+                sub     QB, QA
+                wrlong  QB, ptra[0]
+                cogid   QX
+                cogstop QX
+                long    0
+                getct   QB
+                rdlong  QA, ptra[5]
+                sub     QB, QA
+                wrlong  QB, ptra[0]
+                cogid   QX
+                cogstop QX
+                long    0
+                getct   QB
+                rdlong  QA, ptra[5]
+                sub     QB, QA
+                wrlong  QB, ptra[0]
+                cogid   QX
+                cogstop QX
+                long    0
+                getct   QB
+                rdlong  QA, ptra[5]
+                sub     QB, QA
+                wrlong  QB, ptra[0]
+                cogid   QX
+                cogstop QX
+                long    0
+
+                org
+cx2             getct   QB
+                rdlong  QA, ptra[5]
+                sub     QB, QA
+                wrlong  QB, ptra[0]
+                cogid   QX
+                cogstop QX

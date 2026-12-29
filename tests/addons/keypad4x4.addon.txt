@@ -1,0 +1,105 @@
+// A 4x4 matrix keypad (the membrane kind): 16 switches, each joining one row line to one column line.
+// == BEHAVIOUR: which columns a pressed key pulls low ==
+function cols(s) {
+  // a column is pulled low when a pressed key joins it to a row the program drives low
+  const out = [];
+  for (let c = 0; c < 4; c++) {
+    let low = false;
+    for (let r = 0; r < 4; r++) if (s.down[r * 4 + c] && s.row[r] === 0) low = true;
+    out.push({ pin: 'COL' + c, level: low ? 0 : null });
+  }
+  return out;
+}
+addon({
+  // == WHAT IT IS ==
+  about: { name: 'keypad4x4', describes: '4x4 matrix keypad: the program drives one row low at a time and reads the four columns',
+    from: 'the common 4x4 membrane keypad. Left out: contact bounce, contact resistance, ghosting through three keys.',
+    // how a program uses it: what an AI reads (addon use) before it writes for this add-on
+    use: `HOW A PROGRAM USES IT. One block, near the program's top - its four rows and four columns on chip pins:
+  { addon keypad4x4
+    ROW0..ROW3=P0..P3 COL0..COL3=P4..P7
+  }
+The program SCANS it: drive one row low at a time (the others left floating or high), and read the four columns - a
+pressed key pulls its column low while its row is low; the columns have pull-ups in the keypad, so a
+column no key pulls reads high (the demo: pinl(row), waitus(50), pinr of the columns, pinf(row)). Keys are pressed in its window - or by an AI: addon act press
+{ key } (0..15 = row * 4 + column, or the key's label) and release { key } (left out: every key). ITS VIEW (the addon
+tool's read; test_program's addons): down (the 16 keys), rows (the row lines as the program drives them), labels,
+presses, scans. ITS STATUS (followed through the run: inspect_run what addon; expect { addon, status, is }): down (the
+keys held, by their labels) and seen (of those, the keys the program's scan has reached - a held key missing from seen
+means the program never drove that key's row low). DEMO (beside this file): keypad_demo.spin2.` },
+  // == PINS ==
+  pins: [
+    { name: 'ROW0', dir: 'in', idle: 1 }, { name: 'ROW1', dir: 'in', idle: 1 }, { name: 'ROW2', dir: 'in', idle: 1 }, { name: 'ROW3', dir: 'in', idle: 1 },
+    { name: 'COL0', dir: 'out', drive: 'open-drain', pull: 'up' }, { name: 'COL1', dir: 'out', drive: 'open-drain', pull: 'up' },
+    { name: 'COL2', dir: 'out', drive: 'open-drain', pull: 'up' }, { name: 'COL3', dir: 'out', drive: 'open-drain', pull: 'up' },
+  ],
+  // == SETTINGS ==
+  settings: [{ name: 'legend', default: '123A456B789C*0#D', says: 'the sixteen key caps, row by row (a calculator: 789/456*123-0.=+)' }],
+  // == POWER-ON STATE ==
+  make(settings) { const g = (String(settings.legend) + '????????????????').slice(0, 16); return { legend: g, row: [1, 1, 1, 1], down: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], seen: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], presses: 0, scans: 0 }; },
+  // == STATUS: its internal state by name, for an AI to check a program against ==
+  // (the rows as the program drives them are left out: a scan changes them hundreds of times a second - they are in the view)
+  status: {
+    down: { is: 'the keys held down now, by their labels (empty: none)', get(s) { return s.legend.split('').filter((c, k) => s.down[k]).join(' '); } },
+    seen: { is: 'of the keys held down, those the program\'s scan has reached: its row was driven low while the key was down (a held key that is not here has not been scanned yet)', get(s) { return s.legend.split('').filter((c, k) => s.down[k] && s.seen[k]).join(' '); } },
+  },
+  // == SIMULATOR INTERFACE: a row line changed ==
+  edge(s, t, pin, level) {
+    const r = +pin.slice(3); s.row[r] = level; if (!level) { s.scans++; for (let c = 0; c < 4; c++) if (s.down[r * 4 + c]) s.seen[r * 4 + c] = 1; }
+    return cols(s);
+  },
+  // == WHAT IT SHOWS ==
+  view(s) { return { down: s.down, rows: s.row, labels: s.legend.split(''), presses: s.presses, scans: s.scans }; },
+  // == CONTROLS ==
+  actions: [
+    { name: 'press', args: { key: 'number 0..15 (row * 4 + column), or its label as text' }, says: 'holds a key down' },
+    { name: 'release', args: { key: 'number 0..15 or label; left out: every key' }, says: 'lets a key go' },
+  ],
+  act(s, action, args) {
+    let k = args && args.key; if (typeof k === 'string') k = s.legend.toUpperCase().indexOf(k.toUpperCase());
+    if (action === 'press') { if (!(k >= 0 && k < 16)) return { error: 'press needs key: 0..15 or a label' }; if (!s.down[k]) { s.presses++; s.seen[k] = s.row[k >> 2] === 0 ? 1 : 0; } s.down[k] = 1; return { down: s.legend[k], drive: cols(s) }; }
+    if (action === 'release') { if (k >= 0 && k < 16) { s.down[k] = 0; s.seen[k] = 0; } else { s.down.fill(0); s.seen.fill(0); } return { released: true, drive: cols(s) }; }
+    return { error: 'no action ' + action };
+  },
+  // == WINDOW ==
+  window: `
+<style>
+  /* The keys are this part's own; the field and the two buttons under them are the app's. */
+  body { padding: 10px; user-select: none; width: 222px; }
+  #pad { display: grid; grid-template-columns: repeat(4, 46px); gap: 6px; background: #20252e; padding: 10px; border-radius: 8px; width: max-content; }
+  .key { height: 40px; border-radius: 6px; background: #3a4150; border: 1px solid #556; color: #e8ecf3; font: 600 16px system-ui, sans-serif; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+  .key.down { background: #f5d742; color: #332b00; border-color: #fff0a0; transform: translateY(1px); }
+  .key.scan { outline: 2px solid #4da3ff; }
+  #foot { margin-top: 8px; height: 20px; display: flex; gap: 4px; align-items: center; }
+  #st { font: 11px var(--mono); color: var(--dim); white-space: nowrap; }
+  #lg { width: 126px; flex: none; } #foot button { padding: 2px 5px; flex: 1; }
+</style>
+<div id="pad"></div>
+<div id="foot"><span id="st"></span><input id="lg" maxlength="16" spellcheck="false" title="The sixteen key caps, row by row"><button id="phone" title="A phone keypad: 123A 456B 789C *0#D">phone</button><button id="calc" title="A calculator: 789/ 456* 123- 0.=+">calc</button></div>
+<script>
+  var pad = document.getElementById('pad'), keys = [], lg = document.getElementById('lg'), setup = false;
+  // == WINDOW: SETUP FACE: the key caps ==
+  lg.addEventListener('change', function () { Bench.set('legend', lg.value); });
+  document.getElementById('phone').onclick = function () { Bench.set('legend', '123A456B789C*0#D'); };
+  document.getElementById('calc').onclick = function () { Bench.set('legend', '789/456*123-0.=+'); };
+  // == WINDOW: LIVE FACE: a key held is a key pressed ==
+  for (var k = 0; k < 16; k++) (function (k) {
+    var d = document.createElement('div'); d.className = 'key'; d.title = 'Hold to press this key';
+    d.addEventListener('pointerdown', function (e) { e.preventDefault(); if (!setup) Bench.act('press', { key: k }); });
+    d.addEventListener('pointerup', function () { Bench.act('release', { key: k }); });
+    d.addEventListener('pointerleave', function (e) { if (e.buttons) Bench.act('release', { key: k }); });
+    pad.appendChild(d); keys.push(d);
+  })(k);
+  // == WINDOW: DRAWING, both faces from data.mode ==
+  Bench.on(function (data) {
+    var v = data.view; if (!v) return;
+    setup = data.mode === 'setup';
+    // BOTH FACES ARE THE SAME SIZE: under the keys, the key caps to set (setup) or the counts (live)
+    lg.style.display = document.getElementById('phone').style.display = document.getElementById('calc').style.display = setup ? '' : 'none';
+    if (setup && document.activeElement !== lg) lg.value = data.settings.legend;
+    for (var k = 0; k < 16; k++) { keys[k].textContent = v.labels[k]; keys[k].className = 'key' + (v.down[k] ? ' down' : '') + (v.rows[k >> 2] === 0 ? ' scan' : ''); }
+    document.getElementById('st').textContent = setup ? '' : v.presses + ' presses, ' + v.scans + ' row scans';
+  });
+  Bench.fit(242);
+</script>`,
+});

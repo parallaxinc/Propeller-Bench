@@ -1,0 +1,6 @@
+P2 ROM reply [Prop_Ver G], COM12, 2000000 baud, RAM
+.Cog0  INIT $0000_0000 $0000_0000 load
+Cog0  INIT $0000_0FA8 $0000_1B54 jump
+Cog0  accessCycles = 125_088
+Cog0  BENCH DONE PASS
+

@@ -1,0 +1,255 @@
+' P2 bench batch 94 (v111, item 6): hub / FIFO rows of docs/verilog-vs-simulator.md part 1 still open, measured
+' before any change.
+'   fifo-call :: (row 26) RDFAST at a table of $1111_0000 + i, one RFLONG; then a CALL into hub code (two NOPs and a
+'                RET) and a second RFLONG: the two longs, and GETPTR less the hub routine's address
+'   fifo-hubptr :: (row 26) GETPTR executed in hub code, less its own address
+'   fifo-ahead :: (row 20) RDFAST at 25 longs of $A0 + i, 100 clocks to fill, then WRLONGs of new values to longs 0, 1,
+'                 5, 12, 17, 18, 19, 20 and 24, then 25 RFLONGs: a 1 for each that still read the old value (bit 0 =
+'                 long 0); then the same with the writes straight after the RDFAST
+'   wrfast-pri L / B :: (row 14) WRFAST, one WFLONG (L) or one WFBYTE (B), WAITX #0..7, then a RDLONG of an aligned
+'                       long: its clocks
+'   block-seen :: (row 5) cog 0 fills 200 longs with a SETQ + WRLONG at CT = T; cog 1's RDLONG of long 150 at
+'                 T + 100, + 110 .. + 250: a 1 where it still read the old value (bit 0 = + 100)
+'   two-writers :: (row 6) cog 0's WRLONG at T, cog 1's WRLONG of the same long at T - 8 .. T + 7: a 1 where cog 1's
+'                  value is the one left (bit 0 = T - 8)
+'   hub-rdfast :: (row 26) hub code does RDFAST at other hub code: r = 1 before it, the next five instructions OR in
+'                 $2, $4, $8, $10, $20, the code the RDFAST points at ORs in $100, $80
+' No jumpers.
+' BENCH-CLOCKS 20_000_000 200_000_000
+CON _clkfreq = 200_000_000
+
+PUB go()
+  coginit(0, @bench, @hub)
+
+DAT             org
+bench           mov     hb, ptra
+                debug("BENCH 94 START")
+                mov     ad, ##$3000
+                mov     x, ##$1111_0000
+                mov     k, #32
+.f0             wrlong  x, ad
+                add     x, #1
+                add     ad, #4
+                djnz    k, #.f0
+
+                mov     pb, hb
+                add     pb, #(@hs1 - @hub)
+                rdfast  #0, ##$3000
+                waitx   #100
+                rflong  ra
+                call    pb
+                rflong  ra+1
+                getptr  ra+2
+                sub     ra+2, pb
+                debug("BENCH94 fifo-call :: ", uhex_(ra), " ", uhex_(ra+1), " ", sdec_(ra+2))
+
+                mov     pb, hb
+                add     pb, #(@hs2 - @hub)
+                call    pb
+                sub     x, pb
+                debug("BENCH94 fifo-hubptr :: ", sdec_(x))
+
+                mov     wv, #100
+                call    #ahead
+                mov     ra, m
+                mov     wv, #0
+                call    #ahead
+                debug("BENCH94 fifo-ahead :: ", uhex_(ra), " ", uhex_(m))
+
+                mov     ix, #0
+.p0             wrfast  #0, ##$3000
+                wflong  x
+                waitx   ix
+                getct   t0
+                rdlong  x, p41
+                getct   t1
+                sub     t1, t0
+                altd    ix, #ra
+                mov     0-0, t1
+                waitx   #100
+                incmod  ix, #7          wc
+        if_nc   jmp     #.p0
+                debug("BENCH94 wrfast-pri L :: ", udec_reg_array_(#ra, #8))
+                mov     ix, #0
+.p1             wrfast  #0, ##$3000
+                wfbyte  x
+                waitx   ix
+                getct   t0
+                rdlong  x, p41
+                getct   t1
+                sub     t1, t0
+                altd    ix, #ra
+                mov     0-0, t1
+                waitx   #100
+                incmod  ix, #7          wc
+        if_nc   jmp     #.p1
+                debug("BENCH94 wrfast-pri B :: ", udec_reg_array_(#ra, #8))
+                rdfast  #0, ##$3000
+
+                mov     pb, hb
+                add     pb, #(@c1 - @hub)
+                coginit #1, pb
+                waitx   ##3_000_000                         ' (cog 1's DEBUG start-up message comes first)
+                mov     i, #0
+                mov     m, #0
+                mov     m2, #0
+.it             wrlong  allf, p150
+                wrlong  #0, p51
+                getct   tg
+                add     tg, ##20000
+                andn    tg, #7
+                wrlong  tg, p4f00
+                mov     x, i
+                add     x, #1
+                wrlong  x, p4f04
+                addct1  tg, #0
+                waitct1
+                cmp     i, #16          wc
+        if_c    setq    #199
+        if_c    wrlong  #0, p50
+        if_nc   wrlong  aaaa, p51
+                waitx   ##5000
+                cmp     i, #16          wc
+        if_c    jmp     #.nx
+                rdlong  x, p51
+                cmp     x, aaaa         wz
+                mov     x, i
+                sub     x, #16
+        if_nz   bith    m2, x
+.nx             incmod  i, #31          wc
+        if_nc   jmp     #.it
+                mov     ad, ##$4F10
+                mov     i, #0
+.rs             rdlong  x, ad           wz
+        if_nz   bith    m, i
+                add     ad, #4
+                incmod  i, #15          wc
+        if_nc   jmp     #.rs
+                cogstop #1
+                debug("BENCH94 block-seen :: ", ubin_word_(m))
+                debug("BENCH94 two-writers :: ", ubin_word_(m2))
+
+                mov     pb, hb
+                add     pb, #(@hs3 - @hub)
+                mov     pa, hb
+                add     pa, #(@hs4 - @hub)
+                mov     r, #0
+                jmp     pb
+hxd             debug("BENCH94 hub-rdfast :: ", uhex_(r))
+                debug("BENCH DONE")
+.l              jmp     #.l
+
+' RDFAST at 25 longs of $A0 + i, wv clocks, nine longs rewritten, 25 RFLONGs: m = a 1 for each old value
+ahead           mov     ad, ##$3000
+                mov     x, #$A0
+                mov     k, #32
+.f              wrlong  x, ad
+                add     x, #1
+                add     ad, #4
+                djnz    k, #.f
+                rdfast  #0, ##$3000
+                waitx   wv
+                mov     ix, #0
+.w              alts    ix, #wtab
+                mov     ad, 0-0
+                shl     ad, #2
+                add     ad, ##$3000
+                wrlong  allf, ad
+                incmod  ix, #8          wc
+        if_nc   jmp     #.w
+                mov     ix, #0
+                mov     m, #0
+.r              rflong  x
+                mov     y, ix
+                add     y, #$A0
+                cmp     x, y            wz
+        if_z    bith    m, ix
+                incmod  ix, #24         wc
+        if_nc   jmp     #.r
+                ret
+
+wtab            long    0, 1, 5, 12, 17, 18, 19, 20, 24
+allf            long    $FFFF_FFFF
+aaaa            long    $AAAA_AAAA
+p41             long    $4100
+p50             long    $5000
+p150            long    $5000 + 150 * 4
+p51             long    $5800
+p4f00           long    $4F00
+p4f04           long    $4F04
+hb              res     1
+ad              res     1
+x               res     1
+y               res     1
+k               res     1
+ix              res     1
+i               res     1
+m               res     1
+m2              res     1
+wv              res     1
+tg              res     1
+t0              res     1
+t1              res     1
+r               res     1
+ra              res     8
+
+                orgh
+hub
+hs1             nop
+                nop
+                ret
+hs2             getptr  x
+                ret
+hs3             mov     r, #1
+                rdfast  #0, pa
+                or      r, #$2
+                or      r, #$4
+                or      r, #$8
+                or      r, #$10
+                or      r, #$20
+                jmp     #\hxd
+hs4             or      r, #$100
+                or      r, #$80
+                jmp     #\hxd
+
+                org
+c1              mov     nxt, #1
+.w              rdlong  cx, c4f04
+                cmp     cx, nxt         wz
+        if_nz   jmp     #.w
+                rdlong  ctg, c4f00
+                mov     ci, nxt
+                sub     ci, #1
+                cmp     ci, #16         wc
+        if_nc   jmp     #.wr
+                mul     ci, #10
+                add     ci, #100
+                add     ctg, ci
+                addct1  ctg, #0
+                waitct1
+                rdlong  cv, c150
+                jmp     #.st
+.wr             sub     ci, #16
+                add     ctg, ci
+                sub     ctg, #8
+                addct1  ctg, #0
+                waitct1
+                wrlong  bbbb, c51
+                mov     cv, #0
+.st             mov     cx, nxt
+                shl     cx, #2
+                add     cx, c4f0c
+                wrlong  cv, cx
+                add     nxt, #1
+                jmp     #.w
+c4f00           long    $4F00
+c4f04           long    $4F04
+c4f0c           long    $4F0C
+c150            long    $5000 + 150 * 4
+c51             long    $5800
+bbbb            long    $BBBB_BBBB
+nxt             res     1
+cx              res     1
+ctg             res     1
+ci              res     1
+cv              res     1

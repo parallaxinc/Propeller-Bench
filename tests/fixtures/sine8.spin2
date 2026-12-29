@@ -1,0 +1,54 @@
+{ scope
+  ch1      P0      2V/div     pos 2
+  ch2      P2      2V/div     pos 0
+  ch3      P4      2V/div     pos -2
+  ch4      P6      2V/div     pos -4
+  time     200us/div
+  trigger  ch1 rising 1.65V  pre 50  auto
+}
+' Eight sine waves on P0..P7, 45 degrees apart, from the pins' own DACs.
+CON _clkfreq = 200_000_000
+    FREQ   = 1_000                        ' the sines' frequency, Hz
+    SAMPLE = 200                          ' clocks per sample: all eight pins are renewed 1,000,000 times a second
+
+PUB go() | i
+  repeat i from 0 to 255                  ' one cycle of sine, 1..255 around 128
+    table[i] := 128 + qsin(127, i, 256)
+  dphase := FREQ frac (clkfreq / SAMPLE)  ' the phase to add each sample (2^32 = one cycle)
+  coginit(COGEXEC_NEW, @entry, @table)
+  repeat
+
+DAT
+table         long    0[256]
+
+              org
+entry         setq2   #255                ' the table into LUT $000..$0FF
+              rdlong  0, ptra
+              dirh    #0 addpins 7        ' the pins must be outputs for their DACs to drive
+              getct   t
+              addct1  t, #SAMPLE
+loop          waitct1                     ' a fixed sample period
+              addct1  t, #SAMPLE
+              add     phase, dphase
+              mov     ph, phase
+              mov     pn, #0
+              rep     @.done, #8          ' the eight pins
+              mov     x, ph
+              shr     x, #24              ' the top 8 bits of the phase pick the sample
+              rdlut   x, x
+              shl     x, #8               ' a DAC pin's level is bits 15..8 of its mode
+              or      x, dac
+              wrpin   x, pn
+              add     ph, eighth          ' the next pin is 45 degrees on
+              add     pn, #1
+.done
+              jmp     #loop
+
+dphase        long    0
+dac           long    P_DAC_990R_3V
+eighth        long    $2000_0000
+phase         long    0
+t             res     1
+ph            res     1
+pn            res     1
+x             res     1

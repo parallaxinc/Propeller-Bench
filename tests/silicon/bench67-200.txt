@@ -1,0 +1,93 @@
+Cog0  INIT $0000_0000 $0000_0000 load
+Cog0  INIT $0000_0FA8 $0000_1B8C jump
+Cog0  BENCH 67 START
+Cog0  BENCH67 edge 10ua 32 rise :: 412 413
+Cog0  BENCH67 edge 10ua 223 fall :: 445 445
+Cog0  BENCH67 edge 10ua 64 rise :: 784 784
+Cog0  BENCH67 edge 10ua 191 fall :: 817 817
+Cog0  BENCH67 edge 10ua 96 rise :: 1_158 1_159
+Cog0  BENCH67 edge 10ua 159 fall :: 1_189 1_190
+Cog0  BENCH67 edge 10ua 128 rise :: 1_533 1_533
+Cog0  BENCH67 edge 10ua 127 fall :: 1_561 1_562
+Cog0  BENCH67 edge 10ua 160 rise :: 1_916 1_917
+Cog0  BENCH67 edge 10ua 95 fall :: 1_940 1_941
+Cog0  BENCH67 edge 10ua 192 rise :: 2_307 2_308
+Cog0  BENCH67 edge 10ua 63 fall :: 2_323 2_324
+Cog0  BENCH67 edge 10ua 224 rise :: 2_772 2_773
+Cog0  BENCH67 edge 10ua 31 fall :: 2_782 2_783
+Cog0  BENCH67 edge 10ua 240 rise :: 3_145 3_146
+Cog0  BENCH67 edge 10ua 15 fall :: 3_167 3_168
+Cog0  BENCH67 edge 10ua 248 rise :: 3_484 3_490
+Cog0  BENCH67 edge 10ua 7 fall :: 3_551 3_552
+Cog0  BENCH67 edge 100ua 32 rise :: 63 63
+Cog0  BENCH67 edge 100ua 223 fall :: 67 67
+Cog0  BENCH67 edge 100ua 64 rise :: 101 101
+Cog0  BENCH67 edge 100ua 191 fall :: 106 106
+Cog0  BENCH67 edge 100ua 96 rise :: 136 136
+Cog0  BENCH67 edge 100ua 159 fall :: 140 140
+Cog0  BENCH67 edge 100ua 128 rise :: 174 174
+Cog0  BENCH67 edge 100ua 127 fall :: 177 177
+Cog0  BENCH67 edge 100ua 160 rise :: 213 213
+Cog0  BENCH67 edge 100ua 95 fall :: 214 214
+Cog0  BENCH67 edge 100ua 192 rise :: 255 255
+Cog0  BENCH67 edge 100ua 63 fall :: 254 254
+Cog0  BENCH67 edge 100ua 224 rise :: 310 310
+Cog0  BENCH67 edge 100ua 31 fall :: 307 307
+Cog0  BENCH67 edge 100ua 240 rise :: 360 360
+Cog0  BENCH67 edge 100ua 15 fall :: 358 358
+Cog0  BENCH67 edge 100ua 248 rise :: 409 409
+Cog0  BENCH67 edge 100ua 7 fall :: 412 412
+Cog0  BENCH67 edge 150k 32 rise :: 210 210
+Cog0  BENCH67 edge 150k 223 fall :: 226 227
+Cog0  BENCH67 edge 150k 64 rise :: 413 413
+Cog0  BENCH67 edge 150k 191 fall :: 432 432
+Cog0  BENCH67 edge 150k 96 rise :: 655 656
+Cog0  BENCH67 edge 150k 159 fall :: 676 676
+Cog0  BENCH67 edge 150k 128 rise :: 952 952
+Cog0  BENCH67 edge 150k 127 fall :: 974 974
+Cog0  BENCH67 edge 150k 160 rise :: 1_342 1_342
+Cog0  BENCH67 edge 150k 95 fall :: 1_367 1_367
+Cog0  BENCH67 edge 150k 192 rise :: 1_892 1_893
+Cog0  BENCH67 edge 150k 63 fall :: 1_924 1_925
+Cog0  BENCH67 edge 150k 224 rise :: 2_842 2_845
+Cog0  BENCH67 edge 150k 31 fall :: 2_900 2_901
+Cog0  BENCH67 edge 150k 240 rise :: 3_795 3_799
+Cog0  BENCH67 edge 150k 15 fall :: 3_914 3_915
+Cog0  BENCH67 edge 150k 248 rise :: 4_757 4_763
+Cog0  BENCH67 edge 150k 7 fall :: 5_011 5_017
+Cog0  BENCH67 static off none, - :: 8_298
+Cog0  BENCH67 static 10ua, -h none, - :: 13_241
+Cog0  BENCH67 static 10ua, -l none, - :: 3_406
+Cog0  BENCH67 static 100ua, -h none, - :: 13_629
+Cog0  BENCH67 static 100ua, -l none, - :: 3_025
+Cog0  BENCH67 static off 150k, -l :: 4_056
+Cog0  BENCH67 static off 150k, -h :: 12_587
+Cog0  BENCH67 static 10ua, -h 150k, -l :: 7_809
+Cog0  BENCH67 static 10ua, -l 150k, -h :: 8_789
+Cog0  BENCH67 static 10ua, -h 150k, -h :: 13_359
+Cog0  BENCH67 static 10ua, -l 150k, -l :: 3_294
+Cog0  BENCH67 static 100ua, -h 150k, -l :: 13_155
+Cog0  BENCH67 static 100ua, -l 150k, -h :: 3_480
+Cog0  BENCH67 static 100ua, -h 150k, -h :: 13_631
+Cog0  BENCH67 static 100ua, -l 150k, -l :: 3_022
+Cog0  BENCH67 static off 15k, -l :: 3_102
+Cog0  BENCH67 static off 15k, -h :: 13_555
+Cog0  BENCH67 static 10ua, -h 15k, -l :: 3_562
+Cog0  BENCH67 static 10ua, -l 15k, -h :: 13_089
+Cog0  BENCH67 static 10ua, -h 15k, -h :: 13_583
+Cog0  BENCH67 static 10ua, -l 15k, -l :: 3_068
+Cog0  BENCH67 static 100ua, -h 15k, -l :: 7_662
+Cog0  BENCH67 static 100ua, -l 15k, -h :: 8_912
+Cog0  BENCH67 static 100ua, -h 15k, -h :: 13_649
+Cog0  BENCH67 static 100ua, -l 15k, -l :: 3_005
+Cog0  BENCH67 static off 1k5, -l :: 2_979
+Cog0  BENCH67 static off 1k5, -h :: 13_673
+Cog0  BENCH67 static 10ua, -h 1k5, -l :: 3_025
+Cog0  BENCH67 static 10ua, -l 1k5, -h :: 13_629
+Cog0  BENCH67 static 10ua, -h 1k5, -h :: 13_675
+Cog0  BENCH67 static 10ua, -l 1k5, -l :: 2_979
+Cog0  BENCH67 static 100ua, -h 1k5, -l :: 3_439
+Cog0  BENCH67 static 100ua, -l 1k5, -h :: 13_205
+Cog0  BENCH67 static 100ua, -h 1k5, -h :: 13_677
+Cog0  BENCH67 static 100ua, -l 1k5, -l :: 2_974
+Cog0  BENCH DONE

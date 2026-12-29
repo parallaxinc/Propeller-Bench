@@ -1,0 +1,58 @@
+' P2 bench batch 70: the 1x ADC's transfer over the whole range, near the rails especially (NEXT E: P2 read ~25-40
+' counts high near GND on silicon in bench67's 1k5-low lines, while its GIO / VIO references match the sim's table).
+' Jumpers P0-P2 and P1-P3. A 16-bit PWM-dithered 124R DAC (smart %00011, X = 256; 124R so the ADC's 540k input
+' load moves it < 0.03%) on P0 drives P2, on P1 drives P3; the ADC pin's neighbour counts its bits (SINC2, 8192
+' clocks, four conversions summed). Each ADC pin's GIO / VIO references too, and the DAC pins' own (P0, P1: their
+' neighbours P1 / P0 count them).
+' BENCH-WIRES 0-2 1-3
+' BENCH-ADC-SPREAD chip
+' BENCH-CLOCKS 200_000_000
+'
+'   sweep Pa L :: count     (Pa: the ADC pin, L: the DAC's 16-bit level)
+'   ref Pp gio|vio :: count
+CON _clkfreq = 200_000_000
+
+PUB go() | k, l
+  debug("BENCH 70 START")
+  repeat k from 0 to 3
+    ref(k)
+  repeat k from 0 to 20
+    l := lookupz(k : 0, 300, 700, 1500, 3000, 5000, 8000, 12000, 18000, 25000, 32768, 40000, 47000, 53000, 57000, 60000, 62000, 63500, 64500, 65000, 65535)
+    sweep(0, 2, 3, P_MINUS1_A, l)
+    sweep(1, 3, 2, P_PLUS1_A, l)
+  debug("BENCH DONE")
+  repeat
+
+' DAC pin d at level l, ADC pin a (1x), counted by c through its A input select s
+PRI sweep(d, a, c, s, l) | r
+  pinclear(0 addpins 3)
+  pinstart(d, P_DAC_124R_3V | P_DAC_DITHER_PWM | P_OE, 256, l)
+  wrpin(a, P_ADC_1X)
+  r := count(c, s)
+  debug("BENCH70 sweep P", udec_(a), " ", udec_(l), " :: ", udec_(r))
+  pinclear(0 addpins 3)
+
+PRI ref(p) | q, s, g, v
+  q := p ^ 1
+  s := p & 1 ? P_PLUS1_A : P_MINUS1_A           ' (q = p + 1 counts p as its -1 pin, q = p - 1 as its +1)
+  pinclear(0 addpins 3)
+  wrpin(p, P_ADC_GIO)
+  g := count(q, s)
+  wrpin(p, P_ADC_VIO)
+  v := count(q, s)
+  pinclear(0 addpins 3)
+  debug("BENCH70 ref P", udec_(p), " gio :: ", udec_(g))
+  debug("BENCH70 ref P", udec_(p), " vio :: ", udec_(v))
+
+' c's SINC2 count of its A input: four whole conversions summed
+PRI count(c, s) : r
+  pinstart(c, s | P_ADC, %00_1101, 0)
+  waitus(200)
+  akpin(c)
+  repeat until pinr(c)
+  akpin(c)
+  repeat 4
+    repeat until pinr(c)
+    r += rdpin(c)
+    akpin(c)
+  pinclear(c)

@@ -1,0 +1,35 @@
+PUB  parse() | c, value, size
+
+  repeat
+    size~
+    source_curr := source_ptr
+
+    case c := source_chr()
+      $00       : enter_element(type_end, 0)    'if end of file, done
+                  quit
+
+      $0A, $0D  : enter_element(type_end, 0)    'end of line
+
+      $09, " "  : next                          'ignore tab and space chrs
+
+      $22       : repeat                        'string
+                    value := c
+                    c := source_chr()
+                    if c == $22
+                      ifnot size
+                        abort string("String is empty")
+                      if size == 1
+                        enter_element(type_con, value)
+                        quit
+                      else
+                        enter_element(type_string, 0)
+                        quit
+                    if c < " "
+                      abort string("Expected ", $22)
+                    if size++ > 255
+                      abort string("String exceeds 255 characters")
+
+      "'"       : repeat until lookdown(source_chr() : $00, $0A, $0D)
+                  enter_element(type_end, 0)
+
+      other     : quit

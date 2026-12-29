@@ -1,0 +1,29 @@
+' DEBUG through the real Spin2 debugger on the simulator: Spin2 values, floats, arrays, strings, two cogs and PASM.
+VAR long stack[64], arr[4]
+
+PUB go() | f, i
+  arr[0] := 10
+  arr[1] := -20
+  arr[2] := 30
+  arr[3] := 40
+  f := 3.14159
+  repeat i from 1 to 2
+    debug("Hello ", udec(i))
+  debug("float ", fdec(f), " arr ", sdec_long_array(@arr, 4))
+  debug(zstr(@msg), " ", uhex_long(i), " ", sdec(-42), " ", ubin_byte(5))
+  cogspin(newcog, worker(), @stack)
+  waitms(2)
+  coginit(newcog, @pasm, 0)
+  repeat
+
+PRI worker() | n
+  repeat n from 1 to 2
+    debug("worker ", udec(n))
+
+DAT     org
+pasm    mov     x, #123
+        debug("pasm ", udec(x), " ", uhex_byte(#$5A))
+        cogid   x
+        cogstop x
+x       long    0
+msg     byte    "text", 0

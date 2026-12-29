@@ -1,0 +1,222 @@
+' A small HyperBus host for tests/hyper-checks.js (v258-pre5): the HyperRAM / HyperFlash board on P16..P31, bit-banged
+' in Spin2 so that every clock edge is counted here. Results go to $7F004 onward, a long each, in order; $7F000 = $600D
+' when done. CA = three command bits (read, register space, linear) and a WORD address.
+CON _clkfreq = 100_000_000
+  B   = 16
+  DQ  = B addpins 7
+  RCK = B + 8
+  FCK = B + 9
+  RRW = B + 10
+  FRW = B + 11
+  RCS = B + 12
+  FCS = B + 13
+  RST = B + 15
+  R   = $7F000
+
+VAR
+  long ck, cs, rw, e, rwlog, idx, lat
+  byte buf[64]
+
+PUB go() | i
+  pinh(RCS)
+  pinh(FCS)
+  pinl(RCK)
+  pinl(FCK)
+  idx := 1
+  ram()
+  lat := 12
+  put(rdx(%110, 0, 2))                           ' 1: RESET# still low - nothing answers
+  pinh(RST)
+  waitus(200)
+  put(rdx(%110, 0, 2))                           ' 2: ID0 of die 0, RWDS high during CA in bit 16
+  put(rwlog)                                    ' 3: RWDS after each edge from edge 7
+  put(rdx(%110, $400000, 2))                     ' 4: ID0 of die 1
+  put(rdx(%110, 1, 2))                           ' 5: ID1
+  put(rdx(%110, $800, 2))                        ' 6: CR0
+  wword(%011, $800, $8FFF)                         ' CR0 of die 0: latency code 15 = 4 clocks (8 here)
+  lat := 8
+  put(rdx(%110, $800, 2))                        ' 7
+  put(rwlog)                                    ' 8
+  lat := 12
+  put(rdx(%110, $400800, 2))                     ' 9: die 1's CR0 is its own
+  lat := 8
+  repeat i from 0 to 7
+    buf[i] := $A0 + i
+  wrx(%001, $1000, 8, %00100100)                 ' bytes 2 and 5 masked by RWDS
+  bytefill(@buf, 0, 64)
+  rdx(%101, $1000, 8)
+  bytemove(R + $100, @buf, 8)
+  wword(%011, $800, $8FFE)                         ' wrap 16 bytes, legacy
+  rdx(%100, $1806, 8)                            ' wrapped, from byte $300C
+  bytemove(R + $110, @buf, 8)
+  wword(%011, $800, $8FFA)                         ' hybrid: one wrap, then on
+  rdx(%100, $1806, 20)
+  bytemove(R + $120, @buf, 20)
+  rdx(%101, $3FFFFE, 8)                          ' linear, off the end of die 0
+  bytemove(R + $140, @buf, 8)
+  rdx(%101, $7FFFFE, 4)                          ' die 1 with die 0's 8 clocks: too few - its CR0 still says 6 (12 here)
+  lat := 12
+  rdx(%101, $7FFFFE, 4)                          ' die 1's last four bytes
+  bytemove(R + $148, @buf, 4)
+  lat := 8
+  wword(%011, $900, $1234)                         ' no such register
+  ' ── the flash ──
+  fl()
+  lat := 16
+  put(rdx(%101, 0, 2))                           ' 10: erased, RWDS low during CA
+  put(rwlog)                                    ' 11
+  wword(%001, $555, $98)                           ' CFI
+  put(rdx(%101, $10, 6))                         ' 12: "QRY" as words
+  bytemove(R + $150, @buf, 6)
+  put(rdx(%101, 1, 2))                           ' 13: device ID
+  put(rdx(%101, $E, 2))                          ' 14: 256 Mbit, 3 V
+  wword(%001, 0, $F0)
+  unlock()
+  wword(%001, $555, $38)
+  wword(%001, 0, $8E0B)                            ' VCR: latency code 0 = 5 clocks
+  lat := 5
+  put(rdx(%101, 0, 2))                           ' 15
+  put(rwlog)                                    ' 16
+  unlock()
+  wword(%001, $555, $C7)
+  put(rdx(%101, 0, 2))                           ' 17: the VCR read back
+  unlock()
+  wword(%001, $555, $A0)
+  wword(%001, $100, $1234)                         ' word program
+  put(status())                                 ' 18: busy
+  waitms(1)
+  put(status())                                 ' 19: ready
+  put(rdx(%101, $100, 2))                        ' 20
+  unlock()
+  wword(%001, $555, $A0)
+  wword(%001, $100, $FF30)                         ' 1s over 0s: they stay 0
+  waitms(1)
+  put(rdx(%101, $100, 2))                        ' 21: $1230
+  unlock()
+  wword(%001, $100, $25)                           ' write to buffer, in sector 0
+  wword(%001, $100, 2)                             ' three words
+  wword(%001, $200, $1111)
+  wword(%001, $201, $2222)
+  wword(%001, $202, $3333)
+  wword(%001, $100, $29)
+  waitms(1)
+  rdx(%101, $200, 6)
+  bytemove(R + $160, @buf, 6)
+  wword(%001, $555, $33)                           ' blank check of sector 0
+  waitms(20)
+  put(status())                                 ' 22: ready, bit 5 (not blank)
+  wword(%001, $555, $71)
+  put(status())                                 ' 23: cleared
+  unlock()
+  wword(%001, $555, $80)
+  unlock()
+  wword(%001, $100, $30)                           ' sector erase
+  put(status())                                 ' 24: busy
+  put(rdx(%101, $100, 2))                        ' 25: a read while busy
+  waitms(940)
+  put(status())                                 ' 26: ready
+  put(rdx(%101, $100, 2))                        ' 27: erased
+  wword(%001, $555, $33)
+  waitms(20)
+  put(status())                                 ' 28: blank now
+  wword(%001, $555, $AA)
+  wword(%001, $123, $55)                           ' a broken sequence
+  ' ── RESET# puts the registers back ──
+  pinl(RST)
+  waitus(50)
+  pinh(RST)
+  waitus(200)
+  lat := 16
+  put(rdx(%101, 0, 2))                           ' 29
+  put(rwlog)                                    ' 30
+  ram()
+  lat := 12
+  put(rdx(%110, $800, 2))                        ' 31: $8F1F again
+  long[R] := $600D
+  repeat
+
+PRI ram()
+  ck := RCK
+  cs := RCS
+  rw := RRW
+
+PRI fl()
+  ck := FCK
+  cs := FCS
+  rw := FRW
+
+PRI put(v)
+  long[R + 4 * idx++] := v
+
+PRI unlock()
+  wword(%001, $555, $AA)
+  wword(%001, $2AA, $55)
+
+PRI status() : w
+  wword(%001, $555, $70)
+  w := rdx(%101, 0, 2) & $FFFF
+
+PRI edge()
+  e++
+  if e & 1
+    pinh(ck)
+  else
+    pinl(ck)
+
+' CS# low, RWDS read, the six Command-Address bytes
+PRI ca(c, a) : lvl | i, hi, lo
+  hi := c << 13 | (a >> 3) >> 16
+  lo := (a >> 3) << 16 | a & 7
+  pinl(cs)
+  lvl := pinr(rw)
+  e := 0
+  repeat i from 0 to 5
+    pinw(DQ, i < 2 ? hi.byte[1 - i] : lo.byte[5 - i])
+    edge()
+
+PRI stop()
+  if e & 1
+    edge()
+  pinf(DQ)
+  pinh(cs)
+
+' a read of n bytes after lat clocks: the first two as a word, RWDS during CA in bit 16; rwlog = RWDS after each edge from 7
+PRI rdx(c, a, n) : w | i, lvl
+  lvl := ca(c, a)
+  pinf(DQ)
+  rwlog := 0
+  repeat while e < 2 * lat + 4
+    edge()
+    rwlog |= pinr(rw) << (e - 7)
+  repeat i from 0 to n - 1
+    edge()
+    if e - 7 < 32
+      rwlog |= pinr(rw) << (e - 7)
+    buf[i] := pinr(DQ)
+  stop()
+  w := buf[0] << 8 | buf[1] | lvl << 16
+
+' a RAM write of n bytes from buf after lat clocks; a 1 in mask = that byte masked by RWDS
+PRI wrx(c, a, n, mask) | i
+  ca(c, a)
+  repeat while e < 2 * lat + 4
+    edge()
+  repeat i from 0 to n - 1
+    pinw(rw, mask >> i & 1)
+    pinw(DQ, buf[i])
+    edge()
+  if e & 1
+    pinh(rw)
+    edge()
+  pinf(rw)
+  pinf(DQ)
+  pinh(cs)
+
+' one word with no latency: a register, a flash command
+PRI wword(c, a, w)
+  ca(c, a)
+  pinw(DQ, w >> 8)
+  edge()
+  pinw(DQ, w & $FF)
+  edge()
+  stop()

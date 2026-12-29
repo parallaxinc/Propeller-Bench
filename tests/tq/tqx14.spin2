@@ -1,0 +1,111 @@
+' tqx14: IS NIXINT1 IN THE CYCLE THE CALLD IS FETCHED IN WHAT tqx13 SAYS IT IS? The routine reads the interrupt states itself (GETBRK WCZ:
+' bits 3:2 = INT1's state, %11 in its routine, %10 pending, %00 idle), counts its entries (ent: its first instruction, run once
+' an entry) and its passes (cnt), keeps IRET1 as it was at the first pass - and gets out after 100,000 passes by its own
+' way (IRET1 := resume, RETI1), so a row is printed whatever happens.
+'   trg ctl / trg nix : TRGINT1, then NOP / NIXINT1         - one entry each; what is INT1's state inside?
+'   ctl q / nix q     : CT1 passed (the source stays up), the event q clocks on; NOP / NIXINT1 as the third instruction
+CON _clkfreq = 200_000_000
+
+PUB go()
+  coginit(0, @bench, 0)
+
+DAT             org
+bench           mov     ijmp1, #isrT
+                mov     ent, #0
+                mov     bT, #0
+                trgint1
+                nop
+                nop
+                nop
+                nop
+                debug("TQX14 trg ctl :: ent ", udec_(ent), " brk ", uhex_long_(bT))
+                mov     ent, #0
+                mov     bT, #0
+                trgint1
+                nixint1
+                nop
+                nop
+                nop
+                debug("TQX14 trg nix :: ent ", udec_(ent), " brk ", uhex_long_(bT))
+                mov     sec, #0
+seclp           mov     q, #0
+qlp             mov     ijmp1, #isrN
+                mov     ent, #0
+                mov     cnt, #0
+                mov     b0, #0
+                mov     b1, #0
+                mov     i0, #0
+                cmp     sec, #0                 wz
+        if_z    mov     nixi, nopi
+        if_nz   mov     nixi, nixr
+                nop
+                nop
+                getct   t0
+                mov     tt, t0
+                add     tt, #6
+                add     tt, q
+                addct1  tt, #0
+                setint1 #1
+                getct   c0
+                getct   c1
+nixi            nop
+                getct   c2
+                getct   c3
+                getct   c4
+                getct   c5
+                waitx   #40
+resume          setint1 #0
+                nixint1
+                and     i0, ##$FFFFF
+                cmp     sec, #0                 wz
+        if_z    debug("TQX14 ctl ", udec_(q), " :: ent ", udec_(ent), " cnt ", udec_(cnt), " iret1 ", uhex_long_(i0), " brk ", uhex_long_(b0), uhex_long_(b1))
+        if_nz   debug("TQX14 nix ", udec_(q), " :: ent ", udec_(ent), " cnt ", udec_(cnt), " iret1 ", uhex_long_(i0), " brk ", uhex_long_(b0), uhex_long_(b1))
+                add     q, #1
+                cmp     q, #16                  wc
+        if_c    jmp     #qlp
+                add     sec, #1
+                cmp     sec, #2                 wc
+        if_c    jmp     #seclp
+                debug("TQX14 isrN is at ", uhex_long_(aisr))
+                debug("BENCH DONE")
+done            jmp     #done
+
+isrT            getbrk  bT                      wcz
+                add     ent, #1
+                reti1
+
+isrN            add     ent, #1
+                setint1 #0
+                getbrk  tmp                     wcz
+                cmp     cnt, #0                 wz
+        if_z    mov     b0, tmp
+                cmp     cnt, #1                 wz
+        if_z    mov     b1, tmp
+                cmp     cnt, #0                 wz
+        if_z    mov     i0, iret1
+                add     cnt, #1
+                cmp     cnt, lim                wz
+        if_z    mov     iret1, #resume
+                reti1
+
+nopi            nop
+nixr            nixint1
+aisr            long    isrN
+lim             long    100_000
+q               long    0
+sec             long    0
+ent             long    0
+cnt             long    0
+b0              long    0
+b1              long    0
+bT              long    0
+i0              long    0
+tmp             long    0
+t0              long    0
+tt              long    0
+c0              long    0
+c1              long    0
+c2              long    0
+c3              long    0
+c4              long    0
+c5              long    0

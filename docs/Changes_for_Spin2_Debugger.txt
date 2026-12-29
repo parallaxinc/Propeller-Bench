@@ -1,0 +1,33 @@
+Before:
+
+.pc	if_nc	callpb	#_key,#rstrout		'if PC_KEY(ptr), output "PC_KEY"+cr+lf
+	if_c	callpb	#_mou,#rstrout		'if PC_MOUSE(ptr), output "PC_MOUSE"+cr+lf
+		call	#getval			'get ptr into ptrb
+		mov	ptrb,x
+		call	#rxlong			'receive long into pb
+		callpa	#12,#.long		'write mouse x (or key)
+	if_c	callpa	#12,#.long		'write mouse y
+	if_c	callpa	#1,#.long		'write mouse wheel delta
+	if_c	callpa	#0,#.long		'write mouse left button
+	if_c	callpa	#0,#.long		'write mouse middle button
+	if_c	callpa	#0,#.long		'write mouse right button
+	if_c	call	#rxlong			'receive long into pb
+	if_c	callpa	#31,#.long		'write pixel color
+		jmp	#debug_done
+
+After:
+
+.pc	if_nc	callpb	#_key,#rstrout		'if PC_KEY(ptr), output "PC_KEY"+cr+lf
+	if_c	callpb	#_mou,#rstrout		'if PC_MOUSE(ptr), output "PC_MOUSE"+cr+lf
+		call	#getval			'get ptr into ptrb
+		mov	ptrb,x
+		call	#rxlong			'receive long into pb
+	if_c	callpa	#12,#.long		'write mouse x
+	if_c	callpa	#12,#.long		'write mouse y
+	if_c	callpa	#1,#.long		'write mouse wheel delta
+	if_c	callpa	#0,#.long		'write mouse left button
+	if_c	callpa	#0,#.long		'write mouse middle button
+	if_c	callpa	#0,#.long		'write mouse right button
+	if_c	call	#rxlong			'receive long into pb
+		callpa	#31,#.long		'write pixel color (or key)
+		jmp	#debug_done

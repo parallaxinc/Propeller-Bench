@@ -1,0 +1,78 @@
+{ addon NCV7724B
+  CSB=P8 SCLK=P9 SI=P10 SO=P11 EN=P12 PWM1=P13 PWM2=P14
+  OUT1..OUT8=m1..m8
+  vs=24
+}
+{ breadboard
+  r  m1 m2 60                  ' four loads, each between a pair of the driver's outputs
+  r  m3 m4 60
+  r  m5 m6 60
+  r  m7 m8 60
+  button m1 GND                ' press it: OUT1 shorted to ground - an overcurrent when its high side is on
+}
+{ scope
+  ch1      m1    10V/div  pos -3
+  ch2      m2    10V/div  pos 0
+  time     100ms/div
+}
+' NCV7724B demo: its eight outputs are NODES at 24 V (m1..m8) - not chip pins. Four 60 ohm loads on the breadboard, each
+' driven one way, then the other. The status word that comes back is printed: two bits a half-bridge, %11 = on - $001E
+' for OUT1-2 and OUT7-8, $01E0 for OUT3-4, $1E00 for OUT5-6. Bit 15 is an overcurrent shutdown, bit 13 an underload.
+' Press the button on the breadboard while OUT1 is high: the driver shuts OUT1 down and the status says so ($8xxx).
+
+CON _clkfreq = 20_000_000
+  CSB  = 8                              ' chip select, low for a frame
+  SCLK = 9                              ' SPI clock, idle low
+  SI   = 10                             ' data to the driver, taken on the falling edge
+  SO   = 11                             ' data from the driver, changes on the rising edge
+  EN   = 12                             ' enable: low is sleep
+  PWM1 = 13                             ' PWM inputs for OUT1 and OUT2 (not used here)
+  PWM2 = 14
+
+  SRR   = $8000                         ' status register reset
+  HBSEL = $4000                         ' 1: the frame is for channels 7 and 8
+
+VAR long cmd
+
+PUB go() | m
+  pinh(CSB)
+  pinl(SCLK)
+  pinl(SI)
+  pinl(PWM1 addpins 1)
+  pinh(EN)                              ' wake it
+  waitms(1)
+  xfer(SRR)                             ' clear the status, channels 1..6
+  xfer(SRR | HBSEL)                     ' and 7..8
+  repeat
+    repeat m from 0 to 3
+      drive(m, 1)                       ' forward
+      waitms(300)
+      report(m)
+      drive(m, -1)                      ' reverse
+      waitms(300)
+      report(m)
+      drive(m, 0)                       ' let go
+
+PRI drive(m, dir) | a
+' load m (0..3) is between OUT(2m+1) and OUT(2m+2): dir 1 = first high / second low, -1 the other way, 0 = both off
+  if m < 3
+    a := m * 2
+    cmd := dir ? %11 << (7 + a) | (dir > 0 ? %01 : %10) << (1 + a) : 0
+  else
+    cmd := HBSEL | (dir ? %11 << 7 | (dir > 0 ? %01 : %10) << 1 : 0)
+  xfer(cmd)
+
+PRI report(m) | st
+  st := xfer(cmd)                       ' the same command again: what comes back is the status now
+  debug("load ", udec_(m + 1), "  command ", uhex_word_(cmd), "  status ", uhex_word_(st))
+
+PRI xfer(v) : r | i
+' one 16-bit frame, MSB first
+  pinl(CSB)
+  repeat i from 15 to 0
+    pinw(SI, v >> i & 1)
+    pinh(SCLK)                          ' SO changes
+    r := r << 1 | pinr(SO)
+    pinl(SCLK)                          ' SI is taken
+  pinh(CSB)
+  waitus(10)

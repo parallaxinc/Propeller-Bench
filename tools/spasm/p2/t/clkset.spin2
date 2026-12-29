@@ -1,0 +1,18 @@
+' GETMS / GETSEC through CLKSET: the times are the interpreter's to the millisecond (no second clock setting at the start)
+CON _clkfreq = 20_000_000
+PUB go() | a, b, c
+  waitms(300)
+  a := getms()
+  clkset(clkmode_ , 20_000_000)
+  waitms(200)
+  b := getms()
+  clkset($0100_0907 & !3 | %11 , 40_000_000)
+  waitms(200)
+  c := getms()
+  long[$40000] := a
+  long[$40004] := b
+  long[$40008] := c
+  long[$4000C] := getsec()
+  long[$40010] := clkfreq
+  long[$40FF0] := $600D
+  repeat

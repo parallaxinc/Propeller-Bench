@@ -1,0 +1,12 @@
+PUB go()
+  table[1] := 99
+  table[4] := -7
+  msg[1] := "I"
+  mixed.word[1] := $BEEF
+  repeat
+
+DAT
+table     long    10, 20, 30
+          long    40, 50
+msg       byte    "hi", 0
+mixed     byte    1, word $1234, long 5, byte 9[3], 2

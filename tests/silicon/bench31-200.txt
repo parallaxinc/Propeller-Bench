@@ -1,0 +1,70 @@
+[p2run 2026-11-09 09:20:28 port COM5]
+Cog0  INIT $0000_0000 $0000_0000 load
+Cog0  INIT $0000_0FA8 $0000_1B54 jump
+Cog0  INIT $0000_1890 $0000_1B34 load
+Cog0  BENCH 31 START
+Cog0  BENCH31 rdbyte 0 :: 14 13 12 11 18 17 16 15
+Cog0  BENCH31 rdbyte 1 :: 18 13 12 11 18 17 16 15
+Cog0  BENCH31 rdbyte 2 :: 18 13 12 11 18 17 16 15
+Cog0  BENCH31 rdbyte 3 :: 18 13 12 11 18 17 16 15
+Cog0  BENCH31 rdbyte 4 :: 11 13 12 11 18 17 16 15
+Cog0  BENCH31 rdbyte 5 :: 11 13 12 11 18 17 16 15
+Cog0  BENCH31 rdbyte 6 :: 11 13 12 11 18 17 16 15
+Cog0  BENCH31 rdbyte 7 :: 11 13 12 11 18 17 16 15
+Cog0  BENCH31 rdword 0 :: 18 13 12 11 18 17 16 15
+Cog0  BENCH31 rdword 1 :: 18 13 12 11 18 17 16 15
+Cog0  BENCH31 rdword 2 :: 18 13 12 11 18 17 16 15
+Cog0  BENCH31 rdword 3 :: 19 13 12 19 18 17 16 15
+Cog0  BENCH31 rdword 4 :: 11 13 12 11 18 17 16 15
+Cog0  BENCH31 rdword 5 :: 11 13 12 11 18 17 16 15
+Cog0  BENCH31 rdword 6 :: 11 13 12 11 18 17 16 15
+Cog0  BENCH31 rdword 7 :: 12 13 12 19 18 17 16 15
+Cog0  BENCH31 rdlong 0 :: 18 13 12 11 18 17 16 15
+Cog0  BENCH31 rdlong 1 :: 19 13 12 19 18 17 16 15
+Cog0  BENCH31 rdlong 2 :: 19 13 12 19 18 17 16 15
+Cog0  BENCH31 rdlong 3 :: 19 13 12 19 18 17 16 15
+Cog0  BENCH31 rdlong 4 :: 11 13 12 11 18 17 16 15
+Cog0  BENCH31 rdlong 5 :: 12 13 12 19 18 17 16 15
+Cog0  BENCH31 rdlong 6 :: 12 13 12 19 18 17 16 15
+Cog0  BENCH31 rdlong 7 :: 12 13 12 19 18 17 16 15
+Cog0  BENCH31 wrbyte 0 :: 12 5 12 11 10 9 8 7
+Cog0  BENCH31 wrbyte 1 :: 12 5 12 11 10 9 8 7
+Cog0  BENCH31 wrbyte 2 :: 12 5 12 11 10 9 8 7
+Cog0  BENCH31 wrbyte 3 :: 12 5 12 11 10 9 8 7
+Cog0  BENCH31 wrbyte 4 :: 5 5 12 11 10 9 8 7
+Cog0  BENCH31 wrbyte 5 :: 5 5 12 11 10 9 8 7
+Cog0  BENCH31 wrbyte 6 :: 5 5 12 11 10 9 8 7
+Cog0  BENCH31 wrbyte 7 :: 5 5 12 11 10 9 8 7
+Cog0  BENCH31 wrword 0 :: 12 5 12 11 10 9 8 7
+Cog0  BENCH31 wrword 1 :: 12 5 12 11 10 9 8 7
+Cog0  BENCH31 wrword 2 :: 12 5 12 11 10 9 8 7
+Cog0  BENCH31 wrword 3 :: 13 13 12 11 10 9 8 7
+Cog0  BENCH31 wrword 4 :: 5 5 12 11 10 9 8 7
+Cog0  BENCH31 wrword 5 :: 5 5 12 11 10 9 8 7
+Cog0  BENCH31 wrword 6 :: 5 5 12 11 10 9 8 7
+Cog0  BENCH31 wrword 7 :: 6 13 12 11 10 9 8 7
+Cog0  BENCH31 wrlong 0 :: 12 5 12 11 10 9 8 7
+Cog0  BENCH31 wrlong 1 :: 13 13 12 11 10 9 8 7
+Cog0  BENCH31 wrlong 2 :: 13 13 12 11 10 9 8 7
+Cog0  BENCH31 wrlong 3 :: 13 13 12 11 10 9 8 7
+Cog0  BENCH31 wrlong 4 :: 5 5 12 11 10 9 8 7
+Cog0  BENCH31 wrlong 5 :: 6 13 12 11 10 9 8 7
+Cog0  BENCH31 wrlong 6 :: 6 13 12 11 10 9 8 7
+Cog0  BENCH31 wrlong 7 :: 6 13 12 11 10 9 8 7
+Cog0  BENCH31 rdword2 0 :: 34 29 28 27 34 33 32 31
+Cog0  BENCH31 rdword2 1 :: 34 29 28 27 34 33 32 31
+Cog0  BENCH31 rdword2 2 :: 34 29 28 27 34 33 32 31
+Cog0  BENCH31 rdword2 3 :: 35 29 28 35 34 33 32 31
+Cog0  BENCH31 rdword2 4 :: 27 29 28 27 34 33 32 31
+Cog0  BENCH31 rdword2 5 :: 27 29 28 27 34 33 32 31
+Cog0  BENCH31 rdword2 6 :: 27 29 28 27 34 33 32 31
+Cog0  BENCH31 rdword2 7 :: 28 29 28 35 34 33 32 31
+Cog0  BENCH31 wrlongrd 0 :: 26 21 20 19 26 25 24 23
+Cog0  BENCH31 wrlongrd 1 :: 27 21 20 27 26 25 24 23
+Cog0  BENCH31 wrlongrd 2 :: 27 21 20 27 26 25 24 23
+Cog0  BENCH31 wrlongrd 3 :: 27 21 20 27 26 25 24 23
+Cog0  BENCH31 wrlongrd 4 :: 19 21 20 19 26 25 24 23
+Cog0  BENCH31 wrlongrd 5 :: 20 21 20 27 26 25 24 23
+Cog0  BENCH31 wrlongrd 6 :: 20 21 20 27 26 25 24 23
+Cog0  BENCH31 wrlongrd 7 :: 20 21 20 27 26 25 24 23
+Cog0  BENCH DONE

@@ -1,0 +1,17 @@
+{Spin2_v45}
+CON
+  _clkfreq = 200_000_000
+VAR
+  LONG sourceData[80], destData[80]
+
+PUB Main() | i, t, accessCycles
+  t := getct()
+  repeat i from 1 to 256
+    long[@sourceData+3] := i
+    long[@destData+3] := long[@sourceData+3]
+  accessCycles := getct()-t
+  debug(udec(accessCycles))
+  if long[@destData+3] == 256
+    debug("BENCH DONE PASS")
+  else
+    debug("BENCH DONE FAIL")

@@ -1,0 +1,443 @@
+'' SD_Native.spin2 - a microSD card on its own bus (SD mode), 1 or 4 data lines.   Propeller 2, Spin2 + inline PASM2
+''
+'' A REFERENCE DRIVER: written to be read. The clock is made by hand (DRVL / DRVH), so it tops out at a few MHz;
+'' the notes in SD_Native_Mode.md say how a streamer does the same blocks at 25 or 50 MHz.
+''
+'' The six lines, from a base pin:   DAT0..DAT3 = base..base+3,  CMD = base+4,  CLK = base+5
+'' CMD and DAT0..DAT3 need pull-ups to 3.3 V (10k..50k; most breakouts have them).
+''
+''   start(base, lines)          lines = 4 or 1.  Returns 0, or a negative error (see the CON block)
+''   startPins(dat0, cmd, clk, lines)   the same with the pins named (the P2 Edge's socket: 58, 59, 61, 1)
+''   readBlocks(lba, n, ptr)     n 512-byte blocks into hub RAM at ptr
+''   writeBlocks(lba, n, ptr)    n 512-byte blocks from hub RAM at ptr
+''   highSpeed()                 CMD6: the card's 50 MHz timing (its outputs then change on CLK's rising edge)
+''   blocks()                    the card's size in 512-byte blocks
+''
+'' By the SD Association's Physical Layer Simplified Specification. First run on Propeller Bench's Virtual P2;
+'' the timing against a real card (the half-clock delays) is the part to check on a bench.
+
+CON
+  E_TIMEOUT   = -1                      ' no response on CMD
+  E_NODATA    = -2                      ' no start bit on DAT0
+  E_CRC16     = -3                      ' a read block's CRC16 did not match
+  E_NOSTATUS  = -4                      ' no CRC status after a written block
+  E_BUSY      = -5                      ' the card stayed busy
+  E_CRC7      = -6                      ' a response's CRC7 did not match
+  E_CARD      = -7                      ' not a card this driver knows (CMD8 failed: a v1 card or none)
+  E_INIT      = -8                      ' ACMD41 never said ready
+  E_REJECT    = -9                      ' the card refused a written block (CRC status not 010)
+  E_STATUS    = -10                     ' a response's card status had an error bit set
+
+VAR
+  long  pinDat, pinCmd, pinClk          ' DAT0's pin, CMD, CLK
+  long  halfclk                         ' clocks to wait in each half of CLK
+  long  rca                             ' the card's address, already shifted up 16
+  long  wide, sdhc, hs
+  long  nblocks
+  long  status                          ' the last R1 card status
+  byte  rbuf[20]                        ' the last response, first byte first
+  byte  csd[16], cid[16]
+
+PUB start(base, lines) : err
+'' Bring the card up from power-on to the transfer state, on 1 or 4 data lines, the six lines in a row from base.
+  return startPins(base, base + 4, base + 5, lines)
+
+PUB startPins(dat0, cmd, clk, lines) : err | i, ocr
+'' The same with the pins named: DAT0 (DAT1..DAT3 follow it when lines = 4), CMD, CLK.
+'' The P2 Edge's own socket has DAT0, CMD, CLK and DAT3 only: startPins(58, 59, 61, 1), and leave P60 (DAT3) alone -
+'' it must be high at CMD0, or the card takes CMD0 as the call for SPI mode.
+  pinDat := dat0
+  pinCmd := cmd
+  pinClk := clk
+  pinfloat(cmd)                                         ' CMD and the data lines: the pull-ups hold them high
+  pinfloat(lines == 4 ? dat0 addpins 3 : dat0)
+  pinhigh(pinClk)
+  wide := sdhc := hs := rca := 0
+  halfclk := clkfreq / 800_000 #> 2                         ' 400 kHz while the card is identified
+
+  idle(80)                                              ' 74 clocks or more with CMD high
+  command(0, 0, 0)                                      ' CMD0 GO_IDLE_STATE: no response. DAT3 is high: SD mode
+  idle(8)
+  if command(8, $1AA, 6) or (r32() & $FFF) <> $1AA      ' CMD8: 2.7-3.6 V, check pattern $AA
+    return E_CARD
+  repeat i from 1 to 2000                               ' ACMD41 with HCS until the busy bit (31) is set
+    if (err := command(55, 0, 6))
+      return
+    if (err := command(41, $40FF_8000, 6 | NO_CRC))     ' R3 has no CRC7
+      return
+    ocr := r32()
+    if ocr & $8000_0000
+      quit
+    waitms(1)
+  if not (ocr & $8000_0000)
+    return E_INIT
+  sdhc := ocr >> 30 & 1                                 ' CCS: block addresses (SDHC / SDXC), else byte addresses
+
+  if (err := command(2, 0, 17 | NO_CRC))                ' CMD2 ALL_SEND_CID
+    return
+  bytemove(@cid, @rbuf[1], 16)
+  if (err := command(3, 0, 6))                          ' CMD3: the card publishes its address
+    return
+  rca := r32() & $FFFF_0000
+  if (err := command(9, rca, 17 | NO_CRC))              ' CMD9 SEND_CSD
+    return
+  bytemove(@csd, @rbuf[1], 16)
+  if csd[0] >> 6 == 1                                   ' CSD v2: C_SIZE in 512 KB units
+    nblocks := ((csd[7] & $3F) << 16 | csd[8] << 8 | csd[9]) + 1 << 10
+  else                                                  ' CSD v1
+    nblocks := (((csd[6] & 3) << 10 | csd[7] << 2 | csd[8] >> 6) + 1) << (((csd[9] & 3) << 1 | csd[10] >> 7) + 2 + (csd[5] & 15) - 9)
+
+  halfclk := clkfreq / 25_000_000 #> 2                      ' transfer state: no 400 kHz limit any more
+  if (err := command(7, rca, 6))                        ' CMD7: select the card (R1b)
+    return
+  if (err := ready())
+    return
+  if lines == 4
+    if (err := command(55, rca, 6))
+      return
+    if (err := command(6, 2, 6))                        ' ACMD6: 2 = four data lines
+      return
+    wide := 1
+  if (err := command(16, 512, 6))                       ' CMD16: 512-byte blocks (a must on cards under 2 GB)
+    return
+  idle(8)
+
+PUB blocks() : n
+  return nblocks
+
+PUB highSpeed() : err | buf[16]
+'' CMD6, mode 1, group 1 function 1: high speed. The card answers with 64 bytes of status on the data lines.
+  if (err := command(6, $80FF_FFF1, 6))
+    return
+  if (err := rdblk(@buf, 64))
+    return
+  idle(8)
+  if buf.byte[16] & 15 <> 1                             ' the function it switched to
+    return E_CARD
+  hs := 1
+
+PUB readBlocks(lba, n, ptr) : err
+  if n == 1
+    err := command(17, sdhc ? lba : lba << 9, 6)        ' CMD17 READ_SINGLE_BLOCK
+    if not err
+      err := rdblk(ptr, 512)
+  else
+    err := command(18, sdhc ? lba : lba << 9, 6)        ' CMD18 READ_MULTIPLE_BLOCK
+    repeat while n-- and not err
+      err := rdblk(ptr, 512)
+      ptr += 512
+    command(12, 0, 6)                                   ' CMD12 STOP_TRANSMISSION (R1b)
+    ready()
+  idle(8)
+
+PUB writeBlocks(lba, n, ptr) : err
+  if n == 1
+    err := command(24, sdhc ? lba : lba << 9, 6)        ' CMD24 WRITE_BLOCK
+    if not err
+      idle(2)                                           ' two clocks or more before the block
+      err := wrblk(ptr)
+  else
+    err := command(25, sdhc ? lba : lba << 9, 6)        ' CMD25 WRITE_MULTIPLE_BLOCK
+    repeat while n-- and not err
+      idle(2)
+      err := wrblk(ptr)
+      ptr += 512
+    command(12, 0, 6)                                   ' CMD12 ends it; the card is busy once more
+    ready()
+  idle(8)
+
+PUB cardStatus() : s
+  return status
+
+PUB response() : p
+  return @rbuf
+
+CON
+  NO_CRC = $100                                         ' a response whose CRC7 this driver does not check (R2, R3)
+
+PRI r32() : v
+  return rbuf[1] << 24 | rbuf[2] << 16 | rbuf[3] << 8 | rbuf[4]
+
+PRI command(idx, arg, rlen) : err | i, c
+'' Send a command; rlen = the response's length in bytes (0, 6 or 17), + NO_CRC.
+  err := xcmd(idx, arg, rlen & $FF)
+  if err or rlen & $FF == 0 or rlen & NO_CRC
+    return
+  c := 0                                                ' CRC7 over the first 40 bits: x^7 + x^3 + 1
+  repeat i from 0 to 39
+    c := (c << 1 ^ ((c >> 6 ^ rbuf[i >> 3] >> (7 - (i & 7))) & 1 ? 9 : 0)) & $7F
+  if c <> rbuf[5] >> 1
+    return E_CRC7
+  if idx <> 8 and idx <> 3                              ' R1: the card status. Its error bits:
+    status := r32()
+    if status & $FDF9_8008                              ' (all but the state, READY_FOR_DATA, APP_CMD)
+      return E_STATUS
+
+PRI xcmd(idx, arg, rbytes) : r | pc, pk, dl, x, n, crc, bp, tmo
+'' The 48 bits of a command out on CMD, MSB first, then the response in from the same pin.
+  pc := pinCmd
+  pk := pinClk
+  dl := halfclk
+  bp := @rbuf
+  org
+                mov     x, idx                  ' start 0, direction 1, the index
+                or      x, #$40
+                shl     x, #24
+                mov     crc, #0
+                mov     n, #8
+                call    #.send
+                mov     x, arg                  ' the argument
+                mov     n, #32
+                call    #.send
+                mov     x, crc                  ' CRC7, end bit 1
+                shl     x, #1
+                or      x, #1
+                shl     x, #24
+                mov     n, #8
+                call    #.send
+                drvl    pk
+                fltl    pc                      ' let go of CMD: the card answers on it
+                waitx   dl
+                drvh    pk
+                waitx   dl
+                mov     r, #0
+                tjz     rbytes, #.done
+                mov     tmo, #100               ' the response starts within 64 clocks
+.wait           drvl    pk
+                waitx   dl
+                testp   pc  wc
+                drvh    pk
+                waitx   dl
+        if_nc   jmp     #.got                   ' its start bit
+                djnz    tmo, #.wait
+                neg     r, #1                   ' E_TIMEOUT
+                jmp     #.done
+.got            mov     x, #0
+                mov     n, #7                   ' seven more bits of the first byte
+.bit            drvl    pk
+                waitx   dl
+                testp   pc  wc
+                drvh    pk
+                waitx   dl
+                rcl     x, #1
+                djnz    n, #.bit
+                wrbyte  x, bp
+                add     bp, #1
+                mov     x, #0
+                mov     n, #8
+                djnz    rbytes, #.bit
+.done           ret
+
+.send           rol     x, #1  wc               ' C = the next bit
+                drvl    pk                      ' change CMD while CLK is low: the card takes it as CLK rises
+                drvc    pc
+                testb   crc, #6  xorc           ' CRC7
+                shl     crc, #1
+                and     crc, #$7F
+        if_c    xor     crc, #9
+                waitx   dl
+                drvh    pk
+                waitx   dl
+                djnz    n, #.send
+                ret
+  end
+
+PRI rdblk(ptr, nb) : r | pk, dl, d0, spb, sh, m, hi, lo, fb, v, k, d, tmo
+'' A block in from the data lines: start bit, nb bytes, a CRC16 for each line, end bit.
+'' hi:lo holds the four CRC16s at once, a nibble per bit position (bit k of each nibble is line k's).
+  pk := pinClk
+  dl := halfclk
+  d0 := pinDat
+  spb := wide ? 2 : 8                                   ' symbols a byte
+  sh := wide ? 4 : 1                                    ' bits a symbol
+  m := wide ? 15 : 1                                    ' the lines' mask
+  org
+                mov     hi, #0
+                mov     lo, #0
+                mov     tmo, ##4_000_000
+.start          call    #.clk                   ' wait for DAT0 low: the start bit
+                test    d, #1  wz
+        if_z    jmp     #.byte
+                djnz    tmo, #.start
+                neg     r, #2                   ' E_NODATA
+                ret
+.byte           mov     k, spb
+                mov     v, #0
+.sym            call    #.clk
+                getnib  fb, hi, #7              ' the CRCs: shift the nibble in
+                rolnib  hi, lo, #7
+                shl     lo, #4
+                xor     fb, d
+                xor     lo, fb                  ' x^0
+                shl     fb, #16
+                xor     hi, fb                  ' x^12 (bit 48 of the 64)
+                shl     fb, #4
+                xor     lo, fb                  ' x^5  (bit 20)
+                shl     v, sh
+                or      v, d
+                djnz    k, #.sym
+                wrbyte  v, ptr
+                add     ptr, #1
+                djnz    nb, #.byte
+                mov     k, #16                  ' the card's CRC16s, top bits first
+                mov     pr0, #0
+                mov     pr1, #0
+.crc            call    #.clk
+                rolnib  pr0, pr1, #7
+                shl     pr1, #4
+                or      pr1, d
+                djnz    k, #.crc
+                call    #.clk                   ' end bit
+                mov     r, #0
+                cmp     pr0, hi  wz
+        if_z    cmp     pr1, lo  wz
+        if_nz   neg     r, #3                   ' E_CRC16
+                ret
+
+.clk            drvl    pk                      ' one clock; d = the lines as the card set them for this rising edge
+                waitx   dl
+                testb   d0, #5  wz
+        if_nz   mov     d, ina
+        if_z    mov     d, inb
+                shr     d, d0
+                and     d, m
+                drvh    pk
+                waitx   dl
+                ret
+  end
+
+PRI wrblk(ptr) : r | pk, dl, d0, spb, sh, m, hi, lo, fb, v, k, d, nb
+'' A 512-byte block out: start bit, the data, a CRC16 for each line, end bit; then the card's CRC status
+'' on DAT0 (0, 010 = taken, 1) and DAT0 low while it programs.
+  pk := pinClk
+  dl := halfclk
+  d0 := pinDat
+  spb := wide ? 2 : 8
+  sh := wide ? 4 : 1
+  m := wide ? 15 : 1
+  org
+                mov     hi, #0
+                mov     lo, #0
+                mov     pr2, m                  ' the lines' bits in their port
+                shl     pr2, d0
+                mov     d, #0                   ' start bit: 0 on each line
+                call    #.put
+                mov     nb, ##512
+.byte           rdbyte  v, ptr
+                add     ptr, #1
+                shl     v, #24
+                mov     k, spb
+.sym            rol     v, sh                   ' a byte's top bits first
+                mov     d, v
+                and     d, m
+                getnib  fb, hi, #7              ' the CRCs, as in rdblk
+                rolnib  hi, lo, #7
+                shl     lo, #4
+                xor     fb, d
+                xor     lo, fb
+                shl     fb, #16
+                xor     hi, fb
+                shl     fb, #4
+                xor     lo, fb
+                call    #.put
+                djnz    k, #.sym
+                djnz    nb, #.byte
+                mov     k, #16                  ' the CRC16s
+.crc            getnib  d, hi, #7
+                rolnib  hi, lo, #7
+                shl     lo, #4
+                and     d, m
+                call    #.put
+                djnz    k, #.crc
+                mov     d, m                    ' end bit: 1 on each line
+                call    #.put
+                drvl    pk
+                testb   d0, #5  wz              ' let go of the data lines: the card speaks next
+        if_nz   andn    dira, pr2
+        if_z    andn    dirb, pr2
+                waitx   dl
+                drvh    pk
+                waitx   dl
+                mov     k, #32                  ' the CRC status starts within a few clocks
+.wait           call    #.clk
+                test    d, #1  wz
+        if_z    jmp     #.stat
+                djnz    k, #.wait
+                neg     r, #4                   ' E_NOSTATUS
+                ret
+.stat           mov     r, #0
+                mov     k, #3
+.sbit           call    #.clk
+                shl     r, #1
+                or      r, d
+                djnz    k, #.sbit
+                call    #.clk                   ' its end bit
+                cmp     r, #%010  wz
+        if_nz   neg     r, #9                   ' E_REJECT
+                mov     k, ##4_000_000
+.busy           call    #.clk                   ' DAT0 low: the card is programming
+                test    d, #1  wz
+        if_nz   jmp     #.ok
+                djnz    k, #.busy
+                neg     r, #5                   ' E_BUSY
+                ret
+.ok             cmps    r, #0  wcz
+        if_ae   mov     r, #0
+                ret
+
+.put            drvl    pk                      ' d out on the lines while CLK is low
+                shl     d, d0
+                testb   d0, #5  wz
+                setq    pr2
+        if_nz   muxq    outa, d
+        if_z    muxq    outb, d
+        if_nz   or      dira, pr2
+        if_z    or      dirb, pr2
+                waitx   dl
+                drvh    pk
+                waitx   dl
+                ret
+
+.clk            drvl    pk                      ' one clock; d bit 0 = DAT0
+                waitx   dl
+                testb   d0, #5  wz
+        if_nz   mov     d, ina
+        if_z    mov     d, inb
+                shr     d, d0
+                and     d, #1
+                drvh    pk
+                waitx   dl
+                ret
+  end
+
+PRI ready() : err | pk, dl, d0, k
+'' Clock until DAT0 is high: the card has finished (R1b, a written block, CMD12).
+  pk := pinClk
+  dl := halfclk
+  d0 := pinDat
+  org
+                mov     k, ##4_000_000
+.busy           drvl    pk
+                waitx   dl
+                testp   d0  wc
+                drvh    pk
+                waitx   dl
+        if_c    jmp     #.ok
+                djnz    k, #.busy
+                neg     err, #5                 ' E_BUSY
+                ret
+.ok             mov     err, #0
+                ret
+  end
+
+PRI idle(n) | pk, dl
+'' n clocks with nothing said.
+  pk := pinClk
+  dl := halfclk
+  org
+.loop           drvl    pk
+                waitx   dl
+                drvh    pk
+                waitx   dl
+                djnz    n, #.loop
+  end

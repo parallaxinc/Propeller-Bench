@@ -1,0 +1,33 @@
+{{
+  For the memory add-on: a program with a few variables to watch and change while it runs.
+
+  Run it on the Virtual P2, then Tools > Add-ons... > memory > Open. Its WATCH list below (the block's own lines)
+  comes with the program. Click a value to change it: set gain to 50 and speed climbs ten times as fast; set
+  blink to 0 and the LED on P56 stops.
+}}
+{ addon memory M1
+  speed
+  gain
+  blink
+  tbl
+  name
+}
+CON _clkfreq = 20_000_000
+    LED = 56
+
+VAR long speed, tbl[8]
+    byte name[8]
+
+DAT
+gain  long 5
+blink long 1
+
+PUB go() | i
+  bytemove(@name, string("P2 demo"), 8)
+  repeat
+    i++
+    speed += gain
+    tbl[i & 7] := i
+    if blink and (i & 255) == 0
+      pintoggle(LED)
+    waitms(2)

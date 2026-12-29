@@ -1,0 +1,5 @@
+// node tools/spasm/cc.js file.spin [out.spin]: compile a Spin program to PASM and say what each cog needs; the report
+// (the size, the form, each cog, where every method went and how hot it is) is written beside it as out.txt
+const fs = require('fs'), { compile, describe } = require('./gen.js'), H = require('./harness.js');
+const f = process.argv[2], src = H.readText(f), sib = H.siblings(f);
+try { const r = compile(src, f.split('/').pop(), { files: sib.text }); const out = process.argv[3] || '/tmp/out.spin'; fs.writeFileSync(out, r.text, 'latin1'); fs.writeFileSync(out.replace(/\.spin$/i, '') + '.txt', describe(r, f.split('/').pop())); for (const c of r.report) console.log(`cog ${c.root}: ${c.longs} longs of 496 (code ${c.code}, registers ${c.regs})${c.kernel ? ', ' + c.hub + ' longs in the hub, ' + c.loaded + ' loaded loops' : ''} - ${c.methods.map(m => m.name + ':' + m.where + (m.longs ? '/' + m.longs : '')).join(' ')}`); const b = H.compile('o.spin', r.text); console.log('assembles:', b.length, 'bytes; the bytecode is', H.compile('o.spin', src, sib.bytes).length); } catch (e) { console.log('ERROR', e.message); }

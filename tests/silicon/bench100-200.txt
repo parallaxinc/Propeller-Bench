@@ -1,0 +1,11 @@
+Cog0  INIT $0000_0000 $0000_0000 load
+Cog0  INIT $0000_0FA8 $0000_1A48 jump
+Cog0  INIT $0000_1890 $0000_0000 load
+Cog0  BENCH 100 START
+Cog0  BENCH100 cap-rdmode :: 0 $55
+Cog0  BENCH100 rf-wrmode :: 0 $55
+Cog0  BENCH100 setq-xinit :: 136 44 40
+Cog0  BENCH100 count0 :: 72 137 0 0
+Cog0  BENCH100 reserved :: 4
+Cog0  BENCH100 dds-xrl :: 0
+Cog0  BENCH DONE

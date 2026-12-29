@@ -1,0 +1,43 @@
+{Spin2_v45}
+CON
+  _clkfreq = 200_000_000
+VAR
+  LONG sourceData[80], destData[80], k, a, b, j, f, sq, cnt
+  LONG tm[960]
+
+PUB Main() | q, t, i
+  regexec(@chunk)
+  repeat q from 0 to 959
+    pr6 := 30 + q
+    call(#isr_start)
+    t := getct()
+    repeat i from 1 to 2
+      longfill(@destData, i, 12)
+      longmove(@sourceData + 4, @destData, 11)
+    tm[q] := getct() - t
+  repeat q from 0 to 959 step 8
+    debug("TQI 175 ", udec_(q), " :: ", udec_long_array_(@tm[q], 8))
+  debug("BENCH DONE")
+
+PRI Helper3(x, y, z) : r
+  r := x * 5 + long[z][x & 7] - y
+
+DAT
+str1 byte "Propeller 2 timing",0
+
+chunk   word    isr_start, isr_end - isr_start - 1
+        org     $100
+isr_start
+        stalli
+        setint1 #0
+        nixint1
+        mov     ijmp1, #isr
+        getct   pr7
+        addct1  pr7, pr6
+        setint1 #1
+        allowi
+        ret
+isr     setint1 #0
+        add     pr5, #1
+        reti1
+isr_end

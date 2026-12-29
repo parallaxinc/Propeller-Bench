@@ -1,0 +1,251 @@
+' P2 bench batch 102 (v116, item 6): hub-exec, event and sys rows of docs/verilog-vs-simulator.md still open, measured
+' before any change.
+'   hub-selfmod :: (part 1 row 20) hub code writes a new instruction D longs after its own WRLONG, D = 1, 2, 3, 4, 6,
+'                  8, 12, 16, 20, 24, and runs on into it: a 1 where the NEW one ran (bit 0 = D 1)
+'   hub-rf :: (row 26) RFLONG executed in hub code, then OR r,#1 / #2 / #4 / #8: the long it got and which ORs ran
+'   sys-hub :: (row 28) COGID timed in hub code behind 0 .. 7 NOPs (GETCT to GETCT), then in cog code after WAITX #0 .. #7
+'   reti-any :: (part 2 row 22) INT1's routine ends with CALLD x,IRET1 WCZ (not RETI1's own D): how often it ran for
+'               two TRGINT1s; and the same with RETI1
+'   lut-ev :: (row 41) SE1 = this cog's write of LUT $1FF: after WRLUT; after a SETQ2 + RDLONG block into $1FC..$1FF.
+'             SE1 = its read of $1FF: after RDLUT; after a SETQ2 + WRLONG block out of $1FC..$1FF
+'   locktry :: (part 1 row 48) cog 0's LOCKTRY at T, cog 1's at T - 8 .. T + 23: a 1 where cog 1 got the lock
+' No jumpers.
+' BENCH-CLOCKS 20_000_000 200_000_000
+CON _clkfreq = 200_000_000
+
+PUB go()
+  coginit(0, @bench, @hub)
+
+DAT             org
+bench           mov     hb, ptra
+                debug("BENCH 102 START")
+                mov     m, #0
+                mov     ix, #0
+.sm             alts    ix, #smtab
+                mov     pb, 0-0
+                add     pb, hb
+                mov     r, #0
+                call    pb
+                test    r, #1           wz
+        if_nz   bith    m, ix
+                incmod  ix, #9          wc
+        if_nc   jmp     #.sm
+                debug("BENCH102 hub-selfmod :: ", ubin_word_(m))
+
+                mov     pb, hb
+                add     pb, ##(@hrf - @hub)
+                mov     r, #0
+                mov     x, #0
+                call    pb
+                debug("BENCH102 hub-rf :: ", uhex_(x), " ", uhex_(r))
+
+                mov     ix, #0
+.sh             mov     pb, #8
+                sub     pb, ix
+                shl     pb, #2
+                add     pb, ##(@hsy - @hub)
+                add     pb, hb
+                call    pb
+                sub     t1, t0
+                altd    ix, #ra
+                mov     0-0, t1
+                incmod  ix, #7          wc
+        if_nc   jmp     #.sh
+                mov     ix, #0
+.sc             waitx   ix
+                getct   t0
+                cogid   x
+                getct   t1
+                sub     t1, t0
+                altd    ix, #rb
+                mov     0-0, t1
+                incmod  ix, #7          wc
+        if_nc   jmp     #.sc
+                debug("BENCH102 sys-hub :: ", udec_reg_array_(#ra, #8), " :: ", udec_reg_array_(#rb, #8))
+
+                mov     ijmp1, #isra
+                mov     n, #0
+                trgint1
+                waitx   #50
+                trgint1
+                waitx   #50
+                mov     ra, n
+                mov     ijmp1, #isrb
+                mov     n, #0
+                trgint1
+                waitx   #50
+                trgint1
+                waitx   #50
+                debug("BENCH102 reti-any :: ", udec_(ra), " ", udec_(n))
+
+                mov     ptra, ##$3000
+                setse1  #%0000_0111                         ' this cog writes LUT $1FF
+                waitx   #10
+                pollse1
+                wrlut   x, l1ff
+                waitx   #10
+                pollse1                 wc
+                wrc     ra
+                setq2   #3
+                rdlong  $1FC, ptra
+                waitx   #10
+                pollse1                 wc
+                wrc     ra+1
+                setse1  #%0000_0011                         ' this cog reads LUT $1FF
+                waitx   #10
+                pollse1
+                rdlut   x, l1ff
+                waitx   #10
+                pollse1                 wc
+                wrc     ra+2
+                setq2   #3
+                wrlong  $1FC, ptra
+                waitx   #10
+                pollse1                 wc
+                wrc     ra+3
+                debug("BENCH102 lut-ev :: ", udec_(ra), " ", udec_(ra+1), " ", udec_(ra+2), " ", udec_(ra+3))
+
+                mov     pb, hb
+                add     pb, ##(@c1 - @hub)
+                coginit #1, pb
+                waitx   ##3_000_000                         ' (cog 1's DEBUG start-up message comes first)
+                mov     i, #0
+                mov     m, #0
+.it             getct   tg
+                add     tg, ##20000
+                andn    tg, #7
+                wrlong  tg, p4f00
+                mov     x, i
+                add     x, #1
+                wrlong  x, p4f04
+                addct1  tg, #0
+                waitct1
+                locktry #5              wc
+                waitx   ##5000
+        if_nc   bith    m, i
+                lockrel #5
+                waitx   ##2000
+                incmod  i, #31          wc
+        if_nc   jmp     #.it
+                cogstop #1
+                debug("BENCH102 locktry :: ", ubin_long_(m))
+                debug("BENCH DONE")
+.l              jmp     #.l
+
+isra            add     n, #1
+                calld   x, iret1        wcz
+isrb            add     n, #1
+                reti1
+
+smtab           long    @hs1 - @hub, @hs2 - @hub, @hs3 - @hub, @hs4 - @hub, @hs6 - @hub
+                long    @hs8 - @hub, @hs12 - @hub, @hs16 - @hub, @hs20 - @hub, @hs24 - @hub
+tpl             or      r, #1
+l1ff            long    $1FF
+p4f00           long    $4F00
+p4f04           long    $4F04
+hb              res     1
+ix              res     1
+i               res     1
+m               res     1
+n               res     1
+r               res     1
+x               res     1
+t0              res     1
+t1              res     1
+tg              res     1
+ra              res     8
+rb              res     8
+
+                orgh
+hub
+hs1             loc     pa, #.t
+                wrlong  tpl, pa
+.t              nop
+                ret
+hs2             loc     pa, #.t
+                wrlong  tpl, pa
+                nop
+.t              nop
+                ret
+hs3             loc     pa, #.t
+                wrlong  tpl, pa
+                nop
+                nop
+.t              nop
+                ret
+hs4             loc     pa, #.t
+                wrlong  tpl, pa
+                long    0[3]
+.t              nop
+                ret
+hs6             loc     pa, #.t
+                wrlong  tpl, pa
+                long    0[5]
+.t              nop
+                ret
+hs8             loc     pa, #.t
+                wrlong  tpl, pa
+                long    0[7]
+.t              nop
+                ret
+hs12            loc     pa, #.t
+                wrlong  tpl, pa
+                long    0[11]
+.t              nop
+                ret
+hs16            loc     pa, #.t
+                wrlong  tpl, pa
+                long    0[15]
+.t              nop
+                ret
+hs20            loc     pa, #.t
+                wrlong  tpl, pa
+                long    0[19]
+.t              nop
+                ret
+hs24            loc     pa, #.t
+                wrlong  tpl, pa
+                long    0[23]
+.t              nop
+                ret
+
+hrf             rflong  x
+                or      r, #1
+                or      r, #2
+                or      r, #4
+                or      r, #8
+                ret
+
+hsy             nop
+                nop
+                nop
+                nop
+                nop
+                nop
+                nop
+                nop
+                getct   t0
+                cogid   x
+                getct   t1
+                ret
+
+                org
+c1              mov     nxt, #1
+.w              rdlong  cx, c4f04
+                cmp     cx, nxt         wz
+        if_nz   jmp     #.w
+                rdlong  ctg, c4f00
+                add     ctg, nxt
+                sub     ctg, #9
+                addct1  ctg, #0
+                waitct1
+                locktry #5              wc
+                waitx   ##4000
+        if_c    lockrel #5
+                add     nxt, #1
+                jmp     #.w
+c4f00           long    $4F00
+c4f04           long    $4F04
+nxt             res     1
+cx              res     1
+ctg             res     1

@@ -1,0 +1,49 @@
+{
+  A SUB-CIRCUIT DRAWN AS A SCHEMATIC, AND USED TWICE.
+
+  The first schematic, inverter_cell, is the INSIDE of a sub-circuit: a P-FET and an N-FET between
+  3.3 V and ground. The wire ends named in and out are its pins. The breadboard block makes it a
+  sub-circuit with one line:   sub INVERTER in out from inverter_cell
+
+  The second schematic, two_inverters, is the circuit. Each BOX WITH THE NAME INVERTER IN IT is one
+  use of the sub-circuit; a wire that meets the box's wall is a pin, named by the word just inside.
+
+  Press Run P2. P0 toggles twice a second: LED1 is lit while P0 is LOW, LED2 while P0 is HIGH.
+  The cell's drawing shows the inside of ONE of the two uses, the one whose box glows.
+  CLICK THE OTHER BOX to look inside that one.
+}
+{{ schematic inverter_cell
+
+                  3.3V
+                   
+                   │
+          ┌───────  AO3401A
+          │        │
+  in ────┫        ┣──────── out
+          │        │
+          └───────  AO3400A
+                   
+}}
+
+{{ schematic two_inverters
+
+            ┌─────────────┐               ┌─────────────┐
+  P0 ──────┤ in      out ├────┳──────────┤ in      out ├─────┐
+            │  INVERTER   │    │          │  INVERTER   │     │
+            └─────────────┘    │          └─────────────┘     │
+                               │       LED1                   │       LED2
+                               └─────────┐                └─────────┐
+                                  220  red   │                   220  green │
+                                                                           
+}}
+
+{ breadboard from two_inverters
+  sub INVERTER in out from inverter_cell
+}
+
+CON _clkfreq = 10_000_000
+
+PUB go()
+  repeat
+    pintoggle(0)
+    waitms(500)

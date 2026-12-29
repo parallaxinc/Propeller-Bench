@@ -1,0 +1,194 @@
+// LEDMatrix64006: the Parallax P2 Eval LED Matrix add-on board (64006C, also the 64006-ES set):
+// 56 green LEDs in 7 rows of 8, Charlieplexed on 8 lines (one header group of 8 pins).
+// (For Propeller Bench v254 and later: its 8 inputs are float: true, so each line is told as high, low or floating -
+//  the sensing network on the breadboard that the v242 version needed is gone. ctwardell's add-on, changed for that.)
+
+// == BEHAVIOUR: the board's wiring - [line driven high, line driven low] for each LED, row by row ==
+const MAP = [
+  [0,1],[0,2],[0,3],[0,4],[0,5],[0,6],[0,7],[1,0],
+  [1,2],[1,3],[1,4],[1,5],[1,6],[1,7],[2,0],[2,1],
+  [2,3],[2,4],[2,5],[2,6],[2,7],[3,0],[3,1],[3,2],
+  [3,4],[3,5],[3,6],[3,7],[4,0],[4,1],[4,2],[4,3],
+  [4,5],[4,6],[4,7],[5,0],[5,1],[5,2],[5,3],[5,4],
+  [5,6],[5,7],[6,0],[6,1],[6,2],[6,3],[6,4],[6,5],
+  [6,7],[7,0],[7,1],[7,2],[7,3],[7,4],[7,5],[7,6],
+];
+const LED_AT = [];                                   // LED_AT[high * 8 + low] = LED number (row * 8 + col), -1 for none
+for (let k = 0; k < 64; k++) LED_AT.push(-1);
+for (let i = 0; i < 56; i++) LED_AT[MAP[i][0] * 8 + MAP[i][1]] = i;
+
+// == BEHAVIOUR: which LEDs are lit - every LED whose anode line is driven high and cathode line driven low ==
+function litNow(s) {
+  const out = [];
+  for (let a = 0; a < 8; a++) {
+    if (s.line[a] !== 1) continue;
+    for (let b = 0; b < 8; b++) if (b !== a && s.line[b] === 0) out.push(LED_AT[a * 8 + b]);
+  }
+  return out;
+}
+
+// == BEHAVIOUR: brightness - time each LED is lit, averaged over a window (persistence of vision) ==
+function accumulate(s, t) {
+  const dt = t - s.last;
+  if (dt > 0) { for (let j = 0; j < s.lit.length; j++) s.acc[s.lit[j]] += dt; s.last = t; }
+}
+function frameOf(s) {
+  let max = 0;
+  for (let i = 0; i < 56; i++) if (s.duty[i] > max) max = s.duty[i];
+  const rows = [];
+  for (let r = 0; r < 7; r++) {
+    let b = 0;
+    for (let c = 0; c < 8; c++) if (max > 0 && s.duty[r * 8 + c] >= max / 4) b |= 128 >> c;
+    rows.push((b + 256).toString(16).slice(1).toUpperCase());
+  }
+  return rows.join(' ');
+}
+function roll(s, t) {
+  const end = s.ws + s.win;
+  if (t < end) return;
+  accumulate(s, end);
+  let n = 0;
+  for (let i = 0; i < 56; i++) { s.duty[i] = s.acc[i] / s.win; s.acc[i] = 0; if (s.duty[i] > 0) n++; s.glow[i] += (s.duty[i] - s.glow[i]) * 0.5; }
+  let ws = end;
+  s.frames++;
+  if (t >= ws + s.win) {                             // whole windows passed with no change: what is lit now was lit all through
+    const k = Math.floor((t - ws) / s.win);
+    s.duty.fill(0); for (let j = 0; j < s.lit.length; j++) s.duty[s.lit[j]] = 1;
+    s.glow.set(s.duty);
+    n = s.lit.length; ws += k * s.win; s.frames += k;
+  }
+  s.ws = ws; s.last = ws; s.count = n; s.frame = frameOf(s);
+}
+
+addon({
+  // == WHAT IT IS ==
+  about: { name: 'LEDMatrix64006',
+    describes: 'Parallax P2 Eval LED Matrix add-on (64006C / 64006-ES): 56 green LEDs, 7 rows x 8 columns, Charlieplexed on 8 tri-state lines',
+    from: 'the 64006C page of P2 Eval Add-on Boards (#64006 Series) v2.0: its Charlieplex table. An LED is lit while its anode line is driven high and its cathode line driven low; brightness is the time it is lit, averaged over a window. Left out: LED forward voltages and currents, paths through two LEDs in series via floating lines (they do not light at 3.3 V), flicker. The early 64006-ES boards may be wired differently from this table.',
+    use: `HOW A PROGRAM USES IT. Put ONE block near the program's top, the board's 8 lines on 8 chip pins in a row
+(here the header group P0..P7; for another group change P0..P7 only):
+  { addon LEDMatrix64006  L0..L7=P0..P7  avg=20 }
+A Charlieplexed line is high, low or floating: the add-on's inputs are told all three (float: true; Propeller Bench
+v254 or later), so nothing is needed on the breadboard. The lines must be on CHIP PINS (a breadboard node has no
+"floating").
+DRIVING IT: to light the LED at row R (1..7), column C (1..8) drive base+high HIGH and base+low LOW and float the other
+six lines, with [high, low] from the board's table, row by row:
+  row 1: 0,1 0,2 0,3 0,4 0,5 0,6 0,7 1,0      row 2: 1,2 1,3 1,4 1,5 1,6 1,7 2,0 2,1
+  row 3: 2,3 2,4 2,5 2,6 2,7 3,0 3,1 3,2      row 4: 3,4 3,5 3,6 3,7 4,0 4,1 4,2 4,3
+  row 5: 4,5 4,6 4,7 5,0 5,1 5,2 5,3 5,4      row 6: 5,6 5,7 6,0 6,1 6,2 6,3 6,4 6,5
+  row 7: 6,7 7,0 7,1 7,2 7,3 7,4 7,5 7,6
+e.g. pinfloat(0 addpins 7), pinhigh(0 + hi), pinlow(0 + lo). For a picture, a refresh loop (often its own cog) lights
+each LED of the picture in turn for 100..400 us, all 56 at least 50 times a second; a shorter on-time dims an LED.
+Every LED whose anode is high and cathode low is lit, so driving one line high and several low lights several at once.
+SETTINGS: avg= the averaging window in ms (default 20; brightness and the frame are worked out once a window - use
+more than one whole refresh pass), auto= 1 (default) shows the brightest LED of the window at full brightness in the
+window, 0 shows the true duty (a refreshed picture then looks dim, as each LED is lit 1/56 of the time).
+ITS VIEW (the addon tool's read; test_program's addons): duty (56 numbers, row by row, the fraction of the last window
+each LED was lit), glow (duty smoothed over the last few windows: what the window draws), lit (the LEDs lit right now as [row, col], 1-based), lines (8 letters, line 0 first: H driven high,
+L driven low, Z floating), frame, count, frames (windows so far), changes (how often the lit set changed).
+ITS STATUS (followed through the run: inspect_run what addon; expect { addon, status, is }): frame - the picture of the
+last window as 7 hex bytes, top row first, bit 7 = the LEFT column, an LED counting as on when lit at least a quarter
+as long as the brightest (a smiley is 3C 42 A5 81 A5 5A 3C); count - how many LEDs were lit at all in that window.
+No actions. DEMO (beside this file): LEDMatrix64006_demo.spin2.` },
+  // == PINS ==
+  pins: [
+    { name: 'L0', dir: 'in', float: true }, { name: 'L1', dir: 'in', float: true }, { name: 'L2', dir: 'in', float: true }, { name: 'L3', dir: 'in', float: true },
+    { name: 'L4', dir: 'in', float: true }, { name: 'L5', dir: 'in', float: true }, { name: 'L6', dir: 'in', float: true }, { name: 'L7', dir: 'in', float: true },
+  ],
+  // == SETTINGS ==
+  settings: [
+    { name: 'avg', default: 20, min: 2, max: 200, unit: 'ms', says: 'the averaging window: brightness and the frame are worked out once a window' },
+    { name: 'auto', default: 1, min: 0, max: 1, says: '1: the brightest LED shows at full brightness; 0: the true duty (dim)' },
+  ],
+  // == POWER-ON STATE ==
+  make(settings) {
+    const avg = Math.min(200, Math.max(2, +settings.avg || 20));
+    return { line: [null, null, null, null, null, null, null, null], lit: [],      // each line: 1 driven high, 0 driven low, null floating
+      last: 0, ws: 0, win: avg / 1000,
+      auto: +settings.auto ? 1 : 0, acc: new Float64Array(56), duty: new Float64Array(56), glow: new Float64Array(56),
+      frame: '00 00 00 00 00 00 00', count: 0, frames: 0, changes: 0 };
+  },
+  // == STATUS: its internal state by name, for an AI to check a program against ==
+  status: {
+    frame: { is: 'the picture of the last averaging window: 7 hex bytes, top row first, bit 7 = the left column (on: lit at least a quarter as long as the brightest)' },
+    count: { is: 'how many LEDs were lit at all in the last averaging window' },
+  },
+  // == SIMULATOR INTERFACE: line n changed - level 1 driven high, 0 driven low, null floating (its pins are float: true) ==
+  edge(s, t, pin, level, more) {
+    roll(s, t);
+    accumulate(s, t);
+    s.line[+pin.slice(1)] = level;
+    if (!more) {
+      const now = litNow(s);
+      if (now.length !== s.lit.length || now.some(function (v, j) { return v !== s.lit[j]; })) { s.lit = now; s.changes++; }
+    }
+  },
+  advance(s, t) { roll(s, t); accumulate(s, t); },
+  wake(s) { return s.ws + s.win; },
+  // == WHAT IT SHOWS ==
+  view(s) {
+    let lines = '';
+    for (let k = 0; k < 8; k++) lines += s.line[k] === 1 ? 'H' : s.line[k] === 0 ? 'L' : 'Z';
+    return { duty: Array.from(s.duty, function (d) { return Math.round(d * 10000) / 10000; }),
+      glow: Array.from(s.glow, function (d) { return Math.round(d * 10000) / 10000; }),
+      lit: s.lit.map(function (i) { return [(i >> 3) + 1, (i & 7) + 1]; }),
+      lines: lines, frame: s.frame, count: s.count, frames: s.frames, changes: s.changes,
+      avg: Math.round(s.win * 1000), auto: s.auto, map: MAP };
+  },
+  // == WINDOW ==
+  window: `
+<style>
+  body { padding: 10px 12px; user-select: none; font: 12px system-ui, sans-serif; color: #c9d2e0; }
+  #pcb { background: #14331f; border: 1px solid #2c5a3a; border-radius: 8px; padding: 12px 12px 8px; width: max-content; }
+  #grid { display: grid; grid-template-columns: repeat(8, 30px); grid-template-rows: repeat(7, 30px); gap: 4px; }
+  .led { width: 22px; height: 22px; margin: 4px; border-radius: 50%; background: #1d3b26; border: 1px solid #0c1f12; }
+  .lbl { font: 10px monospace; color: #7fa38a; margin-top: 6px; text-align: center; }
+  #info { margin-top: 8px; font: 11px monospace; color: #9aa7b8; min-height: 28px; white-space: pre; }
+  #setup { margin-top: 6px; }
+  #setup input[type=range] { width: 150px; vertical-align: middle; }
+</style>
+<div id="pcb"><div id="grid"></div><div class="lbl">P2 Eval LED Matrix 64006 - 7 x 8, Charlieplexed</div></div>
+<div id="info"></div>
+<div id="setup">
+  <div>Averaging: <input id="avg" type="range" min="2" max="100" step="1" title="The averaging window in ms: brightness is worked out once a window"> <span id="avgv"></span> ms</div>
+  <div><label title="On: the brightest LED shows at full brightness. Off: the true duty, which looks dim for a refreshed picture"><input id="auto" type="checkbox"> scale to the brightest LED</label></div>
+</div>
+<script>
+  var grid = document.getElementById('grid'), leds = [], setup = false, map = null;
+  for (var i = 0; i < 56; i++) { var d = document.createElement('div'); d.className = 'led'; grid.appendChild(d); leds.push(d); }
+  // == WINDOW: SETUP FACE: the averaging window and the brightness scale ==
+  var avg = document.getElementById('avg'), auto = document.getElementById('auto');
+  avg.addEventListener('input', function () { document.getElementById('avgv').textContent = avg.value; });
+  avg.addEventListener('change', function () { Bench.set('avg', +avg.value); });
+  auto.addEventListener('change', function () { Bench.set('auto', auto.checked ? 1 : 0); });
+  // == WINDOW: LIVE FACE: nothing to press - it shows what the program lights ==
+  // == WINDOW: DRAWING, both faces from data.mode ==
+  function glow(d, b) {
+    if (b <= 0.002) { d.style.background = '#1d3b26'; d.style.boxShadow = 'none'; return; }
+    var g = Math.pow(Math.min(1, b), 1 / 2.2);
+    var r = Math.round(29 + g * (90 - 29)), gr = Math.round(59 + g * (255 - 59)), bl = Math.round(38 + g * (110 - 38));
+    d.style.background = 'rgb(' + r + ',' + gr + ',' + bl + ')';
+    d.style.boxShadow = '0 0 ' + Math.round(4 + g * 12) + 'px rgba(90,255,110,' + (g * 0.8).toFixed(2) + ')';
+  }
+  Bench.on(function (data) {
+    var v = data.view; if (!v) return;
+    setup = data.mode === 'setup'; map = v.map;
+    document.getElementById('setup').style.display = setup ? 'block' : 'none';
+    if (setup) {
+      if (document.activeElement !== avg) { avg.value = data.settings.avg; document.getElementById('avgv').textContent = data.settings.avg; }
+      auto.checked = +data.settings.auto === 1;
+    }
+    var max = 0; for (var i = 0; i < 56; i++) if (v.glow[i] > max) max = v.glow[i];
+    for (var i = 0; i < 56; i++) {
+      var b = setup ? 0 : (v.auto && max > 0 ? v.glow[i] / max : v.glow[i]);
+      glow(leds[i], b);
+      leds[i].title = 'row ' + ((i >> 3) + 1) + ', col ' + ((i & 7) + 1) + ': line ' + map[i][0] + ' high, line ' + map[i][1] + ' low' + (setup ? '' : '  (lit ' + (v.duty[i] * 100).toFixed(1) + '% of the time)');
+    }
+    var lit = v.lit.map(function (p) { return 'r' + p[0] + 'c' + p[1]; }).join(' ');
+    document.getElementById('info').textContent = setup
+      ? 'SETUP - hover an LED for its lines; Run to see it light'
+      : 'lines ' + v.lines + '   lit now: ' + (lit || '-') + '\\nframe ' + v.frame + '   ' + v.count + ' LEDs in the last ' + v.avg + ' ms';
+  });
+  Bench.size(320, 360);
+</script>`,
+});

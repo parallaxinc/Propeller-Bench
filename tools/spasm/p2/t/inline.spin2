@@ -1,0 +1,62 @@
+' inline PASM as routines of their own: ORG in the cog, ORGH in the hub; the same label names in two methods, data, RES, REP
+CON _clkfreq = 20_000_000
+  K = 3
+VAR long g, arr[4]
+PUB go() | i, x, t0
+  t0 := getct()
+  repeat i from 1 to 5
+    x := x * 3 + sumsq(i, i + 2) + twice(i) + count(i * $1111)
+    arr[i & 3] := x
+    g += scale(x, i)
+  long[$40000][0] := x
+  long[$40000][1] := g
+  long[$40000][2] := arr[0] ^ arr[1] ^ arr[2] ^ arr[3]
+  long[$40000][3] := mix(7, 9)
+  long[$40FF4] := getct() - t0
+  long[$40FF0] := $600D
+  repeat
+PRI sumsq(a, b) : r | n
+  n := b - a + 1
+        org
+        mov     tmp, a
+loop    mov     pr0, tmp
+        mul     pr0, tmp
+        add     r, pr0
+        add     tmp, #1
+        djnz    n, #loop
+        ret
+tmp     res     1
+        end
+  r += K
+PRI twice(a) : r
+        orgh
+        mov     r, a
+loop    shl     r, #1
+        add     r, #K
+        end
+PRI count(v) : n
+        org
+        rep     @.e, #32
+        shr     v, #1 wc
+        addx    n, #0
+.e
+        end
+PRI scale(v, kx) : r | t
+  t := kx + 1
+        org
+        mov     r, v
+        mul     r, t
+        add     r, kk
+        jmp     #done
+kk      long    1000
+done
+        end
+PRI mix(a, b) : r
+  r := a
+        org
+        add     r, b
+        end
+  r <<= 2
+        orgh
+        xor     r, a
+        end

@@ -1,0 +1,132 @@
+' P2 bench batch 25: a run of WRLONGs in one cog, and when the last one shows to another cog's RDLONG loop.
+' BENCH-CLOCKS 20_000_000 200_000_000
+'
+' Batch 4's hand-off, measured on its own: cog 0 writes 1 to a long and spins (RDLONG, TJNZ) until it reads 0;
+' cog 1 waits k clocks, takes CT and writes n longs in a row, as batch 4's logger does when it resets:
+'   n = 3: WRLONG CT to base+12, WRLONG #0 to base+4, WRLONG #0 to base   (with the logger's MOV/ADD between)
+'   n = 2: the last two;  n = 1: the last one
+' cog 0 takes CT the moment it reads 0. Printed per n and base alignment a (base = buf + a longs, a = 0..7, so every
+' hub slot is covered), for k = 0..15: cog 0's CT minus cog 1's.
+'   wr n a :: sixteen latencies
+CON _clkfreq = 200_000_000
+
+VAR long buf[24], par[4], wa                 ' par: [0] base, [1] k, [2] n, [3] cog 1's CT (written last); wa: @writer
+
+PUB go()
+  wa := @writer
+  coginit(0, @bench, @buf)
+
+DAT             org
+bench           debug("BENCH 25 START")
+                mov     bp, ptra                    ' @buf
+                mov     pp, ptra
+                add     pp, #24 * 4                 ' @par
+                mov     wa_, pp
+                add     wa_, #16
+                rdlong  wa_, wa_                    ' @writer
+                mov     n, #3
+.n              mov     a, #0
+.a              mov     k, #0
+.k              mov     base, a
+                shl     base, #2
+                add     base, bp
+                wrlong  #1, base                    ' the request (as batch 4's logreset)
+                mov     t, pp
+                wrlong  base, t
+                add     t, #4
+                wrlong  k, t
+                add     t, #4
+                wrlong  n, t
+                add     t, #4
+                wrlong  #0, t
+                setq    pp                          ' cog 1's PTRA = @par
+                coginit #1, wa_
+                mov     t, base
+.w              rdlong  t2, t                       ' (batch 4's loop)
+                tjnz    t2, #.w
+                getct   tr
+                mov     t, pp
+                add     t, #12
+.c              rdlong  t2, t                       wz
+        if_z    jmp     #.c
+                sub     tr, t2
+                cogstop #1
+                altd    k, #res0
+                mov     0-0, tr
+                add     k, #1
+                cmp     k, #16                      wc
+        if_c    jmp     #.k
+                debug("BENCH25 wr ", udec_(n), " ", udec_(a), " :: ", udec_(res0), " ", udec_(res1), " ", udec_(res2), " ", udec_(res3), " ", udec_(res4), " ", udec_(res5), " ", udec_(res6), " ", udec_(res7), " ", udec_(res8), " ", udec_(res9), " ", udec_(res10), " ", udec_(res11), " ", udec_(res12), " ", udec_(res13), " ", udec_(res14), " ", udec_(res15))
+                add     a, #1
+                cmp     a, #8                       wc
+        if_c    jmp     #.a
+                djnz    n, #.n
+                debug("BENCH DONE")
+                jmp     #$
+
+bp              long    0
+wa_             long    0
+pp              long    0
+n               long    0
+a               long    0
+k               long    0
+base            long    0
+t               long    0
+t2              long    0
+tr              long    0
+res0            long    0
+res1            long    0
+res2            long    0
+res3            long    0
+res4            long    0
+res5            long    0
+res6            long    0
+res7            long    0
+res8            long    0
+res9            long    0
+res10           long    0
+res11           long    0
+res12           long    0
+res13           long    0
+res14           long    0
+res15           long    0
+
+' cog 1: the logger's reset, n WRLONGs long
+                org
+writer          rdlong  lctl, ptra++
+                rdlong  wk, ptra++
+                rdlong  wn, ptra++
+                mov     wr, ptra                    ' where its CT goes
+                waitx   ##3000                      ' let cog 0 reach its loop
+                waitx   wk
+                cmp     wn, #2                      wc
+        if_c    jmp     #.one
+                cmp     wn, #3                      wc
+        if_c    jmp     #.two
+                getct   lt
+                mov     lt2, lctl
+                add     lt2, #12
+                wrlong  lt, lt2                     ' the start clock
+                mov     lt2, lctl
+                add     lt2, #4
+                wrlong  #0, lt2
+                wrlong  #0, lctl                    ' done
+                jmp     #.end
+.two            getct   lt
+                mov     lt2, lctl
+                add     lt2, #4
+                wrlong  #0, lt2
+                wrlong  #0, lctl
+                jmp     #.end
+.one            getct   lt
+                wrlong  #0, lctl
+.end            waitx   ##2000
+                wrlong  lt, wr
+                jmp     #$
+
+lctl            long    0
+wk              long    0
+wn              long    0
+wr              long    0
+lt              long    0
+lt2             long    0

@@ -1,0 +1,25 @@
+' The ADC's noise: 64 back-to-back SINC2 conversions (8192 clocks) per condition, P0 a 16-bit DAC at mid scale
+' jumpered to P2 (as bench49). Lines as bench49's.
+CON _clkfreq = 200_000_000
+    MID = 32768
+    N = 64
+VAR long buf[N]
+PUB go()
+  debug("BENCH 49 START")
+  pinstart(0, P_DAC_990R_3V | P_DAC_DITHER_PWM | P_OE, 256, MID)
+  sinc(P_ADC_GIO, %00_1101, string("s13 gio"))
+  sinc(P_ADC_1X, %00_1101, string("s13 mid-1x"))
+  sinc(P_ADC_100X, %00_1101, string("s13 mid-100x"))
+  debug("BENCH DONE")
+  repeat
+PRI sinc(mode, x, name) | i
+  pinstart(2, P_ADC | mode, x, 0)
+  waitus(200)
+  akpin(2)
+  repeat until pinr(2)
+  akpin(2)
+  repeat i from 0 to N - 1
+    repeat until pinr(2)
+    buf[i] := rdpin(2)
+  repeat i from 0 to N / 16 - 1
+    debug("BENCH49 ", zstr_(name), " ", udec_(i), " :: ", udec_long_array_(@buf[i * 16], 16))

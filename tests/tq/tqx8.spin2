@@ -1,0 +1,142 @@
+' tqx8: skip patterns across JMP (absolute, relative), CALL #\abs, a SKIPF start, SKIP (slow): every instruction a GETCT.
+' A row: section, the pattern's number, c0 .. c9 less the first GETCT (0 = did not run).
+CON _clkfreq = 200_000_000
+
+PUB go()
+  coginit(0, @bench, @hubbase)
+
+DAT             org
+bench
+                mov     hpKH, ##(@KH - @hubbase)
+                add     hpKH, ptra
+                mov     hpHS, ##(@HS - @hubbase)
+                add     hpHS, ptra
+                mov     hpKX, ##(@KX - @hubbase)
+                add     hpKX, ptra
+                mov     q, #0
+s0lp           mov     pat, q
+                shl     pat, #2 + 10
+                or      pat, #s0seq
+                call    #clear
+                getct   t0
+                call    #s0do
+                getct   c9
+                skipf   #0
+                call    #fixup
+                debug("TQX8 jhub ", udec_(q), " :: ", udec_reg_array_(#c0, #10))
+                add     q, #1
+                cmp     q, #16                  wc
+        if_c    jmp     #s0lp
+                mov     q, #0
+s1lp           mov     pat, q
+                shl     pat, #2 + 10
+                or      pat, #s1seq
+                call    #clear
+                getct   t0
+                call    #s1do
+                getct   c9
+                skipf   #0
+                call    #fixup
+                debug("TQX8 chub ", udec_(q), " :: ", udec_reg_array_(#c0, #10))
+                add     q, #1
+                cmp     q, #32                  wc
+        if_c    jmp     #s1lp
+                mov     q, #0
+s2lp           mov     pat, q
+                shl     pat, #0 + 10
+                or      pat, #s2seq
+                call    #clear
+                getct   t0
+                call    #s2do
+                getct   c9
+                skipf   #0
+                call    #fixup
+                debug("TQX8 hubx ", udec_(q), " :: ", udec_reg_array_(#c0, #10))
+                add     q, #1
+                cmp     q, #32                  wc
+        if_c    jmp     #s2lp
+                debug("BENCH DONE")
+                jmp     #$
+
+clear           mov     n, #9
+clr             altd    n, #c0
+                mov     0-0, #0
+                djnf    n, #clr
+                ret
+fixup           mov     n, #0
+fix             alts    n, #c0
+                mov     t, 0-0                  wz
+        if_nz   sub     t, t0
+                altd    n, #c0
+                mov     0-0, t
+                incmod  n, #9                   wc
+        if_nc   jmp     #fix
+                ret
+s0do            execf   pat
+s0seq           getct   c0
+                jmp     hpKH
+                getct   c1
+                getct   c2
+s1do            execf   pat
+s1seq           getct   c0
+                call    hpHS
+                getct   c3
+                getct   c4
+                getct   c5
+                getct   c6
+                getct   c7
+                add     zz, #1
+                add     zz, #1
+        _ret_   getct   c8
+s2do            execf   pat
+s2seq           jmp     hpKX
+                getct   c1
+                getct   c2
+sbr             getct   c1
+        _ret_   getct   c2
+                nop
+                nop
+pat             long    0
+zz              long    0
+q               long    0
+n               long    0
+t               long    0
+t0              long    0
+c0              long    0
+c1              long    0
+c2              long    0
+c3              long    0
+c4              long    0
+c5              long    0
+c6              long    0
+c7              long    0
+c8              long    0
+c9              long    0
+hpKH            long    0
+hpHS            long    0
+hpKX            long    0
+                orgh
+hubbase
+KH              getct   c3
+                getct   c4
+                getct   c5
+                getct   c6
+                add     zz, #1
+                add     zz, #1
+        _ret_   getct   c8
+                nop
+                nop
+HS              getct   c1
+        _ret_   getct   c2
+                nop
+                nop
+KX              getct   c0
+                getct   c3
+                getct   c4
+                getct   c5
+                getct   c6
+                add     zz, #1
+                add     zz, #1
+        _ret_   getct   c8
+                nop
+                nop

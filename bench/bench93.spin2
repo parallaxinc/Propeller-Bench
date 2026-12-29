@@ -1,0 +1,385 @@
+' P2 bench batch 93 (v111, item 6): smart pin rows of docs/verilog-vs-simulator.md part 4 still open, measured before
+' any change. P40 is a smart pin (or a plain pin) with A = P41 (+1) and B = P42 (+2); P41 is driven by the cog or is a
+' smart output. SE1 = P40's IN rising.
+'   wrpin-run :: (row 8) a PWM pin (frame 10000 clocks) gets a WRPIN of its own mode 3000 clocks in: the clocks from
+'                DIRH to the next IN rise; then a rise counter after 5 pulses, WRPIN of its mode again with DIR high,
+'                3 pulses more: the two RDPINs
+'   stale-y :: (row 10) P40 was PWM with WYPIN #5; then %01110 (count A rises; Y[0] = 1: B rises count down) with 4
+'              pulses on A and 1 on B: RDPIN with no WYPIN at all, after WYPIN #0, after WYPIN #1, and with no WYPIN
+'              again (4 = Y[0] is 0, 3 = it is 1)
+'   wx-pwm :: (row 27) PWM, frame 1000 steps of 10 clocks; WXPIN to 500 steps at 3000 clocks (step 300) and at 7000
+'             (step 700): DIRH to the next IN rise, and that rise to the one after, for each
+'   wx-nco :: (row 26) NCO frequency, base period 1000, Y = $8000_0000; 250 clocks after an IN rise WXPIN #400: the
+'             clocks to the next IN rise and to the one after
+'   pwm-edge :: (rows 28, 29) P41 PWM into P40 counting A's high clocks: frame 0 (65536 steps of 1 clock) with Y = 0
+'               over 200000 clocks; base period 0 with frame 2 and Y = 1 over 263144 clocks
+'   wy0 :: (row 31) P41 pulses (period 100) with WYPIN #10, and 250 clocks in WYPIN #0: the rises P40 counts; the
+'          same for transitions
+'   timer NAME :: (rows 37, 38) P41 PWM of 60 high in 200 clocks; P40 in a timer mode for 3000 clocks: IN and RDPIN
+'   sync-io :: (row 18) P40 plain, A = P41. The clocks from the command to P40's IN rising: P41 driven by DRVH,
+'              the same with P_SYNC_IO on P41, P41 a transition output (WYPIN #1), the same with P_SYNC_IO
+'   filt-smart :: (row 1) P40 counts A's rises: five 40-clock pulses, then five of 110: RDPIN after each lot, with
+'                 no filter and with filt1 on A; then %10001 (time A highs) of a 110-clock pulse at a fixed CT phase,
+'                 no filter and filt1
+' No jumpers.
+' BENCH-CLOCKS 20_000_000 200_000_000
+CON _clkfreq = 200_000_000
+
+PUB go()
+  coginit(0, @bench, 0)
+
+DAT             org
+bench           debug("BENCH 93 START")
+                drvl    #41
+                drvl    #42
+                setse1  #%001_000000 | 40
+
+                wrpin   #%01001_0, #40                      ' PWM sawtooth
+                wxpin   ##1000 << 16 | 10, #40
+                wypin   ##500, #40
+                dirh    #40
+                getct   t0
+                waitx   ##3000
+                wrpin   #%01001_0, #40
+                pollse1
+                waitse1
+                getct   ra
+                sub     ra, t0
+                dirl    #40
+                wrpin   ##%01110_0 | %0001 << 28, #40       ' count A rises
+                wxpin   #0, #40
+                wypin   #0, #40
+                dirh    #40
+                waitx   #20
+                mov     k, #5
+                call    #pul
+                rdpin   ra+1, #40
+                wrpin   ##%01110_0 | %0001 << 28, #40
+                waitx   #20
+                mov     k, #3
+                call    #pul
+                rdpin   ra+2, #40
+                dirl    #40
+                wrpin   #0, #40
+                debug("BENCH93 wrpin-run :: ", udec_(ra), " ", udec_(ra+1), " ", udec_(ra+2))
+
+                wrpin   #%01001_0, #40
+                wxpin   ##1000 << 16 | 10, #40
+                wypin   #5, #40
+                dirh    #40
+                waitx   #100
+                dirl    #40
+                wrpin   #0, #40
+                neg     yv, #1
+                call    #stale
+                mov     ra, v
+                mov     yv, #0
+                call    #stale
+                mov     ra+1, v
+                mov     yv, #1
+                call    #stale
+                mov     ra+2, v
+                neg     yv, #1
+                call    #stale
+                debug("BENCH93 stale-y :: ", sdec_(ra), " ", sdec_(ra+1), " ", sdec_(ra+2), " ", sdec_(v))
+
+                mov     wv, ##3000
+                call    #wxp
+                mov     ra, a
+                mov     ra+1, b
+                mov     wv, ##7000
+                call    #wxp
+                debug("BENCH93 wx-pwm :: ", udec_(ra), " ", udec_(ra+1), " ", udec_(a), " ", udec_(b))
+
+                wrpin   #%00110_0, #40                      ' NCO frequency
+                wxpin   ##1000, #40
+                wypin   ##$8000_0000, #40
+                pollse1
+                dirh    #40
+                waitse1
+                getct   t0
+                akpin   #40
+                waitx   #250
+                wxpin   ##400, #40
+                waitse1
+                getct   a
+                akpin   #40
+                waitse1
+                getct   b
+                dirl    #40
+                wrpin   #0, #40
+                sub     b, a
+                sub     a, t0
+                debug("BENCH93 wx-nco :: ", udec_(a), " ", udec_(b))
+
+                dirl    #41
+                wrpin   ##%01001_0 | %01 << 6, #41          ' PWM out on P41: frame 0, 1 clock a step, Y = 0
+                wxpin   #1, #41
+                wypin   #0, #41
+                dirh    #41
+                wrpin   ##%01111_0 | %0001 << 28, #40       ' P40 counts A's high clocks
+                wxpin   #0, #40
+                wypin   #0, #40
+                dirh    #40
+                waitx   ##200_000
+                rdpin   ra, #40
+                dirl    #40
+                dirl    #41
+                wxpin   ##2 << 16, #41                      ' base period 0, frame 2, Y = 1
+                wypin   #1, #41
+                dirh    #41
+                dirh    #40
+                waitx   ##263_144
+                rdpin   ra+1, #40
+                dirl    #40
+                wrpin   #0, #40
+                wrpin   #0, #41
+                drvl    #41
+                debug("BENCH93 pwm-edge :: ", udec_(ra), " ", udec_(ra+1))
+
+                mov     wr, ##%00100_0 | %01 << 6           ' pulses
+                mov     xv, ##50 << 16 | 100
+                call    #wy
+                mov     ra, v
+                mov     wr, ##%00101_0 | %01 << 6           ' transitions
+                mov     xv, #100
+                call    #wy
+                debug("BENCH93 wy0 :: ", udec_(ra), " ", udec_(v))
+
+                dirl    #41
+                wrpin   ##%01001_0 | %01 << 6, #41          ' P41: 60 high in 200 clocks
+                wxpin   ##200 << 16 | 1, #41
+                wypin   #60, #41
+                dirh    #41
+                mov     wr, ##%10011_0 | %0001 << 28
+                mov     xv, #4
+                mov     yv, #0
+                call    #tm
+                debug("BENCH93 timer 10011-4 :: ", udec_(c), " ", udec_(v))
+                mov     xv, #0
+                call    #tm
+                debug("BENCH93 timer 10011-0 :: ", udec_(c), " ", udec_(v))
+                mov     wr, ##%10101_0 | %0001 << 28
+                call    #tm
+                debug("BENCH93 timer 10101-0 :: ", udec_(c), " ", udec_(v))
+                mov     wr, ##%10111_0 | %0001 << 28
+                call    #tm
+                debug("BENCH93 timer 10111-0 :: ", udec_(c), " ", udec_(v))
+                mov     wr, ##%10100_0 | %0001 << 28
+                mov     xv, #4
+                call    #tm
+                debug("BENCH93 timer 10100-4 :: ", udec_(c), " ", udec_(v))
+                mov     yv, #2
+                call    #tm
+                debug("BENCH93 timer 10100-4 y2 :: ", udec_(c), " ", udec_(v))
+                mov     wr, ##%10110_0 | %0001 << 28
+                mov     xv, ##500
+                mov     yv, #0
+                call    #tm
+                debug("BENCH93 timer 10110-500 :: ", udec_(c), " ", udec_(v))
+                mov     wr, ##%10010_0 | %0001 << 28
+                mov     xv, #0
+                mov     yv, #%001
+                call    #tm
+                debug("BENCH93 timer 10010-0 :: ", udec_(c), " ", udec_(v))
+                dirl    #41
+                wrpin   #0, #41
+                drvl    #41
+
+                wrpin   ##%0001 << 28, #40                  ' P40 plain, A = P41
+                waitx   #100
+                pollse1
+                getct   t0
+                drvh    #41
+                waitse1
+                getct   ra
+                sub     ra, t0
+                drvl    #41
+                wrpin   ##1 << 16, #41                      ' P_SYNC_IO
+                waitx   #100
+                pollse1
+                getct   t0
+                drvh    #41
+                waitse1
+                getct   ra+1
+                sub     ra+1, t0
+                dirl    #41
+                mov     wr, ##%00101_0 | %01 << 6
+                call    #tr
+                mov     ra+2, a
+                mov     wr, ##%00101_0 | %01 << 6 | 1 << 16
+                call    #tr
+                wrpin   #0, #40
+                debug("BENCH93 sync-io :: ", udec_(ra), " ", udec_(ra+1), " ", udec_(ra+2), " ", udec_(a))
+
+                mov     wr, ##%01110_0 | %0001 << 28
+                call    #flt
+                mov     ra, a
+                mov     ra+1, b
+                mov     wr, ##%01110_0 | %0001 << 28 | %101 << 21
+                call    #flt
+                mov     ra+2, a
+                mov     ra+3, b
+                mov     wr, ##%10001_0 | %0001 << 28
+                call    #hi
+                mov     ra+4, v
+                mov     wr, ##%10001_0 | %0001 << 28 | %101 << 21
+                call    #hi
+                debug("BENCH93 filt-smart :: ", udec_(ra), " ", udec_(ra+1), " ", udec_(ra+2), " ", udec_(ra+3), " ", udec_(ra+4), " ", udec_(v))
+                debug("BENCH DONE")
+.l              jmp     #.l
+
+' k pulses on P41 (8 high, 8 low)
+pul             drvh    #41
+                waitx   #8
+                drvl    #41
+                waitx   #8
+                djnz    k, #pul
+                waitx   #20
+                ret
+
+' %01110 with A = P41, B = P42; WYPIN yv unless it is -1; 4 pulses on A, 1 on B; v = RDPIN
+stale           wrpin   ##%01110_0 | %0001 << 28 | %0010 << 24, #40
+                wxpin   #0, #40
+                cmps    yv, #0          wc
+        if_nc   wypin   yv, #40
+                dirh    #40
+                waitx   #20
+                mov     k, #4
+                call    #pul
+                drvh    #42
+                waitx   #8
+                drvl    #42
+                waitx   #20
+                rdpin   v, #40
+                dirl    #40
+                wrpin   #0, #40
+                ret
+
+' PWM with a frame of 1000 steps of 10 clocks; wv clocks in, WXPIN to 500 steps: a = DIRH to the next IN rise, b = to the one after
+wxp             wrpin   #%01001_0, #40
+                wxpin   ##1000 << 16 | 10, #40
+                wypin   ##500, #40
+                dirh    #40
+                getct   t0
+                waitx   wv
+                wxpin   ##500 << 16 | 10, #40
+                pollse1
+                waitse1
+                getct   a
+                akpin   #40
+                waitse1
+                getct   b
+                dirl    #40
+                wrpin   #0, #40
+                sub     b, a
+                sub     a, t0
+                ret
+
+' P41 in mode wr with X = xv, WYPIN #10 and 250 clocks on WYPIN #0; v = the rises P40 counts
+wy              dirl    #41
+                wrpin   wr, #41
+                wxpin   xv, #41
+                dirh    #41
+                wrpin   ##%01110_0 | %0001 << 28, #40
+                wxpin   #0, #40
+                wypin   #0, #40
+                dirh    #40
+                waitx   #20
+                wypin   #10, #41
+                waitx   #250
+                wypin   #0, #41
+                waitx   ##2000
+                rdpin   v, #40
+                dirl    #40
+                wrpin   #0, #40
+                dirl    #41
+                wrpin   #0, #41
+                drvl    #41
+                ret
+
+' P40 in mode wr with X = xv, Y = yv for 3000 clocks: c = IN, v = RDPIN
+tm              wrpin   wr, #40
+                wxpin   xv, #40
+                wypin   yv, #40
+                dirh    #40
+                waitx   ##3000
+                testp   #40             wc
+                wrc     c
+                rdpin   v, #40
+                dirl    #40
+                wrpin   #0, #40
+                ret
+
+' P41 a transition output in mode wr (base period 50): a = the clocks from WYPIN #1 to P40's IN rising
+tr              wrpin   wr, #41
+                wxpin   #50, #41
+                dirh    #41
+                waitx   #100
+                pollse1
+                getct   t0
+                wypin   #1, #41
+                waitse1
+                getct   a
+                sub     a, t0
+                dirl    #41
+                wrpin   #0, #41
+                drvl    #41
+                waitx   #100
+                ret
+
+' P40 in mode wr counts: five 40-clock pulses (a = RDPIN), then five 110-clock pulses (b = RDPIN)
+flt             wrpin   wr, #40
+                wxpin   #0, #40
+                wypin   #0, #40
+                dirh    #40
+                waitx   #400
+                mov     k, #5
+.a              drvh    #41
+                waitx   #38
+                drvl    #41
+                waitx   #300
+                djnz    k, #.a
+                rdpin   a, #40
+                mov     k, #5
+.b              drvh    #41
+                waitx   #108
+                drvl    #41
+                waitx   #300
+                djnz    k, #.b
+                rdpin   b, #40
+                dirl    #40
+                wrpin   #0, #40
+                ret
+
+' P40 in mode wr times a 110-clock pulse on P41 that starts at CT = a multiple of 256 + 8: v = RDPIN
+hi              wrpin   wr, #40
+                wxpin   #0, #40
+                wypin   #0, #40
+                dirh    #40
+                getct   a
+                add     a, ##$3FF
+                andn    a, #$FF
+                add     a, #8
+                addct1  a, #0
+                waitct1
+                drvh    #41
+                waitx   #108
+                drvl    #41
+                waitx   #400
+                rdpin   v, #40
+                dirl    #40
+                wrpin   #0, #40
+                ret
+
+wr              res     1
+xv              res     1
+yv              res     1
+wv              res     1
+v               res     1
+c               res     1
+k               res     1
+a               res     1
+b               res     1
+t0              res     1
+ra              res     8

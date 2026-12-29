@@ -1,0 +1,170 @@
+' P2 bench batch 65: bench64's OTHER residual. P1's BIT_DAC (jumpered to P3) stepped three ways, P3 reading it:
+'   out:   P1 a BIT_DAC (TT = %10) stepped by DRVH / DRVL on P1
+'   other: P1 a BIT_DAC (TT = %11, OTHER = !P0) stepped by DRVL / DRVH on P0 (a plain logic pin, jumpered to P2)
+'   plain: P1 plain OTHER (TT = %11, no DAC): the digital reference through the same path
+' "rise" = P1's out_loc 0 -> 1 (its high nibble selected). A streamer captures INA every clock from the stepping
+' instruction: the clock P3 first shows the new level's side of its threshold (-1: none within the capture).
+'   (A) static KIND MODE $HL hi|lo :: P3's 1x SINC2 count (the third conversion) with P1's out_loc held 1 / 0
+'   (B) settle KIND MODE $HL rise|fall :: clocks
+'   (C) fast nco1 MODE $HL :: P1's own NCO (Y = $0800_0000) switching its BIT_DAC, P3's first 14 edges (cf bench64's P0)
+' BENCH-WIRES 0-2 1-3
+' BENCH-ADC-SPREAD chip
+' BENCH-CLOCKS 20_000_000 80_000_000 200_000_000
+CON _clkfreq = 200_000_000
+    NS = 512
+    NE = 14
+
+VAR long buf[NS]
+    long ed[NE]
+
+PUB go() | i, k, v, m
+  debug("BENCH 65 START")
+  repeat i from 0 to 1
+    m := i ? P_DAC_600R_2V : P_DAC_990R_3V
+    repeat k from 0 to 1
+      v := i ? lookupz(k : $F5, $5F) : lookupz(k : $A3, $5C)
+      static(0, m, v, 1)
+      static(0, m, v, 0)
+      static(1, m, v, 1)
+      static(1, m, v, 0)
+  settle(2, 0, 0)
+  repeat i from 0 to 1
+    m := i ? P_DAC_600R_2V : P_DAC_990R_3V
+    repeat k from 0 to 2
+      v := i ? lookupz(k : $F5, $5F, $F0) : lookupz(k : $A3, $5C, $83)
+      settle(0, m, v)
+      settle(1, m, v)
+  repeat i from 0 to 1
+    m := i ? P_DAC_600R_2V : P_DAC_990R_3V
+    repeat k from 0 to 1
+      v := i ? lookupz(k : $F5, $5F) : lookupz(k : $A3, $5C)
+      fast(m, v)
+  debug("BENCH DONE")
+  repeat
+
+PRI kname(kind) : s
+  s := lookupz(kind : string("out"), string("other"), string("plain"))
+
+PRI mname(m) : s
+  s := m == P_DAC_990R_3V ? string("990r3v") : m == P_DAC_600R_2V ? string("600r2v") : string("-")
+
+' P1 a BIT_DAC m / $v, its out_loc held at u (kind 0: OUT on P1; kind 1: OTHER = !P0)
+PRI setup(kind, m, v)
+  pinclear(0 addpins 3)
+  if kind == 2
+    wrpin(1, P_TT_11)
+  elseif kind == 1
+    wrpin(1, m | P_TT_11 | v << 8)
+  else
+    wrpin(1, m | P_BITDAC | v << 8)
+
+PRI static(kind, m, v, u) | r
+  setup(kind, m, v)
+  if kind == 0
+    if u
+      pinh(1)
+    else
+      pinl(1)
+  else
+    pinl(1)
+    if u
+      pinl(0)
+    else
+      pinh(0)
+  pinstart(3, P_ADC | P_ADC_1X, %00_1101, 0)
+  waitus(100)
+  akpin(3)
+  repeat until pinr(3)
+  akpin(3)
+  repeat until pinr(3)
+  akpin(3)
+  repeat until pinr(3)
+  r := rdpin(3)
+  debug("BENCH65 static ", zstr_(kname(kind)), " ", zstr_(mname(m)), " ", uhex_byte_(v), zstr_(u ? string(" hi") : string(" lo")), " :: ", udec_(r))
+  pinclear(0 addpins 3)
+
+PRI settle(kind, m, v) | a, b
+  a := edge(kind, m, v, 1)
+  b := edge(kind, m, v, 0)
+  debug("BENCH65 settle ", zstr_(kname(kind)), " ", zstr_(mname(m)), " ", uhex_byte_(v), " rise :: ", sdec_(a))
+  debug("BENCH65 settle ", zstr_(kname(kind)), " ", zstr_(mname(m)), " ", uhex_byte_(v), " fall :: ", sdec_(b))
+
+' P1's out_loc steps to u: the clock P3 first shows the expected level
+PRI edge(kind, m, v, u) : n | w
+  setup(kind, m, v)
+  if kind
+    pinl(1)                                           ' (DIR high on P1: its OTHER output enabled)
+  w := u
+  if kind < 2 and (v >> 4) < (v & 15)
+    w := 1 - u
+  longfill(@buf, 0, NS)
+  par[0] := @buf
+  par[1] := kind ? 0 : 1                              ' the pin stepped
+  par[2] := kind ? 1 - u : u                          ' its new level
+  coginit(COGEXEC_NEW, @cap, @par)
+  waitms(8)
+  repeat n from 0 to NS - 1
+    if ((buf[n] >> 3) & 1) == w
+      quit
+  if n == NS
+    n := -1
+  pinclear(0 addpins 3)
+
+PRI fast(m, v) | d, n, l, e
+  pinclear(0 addpins 3)
+  wrpin(1, m | P_NCO_FREQ | P_OE | v << 8)
+  wxpin(1, 1)
+  wypin(1, $0800_0000)
+  longfill(@buf, 0, NS)
+  par[0] := @buf
+  par[1] := 1
+  par[2] := 2                                         ' (2: a DIRH starts the smart pin)
+  coginit(COGEXEC_NEW, @cap, @par)
+  waitms(8)
+  longfill(@ed, 0, NE)
+  l := buf[0] >> 3 & 1
+  e := 0
+  repeat n from 1 to NS - 1
+    d := buf[n] >> 3 & 1
+    if d <> l and e < NE
+      ed[e++] := d ? n : -n
+    l := d
+  debug("BENCH65 fast nco1 ", zstr_(mname(m)), " ", uhex_byte_(v), " :: ", sdec_long_array_(@ed, NE))
+  pinclear(0 addpins 3)
+
+DAT
+par     long    0[3]
+
+        org
+cap     rdlong  cpn, ptra[0]
+        rdlong  cpp, ptra[1]
+        rdlong  cup, ptra[2]
+        setxfrq ##$8000_0000
+        wrfast  #0, cpn
+        mov     cxm, ##X_32P_4DAC8_WFLONG | X_WRITE_ON | NS
+        cmp     cup, #2         wz
+ if_z   jmp     #.sm
+        tjz     cup, #.d0
+        drvl    cpp                             ' (the starting level, from this cog)
+        jmp     #.d1
+.d0     drvh    cpp
+.d1     waitx   ##20000
+        tjz     cup, #.dn
+        xinit   cxm, #0
+        drvh    cpp
+        jmp     #.f
+.dn     xinit   cxm, #0
+        drvl    cpp
+        jmp     #.f
+.sm     waitx   ##20000
+        xinit   cxm, #0
+        dirh    cpp
+.f      waitxfi
+        rdfast  #0, #0
+        cogid   cpn
+        cogstop cpn
+
+cpn      long    0
+cpp      long    0
+cup      long    0
+cxm      long    0

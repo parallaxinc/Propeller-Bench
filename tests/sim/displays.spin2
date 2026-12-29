@@ -1,0 +1,23 @@
+CON _clkfreq = 200_000_000
+
+PUB go() | i, x, y, a
+
+  debug(`TERM MyTerm SIZE 32 8 TEXTSIZE 11)
+  debug(`MyTerm 'Hello from the P2!' 13 6 'green text' 13 4)
+  repeat i from 1 to 5
+    debug(`MyTerm 'line ', `(i), 13)
+
+  debug(`SCOPE MyScope SIZE 254 140 SAMPLES 128)
+  debug(`MyScope 'Sine' -1000 1000 120 10 %1111)
+  debug(`MyScope 'Cos' -1000 1000 120 10 %0011 YELLOW)
+
+  debug(`PLOT MyPlot SIZE 200 200 BACKCOLOR WHITE)
+  debug(`MyPlot ORIGIN 100 100 POLAR -64 -16)
+  repeat a from 0 to 63
+    debug(`MyPlot COLOR `(a*4 & $FF << 16 | $3080) SET 0 0 LINE 90 `(a))
+  debug(`MyPlot CARTESIAN ORIGIN 100 100 SET 0 0 RED CIRCLE 40 3 BLUE TEXT 14 'P2')
+
+  repeat i from 0 to 400
+    x, y := polxy(1000, i << 25)
+    debug(`MyScope `(x, y))
+    debug(`MyTerm 13 'step ', `(i // 10 + "0"))

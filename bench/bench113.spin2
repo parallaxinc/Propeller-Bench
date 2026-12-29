@@ -1,0 +1,95 @@
+' P2 bench batch 113 (v130): RFVAR / RFVARS in hub code - where the length and the sign come from. bench112 read $5
+' from the data $85 $01 behind an OR r,#1 and went on one byte in: the reading of cog_mem.sv (rsiz / rsgn are taken a
+' clock before the value) is that the NEXT INSTRUCTION's first bytes give the length and the sign, the data the
+' value. Here the next instruction's bytes ask for 2, 3 and 4 bytes, sign 1, and the data's own encoding says
+' otherwise; the code goes on 2, 3, 4 bytes behind the data's start.
+'   var N / vars N :: RFVAR / RFVARS x, then an instruction whose bytes say N bytes (OR $1A0,#$81: $81 $40 = 2;
+'                     OR $1E0,#$81: $81 $C0 $47 = 3; SUB $1E0,#$81: $81 $C0 $87 $F1 = 4), the data $85 $23 $FF $7F,
+'                     then OR r,#2, OR r,#4, RET from N bytes on: x, r
+' No jumpers. (LAST lines first to fail: a wrong reading runs into the data.)
+' BENCH-CLOCKS 20_000_000 200_000_000
+CON _clkfreq = 200_000_000
+    M2 = $1A0
+    M3 = $1E0
+
+PUB go()
+  coginit(0, @bench, @hub)
+
+DAT             org
+bench           mov     hb, ptra
+                debug("BENCH 113 START")
+                mov     adr, ##(@v2 - @hub)
+                call    #hrun
+                debug("BENCH113 var 2 :: ", uhex_(x), " ", uhex_(r))
+                mov     adr, ##(@s2 - @hub)
+                call    #hrun
+                debug("BENCH113 vars 2 :: ", uhex_(x), " ", uhex_(r))
+                mov     adr, ##(@v3 - @hub)
+                call    #hrun
+                debug("BENCH113 var 3 :: ", uhex_(x), " ", uhex_(r))
+                mov     adr, ##(@s3 - @hub)
+                call    #hrun
+                debug("BENCH113 vars 3 :: ", uhex_(x), " ", uhex_(r))
+                mov     adr, ##(@v4 - @hub)
+                call    #hrun
+                debug("BENCH113 var 4 :: ", uhex_(x), " ", uhex_(r))
+                mov     adr, ##(@s4 - @hub)
+                call    #hrun
+                debug("BENCH113 vars 4 :: ", uhex_(x), " ", uhex_(r))
+                debug("BENCH DONE")
+done            jmp     #done
+
+hrun            add     adr, hb
+                mov     r, #0
+                mov     x, #0
+                call    adr
+                ret
+
+hb              res     1
+adr             res     1
+x               res     1
+r               res     1
+
+                orgh
+hub
+v2              rfvar   x
+                or      M2, #$81
+                byte    $85, $23
+                or      r, #2
+                or      r, #4
+                ret
+                alignl
+s2              rfvars  x
+                or      M2, #$81
+                byte    $85, $23
+                or      r, #2
+                or      r, #4
+                ret
+                alignl
+v3              rfvar   x
+                or      M3, #$81
+                byte    $85, $23, $FF
+                or      r, #2
+                or      r, #4
+                ret
+                alignl
+s3              rfvars  x
+                or      M3, #$81
+                byte    $85, $23, $FF
+                or      r, #2
+                or      r, #4
+                ret
+                alignl
+v4              rfvar   x
+                sub     M3, #$81
+                byte    $85, $23, $FF, $7F
+                or      r, #2
+                or      r, #4
+                ret
+                alignl
+s4              rfvars  x
+                sub     M3, #$81
+                byte    $85, $23, $FF, $7F
+                or      r, #2
+                or      r, #4
+                ret

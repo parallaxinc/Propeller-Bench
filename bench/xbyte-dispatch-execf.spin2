@@ -1,0 +1,50 @@
+{Spin2_v47}
+' Software bytecode dispatch with EXECF, for comparison with BenchLift's
+' xbyte1024.spin2 (8 clocks per add) and explicit1024.spin2 (15 clocks per add).
+' The hardware stack is filled with nextOp, so every _RET_ returns to the loop.
+' P0 brackets the run; P1 pulses when the sum is right.
+' Propeller Bench virtual P2, 250 MHz, DEBUG off: P0 span 13,325 clocks for 1,024 adds
+' and 53,261 for 4,096 (change both 1024s), so 13 clocks per add.
+CON
+  _clkfreq = 250_000_000
+VAR
+  long request
+PUB main() | worker
+  request := @program
+  worker := coginit(newcog,@engine,@request)
+  if worker < 0
+    return
+  repeat while request
+    tasknext()
+  return
+DAT
+        org 0
+engine  rdlong src,ptra
+        wrlut #finish,#0
+        wrlut #addOne,#1
+        mov total,#0
+        rdfast #0,src
+        rep #1,#8
+        push #nextOp
+        drvl #0
+        drvl #1
+        drvh #0
+nextOp  rfbyte op
+        rdlut op,op
+        execf op
+addOne
+ _ret_  add total,#1
+finish  drvl #0
+        fltl #0
+        cmp total,##1024 wz
+ if_z   drvh #1
+ if_z   drvl #1
+        wrlong #0,ptra
+        cogid op
+        cogstop op
+src     res 1
+op      res 1
+total   res 1
+        fit 496
+        orgh
+program byte 1[1024],0

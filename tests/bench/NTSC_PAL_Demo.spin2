@@ -1,0 +1,21 @@
+
+CON
+  _clkfreq      = 300_000_000        'change to your frequency
+  video_pin     = 8                  'change to your video pin(s)
+
+OBJ
+
+  video : "NTSC_PAL"
+
+PUB go() : i
+
+  repeat i from $00 to $FF      'pre-shift palette
+    long[@image+$36][i] <<= 8
+
+' video.start(0, 0, 360, 256, 0, 192, 0, @image+$36, @image+$436, video_pin)   'progressive
+  video.start(2, 1, 900, 720, 0, 240, 0, @image+$36, @image+$436, video_pin)   'interlaced
+
+DAT             orgh
+
+image          'file    "mario256x192.bmp"
+                file    "mario720x480.bmp"

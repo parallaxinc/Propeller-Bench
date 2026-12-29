@@ -1,0 +1,118 @@
+' P2 bench batch 30: the cost of DEBUG statements with a ZSTR_ by where the string sits in hub. Batch 27's 33-character
+' name is copied to buf + o (o = 0..31 bytes, so its first byte meets every hub slot at every byte lane), then each
+' statement runs after WAITX k (k = 0..7, every entry phase), CT before and after.
+' BENCH-CLOCKS 20_000_000 80_000_000 200_000_000
+'
+'   zlong o :: debug(zstr_(p)) for k = 0..7
+'   line o  :: batch 2's long line (that ZSTR_ and eight UHEX_LONG_)     pair o :: that line twice in a row
+CON _clkfreq = 200_000_000
+
+VAR long par[2], buf[24]
+
+PUB go()
+  par[0] := @nm0
+  par[1] := @buf
+  coginit(0, @bench, @par)
+
+DAT             org
+bench           debug("BENCH 30 START")
+                rdlong  src, ptra++
+                rdlong  bufp, ptra
+                mov     o, #0
+.zlongo         call    #place
+                mov     k, #0
+.zlongk        waitx   k
+                getct   a
+                debug(zstr_(p))
+                getct   b
+                sub     b, a
+                altd    k, #res0
+                mov     0-0, b
+                add     k, #1
+                cmp     k, #8                       wc
+        if_c    jmp     #.zlongk
+                debug("BENCH30 zlong ", udec_(o), " :: ", udec_(res0), " ", udec_(res1), " ", udec_(res2), " ", udec_(res3), " ", udec_(res4), " ", udec_(res5), " ", udec_(res6), " ", udec_(res7))
+                add     o, #1
+                cmp     o, #32                      wc
+        if_c    jmp     #.zlongo
+                mov     o, #0
+.lineo         call    #place
+                mov     k, #0
+.linek         waitx   k
+                getct   a
+                debug("xxxxxx ", zstr_(p), " :: zb0 ", uhex_long_(r0), " ", uhex_long_(r1), " ", uhex_long_(r2), " ", uhex_long_(r3), " ", uhex_long_(r4), " ", uhex_long_(r5), " ", uhex_long_(r6), " ", uhex_long_(r7))
+                getct   b
+                sub     b, a
+                altd    k, #res0
+                mov     0-0, b
+                add     k, #1
+                cmp     k, #8                       wc
+        if_c    jmp     #.linek
+                debug("BENCH30 line ", udec_(o), " :: ", udec_(res0), " ", udec_(res1), " ", udec_(res2), " ", udec_(res3), " ", udec_(res4), " ", udec_(res5), " ", udec_(res6), " ", udec_(res7))
+                add     o, #1
+                cmp     o, #32                      wc
+        if_c    jmp     #.lineo
+                mov     o, #0
+.pairo         call    #place
+                mov     k, #0
+.pairk         waitx   k
+                getct   a
+                debug("xxxxxx ", zstr_(p), " :: zb0 ", uhex_long_(r0), " ", uhex_long_(r1), " ", uhex_long_(r2), " ", uhex_long_(r3), " ", uhex_long_(r4), " ", uhex_long_(r5), " ", uhex_long_(r6), " ", uhex_long_(r7))
+                debug("xxxxxx ", zstr_(p), " :: zb0 ", uhex_long_(r0), " ", uhex_long_(r1), " ", uhex_long_(r2), " ", uhex_long_(r3), " ", uhex_long_(r4), " ", uhex_long_(r5), " ", uhex_long_(r6), " ", uhex_long_(r7))
+                getct   b
+                sub     b, a
+                altd    k, #res0
+                mov     0-0, b
+                add     k, #1
+                cmp     k, #8                       wc
+        if_c    jmp     #.pairk
+                debug("BENCH30 pair ", udec_(o), " :: ", udec_(res0), " ", udec_(res1), " ", udec_(res2), " ", udec_(res3), " ", udec_(res4), " ", udec_(res5), " ", udec_(res6), " ", udec_(res7))
+                add     o, #1
+                cmp     o, #32                      wc
+        if_c    jmp     #.pairo
+                debug("BENCH DONE")
+                jmp     #$
+
+' clear buf, copy the name to buf + o, p = buf + o
+place           mov     t, bufp
+                rep     #2, #24
+                wrlong  #0, t
+                add     t, #4
+                mov     p, bufp
+                add     p, o
+                mov     t, p
+                mov     ptrb, src
+.c              rdbyte  ch, ptrb++                  wz
+                wrbyte  ch, t
+                add     t, #1
+        if_nz   jmp     #.c
+                ret
+
+src             long    0
+bufp            long    0
+p               long    0
+o               long    0
+k               long    0
+a               long    0
+b               long    0
+t               long    0
+ch              long    0
+res0            long    0
+res1            long    0
+res2            long    0
+res3            long    0
+res4            long    0
+res5            long    0
+res6            long    0
+res7            long    0
+r0              long    $FFFF_9BDB
+r1              long    $1234_5678
+r2              long    $0000_0001
+r3              long    $DEAD_BEEF
+r4              long    $8000_0000
+r5              long    $0F0F_0F0F
+r6              long    $FFFF_FFFF
+r7              long    $0000_0000
+
+                orgh
+nm0             byte    "nco-freq B6 phase$1234 Y$01234567", 0

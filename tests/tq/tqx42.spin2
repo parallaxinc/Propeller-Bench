@@ -1,0 +1,212 @@
+' tqx42 (gen-x42.js): the streamer's XRL (it reads LUT $1FF) and XRO (its NCO rolls over) as INT1's source, at every clock.
+' A row: section, q :: c0 .. c7 less the first GETCT, 0, the routine's GETCT; its entries.
+CON _clkfreq = 200_000_000
+
+PUB go()
+  coginit(0, @bench, @hubbase)
+
+DAT             org
+bench           mov     ijmp1, #isr
+                mov     ptrb, ptra
+                mov     q, #0
+l0              call    #clear
+                mov     zz, #0
+                xstop
+                mov     y, q
+                shl     y, #2
+                add     y, ptrb
+                rdlong  x, y
+                setxfrq x
+                rdlong  t, ptrb
+                getct   t0
+                setint1 #13
+                getct   c0
+                xinit   xlut, sdat
+                getct   c1
+                getct   c2
+                getct   c3
+                getct   c4
+                getct   c5
+                getct   c6
+                getct   c7
+                nop
+                nop
+                nop
+                nop
+                nop
+                nop
+                nop
+                nop
+                nop
+                nop
+                nop
+                nop
+                nop
+                nop
+                nop
+                nop
+                nop
+                nop
+                nop
+                nop
+                nop
+                nop
+                nop
+                nop
+                nop
+                nop
+                waitx   #100
+                setint1 #0
+                xstop
+                call    #fixup
+                debug("TQX42 xrl ", udec_(q), " :: ", udec_reg_array_(#c0, #10), udec_(zz))
+                add     q, #1
+                cmp     q, #48                  wc
+        if_c    jmp     #l0
+                mov     q, #0
+l1              call    #clear
+                mov     zz, #0
+                xstop
+                mov     y, q
+                shl     y, #2
+                add     y, ptrb
+                rdlong  x, y
+                setxfrq x
+                rdlong  t, ptrb
+                getct   t0
+                setint1 #12
+                getct   c0
+                xinit   xdac, zero
+                getct   c1
+                getct   c2
+                getct   c3
+                getct   c4
+                getct   c5
+                getct   c6
+                getct   c7
+                nop
+                nop
+                nop
+                nop
+                nop
+                nop
+                nop
+                nop
+                nop
+                nop
+                nop
+                nop
+                nop
+                nop
+                nop
+                nop
+                nop
+                nop
+                nop
+                nop
+                nop
+                nop
+                nop
+                nop
+                nop
+                nop
+                waitx   #100
+                setint1 #0
+                xstop
+                call    #fixup
+                debug("TQX42 xro ", udec_(q), " :: ", udec_reg_array_(#c0, #10), udec_(zz))
+                add     q, #1
+                cmp     q, #48                  wc
+        if_c    jmp     #l1
+                debug("BENCH DONE")
+done            jmp     #done
+isr             setint1 #0
+                getct   c9
+                add     zz, #1
+                reti1
+clear           mov     n, #9
+clr             altd    n, #c0
+                mov     0-0, #0
+                djnf    n, #clr
+                ret
+fixup           mov     n, #0
+fix             alts    n, #c0
+                mov     t, 0-0                  wz
+        if_nz   sub     t, t0
+                altd    n, #c0
+                mov     0-0, t
+                incmod  n, #9                   wc
+        if_nc   jmp     #fix
+                ret
+xlut            long    X_IMM_4X8_LUT | X_DACS_OFF | $000F_0000 | 16
+xdac            long    X_IMM_32X1_1DAC1 | X_DACS_OFF | 16
+sdat            long    $0000_1F00
+zero            long    0
+q               long    0
+n               long    0
+t               long    0
+t0              long    0
+x               long    0
+y               long    0
+zz              long    0
+c0              long    0
+c1              long    0
+c2              long    0
+c3              long    0
+c4              long    0
+c5              long    0
+c6              long    0
+c7              long    0
+c8              long    0
+c9              long    0
+
+                orgh
+hubbase
+                long    268435456
+                long    238609294
+                long    214748364
+                long    195225786
+                long    178956970
+                long    165191049
+                long    153391689
+                long    143165576
+                long    134217728
+                long    126322567
+                long    119304647
+                long    113025455
+                long    107374182
+                long    102261126
+                long    97612893
+                long    93368854
+                long    89478485
+                long    85899345
+                long    82595524
+                long    79536431
+                long    76695844
+                long    74051160
+                long    71582788
+                long    69273666
+                long    67108864
+                long    65075262
+                long    63161283
+                long    61356675
+                long    59652323
+                long    58040098
+                long    56512727
+                long    55063683
+                long    53687091
+                long    52377649
+                long    51130563
+                long    49941480
+                long    48806446
+                long    47721858
+                long    46684427
+                long    45691141
+                long    44739242
+                long    43826196
+                long    42949672
+                long    42107522
+                long    41297762
+                long    40518559
+                long    39768215
+                long    39045157

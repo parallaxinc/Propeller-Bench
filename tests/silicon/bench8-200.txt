@@ -1,0 +1,21 @@
+[p2run 2026-11-07 20:02:54 port COM5]
+Cog0  INIT $0000_0000 $0000_0000 load
+Cog0  INIT $0000_0FA8 $0000_1D64 jump
+Cog1  INIT $0000_1B74 $0000_1C94 load
+Cog0  INIT $0000_1890 $0000_1D7C load
+Cog0  BENCH 8 START
+Cog0  BENCH8 full-speed idle :: idle host $0000_0049 device $0000_0049
+Cog0  BENCH8 full-speed host to device :: hs 49 51 100_146
+Cog0  BENCH8 full-speed host to device :: log $0000_0013 0 $0026_0000 $0061_8000 $00E8_0001 $0119_8001 $0168_0C39 $01A1_8C39 $01F0_0011 $0221_8011
+Cog0  BENCH8 full-speed host to device :: log2 $0270_0029 $02A9_8029 $02F8_0FF1 $0329_8FF1 $0388_8FF9 $03D8_0FF9 $0411_8A51 $0460_0A52
+Cog0  BENCH8 full-speed device to host :: hs 57 59 100_150
+Cog0  BENCH8 full-speed device to host :: log $0000_0013 0 $0026_0000 $0061_8000 $00E8_0001 $0119_8001 $0168_0C39 $01A1_8C39 $01F0_0011 $0221_8011
+Cog0  BENCH8 full-speed device to host :: log2 $0270_0029 $02A9_8029 $0308_8FF1 $0358_0FF1 $0391_8FF9 $03E0_0FF9 $0419_8A51 $0468_0A52
+Cog0  BENCH8 low-speed idle :: idle host $0000_0049 device $0000_0049
+Cog0  BENCH8 low-speed host to device :: hs 57 59 100_130
+Cog0  BENCH8 low-speed host to device :: log $0000_0014 0 $0026_0000 $0061_8000 $04A0_0001 $04D1_8001 $08D8_0C39 $0911_8C39 $0CF0_8011 $0D40_0011
+Cog0  BENCH8 low-speed host to device :: log2 $1120_0029 $1159_8029 $15D0_0FF1 $1601_8FF1 $1A88_8FF9 $1AD8_0FF9 $1EB8_0A51 $1EE9_8A51
+Cog0  BENCH8 low-speed device to host :: hs 49 51 100_150
+Cog0  BENCH8 low-speed device to host :: log $0000_0014 0 $0026_0000 $0061_8000 $04A0_0001 $04D1_8001 $08B0_8C39 $0900_0C39 $0CE0_0011 $0D11_8011
+Cog0  BENCH8 low-speed device to host :: log2 $1118_0029 $1151_8029 $15C8_0FF1 $15F9_8FF1 $1A70_0FF9 $1AA9_8FF9 $1EB0_0A51 $1EE1_8A51
+Cog0  BENCH DONE

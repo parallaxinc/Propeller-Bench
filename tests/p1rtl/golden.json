@@ -1,0 +1,82 @@
+{
+ "alu": {
+  "clocks": 9000000,
+  "every": 2000,
+  "rx": 0,
+  "ext": 0,
+  "busy": 60000,
+  "how": "launch",
+  "lines": 4502,
+  "sha256": "40d225b19e72350e4c4da2546fcc295dbb33af53f11f3d813af3d56ed1ea6579"
+ },
+ "jumps": {
+  "clocks": 2500000,
+  "every": 1000,
+  "rx": 0,
+  "ext": 0,
+  "busy": 60000,
+  "how": "launch",
+  "lines": 2502,
+  "sha256": "7de179a8a9624f9e654a2144429b42d150ccbfbccd99db2070c71f2f0bf50dcd"
+ },
+ "hub": {
+  "clocks": 600000,
+  "every": 200,
+  "rx": 0,
+  "ext": 0,
+  "busy": 60000,
+  "how": "launch",
+  "lines": 3002,
+  "sha256": "91ab8284fb36b1a80b34a24e36512b7b8e7822c3bdd112c84a648a3bf9d82901"
+ },
+ "counters": {
+  "clocks": 600000,
+  "every": 500,
+  "rx": 0,
+  "ext": 0,
+  "busy": 60000,
+  "how": "launch",
+  "lines": 15604,
+  "sha256": "0e49a8760857a036dc55d9b99cc9a9b1507de1de2c0c68d435cdeb71c8c5ba77"
+ },
+ "video": {
+  "clocks": 800000,
+  "every": 200,
+  "rx": 0,
+  "ext": 0,
+  "busy": 60000,
+  "how": "launch",
+  "lines": 1048503,
+  "sha256": "331891fbeda987d61f9bda5c2248068315671f0f04c7bb8271da62d9015cc233"
+ },
+ "serial": {
+  "clocks": 3000000,
+  "every": 1000,
+  "rx": 0,
+  "ext": 0,
+  "busy": 60000,
+  "how": "serial",
+  "lines": 3652,
+  "sha256": "6e028d4b33a907858c8a420054c6a2d56344d036a94e5ae4254fd2185cb5b539"
+ },
+ "reboot": {
+  "clocks": 400000,
+  "every": 200,
+  "rx": 0,
+  "ext": 0,
+  "busy": 60000,
+  "how": "nofinish",
+  "lines": 17816,
+  "sha256": "f64fb9fd90974a6c80480d58d8ddc54edf3eeeba920a096ecf68b15048d82e03"
+ },
+ "idle": {
+  "clocks": 300000,
+  "every": 100,
+  "rx": 0,
+  "ext": 0,
+  "busy": 60000,
+  "how": "launch",
+  "lines": 3086,
+  "sha256": "9381e861a55c98d1bc3d0078a920ac427ec01068e67408435f0de3befb93afdc"
+ }
+}

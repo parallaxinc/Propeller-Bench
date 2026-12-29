@@ -1,0 +1,46 @@
+[p2run 2026-11-07 20:04:05 port COM5]
+Cog0  INIT $0000_0000 $0000_0000 load
+Cog0  INIT $0000_0FA8 $0000_19B8 jump
+Cog0  INIT $0000_1890 $0000_0000 load
+Cog0  BENCH 9 START
+Cog0  x
+Cog0  xxxxxxxxxx
+Cog0  cv = 1_234
+Cog0  $0000_04D2
+Cog0  -567
+Cog0  1_234, 1_234, 1_234
+Cog0  %11010010
+Cog0  BENCH9 cost 2 :: 3_190 4_202 4_554 4_338 3_898 6_298 4_218 2_098
+Cog0  x
+Cog0  xxxxxxxxxx
+Cog0  cv = 1_234
+Cog0  $0000_04D2
+Cog0  -567
+Cog0  1_234, 1_234, 1_234
+Cog0  %11010010
+Cog0  BENCH9 cost 1 :: 3_196 4_202 4_554 4_338 3_898 6_298 4_218 2_098
+Cog0  x
+Cog0  x
+Cog0  BENCH9 pair 0 :: 6_386
+Cog0  x
+Cog0  x
+Cog0  BENCH9 pair 1 :: 6_389
+Cog0  x
+Cog0  x
+Cog0  BENCH9 pair 2 :: 6_388
+Cog0  x
+Cog0  x
+Cog0  BENCH9 pair 3 :: 6_387
+Cog0  x
+Cog0  x
+Cog0  BENCH9 pair 4 :: 6_386
+Cog0  x
+Cog0  x
+Cog0  BENCH9 pair 5 :: 6_385
+Cog0  x
+Cog0  x
+Cog0  BENCH9 pair 6 :: 6_384
+Cog0  x
+Cog0  x
+Cog0  BENCH9 pair 7 :: 6_383
+Cog0  BENCH DONE

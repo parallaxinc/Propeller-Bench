@@ -1,0 +1,6 @@
+' Two ADC pins for the analog-source tests (P2 at 1x, P3 at 10x), SINC2 conversions running
+CON _clkfreq = 20_000_000
+PUB go()
+  pinstart(2, P_ADC | P_ADC_1X, %00_1101, 0)
+  pinstart(3, P_ADC | P_ADC_10X, %00_1101, 0)
+  repeat

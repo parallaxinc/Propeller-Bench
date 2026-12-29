@@ -1,0 +1,30 @@
+{{
+  A box with a name in it is a part the font has no symbol for: here a use of the block's sub-circuit HALFBRIDGE.
+  Each wire that meets the box's wall is a pin, named by the word just inside the wall there.
+
+           ┌──────────────┐
+    P8 ───┤ in       out ├──── m1
+           │  HALFBRIDGE  │
+           │      vm      │
+           └──────┬───────┘
+                  │
+    12V ─────────┻──────────────┐
+                              RL  100
+                                 │
+    m1 ─────────────────────────┘
+
+
+}}
+{ breadboard
+  sub HALFBRIDGE in out vm          ' kept when the block is made again from the drawing
+    r    in g 100
+    nmos out g GND AO3400A
+    pmos out g vm AO3401A
+  end
+  r P0 GND 1k                       ' (a part the drawing does not have: replaced)
+}
+CON _clkfreq = 200_000_000
+PUB go()
+  repeat
+    pintoggle(8)
+    waitms(1)

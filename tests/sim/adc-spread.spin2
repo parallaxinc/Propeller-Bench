@@ -1,0 +1,40 @@
+' Per-pin ADC spread and raw-bitstream window alignment. Results to hub $7000..:
+'   $7000 + 8 * i : pin PINS[i]'s SINC2 (8192 clocks) at GIO, VIO, FLOAT, then 1x (unconnected: VIO / 2)
+'   $7100 / $7104 : CT at P2's / P4's next raw-mode flag after both were started by one DIRH
+CON _clkfreq = 200_000_000
+    N = 4
+
+PUB go() | i, p
+  repeat i from 0 to N - 1
+    p := lookupz(i : 5, 28, 47, 2)
+    long[$7000][i * 4 + 0] := conv(p, P_ADC_GIO)
+    long[$7000][i * 4 + 1] := conv(p, P_ADC_VIO)
+    long[$7000][i * 4 + 2] := conv(p, P_ADC_FLOAT)
+    long[$7000][i * 4 + 3] := conv(p, P_ADC_1X)
+    pinclear(p)
+  ' two raw-bitstream pins: P2 (ADC) and P4 (logic pad), set up at different times, started together
+  wrpin(2, P_ADC | P_ADC_1X)
+  wxpin(2, %11_0101)
+  wypin(2, 32)
+  waitus(7)
+  wrpin(4, P_ADC)
+  wxpin(4, %11_0101)
+  wypin(4, 32)
+  org
+        dirh    #2 addpins 2
+  end
+  repeat until pinr(2)
+  long[$7100] := getct()
+  repeat until pinr(4)
+  long[$7104] := getct()
+  long[$7108] := 1
+  repeat
+
+PRI conv(p, mode) : r
+  pinstart(p, P_ADC | mode, %00_1101, 0)
+  waitus(100)
+  akpin(p)
+  repeat until pinr(p)
+  akpin(p)
+  repeat until pinr(p)
+  r := rdpin(p)

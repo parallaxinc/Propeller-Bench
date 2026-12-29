@@ -1,0 +1,214 @@
+' P2 bench batch 11: streamer and FIFO events (XMT, XRO, XFI, FBW). No jumpers needed; the streamer runs a mode
+' with no pin output (immediate to DAC with no DAC set up), so nothing is driven.
+' BENCH-CLOCKS 20_000_000 200_000_000
+'
+'   xinit F N   XINIT of N samples at NCO frequency F (SETXFRQ): clocks from the GETCT before XINIT to the GETCT
+'               after WAITXRO (first rollover) and after WAITXFI, each with its timeout flag, and whether WAITXMT
+'               after a plain XINIT times out (it should: XINIT never fills the command buffer)
+'   xro F N     XRO events counted by a POLLXRO loop while the command runs (and the loop's passes)
+'   xcont N     XINIT N samples, then XCONT N more at once: clocks the XCONT took, then to WAITXMT and WAITXFI
+'   xzero       the same with XZERO
+'   fbw B       RDFAST with B 64-byte blocks: the byte count at which POLLFBW first reads 1 (RFBYTE loop),
+'               and the byte RFBYTE returns at index B*64 (the block start again, if it wraps)
+'   fbwl        the same with RFLONG
+'   fbww        WRFAST #1 and WFBYTE: the byte count at which FBW appears
+'   fblock      RDFAST #1, FBLOCK #1 to a second buffer: the byte read at index 64 (from the second buffer)
+CON _clkfreq = 200_000_000
+  XMODE = %0000_0000 << 24                   ' immediate 32 x 1-bit to DAC, no pin output
+
+DAT             orgh
+buf1            byte    $10[64], $11[64], $12[64], $13[64]
+buf2            byte    $20[64], $21[64]
+buf3            byte    0[256]
+
+PUB go()
+  coginit(0, @bench, @buf1)
+
+DAT             org
+bench           mov     b1, ptra
+                mov     b2, ptra
+                add     b2, #256
+                mov     b3, ptra
+                add     b3, #384
+                debug("BENCH 11 START")
+
+                debug("BENCH11 at xinit")
+                ' ── XINIT: XMT, first XRO, XFI ──
+                mov     f, ##$4000_0000
+                mov     n, #8
+                call    #xt
+                mov     f, ##$1000_0000
+                mov     n, #4
+                call    #xt
+                mov     f, ##$8000_0000
+                mov     n, #1
+                call    #xt
+
+                debug("BENCH11 at xro")
+                ' ── XRO count ──
+                setxfrq ##$1000_0000
+                mov     d, ##XMODE | 20
+                mov     k, #0
+                mov     m, #0
+                xinit   d, #0
+.ro             pollxro                             wc
+        if_c    add     k, #1
+                add     m, #1
+                pollxfi                             wc
+        if_c    jmp     #.ro2
+                cmp     m, ##100_000                wc
+        if_c    jmp     #.ro
+.ro2
+                debug("BENCH11 xro $1000_0000 20 :: ", udec_(k), " ", udec_(m))
+
+                debug("BENCH11 at xcont")
+                ' ── XCONT / XZERO queued behind a running command ──
+                setxfrq ##$1000_0000
+                mov     d, ##XMODE | 8
+                getct   a
+                xinit   d, #0
+                getct   c0
+                xcont   d, #0
+                getct   c1
+                getct   tq
+                add     tq, ##5000
+                setq    tq
+                waitxmt                             wc
+                getct   c2
+                getct   tq
+                add     tq, ##5000
+                setq    tq
+                waitxfi                             wc
+                getct   c3
+                sub     c0, a
+                sub     c1, a
+                sub     c2, a
+                sub     c3, a
+                debug("BENCH11 xcont 8 :: ", udec_(c0), " ", udec_(c1), " ", udec_(c2), " ", udec_(c3))
+                getct   a
+                xinit   d, #0
+                xzero   d, #0
+                getct   c1
+                xcont   d, #0
+                getct   c2
+                getct   tq
+                add     tq, ##5000
+                setq    tq
+                waitxfi                             wc
+                getct   c3
+                sub     c1, a
+                sub     c2, a
+                sub     c3, a
+                debug("BENCH11 xzero 8 :: ", udec_(c1), " ", udec_(c2), " ", udec_(c3))
+
+                debug("BENCH11 at fifo")
+                ' ── FIFO block wrap ──
+                mov     blk, #1
+                call    #fb
+                mov     blk, #2
+                call    #fb
+
+                rdfast  #1, b1
+                mov     k, #0
+                mov     v, #0
+.fl             rflong  t
+                add     k, #4
+                pollfbw                             wc
+        if_c    jmp     #.fl2
+                cmp     k, #200                     wc
+        if_c    jmp     #.fl
+.fl2            debug("BENCH11 fbwl :: ", udec_(k))
+
+                wrfast  #1, b3
+                mov     k, #0
+.fw             wfbyte  k
+                add     k, #1
+                pollfbw                             wc
+        if_c    jmp     #.fw2
+                cmp     k, #200                     wc
+        if_c    jmp     #.fw
+.fw2            debug("BENCH11 fbww :: ", udec_(k))
+
+                rdfast  #1, b1
+                fblock  #1, b2
+                rep     #1, #64
+                rfbyte  t
+                rfbyte  v
+                debug("BENCH11 fblock :: ", uhex_byte_(v))
+
+                debug("BENCH DONE")
+                jmp     #$
+
+' XINIT n samples at frequency f: clocks to the first XRO and to XFI (WAITs with a 5000-clock timeout), and
+' whether an XMT event comes at all after a plain XINIT (C = 1: timed out)
+xt              setxfrq f
+                mov     d, ##XMODE
+                or      d, n
+                getct   a
+                xinit   d, #0
+                getct   tq
+                add     tq, ##5000
+                setq    tq
+                waitxro                             wc
+                getct   c1
+                wrc     f1
+                getct   tq
+                add     tq, ##5000
+                setq    tq
+                waitxfi                             wc
+                getct   c2
+                wrc     f2
+                getct   a2
+                xinit   d, #0
+                getct   tq
+                add     tq, ##5000
+                setq    tq
+                waitxmt                             wc
+                wrc     f3
+                sub     c1, a
+                sub     c2, a
+                debug("BENCH11 xinit ", uhex_long_(f), " ", udec_(n), " :: ", udec_(c1), " ", udec_(f1), " ", udec_(c2), " ", udec_(f2), " ", udec_(f3))
+                ret
+
+' RDFAST with blk blocks: the count at which FBW shows, and the byte at index blk*64
+fb              rdfast  blk, b1
+                mov     k, #0
+                mov     j, #0
+.l              rfbyte  t
+                add     k, #1
+                cmp     k, #64 * 1 + 1              wz  ' (index 64 read just now if k = 65)
+        if_z    cmp     blk, #1                     wz
+        if_z    mov     v, t
+                cmp     k, #129                     wz
+        if_z    cmp     blk, #2                     wz
+        if_z    mov     v, t
+                tjnz    j, #.n
+                pollfbw                             wc
+        if_c    mov     j, k
+.n              cmp     k, #160                     wc
+        if_c    jmp     #.l
+                debug("BENCH11 fbw ", udec_(blk), " :: ", udec_(j), " ", uhex_byte_(v))
+                ret
+
+b1              long    0
+b2              long    0
+b3              long    0
+f               long    0
+n               long    0
+d               long    0
+k               long    0
+m               long    0
+j               long    0
+v               long    0
+t               long    0
+a               long    0
+a2              long    0
+c0              long    0
+c1              long    0
+c2              long    0
+c3              long    0
+blk             long    0
+f1              long    0
+f2              long    0
+f3              long    0
+tq              long    0

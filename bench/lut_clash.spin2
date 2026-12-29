@@ -1,0 +1,90 @@
+' lut_clash - WHAT DOES A STREAMER GET WHEN ITS PAIRED COG TAKES THE LUT PORT?   (a P2 board, DEBUG on; nothing to connect)
+'
+' Cog 3 streams its own LUT to P0..P7, one long a clock: LUT[i] = i, so the pins count up. Cog 2, its pair, writes into that LUT
+' meanwhile (SETLUTS #1), at addresses the stream does not read: a SETQ2 block of 16 longs, then 8 WRLUTs. Cog 4 records the
+' pins, one byte a clock. Each line of hex is the record. On a lost clock the byte says what the port gave:
+'   the byte before, again       -> the RAM holds what it read last          (the Virtual P2 does this)
+'   $A0, $A1, $A2 ...            -> the long being written comes through     (the block's longs are $A0 up, the WRLUTs' $B0)
+'   anything else                -> something else
+
+' ANSWER, on Chip's P2 Edge, 21 Dec 2026: THE BYTE BEFORE, AGAIN - all 16 clocks of the block, and each WRLUT's one. (P0 - P7 there had
+' P0 joined to P2 and P1 to P3 outside; with the Virtual P2's record put through the same join, every byte of all three lines is
+' the same: tests/lut-share-checks.js.) 20 MHz so that joined or loaded pins settle within a clock.
+
+CON _clkfreq = 20_000_000
+
+VAR long ready, buf[64]
+
+PUB go() | i, t
+  repeat t from 0 to 2
+    longfill(@ready, 0, 65)
+    ptrs[0] := @buf
+    ptrs[1] := @ramp
+    ptrs[2] := @block
+    ptrs[3] := t
+    coginit(3, @streams, @ptrs)
+    coginit(4, @records, @ptrs)
+    waitms(2)
+    coginit(2, @writes, @ptrs)
+    waitms(2)
+    debug(zstr_(lookupz(t : string("nothing written: "), string("a block of 16:   "), string("8 WRLUTs:        "))))
+    debug(uhex_byte_array_(@buf, 128))
+    cogstop(2)
+    cogstop(3)
+    cogstop(4)
+  debug("done")
+
+DAT
+ptrs    long  0[4]
+block   long  $A0, $A1, $A2, $A3, $A4, $A5, $A6, $A7, $A8, $A9, $AA, $AB, $AC, $AD, $AE, $AF
+
+        org
+streams mov   pr0, #0
+.f      wrlut pr0, pr0
+        incmod pr0, ##511   wc
+  if_nc jmp   #.f
+        setluts #1
+        add   ptra, #4
+        rdlong pr1, ptra
+        rdfast #0, pr1
+        dirh  #0 addpins 7
+        setxfrq ##$8000_0000
+        setq  ##$8000_0000
+        waitatn
+        xinit ##$7088_0000 | 120, #0
+        waitx ##1000
+        dirl  #0 addpins 7
+        jmp   #$
+
+        org
+records rdlong pr0, ptra
+        wrfast #0, pr0
+        setxfrq ##$8000_0000
+        waitatn
+        xinit ##$E08E_0000 | 128, #0
+        waitxfi
+        waitx #40
+        jmp   #$
+
+        org
+writes  add   ptra, #8
+        rdlong pr0, ptra++
+        rdlong pr1, ptra
+        rdlong pr2, pr0
+        mov   pr3, #$B0
+        mov   pr4, ##$1E0
+        cogatn #%11000
+        waitx #20
+        cmp   pr1, #1       wz
+  if_z  setq2 #16-1
+  if_z  rdlong $180, pr0
+        cmp   pr1, #2       wz
+  if_z  rep   #1, #8
+  if_z  wrlut pr3, pr4
+        jmp   #$
+
+        orgh
+ramp    byte  0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31
+        byte  32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63
+        byte  64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95
+        byte  96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119, 120, 121

@@ -1,0 +1,72 @@
+' P2 bench batch 27: how many clocks long DEBUG statements take (batch 2's result lines, with fixed values), beside
+' batch 9's short ones. No jumpers needed.
+' BENCH-CLOCKS 20_000_000 200_000_000
+'
+'   cost :: CT before and after each statement: 1 batch 2's line (a ZSTR_ name and eight UHEX_LONG_), 2 eight
+'           UHEX_LONG_ alone, 3 the ZSTR_ alone, 4 forty fixed characters, 5 one UHEX_LONG_, 6 two UHEX_LONG_;
+'           the line is printed twice (two passes)
+CON _clkfreq = 200_000_000
+
+PUB go()
+  coginit(0, @bench, @nm0)
+
+DAT             org
+bench           debug("BENCH 27 START")
+                mov     nm, ptra
+                mov     pass, #2
+.again          getct   a
+                debug("BENCH2 ", zstr_(nm), " :: zb0 ", uhex_long_(r0), " ", uhex_long_(r1), " ", uhex_long_(r2), " ", uhex_long_(r3), " ", uhex_long_(r4), " ", uhex_long_(r5), " ", uhex_long_(r6), " ", uhex_long_(r7))
+                getct   b
+                sub     b, a
+                mov     c1, b
+                getct   a
+                debug(uhex_long_(r0), uhex_long_(r1), uhex_long_(r2), uhex_long_(r3), uhex_long_(r4), uhex_long_(r5), uhex_long_(r6), uhex_long_(r7))
+                getct   b
+                sub     b, a
+                mov     c2, b
+                getct   a
+                debug(zstr_(nm))
+                getct   b
+                sub     b, a
+                mov     c3, b
+                getct   a
+                debug("0123456789012345678901234567890123456789")
+                getct   b
+                sub     b, a
+                mov     c4, b
+                getct   a
+                debug(uhex_long_(r0))
+                getct   b
+                sub     b, a
+                mov     c5, b
+                getct   a
+                debug(uhex_long_(r0), uhex_long_(r1))
+                getct   b
+                sub     b, a
+                mov     c6, b
+                debug("BENCH27 cost ", udec_(pass), " :: ", udec_(c1), " ", udec_(c2), " ", udec_(c3), " ", udec_(c4), " ", udec_(c5), " ", udec_(c6))
+                djnz    pass, #.again
+                debug("BENCH DONE")
+                jmp     #$
+
+nm              long    0
+pass            long    0
+a               long    0
+b               long    0
+c1              long    0
+c2              long    0
+c3              long    0
+c4              long    0
+c5              long    0
+c6              long    0
+r0              long    $FFFF_9BDB
+r1              long    $1234_5678
+r2              long    $0000_0001
+r3              long    $DEAD_BEEF
+r4              long    $8000_0000
+r5              long    $0F0F_0F0F
+r6              long    $FFFF_FFFF
+r7              long    $0000_0000
+
+                orgh
+nm0             byte    "nco-freq B6 phase$1234 Y$01234567", 0

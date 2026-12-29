@@ -1,0 +1,90 @@
+' P2 bench batch 76: why the pin comparator (P_COMPARE_AB) is ~2 ns slower than the level comparator at the same
+' threshold (bench66, item H). bench66's edges (a cog drives P0 with DRVC; a WAITSE1 on P2's IN edge ends it: clocks
+' from the GETCT before the drive to the GETCT after), each 8 times (min and max printed), at 16 clock rates.
+' P2 compares its own pin (the P0-P2 node) with P3 (the P1-P3 node), which P1 holds with a DAC:
+'   cmp <dac> <level>: P1's DAC mode (990 / 124: 3.3 V full scale; 600 / 75: 2 V) and its 8-bit level;
+'   lvl <level>: P2's own level comparator at the same threshold (P1 floating), the reference;
+'   cmp3 ...: the DAC on P3 instead of P1 (P1 floating);
+'   cmp-1k5 / lvl-1k5: P0's edge through its 1k5 drive (a slow edge, a tenth of the current).
+' Crosstalk from P0's edge into the DAC node would grow with the DAC's resistance and with a threshold near the
+' rail the edge ends at; a delay of the comparator's own would not.
+' Jumpers P0-P2 and P1-P3.
+' BENCH-WIRES 0-2 1-3
+' BENCH-CLOCKS 100_000_000 110_000_000 120_000_000 130_000_000 140_000_000 150_000_000 160_000_000 170_000_000 180_000_000 190_000_000 200_000_000 210_000_000 220_000_000 230_000_000 240_000_000 250_000_000
+CON _clkfreq = 200_000_000
+
+PUB go()
+  debug("BENCH 76 START")
+  tlvl(64, 0, string("lvl 64"))
+  tlvl(128, 0, string("lvl 128"))
+  tlvl(192, 0, string("lvl 192"))
+  tcmp(1, P_DAC_990R_3V, 64, 0, string("cmp 990 64"))
+  tcmp(1, P_DAC_990R_3V, 128, 0, string("cmp 990 128"))
+  tcmp(1, P_DAC_990R_3V, 192, 0, string("cmp 990 192"))
+  tcmp(1, P_DAC_124R_3V, 64, 0, string("cmp 124 64"))
+  tcmp(1, P_DAC_124R_3V, 128, 0, string("cmp 124 128"))
+  tcmp(1, P_DAC_124R_3V, 192, 0, string("cmp 124 192"))
+  tcmp(1, P_DAC_600R_2V, 105, 0, string("cmp 600 105"))
+  tcmp(1, P_DAC_600R_2V, 210, 0, string("cmp 600 210"))
+  tcmp(1, P_DAC_75R_2V, 105, 0, string("cmp 75 105"))
+  tcmp(1, P_DAC_75R_2V, 210, 0, string("cmp 75 210"))
+  tcmp(3, P_DAC_990R_3V, 128, 0, string("cmp3 990 128"))
+  tcmp(3, P_DAC_124R_3V, 128, 0, string("cmp3 124 128"))
+  tlvl(128, P_HIGH_1K5 | P_LOW_1K5, string("lvl-1k5 128"))
+  tcmp(1, P_DAC_990R_3V, 128, P_HIGH_1K5 | P_LOW_1K5, string("cmp-1k5 990 128"))
+  tcmp(1, P_DAC_124R_3V, 128, P_HIGH_1K5 | P_LOW_1K5, string("cmp-1k5 124 128"))
+  debug("BENCH DONE")
+  repeat
+
+PRI tlvl(level, drive, name)
+  wrpin(0, drive)
+  wrpin(2, P_LEVEL_A | level << 8)
+  both(0, 2, name)
+  pinclear(2)
+  pinclear(0)
+
+PRI tcmp(dp, dac, level, drive, name)
+  wrpin(dp, dac | level << 8)
+  pinh(dp)
+  wrpin(0, drive)
+  wrpin(2, P_COMPARE_AB)
+  waitus(200)
+  both(0, 2, name)
+  pinclear(2)
+  pinclear(0)
+  pinclear(dp)
+
+PRI both(dp, lp, name) | i, r, f, r0, r1, f0, f1
+  pinlow(dp)
+  r0 := f0 := posx
+  r1 := f1 := negx
+  repeat i from 1 to 8
+    waitus(30)
+    r := edge(dp, lp, 1)
+    waitus(30)
+    f := edge(dp, lp, 0)
+    r0 <#= r
+    r1 #>= r
+    f0 <#= f
+    f1 #>= f
+  debug("BENCH76 ", zstr_(name), " rise :: ", sdec_(r0), " ", sdec_(r1))
+  debug("BENCH76 ", zstr_(name), " fall :: ", sdec_(f0), " ", sdec_(f1))
+
+PRI edge(dp, lp, lv) : n | sel, t0, t1, tmo
+  sel := %011 << 6 | lp
+  org
+                setse1  sel
+                waitx   #20
+                pollse1                         wc
+                getct   tmo
+                add     tmo, ##4_000_000
+                testb   lv, #0                  wc
+                getct   t0
+                drvc    dp
+                setq    tmo
+                waitse1                         wc
+                getct   t1
+        if_c    neg     t1, #1
+        if_c    mov     t0, #0
+  end
+  n := t1 - t0

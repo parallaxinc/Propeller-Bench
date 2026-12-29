@@ -1,0 +1,19 @@
+CON _clkfreq = 20_000_000
+OBJ a : "child"
+    b : "child"
+    u : "util" | LIMIT = 50
+VAR long k
+PUB go() | i
+  a.start(1)
+  b.start(100)
+  repeat i from 1 to 6
+    a.plus(i)
+    b.plus(i * a.SCALE)
+  long[$40000][0] := a.total()
+  long[$40000][1] := b.total()
+  long[$40000][2] := a.TEN + b.ELEVEN + u.LIMIT
+  long[$40000][3] := strsize(a.name())
+  long[$40000][4] := u.clamp(77) + u.clamp(-5)
+  long[$40000][5] := u.twice(a.plus(2))
+  long[$40FF0] := $600D
+  repeat

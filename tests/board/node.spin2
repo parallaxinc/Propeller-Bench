@@ -1,0 +1,37 @@
+' a board's node, a P2 (tests/board-checks.js): as node.spin - its letter is "A" plus the number strapped on P4..P7
+CON _clkfreq = 20_000_000
+  BUS = 0
+  BT = 20_000_000 / 9600
+VAR long id
+PUB go() | c
+  pinf(BUS)
+  id := "A" + (pinr(7) << 3 | pinr(6) << 2 | pinr(5) << 1 | pinr(4))
+  repeat
+    c := rx()
+    if c == "?"
+      c := rx()
+      if c == id
+        waitct(getct() + BT)
+        tx(id)
+        tx(":")
+        tx("K")
+PRI tx(c) | i, t
+  t := getct()
+  pinl(BUS)
+  waitct(t += BT)
+  repeat i from 0 to 7
+    if (c >> i) & 1
+      pinf(BUS)
+    else
+      pinl(BUS)
+    waitct(t += BT)
+  pinf(BUS)
+  waitct(t += BT)
+PRI rx() : c | i, t
+  repeat while pinr(BUS)
+  t := getct() + BT + BT / 2
+  repeat i from 0 to 7
+    waitct(t)
+    c |= pinr(BUS) << i
+    t += BT
+  waitct(t)

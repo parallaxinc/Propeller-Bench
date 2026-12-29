@@ -1,0 +1,23 @@
+CON _clkfreq = 20_000_000
+VAR long stack[64], stack2[64], shared, done, buf[8], lk
+PUB go() | i, c
+  lk := locknew()
+  c := cogspin(NEWCOG, worker(3, @buf), @stack)
+  cogspin(NEWCOG, worker(5, @buf[4]), @stack2)
+  repeat until done == 2
+  repeat i from 0 to 7
+    long[$40000][i] := buf[i]
+  long[$40000][8] := shared
+  long[$40000][9] := c <> cogid()
+  long[$40FF0] := $600D
+  repeat
+PRI worker(k, p) | i
+  repeat i from 0 to 3
+    long[p][i] := sq(k + i)
+    waitms(1)
+  repeat until locktry(lk)
+  shared += k
+  done++
+  lockrel(lk)
+PRI sq(v) : r
+  return v * v + cogid() * 0

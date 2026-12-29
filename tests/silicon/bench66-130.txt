@@ -1,0 +1,40 @@
+Cog0  INIT $0000_0000 $0000_0000 load
+Cog0  INIT $0000_0FA8 $0000_1B14 jump
+Cog0  BENCH 66 START
+Cog0  BENCH66 a logic rise :: 15 15
+Cog0  BENCH66 a logic fall :: 16 16
+Cog0  BENCH66 a compare rise :: 18 18
+Cog0  BENCH66 a compare fall :: 18 18
+Cog0  BENCH66 a level128 rise :: 18 18
+Cog0  BENCH66 a level128 fall :: 18 18
+Cog0  BENCH66 a level128-sync rise :: 18 19
+Cog0  BENCH66 a level128-sync fall :: 18 18
+Cog0  BENCH66 a level64 rise :: 17 17
+Cog0  BENCH66 a level64 fall :: 19 19
+Cog0  BENCH66 a level96 rise :: 17 17
+Cog0  BENCH66 a level96 fall :: 18 18
+Cog0  BENCH66 a level160 rise :: 18 18
+Cog0  BENCH66 a level160 fall :: 17 17
+Cog0  BENCH66 a level192 rise :: 19 19
+Cog0  BENCH66 a level192 fall :: 17 17
+Cog0  BENCH66 b logic rise :: 15 15
+Cog0  BENCH66 b logic fall :: 16 16
+Cog0  BENCH66 b level128 rise :: 18 18
+Cog0  BENCH66 b level128 fall :: 18 18
+Cog0  BENCH66 b level128-sync rise :: 19 19
+Cog0  BENCH66 b level128-sync fall :: 19 19
+Cog0  BENCH66 b level64 rise :: 17 17
+Cog0  BENCH66 b level64 fall :: 19 19
+Cog0  BENCH66 b level192 rise :: 19 19
+Cog0  BENCH66 b level192 fall :: 17 17
+Cog0  BENCH66 rep logic rise :: 16 16
+Cog0  BENCH66 rep logic fall :: 16 16
+Cog0  BENCH66 rep logic-1k5 rise :: 20 20
+Cog0  BENCH66 rep logic-1k5 fall :: 21 21
+Cog0  BENCH66 rep logic-15k rise :: 58 58
+Cog0  BENCH66 rep logic-15k fall :: 67 67
+Cog0  BENCH66 rep level128-fbp rise :: 23 23
+Cog0  BENCH66 rep level128-fbp fall :: 24 24
+Cog0  BENCH66 rep level128-fbn rise :: 25 25
+Cog0  BENCH66 rep level128-fbn fall :: 24 24
+Cog0  BENCH DONE

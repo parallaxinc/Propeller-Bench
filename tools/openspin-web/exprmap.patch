@@ -1,0 +1,153 @@
+diff -ru a/PropellerCompiler/CompileExpression.cpp b/PropellerCompiler/CompileExpression.cpp
+--- a/PropellerCompiler/CompileExpression.cpp
++++ b/PropellerCompiler/CompileExpression.cpp
+@@ -48,6 +48,8 @@
+ bool CompileSubExpression(int precedence);
+ bool CompileTopExpression();
+ 
++extern void SpinMap_Expr(int offset, int start, int finish, int op, int what);   // (P2 Bench: the source map, CompileSpin.cpp)
++
+ // Compile expression with sub-expressions
+ bool CompileExpression()
+ {
+@@ -70,6 +72,7 @@
+ bool CompileSubExpression_Term()
+ {
+     // get next element ignoring any leading +'s
++    int mapOffset = g_pCompilerData->obj_ptr, mapStart = g_pElementizer->GetSourcePtr(), mapWhat = 1;
+     bool bEof = false;
+     do
+     {
+@@ -113,6 +116,7 @@
+             {
+                 return false;
+             }
++            mapWhat = 2;
+             break;
+ 
+         case type_left:
+@@ -124,6 +128,7 @@
+             {
+                 return false;
+             }
++            mapWhat = 4;
+             break;
+ 
+         default:
+@@ -133,11 +138,13 @@
+             }
+             break;
+     }
++    SpinMap_Expr(mapOffset, mapStart, g_pElementizer->GetSourcePtr(), -1, mapWhat);
+     return true;
+ }
+ 
+ bool CompileSubExpression(int precedence)
+ {
++    int mapOffset = g_pCompilerData->obj_ptr, mapStart = g_pElementizer->GetSourcePtr();
+     precedence--;
+     if (precedence < 0)
+     {
+@@ -173,7 +180,7 @@
+             g_pElementizer->Backup();
+             break;
+         }
+-        int opType = g_pElementizer->GetOpType();
++        int opType = g_pElementizer->GetOpType(), mapOp = g_pCompilerData->source_start;
+         if (!CompileSubExpression(precedence))
+         {
+             return false;
+@@ -182,6 +189,7 @@
+         {
+             return false;
+         }
++        SpinMap_Expr(mapOffset, mapStart, g_pElementizer->GetSourcePtr(), mapOp, 3);
+     }
+ 
+     return true;
+diff -ru a/PropellerCompiler/CompileSpin.cpp b/PropellerCompiler/CompileSpin.cpp
+--- a/PropellerCompiler/CompileSpin.cpp
++++ b/PropellerCompiler/CompileSpin.cpp
+@@ -209,6 +209,28 @@
+     return s_line;
+ }
+ int SpinMap_Mark() { return s_nMap; }
++// (v259-pre4, Solve) the line (from 1) and the column (from 0) of any place in the source; expressions go to and fro
++void SpinMap_Place(int to, int& line, int& column)
++{
++    static char* s_pFor = 0; static int s_at = 0, s_line = 1;
++    char* pSource = s_pCompilerData->source;
++    if (pSource != s_pFor || s_at > to + 4000) { s_pFor = pSource; s_at = 0; s_line = 1; }
++    while (s_at < to) { if (pSource[s_at++] == 13) s_line++; }
++    while (s_at > to) { if (pSource[--s_at] == 13) s_line--; }
++    line = s_line; int i = to; while (i > 0 && pSource[i - 1] != 13 && pSource[i - 1] != 10) i--;
++    column = to - i;
++}
++// E: a piece of an expression - the bytes from this offset, so many, leave ONE value on the stack, and are the text
++// from here to here (both ends' line and column). what: 1 a term, 2 a unary operation, 3 a binary one, 4 parentheses
++void SpinMap_Expr(int offset, int start, int finish, int op, int what)
++{
++    char* pSource = s_pCompilerData->source; int l0, c0, l1, c1, lo, co = -1;
++    if (s_pCompilerData->obj_ptr <= offset) return;
++    while (start < finish && (pSource[start] == ' ' || pSource[start] == 9)) start++;
++    if (op >= 0) { SpinMap_Place(op, lo, co); }
++    SpinMap_Place(start, l0, c0); SpinMap_Place(finish - 1, l1, c1);
++    SpinMap_Add("E %d %d %d %d %d %d %d %d\n", offset, s_pCompilerData->obj_ptr - offset, l0, c0, l1, c1, co, what);
++}
+ void SpinMap_Rewind(int n) { if (n <= s_nMap) { s_nMap = n; if (s_pMap) s_pMap[n] = 0; } }
+ static void SpinMap_Write()
+ {
+diff -ru a/PropellerCompiler/CompileUtilities.cpp b/PropellerCompiler/CompileUtilities.cpp
+--- a/PropellerCompiler/CompileUtilities.cpp
++++ b/PropellerCompiler/CompileUtilities.cpp
+@@ -21,9 +21,11 @@
+ #include "ErrorStrings.h"
+ #include "CompileUtilities.h"
+ 
++extern int SpinMap_Mark(); extern void SpinMap_Rewind(int);   // (P2 Bench: the source map, CompileSpin.cpp)
++
+ bool SkipBlock(int column)
+ {
+-    int savedObjPtr = g_pCompilerData->obj_ptr;
++    int savedObjPtr = g_pCompilerData->obj_ptr, savedMap = SpinMap_Mark();
+     bool savedStringPatchEnable = g_pCompilerData->str_patch_enable;
+     g_pCompilerData->str_patch_enable = false;
+     if (!CompileBlock(column))
+@@ -32,12 +34,13 @@
+     }
+     g_pCompilerData->str_patch_enable = savedStringPatchEnable;
+     g_pCompilerData->obj_ptr = savedObjPtr;
++    SpinMap_Rewind(savedMap);
+     return true;
+ }
+ 
+ bool SkipRange()
+ {
+-    int savedObjPtr = g_pCompilerData->obj_ptr;
++    int savedObjPtr = g_pCompilerData->obj_ptr, savedMap = SpinMap_Mark();
+     bool savedStringPatchEnable = g_pCompilerData->str_patch_enable;
+     g_pCompilerData->str_patch_enable = false;
+     bool bRange;
+@@ -47,12 +50,13 @@
+     }
+     g_pCompilerData->str_patch_enable = savedStringPatchEnable;
+     g_pCompilerData->obj_ptr = savedObjPtr;
++    SpinMap_Rewind(savedMap);
+     return true;
+ }
+ 
+ bool SkipExpression()
+ {
+-    int savedObjPtr = g_pCompilerData->obj_ptr;
++    int savedObjPtr = g_pCompilerData->obj_ptr, savedMap = SpinMap_Mark();
+     bool savedStringPatchEnable = g_pCompilerData->str_patch_enable;
+     g_pCompilerData->str_patch_enable = false;
+     if (!CompileExpression())
+@@ -61,6 +65,7 @@
+     }
+     g_pCompilerData->str_patch_enable = savedStringPatchEnable;
+     g_pCompilerData->obj_ptr = savedObjPtr;
++    SpinMap_Rewind(savedMap);
+     return true;
+ }
+ 

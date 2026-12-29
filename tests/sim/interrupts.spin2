@@ -1,0 +1,63 @@
+' Interrupt checks (cog.sv; found with Chip's NTSC_PAL_4bpp_interrupt driver, which runs its video as an ISR
+' beside the Spin2 interpreter):
+'  1. an interrupt that comes during a SKIP / SKIPF / XBYTE pattern runs every ISR instruction (the pattern waits
+'     while the ISR is busy): here a PASM ISR (loaded by REGEXEC) interrupts the Spin2 interpreter every 300 clocks
+'     while Spin2 does arithmetic, and the sum still comes out right
+'  2. entering an interrupt (CALLD IRETx,IJMPx WCZ) takes C and Z from IJMPx, so an ISR that RESIx's keeps its own
+'     flags: cog 1's main loop keeps Z = 1, its ISR sets Z = 0 before RESI1 and counts entries that see Z = 1
+CON _clkfreq = 200_000_000
+
+VAR long count, bad, done
+
+PUB go() | i, s
+  coginit(1, @flags, @bad)
+  pr0 := @count
+  regexec(@chunk)
+  repeat i from 1 to 3000
+    s += i * 3 - (i >> 1) + (i & 7)
+  debug("ints ", udec(s), udec(count), udec(bad))
+  repeat
+
+DAT             orgh
+chunk           word    isr_go, isr_end - isr_go - 1
+                org     $100
+isr_go          mov     ptrc, pr0
+                mov     ijmp1, #isr
+                getct   ct
+                addct1  ct, #300
+        _ret_   setint1 #1
+
+isr             rdlong  v, ptrc
+                add     v, #1
+                mov     w, #3
+.l              add     v, #0
+                djnz    w, #.l
+                wrlong  v, ptrc
+                addct1  ct, #300
+                reti1
+
+ptrc            res     1
+ct              res     1
+v               res     1
+w               res     1
+isr_end
+
+                org
+flags           mov     ijmp1, #fisr
+                getct   ft
+                addct1  ft, #200
+                setint1 #1
+.main           modz    _set wz
+                jmp     #.main
+
+fisr            modz    _clr wz
+                addct1  ft, #200
+                resi1
+        if_z    add     fbad, #1
+                wrlong  fbad, ptra
+                mov     ijmp1, #fisr
+                addct1  ft, #200
+                reti1
+
+ft              long    0
+fbad            long    0

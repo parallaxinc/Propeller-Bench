@@ -1,0 +1,44 @@
+' (14 Dec 2026) as PNut-TS does it: a nameless member with named bit fields, STRUCT x() a nameless LONG, the whole value with ++ += ~ ~~, arrays of them, and a small struct read whole
+{Spin2_v51}
+CON
+  _clkfreq = 20_000_000
+  STRUCT st(BYTE .rdy[0] .mode[3..1] .top[7..4])
+  STRUCT lx()
+  STRUCT two(BYTE a, BYTE b)
+VAR
+  st f
+  lx x
+  two tw
+  st fa[3]
+PUB go() | st s, i
+  f := 0
+  f.rdy := 1
+  f.mode := 5
+  f.top := $C
+  long[$40000][0] := f
+  long[$40000][1] := f.mode
+  long[$40000][2] := f.top + f.rdy
+  f++
+  long[$40000][3] := f
+  f += $10
+  long[$40000][4] := f.[7..4]
+  x := $1234_5678
+  x.[31..24] := $AB
+  long[$40000][5] := x
+  long[$40000][6] := sizeof(lx)
+  tw.a := $11
+  tw.b := $22
+  long[$40000][7] := tw
+  s := $FF
+  s.mode := 0
+  long[$40000][8] := s
+  repeat i from 0 to 2
+    fa[i] := 0
+    fa[i].mode := i + 1
+  long[$40000][9] := fa[0] + fa[1] << 8 + fa[2] << 16
+  f~
+  long[$40000][10] := f
+  x~~
+  long[$40000][11] := x
+  long[$40FF0] := $600D
+  repeat

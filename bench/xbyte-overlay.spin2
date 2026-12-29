@@ -1,0 +1,90 @@
+{Spin2_v47}
+' Code overlays in the LUT: two bytecodes whose routines share one LUT window.
+' A loader that stays in cog RAM brings the wanted image in with one block read and jumps to it;
+' a tag says which image is in the window, so a repeat costs nothing.
+' Image A is padded to 215 longs to show what a large overlay costs to load.
+' P0 brackets the stream; P1 pulses on the right total and load count; P2 is high across each load.
+CON
+  _clkfreq = 250_000_000
+  WINDOW = $300                         ' where the images run: LUT index $100
+VAR
+  long request, imgA, imgB
+PUB main() | worker
+  imgA := @imageA
+  imgB := @imageB
+  request := @program
+  worker := coginit(newcog,@engine,@request)
+  if worker < 0
+    return
+  repeat while request
+    tasknext()
+DAT
+        org 0
+engine  rdlong src,ptra
+        rdlong hubA,ptra[1]
+        rdlong hubB,ptra[2]
+        wrlut #finish,#0
+        wrlut #useA,#1
+        wrlut #useB,#2
+        mov total,#0
+        mov loads,#0
+        mov tag,#0                      ' nothing in the window yet
+        rdfast #0,src
+        drvl #0
+        drvl #1
+        drvl #2
+        drvh #0
+        push #$1ff
+ _ret_  setq #0
+useA    cmp tag,#1 wz                   ' image A already there?
+ if_z   jmp #WINDOW
+        mov tag,#0                      ' not valid while it loads
+        drvh #2
+        setq2 #(endA - imageA - 1)      ' longs, minus one
+        rdlong WINDOW - $200,hubA       ' D is the LUT index of the first long
+        drvl #2
+        mov tag,#1
+        add loads,#1
+        jmp #WINDOW
+useB    cmp tag,#2 wz
+ if_z   jmp #WINDOW
+        mov tag,#0
+        drvh #2
+        setq2 #(endB - imageB - 1)
+        rdlong WINDOW - $200,hubB
+        drvl #2
+        mov tag,#2
+        add loads,#1
+        jmp #WINDOW
+finish  drvl #0
+        pop tag
+        cmp total,#5 wz
+ if_z   cmp loads,#3 wz
+ if_z   drvh #1
+ if_z   drvl #1
+        wrlong #0,ptra
+        cogid tag
+        cogstop tag
+src     res 1
+hubA    res 1
+hubB    res 1
+total   res 1
+loads   res 1
+tag     res 1
+        fit 496
+
+        org WINDOW                      ' image A: add 1
+imageA
+ _ret_  add total,#1
+        long 0[214]                     ' padding: a 215-long image
+endA
+        fit $400
+
+        org WINDOW                      ' image B: double
+imageB
+ _ret_  shl total,#1
+endB
+        fit $400
+
+        orgh
+program byte 1,1,2,1,0                  ' A, A again (no load), B, A (loaded again): ((0+1+1)*2)+1 = 5

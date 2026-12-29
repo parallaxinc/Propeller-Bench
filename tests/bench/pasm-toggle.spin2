@@ -1,0 +1,7 @@
+CON _clkfreq = 200_000_000
+DAT org
+loop add x,#1
+     drvl #56
+     drvh #56
+     jmp #loop
+x long 0

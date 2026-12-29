@@ -1,0 +1,91 @@
+# Three findings for the P2 Knowledge Base (github.com/ironsheep/P2-Knowledge-Base), 11 Dec 2026
+#
+# From a user's report to Propeller Bench: a PSRAM driver that runs on a P2 Edge stalled in the Bench's simulator.
+# Three things the simulator had wrong turned out to be things the Knowledge Base (v1.26.0, as packed in the Bench)
+# does not say. None of them contradicts the Knowledge Base; each adds to a place where it is silent or says
+# "unpredictable" / "not documented".
+#
+# How sure each one is, is given with it. Findings 2 and 3 were measured on Chip Gracey's P2 on 11 Dec 2026, at his
+# request ("if it is an exploitable thing, we should cover it. Let's make a P2 test."), at 20 MHz and at 200 MHz.
+# Finding 1 is from the P2 Verilog and from the driver's own behaviour on hardware - it has no test of its own yet.
+#
+# Propeller Bench adds these to its own copy when it packs the Knowledge Base (tools/kb-corrections.js).
+
+findings:
+
+  - id: ret_prefix_on_push_pop
+    fact: >-
+      _RET_ on a PUSH or a POP moves the stack once, not twice, and the return is to the top of the stack as it was
+      before the instruction. '_RET_ PUSH #x' returns to the caller and leaves x on the stack, so the NEXT return
+      goes to x. '_RET_ POP D' puts the top of the stack in D and returns to that same value; one level is gone.
+    evidence:
+      - "P2 Verilog, cog.sv (the stack moves once in an instruction that both pushes or pops and returns)"
+      - "A PSRAM driver ends its start-up with '_ret_ push #notify' and runs on a P2 Edge: the return is to the caller, and the routine's next return goes to notify"
+    confidence: "Verilog and one working program. NOT yet measured by a test made for it."
+    where_it_belongs:
+      - file: deliverables/ai/P2/language/pasm2/ret.yaml
+        key: ret_prefix_form
+        after: "so '_RET_ CALL #target' is a plain CALL."
+      - file: deliverables/ai/P2/language/pasm2/concepts/conditional_execution.yaml
+        note: "beside the '_RET_ CALL' caveat"
+      - file: deliverables/ai/P2/language/pasm2/push.yaml
+      - file: deliverables/ai/P2/language/pasm2/pop.yaml
+
+  - id: sync_io_registers_smart_output
+    fact: >-
+      With P_SYNC_IO the pad passes its output through a clocked register as well as its input, and a smart pin's
+      output goes through that register too - not only OUT driven by a cog. A smart pin's edges therefore leave
+      later with P_SYNC_IO than without it.
+    measured:
+      setup: "P41 a transition output (%00101, X = 8), P40 a plain input watching it; clocks from a WYPIN #1 to the edge seen on P40, the pin started by DIRH and the WYPIN sent 8 clocks later (the first number of each DIRH series under finding 3)"
+      without_sync_io: { at_20_MHz: 18, at_200_MHz: 19 }
+      with_sync_io:    { at_20_MHz: 20, at_200_MHz: 20 }
+      note: "The whole sweeps are under finding 3. The numbers include the watching pin's input path, so only their differences are the finding."
+    evidence:
+      - "P2 Verilog, PAD_IO.sv"
+      - "Measured on a P2, 11 Dec 2026, at 20 MHz and 200 MHz"
+      - "The PSRAM driver: a P_SYNC_IO transition clock beside a P_SYNC_IO streamer bus lines up on a P2 Edge, and only does so if the smart pin's output is registered like the streamer's"
+    where_it_belongs:
+      - file: deliverables/ai/P2/language/spin2/symbols/spin2-builtin-symbols-complete.yaml
+        key: "p_sync_io / description"
+        now: "Select synchronous I/O"
+      - file: deliverables/ai/P2/architecture/smart_pins.yaml
+        note: "wherever the pin-configuration bits are described"
+
+  - id: wrpin_with_dir_high_starts_base_period_a_clock_sooner
+    fact: >-
+      A transition output (%00101) whose mode is written by WRPIN while DIR is already high begins its base period
+      ONE CLOCK SOONER than one started in the usual order (WRPIN, WXPIN, then DIRH). It makes no difference whether
+      WXPIN comes before or after that WRPIN, and it is the same with and without P_SYNC_IO, at 20 MHz and 200 MHz.
+      It is repeatable, not unpredictable - though it was not a designed-in use, and only this mode was measured.
+    designer: "Chip Gracey, 11 Dec 2026: \"I wasn't really thinking about that possibility during the design process, but if it is an exploitable thing, we should cover it.\""
+    measured:
+      setup: >-
+        P41 a transition output with X = 8; P40 a plain input with its A input from P41 and an event on its rise.
+        The pin is started, then WYPIN #1 is sent 8+d clocks later for d = 0..7, and the clocks from the WYPIN to the
+        edge are counted. The series steps down by one as d grows and jumps up by 8 where the WYPIN crosses a base
+        period boundary - the place of the jump shows where the base period began.
+      at_200_MHz:
+        started_by_DIRH:                        [19, 18, 17, 24, 23, 22, 21, 20]
+        WRPIN_with_DIR_high_WXPIN_before:       [18, 17, 24, 23, 22, 21, 20, 19]
+        WRPIN_with_DIR_high_WXPIN_after:        [18, 17, 24, 23, 22, 21, 20, 19]
+        started_by_DIRH_P_SYNC_IO:              [20, 19, 18, 25, 24, 23, 22, 21]
+        WRPIN_with_DIR_high_P_SYNC_IO_X_before: [19, 18, 25, 24, 23, 22, 21, 20]
+        WRPIN_with_DIR_high_P_SYNC_IO_X_after:  [19, 18, 25, 24, 23, 22, 21, 20]
+      at_20_MHz:
+        started_by_DIRH:                        [18, 17, 16, 23, 22, 21, 20, 19]
+        WRPIN_with_DIR_high_WXPIN_before:       [17, 16, 23, 22, 21, 20, 19, 18]
+        WRPIN_with_DIR_high_WXPIN_after:        [17, 16, 23, 22, 21, 20, 19, 18]
+        started_by_DIRH_P_SYNC_IO:              [20, 19, 18, 25, 24, 23, 22, 21]
+        WRPIN_with_DIR_high_P_SYNC_IO_X_before: [19, 18, 25, 24, 23, 22, 21, 20]
+        WRPIN_with_DIR_high_P_SYNC_IO_X_after:  [19, 18, 25, 24, 23, 22, 21, 20]
+    not_measured: "Other smart pin modes (pulse, NCO and the rest); other base periods; what else a WRPIN with DIR high does to a mode's state."
+    where_it_belongs:
+      - file: deliverables/ai/P2/language/pasm2/wrpin.yaml
+        after: "a WRPIN while DIR is high changes the use of the pin's state bits and gives unpredictable behavior."
+      - file: deliverables/ai/P2/architecture/smart_pins.yaml
+        after: "and causes unpredictable behavior in the newly-selected mode."
+      - file: deliverables/ai/P2/architecture/smart-pins/smart-pin-00101-transition-output.yaml
+        key: "pin_behavior / timing"
+        now: "the time from the write to that first base period boundary is not documented"
+      - note: "The rule 'configure while DIR is low' stays; this is what is known of the exception."

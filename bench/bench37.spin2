@@ -1,0 +1,357 @@
+' P2 bench batch 37: hub-control instruction timing in each cog, from a known hub RAM slot. Cog n (0..3; cog 0 runs it
+' itself) syncs with a RDLONG, waits k clocks (k = 0..7) and times one instruction (CT before and after: clocks + 2):
+' LOCKTRY WC, COGID D, LOCKREL D, LOCKREL D WC, COGINIT #7 (of a cog that loops), COGSTOP #7.
+' BENCH-CLOCKS 20_000_000 200_000_000
+CON _clkfreq = 200_000_000
+
+VAR long par[4], rbuf[48], dflag
+
+PUB go()
+  par[1] := @rbuf
+  par[2] := @meas_img
+  par[3] := @stub_img
+  coginit(0, @bench, @par)
+
+DAT             org
+bench           debug("BENCH 37 START")
+                mov     pp, ptra
+                locknew lk                  wc
+                wrlong  lk, pp
+                mov     t, pp
+                add     t, #8
+                rdlong  ip, t
+                mov     n, #0
+.cog            mov     t, pp
+                add     t, #4
+                rdlong  rp, t
+                mov     dp, rp
+                add     dp, #192
+                wrlong  #0, dp
+                cmp     n, #0               wz
+        if_z    jmp     #.self
+                setq    pp
+                coginit n, ip
+.w              rdlong  t, dp               wz
+        if_z    jmp     #.w
+                cogstop n
+                jmp     #.show
+.self           mov     ptra, pp
+                call    #self_meas
+.show           waitx   ##1000
+                setq    #47
+                rdlong  rr0, rp
+                debug("BENCH37 cog", udec_(n), " locktry :: ", udec_(rr0), " ", udec_(rr1), " ", udec_(rr2), " ", udec_(rr3), " ", udec_(rr4), " ", udec_(rr5), " ", udec_(rr6), " ", udec_(rr7))
+                debug("BENCH37 cog", udec_(n), " cogid :: ", udec_(rr8), " ", udec_(rr9), " ", udec_(rr10), " ", udec_(rr11), " ", udec_(rr12), " ", udec_(rr13), " ", udec_(rr14), " ", udec_(rr15))
+                debug("BENCH37 cog", udec_(n), " lockrel :: ", udec_(rr16), " ", udec_(rr17), " ", udec_(rr18), " ", udec_(rr19), " ", udec_(rr20), " ", udec_(rr21), " ", udec_(rr22), " ", udec_(rr23))
+                debug("BENCH37 cog", udec_(n), " lockrelwc :: ", udec_(rr24), " ", udec_(rr25), " ", udec_(rr26), " ", udec_(rr27), " ", udec_(rr28), " ", udec_(rr29), " ", udec_(rr30), " ", udec_(rr31))
+                debug("BENCH37 cog", udec_(n), " coginit :: ", udec_(rr32), " ", udec_(rr33), " ", udec_(rr34), " ", udec_(rr35), " ", udec_(rr36), " ", udec_(rr37), " ", udec_(rr38), " ", udec_(rr39))
+                debug("BENCH37 cog", udec_(n), " cogstop :: ", udec_(rr40), " ", udec_(rr41), " ", udec_(rr42), " ", udec_(rr43), " ", udec_(rr44), " ", udec_(rr45), " ", udec_(rr46), " ", udec_(rr47))
+                waitx   ##200_000
+                add     n, #1
+                cmp     n, #4               wc
+        if_c    jmp     #.cog
+                debug("BENCH DONE")
+                jmp     #$
+
+self_meas
+                rdlong  mlk, ptra++
+                rdlong  mrp, ptra++
+                rdlong  mstub, ptra++
+                rdlong  mstub, ptra
+                mov     mdp, mrp
+                add     mdp, #192
+                mov     mk, #0
+.slocktry      nop
+                rdlong  mt, mrp             ' sync to a hub slot
+                waitx   mk
+                getct   ma
+                locktry mlk                 wc
+                getct   mb
+                lockrel mlk
+                sub     mb, ma
+                mov     mt, mk
+                add     mt, #0
+                shl     mt, #2
+                add     mt, mrp
+                wrlong  mb, mt
+                add     mk, #1
+                cmp     mk, #8              wc
+        if_c    jmp     #.slocktry
+                mov     mk, #0
+.scogid        nop
+                rdlong  mt, mrp             ' sync to a hub slot
+                waitx   mk
+                getct   ma
+                cogid   mt
+                getct   mb
+                nop
+                sub     mb, ma
+                mov     mt, mk
+                add     mt, #8
+                shl     mt, #2
+                add     mt, mrp
+                wrlong  mb, mt
+                add     mk, #1
+                cmp     mk, #8              wc
+        if_c    jmp     #.scogid
+                mov     mk, #0
+.slockrel      locktry mlk                 wc
+                rdlong  mt, mrp             ' sync to a hub slot
+                waitx   mk
+                getct   ma
+                lockrel mlk
+                getct   mb
+                nop
+                sub     mb, ma
+                mov     mt, mk
+                add     mt, #16
+                shl     mt, #2
+                add     mt, mrp
+                wrlong  mb, mt
+                add     mk, #1
+                cmp     mk, #8              wc
+        if_c    jmp     #.slockrel
+                mov     mk, #0
+.slockrelwc    locktry mlk                 wc
+                rdlong  mt, mrp             ' sync to a hub slot
+                waitx   mk
+                getct   ma
+                lockrel mlk                 wc
+                getct   mb
+                nop
+                sub     mb, ma
+                mov     mt, mk
+                add     mt, #24
+                shl     mt, #2
+                add     mt, mrp
+                wrlong  mb, mt
+                add     mk, #1
+                cmp     mk, #8              wc
+        if_c    jmp     #.slockrelwc
+                mov     mk, #0
+.scoginit      nop
+                rdlong  mt, mrp             ' sync to a hub slot
+                waitx   mk
+                getct   ma
+                coginit #7, mstub
+                getct   mb
+                cogstop #7
+                sub     mb, ma
+                mov     mt, mk
+                add     mt, #32
+                shl     mt, #2
+                add     mt, mrp
+                wrlong  mb, mt
+                add     mk, #1
+                cmp     mk, #8              wc
+        if_c    jmp     #.scoginit
+                mov     mk, #0
+.scogstop      coginit #7, mstub
+                waitx   ##50
+                rdlong  mt, mrp             ' sync to a hub slot
+                waitx   mk
+                getct   ma
+                cogstop #7
+                getct   mb
+                nop
+                sub     mb, ma
+                mov     mt, mk
+                add     mt, #40
+                shl     mt, #2
+                add     mt, mrp
+                wrlong  mb, mt
+                add     mk, #1
+                cmp     mk, #8              wc
+        if_c    jmp     #.scogstop
+                ret
+
+pp              long    0
+lk              long    0
+n               long    0
+t               long    0
+rp              long    0
+dp              long    0
+ip              long    0
+mlk             long    0
+mrp             long    0
+mdp             long    0
+mstub           long    0
+mk              long    0
+mt              long    0
+ma              long    0
+mb              long    0
+rr0             long    0
+rr1             long    0
+rr2             long    0
+rr3             long    0
+rr4             long    0
+rr5             long    0
+rr6             long    0
+rr7             long    0
+rr8             long    0
+rr9             long    0
+rr10            long    0
+rr11            long    0
+rr12            long    0
+rr13            long    0
+rr14            long    0
+rr15            long    0
+rr16            long    0
+rr17            long    0
+rr18            long    0
+rr19            long    0
+rr20            long    0
+rr21            long    0
+rr22            long    0
+rr23            long    0
+rr24            long    0
+rr25            long    0
+rr26            long    0
+rr27            long    0
+rr28            long    0
+rr29            long    0
+rr30            long    0
+rr31            long    0
+rr32            long    0
+rr33            long    0
+rr34            long    0
+rr35            long    0
+rr36            long    0
+rr37            long    0
+rr38            long    0
+rr39            long    0
+rr40            long    0
+rr41            long    0
+rr42            long    0
+rr43            long    0
+rr44            long    0
+rr45            long    0
+rr46            long    0
+rr47            long    0
+
+' cogs 1..3 run the same measurement from their own registers
+                org
+meas_img
+                rdlong  xlk, ptra++
+                rdlong  xrp, ptra++
+                rdlong  xstub, ptra++
+                rdlong  xstub, ptra
+                mov     xdp, xrp
+                add     xdp, #192
+                waitx   ##100_000           ' (let the INIT line go out first)
+                mov     xk, #0
+.xlocktry      nop
+                rdlong  xt, xrp             ' sync to a hub slot
+                waitx   xk
+                getct   xa
+                locktry xlk                 wc
+                getct   xb
+                lockrel xlk
+                sub     xb, xa
+                mov     xt, xk
+                add     xt, #0
+                shl     xt, #2
+                add     xt, xrp
+                wrlong  xb, xt
+                add     xk, #1
+                cmp     xk, #8              wc
+        if_c    jmp     #.xlocktry
+                mov     xk, #0
+.xcogid        nop
+                rdlong  xt, xrp             ' sync to a hub slot
+                waitx   xk
+                getct   xa
+                cogid   xt
+                getct   xb
+                nop
+                sub     xb, xa
+                mov     xt, xk
+                add     xt, #8
+                shl     xt, #2
+                add     xt, xrp
+                wrlong  xb, xt
+                add     xk, #1
+                cmp     xk, #8              wc
+        if_c    jmp     #.xcogid
+                mov     xk, #0
+.xlockrel      locktry xlk                 wc
+                rdlong  xt, xrp             ' sync to a hub slot
+                waitx   xk
+                getct   xa
+                lockrel xlk
+                getct   xb
+                nop
+                sub     xb, xa
+                mov     xt, xk
+                add     xt, #16
+                shl     xt, #2
+                add     xt, xrp
+                wrlong  xb, xt
+                add     xk, #1
+                cmp     xk, #8              wc
+        if_c    jmp     #.xlockrel
+                mov     xk, #0
+.xlockrelwc    locktry xlk                 wc
+                rdlong  xt, xrp             ' sync to a hub slot
+                waitx   xk
+                getct   xa
+                lockrel xlk                 wc
+                getct   xb
+                nop
+                sub     xb, xa
+                mov     xt, xk
+                add     xt, #24
+                shl     xt, #2
+                add     xt, xrp
+                wrlong  xb, xt
+                add     xk, #1
+                cmp     xk, #8              wc
+        if_c    jmp     #.xlockrelwc
+                mov     xk, #0
+.xcoginit      nop
+                rdlong  xt, xrp             ' sync to a hub slot
+                waitx   xk
+                getct   xa
+                coginit #7, xstub
+                getct   xb
+                cogstop #7
+                sub     xb, xa
+                mov     xt, xk
+                add     xt, #32
+                shl     xt, #2
+                add     xt, xrp
+                wrlong  xb, xt
+                add     xk, #1
+                cmp     xk, #8              wc
+        if_c    jmp     #.xcoginit
+                mov     xk, #0
+.xcogstop      coginit #7, xstub
+                waitx   ##50
+                rdlong  xt, xrp             ' sync to a hub slot
+                waitx   xk
+                getct   xa
+                cogstop #7
+                getct   xb
+                nop
+                sub     xb, xa
+                mov     xt, xk
+                add     xt, #40
+                shl     xt, #2
+                add     xt, xrp
+                wrlong  xb, xt
+                add     xk, #1
+                cmp     xk, #8              wc
+        if_c    jmp     #.xcogstop
+                wrlong  #1, xdp
+                jmp     #$
+xlk             long    0
+xrp             long    0
+xdp             long    0
+xstub           long    0
+xk              long    0
+xt              long    0
+xa              long    0
+xb              long    0
+
+                org
+stub_img        jmp     #$

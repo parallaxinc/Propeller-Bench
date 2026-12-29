@@ -1,0 +1,142 @@
+' P2 bench batch 78: clocks from a Spin2 PINSTART's DIRH to inline PASM (bench63's updown path). P40 counts the clocks
+' its A input (P43, held high) is high from its DIRH (P_COUNT_HIGHS, X = 0: a running count), so the RDPIN that opens
+' the inline code reads the clocks gone by. Each probe starts with an inline WAITX R, R = 0 .. 7: every hub phase.
+' Kinds: 0 pinstart, WAITUS(10), inline (as bench63); 1 pinstart, inline; 2 pinstart, WAITMS(1), inline;
+' 3 pinstart, an empty inline block, inline; 4 pinstart, WAITCT(GETCT() + 1000), inline; 5 pinstart, WAITX-free Spin2
+' statements (three assignments), inline; 6 the pin started inside one inline block, WAITX #100, RDPIN (the pin's own
+' count, no Spin2 in between); 7 the same with no WAITX; 8 .. 13 bench58's statements between its PINSTART and its
+' capture: WRPIN + PINL; LONGFILL of 256 longs; two DAT array writes; GETCT() + CLKFREQ / 1000 stored; COGINIT; 13 all
+' but the COGINIT.
+' No jumpers.
+' BENCH-CLOCKS 20_000_000 200_000_000
+'
+'   dirh K R :: clocks
+CON _clkfreq = 200_000_000
+
+VAR long abuf[256]
+
+PUB go() | k, r
+  debug("BENCH 78 START")
+  repeat k from 0 to 13
+    repeat r from 0 to 7
+      probe(k, r)
+  debug("BENCH DONE")
+  repeat
+
+PRI probe(k, r) | a, b, c
+  org
+        waitx   r                       ' (every hub phase)
+  end
+  pinclear(40 addpins 3)
+  pinh(43)
+  pinstart(41, P_COUNT_RISES | P_MINUS1_A, 0, 0)
+  pinstart(42, P_REG_UP_DOWN | P_MINUS2_A | P_PLUS1_B, 0, 0)
+  case k
+    0:
+      pinstart(40, P_COUNT_HIGHS | P_PLUS3_A, 0, 0)
+      waitus(10)
+      org
+        rdpin   a, #40
+      end
+    1:
+      pinstart(40, P_COUNT_HIGHS | P_PLUS3_A, 0, 0)
+      org
+        rdpin   a, #40
+      end
+    2:
+      pinstart(40, P_COUNT_HIGHS | P_PLUS3_A, 0, 0)
+      waitms(1)
+      org
+        rdpin   a, #40
+      end
+    3:
+      pinstart(40, P_COUNT_HIGHS | P_PLUS3_A, 0, 0)
+      org
+        nop
+      end
+      org
+        rdpin   a, #40
+      end
+    4:
+      pinstart(40, P_COUNT_HIGHS | P_PLUS3_A, 0, 0)
+      waitct(getct() + 1000)
+      org
+        rdpin   a, #40
+      end
+    5:
+      pinstart(40, P_COUNT_HIGHS | P_PLUS3_A, 0, 0)
+      b := r
+      c := b + k
+      b := c
+      org
+        rdpin   a, #40
+      end
+    6:
+      org
+        fltl    #40
+        wrpin   ##P_COUNT_HIGHS | P_PLUS3_A, #40
+        wxpin   #0, #40
+        wypin   #0, #40
+        dirh    #40
+        waitx   #100
+        rdpin   a, #40
+      end
+    7:
+      org
+        fltl    #40
+        wrpin   ##P_COUNT_HIGHS | P_PLUS3_A, #40
+        wxpin   #0, #40
+        wypin   #0, #40
+        dirh    #40
+        rdpin   a, #40
+      end
+    8:
+      pinstart(40, P_COUNT_HIGHS | P_PLUS3_A, 0, 0)
+      wrpin(9, P_TT_10)
+      pinl(9)
+      org
+        rdpin   a, #40
+      end
+    9:
+      pinstart(40, P_COUNT_HIGHS | P_PLUS3_A, 0, 0)
+      longfill(@abuf, 0, 256)
+      org
+        rdpin   a, #40
+      end
+    10:
+      pinstart(40, P_COUNT_HIGHS | P_PLUS3_A, 0, 0)
+      par[1] := @abuf
+      par[4] := 1
+      org
+        rdpin   a, #40
+      end
+    11:
+      pinstart(40, P_COUNT_HIGHS | P_PLUS3_A, 0, 0)
+      par[0] := getct() + clkfreq / 1000
+      org
+        rdpin   a, #40
+      end
+    12:
+      pinstart(40, P_COUNT_HIGHS | P_PLUS3_A, 0, 0)
+      coginit(1, @stp, @par)
+      org
+        rdpin   a, #40
+      end
+    13:
+      pinstart(40, P_COUNT_HIGHS | P_PLUS3_A, 0, 0)
+      longfill(@abuf, 0, 256)
+      par[1] := @abuf
+      par[4] := 1
+      par[0] := getct() + clkfreq / 1000
+      org
+        rdpin   a, #40
+      end
+  debug("BENCH78 dirh ", udec_(k), " ", udec_(r), " :: ", udec_(a))
+  pinclear(40 addpins 3)
+
+DAT
+par     long    0[5]
+
+        org
+stp     cogid   pa
+        cogstop pa

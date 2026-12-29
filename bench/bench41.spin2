@@ -1,0 +1,262 @@
+' P2 bench batch 41: the USB pins' status changes while a pair is set up (batch 24's hand-off depends on them: they set
+' the logger's loop phase). The logger is reset, then cog 0 runs batch 24's setup (pins off, NCO zeroed, on, DIRH, a
+' wait), and the log is printed: clocks from the logger's start (top 15 bits), bit 16 = device side, status[15:0].
+' Then the same with the setup's DIRH 'k' clocks later (WAITX k after the log reset, k = 0..7: the phase of it all).
+' BENCH-WIRES 0-2 1-3
+' BENCH-FLOAT-HIGH 0-7
+' BENCH-CLOCKS 20_000_000 200_000_000
+'
+'   NAME setup k :: tsop (clocks from the logger's start to just before the setup), count, then the changes (up to 16)
+' Full speed (12 Mbps) needs a clock above 48 MHz, so at 20 MHz only the low-speed tests run.
+CON _clkfreq = 200_000_000
+  LOGMAX = 24
+
+VAR long logbuf[LOGMAX * 2], ctl[4]          ' ctl: [0] reset request, [1] count, [2] pause, [3] test start CT
+
+PUB go() | fs, ls, lp
+  fs := (12_000_000 frac clkfreq) >> 16      ' baud fractions for WXPIN (must stay under clkfreq / 4)
+  ls := (1_500_000 frac clkfreq) >> 16
+  lp := @logbuf
+  coginit(1, @logger, @logbuf)
+  coginit(0, @bench, @fs)                    ' PTRA = @fs: fs, ls, lp (locals sit in a row)
+
+DAT             org
+' ── cog 0: the tests ──
+bench           rdlong  fsb, ptra++
+                rdlong  lsb, ptra++
+                rdlong  logp, ptra++
+                debug("BENCH 41 START")
+                mov     ctlp, logp                  ' the logger's control block follows its buffer
+                add     ctlp, #LOGMAX * 8
+
+                cmp     fsb, ##$4000                wc
+        if_nc   jmp     #.low
+                mov     mode_h, ##$C000             ' host, full speed
+                or      mode_h, fsb
+                mov     mode_d, ##$4000             ' device, full speed (pull-up on DP)
+                or      mode_d, fsb
+                mov     kk, #0
+.fk             call    #sutest
+                debug("BENCH41 full-speed setup ", udec_(kk), " :: ", udec_(tsop), " ", uhex_long_(n), " ", uhex_long_(l0), " ", uhex_long_(l1), " ", uhex_long_(l2), " ", uhex_long_(l3), " ", uhex_long_(l4), " ", uhex_long_(l5), " ", uhex_long_(l6), " ", uhex_long_(l7))
+                debug("BENCH41 full-speed setup ", udec_(kk), " :: log2 ", uhex_long_(l8), " ", uhex_long_(l9), " ", uhex_long_(l10), " ", uhex_long_(l11), " ", uhex_long_(l12), " ", uhex_long_(l13), " ", uhex_long_(l14), " ", uhex_long_(l15))
+                add     kk, #1
+                cmp     kk, #8                      wc
+        if_c    jmp     #.fk
+.low
+                mov     mode_h, ##$8000             ' host, low speed
+                or      mode_h, lsb
+                mov     mode_d, lsb                 ' device, low speed (pull-up on DM)
+                mov     kk, #0
+.lk             call    #sutest
+                debug("BENCH41 low-speed setup ", udec_(kk), " :: ", udec_(tsop), " ", uhex_long_(n), " ", uhex_long_(l0), " ", uhex_long_(l1), " ", uhex_long_(l2), " ", uhex_long_(l3), " ", uhex_long_(l4), " ", uhex_long_(l5), " ", uhex_long_(l6), " ", uhex_long_(l7))
+                debug("BENCH41 low-speed setup ", udec_(kk), " :: log2 ", uhex_long_(l8), " ", uhex_long_(l9), " ", uhex_long_(l10), " ", uhex_long_(l11), " ", uhex_long_(l12), " ", uhex_long_(l13), " ", uhex_long_(l14), " ", uhex_long_(l15))
+                add     kk, #1
+                cmp     kk, #8                      wc
+        if_c    jmp     #.lk
+
+                fltl    #0 addpins 3
+                wrpin   #0, #0 addpins 3
+                cogstop #1
+                debug("BENCH DONE")
+                jmp     #$
+
+' log the setup: pins off first (and quiet), logger reset, WAITX kk, setup, then read the log
+sutest          fltl    #0 addpins 3
+                wrpin   #0, #0 addpins 3
+                waitx   ##20_000
+                call    #logreset
+                waitx   kk
+                getct   tsop
+                call    #setup
+                waitx   ##20_000
+                jmp     #logread
+
+' both pairs off, set up, on; settle, then read each side's status
+idle            call    #setup
+                rqpin   s0, #0
+        _ret_   rqpin   s2, #2
+
+' both pairs off, NCOs zeroed, set up, on, then a while of nothing (each test starts from the same state)
+setup           fltl    #0 addpins 3
+                wrpin   #%00110_0, #0 addpins 3     ' zero the USB NCO (X[31:16]): NCO mode in reset loads it from X[15:0]
+                wxpin   #0, #0 addpins 3            ' (so every packet starts at the same NCO phase, whatever ran before)
+                waitx   #8
+                wrpin   ##%1_11011_0, #0 addpins 3
+                wxpin   mode_h, #0
+                wxpin   mode_d, #2
+                dirh    #0 addpins 3
+        _ret_   waitx   ##20_000                    ' a while of nothing: steady state
+
+' host sends a packet to the device (its own receiver hears it too)
+h2d             mov     sendpin, #0
+                jmp     #sendpk
+' device answers with a packet to the host
+d2h             mov     sendpin, #2
+sendpk          call    #setup                      ' from a fresh start, so the packet's timing doesn't depend on DEBUG's
+                mov     pk, #pk1
+                mov     k, #6                       ' bytes in pk1
+                mov     p, sendpin
+                add     p, #1                       ' the DP pin's IN: room in the FIFO
+                mov     pp, sendpin
+                or      pp, #%001_000000            ' both pins of the pair (ADDPINS 1)
+                call    #room                       ' (on silicon DP's IN starts low, so this one waits it out)
+                mov     tw0, tw                     ' what was left of that wait: 0 = it timed out
+                call    #logreset                   ' times are from here: the SOP write
+                getct   tsop                        ' (batch 24: when the SOP goes out)
+                wypin   #$80, pp                    ' start of packet
+.nx             call    #room
+                alts    pk
+                mov     t, 0-0
+                add     pk, #1
+                wypin   t, pp
+                djnz    k, #.nx
+                waitx   ##30_000                    ' the packet, EOP and quiet afterwards
+                jmp     #logread
+
+' wait (at most ~80k clocks) for room in the transmit FIFO: the DP pin's IN
+room            mov     tw, ##10_000
+.w              testp   p                           wc
+        if_c    ret
+                djnz    tw, #.w
+                ret
+
+' the logger: start afresh (it clears its count and notes the start clock)
+logreset        mov     t, ctlp
+                wrlong  #1, t
+.w              rdlong  t2, t
+                tjnz    t2, #.w
+                ret
+
+' copy up to 16 log entries (as ct:pin:status) into l0..l15, and the count into n
+logread         mov     t, ctlp
+                add     t, #4
+                rdlong  n, t
+                add     t, #8
+                rdlong  t0, t                       ' the test's start clock
+                sub     tsop, t0                    ' (batch 24)
+                mov     i, #0
+                mov     q, logp
+.l              cmp     i, n                        wc
+        if_nc   jmp     #.z
+                cmp     i, #16                      wc
+        if_nc   ret
+                rdlong  t, q                        ' ct
+                add     q, #4
+                rdlong  t2, q                       ' pin << 16 | status
+                add     q, #4
+                sub     t, t0
+                fle     t, ##$7FFF
+                shl     t, #17                      ' clocks since the start (to 32767) in the top 15 bits
+                testb   t2, #16                     wc  ' bit 16 set: the device (P2) side
+                bitc    t, #16
+                and     t2, ##$FFFF                 ' status[15:0] in the low 16 bits
+                or      t, t2
+                altd    i, #l0
+                mov     0-0, t
+                add     i, #1
+                jmp     #.l
+.z              cmp     i, #16                      wc
+        if_nc   ret
+                altd    i, #l0
+                mov     0-0, #0
+                add     i, #1
+                jmp     #.z
+
+pk1             long    $C3, $01, $02, $FF, $FF, $A5   ' DATA0-style PID, bytes, two $FFs (bit stuffing), $A5
+fsb             long    0
+lsb             long    0
+logp            long    0
+ctlp            long    0
+mode_h          long    0
+mode_d          long    0
+s0              long    0
+s2              long    0
+sendpin         long    0
+pp              long    0
+tw0             long    0
+tw              long    0
+pk              long    0
+k               long    0
+p               long    0
+t               long    0
+t0              long    0
+t2              long    0
+n               long    0
+i               long    0
+q               long    0
+l0              long    0
+l1              long    0
+l2              long    0
+l3              long    0
+l4              long    0
+l5              long    0
+l6              long    0
+l7              long    0
+l8              long    0
+l9              long    0
+l10             long    0
+l11             long    0
+l12             long    0
+l13             long    0
+l14             long    0
+l15             long    0
+tsop            long    0
+kk              long    0
+
+' ── cog 1: the logger ── PTRA = the log buffer, followed by the control block
+                org
+logger          mov     lbuf, ptra
+                mov     lctl, ptra
+                add     lctl, #LOGMAX * 8
+.top            rdlong  lt, lctl                    ' a reset request?
+                tjz     lt, #.run
+                mov     lcount, #0
+                mov     lptr, lbuf
+                mov     lprev0, ##$FFFF_FFFF
+                mov     lprev2, ##$FFFF_FFFF
+                getct   lt
+                mov     lt2, lctl
+                add     lt2, #12
+                wrlong  lt, lt2                     ' the start clock
+                mov     lt2, lctl
+                add     lt2, #4
+                wrlong  #0, lt2
+                wrlong  #0, lctl                    ' done
+.run            rqpin   ls0, #0
+                getct   lct
+                and     ls0, ##$FFFF
+                cmp     ls0, lprev0                 wz
+        if_nz   mov     lprev0, ls0
+        if_nz   mov     lpin, #0
+        if_nz   call    #.put
+                rqpin   ls0, #2
+                getct   lct
+                and     ls0, ##$FFFF
+                cmp     ls0, lprev2                 wz
+        if_nz   mov     lprev2, ls0
+        if_nz   mov     lpin, ##$1_0000
+        if_nz   call    #.put
+                jmp     #.top
+.put            cmp     lcount, #LOGMAX             wc
+        if_nc   ret
+                wrlong  lct, lptr
+                add     lptr, #4
+                or      ls0, lpin
+                wrlong  ls0, lptr
+                add     lptr, #4
+                add     lcount, #1
+                mov     lt2, lctl
+                add     lt2, #4
+        _ret_   wrlong  lcount, lt2
+
+lbuf            long    0
+lctl            long    0
+lptr            long    0
+lcount          long    0
+lprev0          long    0
+lprev2          long    0
+ls0             long    0
+lpin            long    0
+lct             long    0
+lt              long    0
+lt2             long    0

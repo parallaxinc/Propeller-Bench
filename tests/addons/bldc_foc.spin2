@@ -1,0 +1,266 @@
+' bldc_foc.spin2 - a brushless motor on a DRV8313-style driver with an AS5600 on the shaft, for a real P2 and the
+' Virtual P2 (Propeller Bench v233, Board > Motor...). One cog runs the loop: read the angle over I2C, work out the
+' electrical angle, put the voltage vector 90 degrees ahead of the rotor (voltage-mode FOC), and close a PID on
+' position or velocity. Everything in the VAR block below "live" may be read and written while it runs.
+'
+'   start(pinA, pinB, pinC, pinEn, pinScl, pinSda)   three PWM pins (smart pins, 20 kHz centre-aligned), the
+'                                                    driver's enable (-1: none), the AS5600's I2C pins
+'   learn()                                          find the motor: pole pairs, direction, electrical zero, and
+'                                                    its speed constant (Kv) - before closing a loop
+'   position(counts) / velocity(counts_per_s) / volts(permille) / off()
+'
+' Angles are in sensor counts, 4096 to a turn, counting on past a turn (multi-turn).
+CON
+  M_OFF  = 0
+  M_VOLT = 1
+  M_VEL  = 2
+  M_POS  = 3
+  PWM_HZ = 20_000
+
+VAR
+  long cog, ina_, inb_, inc_, en_, scl_, sda_, frame, hb, vm_mv
+  ' learned
+  long pp, dirn, zero, kv_rpm_v
+  ' live
+  long mode, target, uq, kp, ki, kd, umax, ilim
+  long angle, raw, vel, err, integ, loops, looptime, elec
+  long stack[128]
+
+PUB start(pinA, pinB, pinC, pinEn, pinScl, pinSda) : ok
+  ina_, inb_, inc_, en_, scl_, sda_ := pinA, pinB, pinC, pinEn, pinScl, pinSda
+  frame := clkfreq / (2 * PWM_HZ)                  ' a triangle PWM's period is two frames
+  hb := clkfreq / 2_000_000                        ' with the call, about half a bit of 400 kHz I2C
+  pp, dirn, zero, vm_mv := 7, 1, 0, 12_000
+  kp, ki, kd, umax, ilim := 3_000, 0, 30_000, 600, 300_000
+  pinfloat(scl_)
+  pinfloat(sda_)
+  i2c_write2($07, $03, $00)                        ' CONF: SF = %11, the sensor's fastest filter (0.286 ms)
+  pinstart(ina_, P_PWM_TRIANGLE | P_OE, frame << 16 | 1, 0)
+  pinstart(inb_, P_PWM_TRIANGLE | P_OE, frame << 16 | 1, 0)
+  pinstart(inc_, P_PWM_TRIANGLE | P_OE, frame << 16 | 1, 0)
+  if en_ >= 0
+    pinlow(en_)
+  raw := read_raw()
+  angle := raw
+  ok := cog := cogspin(NEWCOG, loop(), @stack) + 1
+
+PUB stop()
+  if cog
+    cogstop(cog - 1)
+    cog := 0
+  off_now()
+
+PUB off()
+  mode := M_OFF
+
+PUB supply(millivolts)                              ' the driver's VM, for learn()'s Kv
+  vm_mv := millivolts
+
+PUB get_angle() : a                                 ' counts, multi-turn
+  return angle
+
+PUB get_velocity() : v                              ' counts a second
+  return vel
+
+PUB gains(p, i, d, limit)                           ' kp, ki, kd x1000; the output limit in 1/1000 of half the supply
+  kp, ki, kd, umax := p, i, d, limit
+
+PUB stats() : n, us, e                              ' loops so far, the last loop's time (us), the PID's error
+  return loops, muldiv64(looptime, 1_000_000, clkfreq), err
+
+PUB volts(permille)
+  uq := permille
+  mode := M_VOLT
+
+PUB position(counts)
+  target := counts
+  integ := 0
+  mode := M_POS
+
+PUB velocity(cps)
+  target := cps
+  integ := 0
+  mode := M_VEL
+
+' find the motor (the loop cog is stopped while it runs; started again after)
+'   1. hold electrical 0 at a third of the supply: the rotor turns to it; the sensor's count there is the zero
+'   2. turn the field two electrical turns forward, slowly: how far the rotor went gives the pole pairs and which way
+'      the sensor counts
+'   3. FOC at a quarter of the supply, unloaded: the speed it reaches gives Kv (the back-EMF)
+PUB learn() : p, d, z, k | a0, a1, e, t, c, v, was, ll
+  was := cog
+  if cog
+    cogstop(cog - 1)
+    cog := 0
+  repeat e from 0 to 90 step 3                       ' (ease onto electrical 0: no jolt)
+    vector(0, e * 333 / 90)
+    waitms(2)
+  waitms(400)
+  z := read_raw()
+  a0 := z
+  a1 := 0
+  repeat e from 0 to 720
+    vector(e, 333)
+    waitms(1)
+    v := read_raw()
+    a1 += wrap(v - a0)
+    a0 := v
+  d := a1 > 0 ? 1 : -1
+  p := (2 * 4096 + abs(a1) / 2) / abs(a1)
+  repeat e from 720 to 0 step 4                     ' (back again, gently)
+    vector(e, 333)
+    waitms(1)
+  pp, dirn, zero := p, d, z
+  ' the speed constant: FOC at 250 / 1000, unloaded, for 0.8 s; the velocity over the last 0.2 s
+  a1 := 0
+  a0 := read_raw()
+  t := c := getct()
+  repeat while getct() - t < clkfreq / 5 * 4
+    v := read_raw()
+    a1 += wrap(v - a0)
+    a0 := v
+    vector(elec_of(v) + 90, 250)
+    if getct() - t < clkfreq / 5 * 3
+      a1 := 0
+      c := getct()
+  v := muldiv64(abs(a1), clkfreq, getct() - c)     ' counts a second
+  ' a phase's peak: 250 / 1000 of half the supply; line to line, times sqrt 3; Kv = rpm a volt of that
+  ll := muldiv64(vm_mv, 250 * 1732, 2_000_000)      ' millivolts
+  k := muldiv64(abs(v) * 60, 1000, 4096 * ll)
+  kv_rpm_v := k
+  off_now()
+  raw := read_raw()
+  angle := raw
+  mode := M_OFF
+  if was
+    cog := cogspin(NEWCOG, loop(), @stack) + 1
+
+PUB learned() : p, d, z, k
+  return pp, dirn, zero, kv_rpm_v
+
+' ── the loop ──
+PRI loop() | t, last, a, prev, u, de, lasterr, now, dt
+  last := read_raw()
+  angle := last
+  lasterr := 0
+  t := getct()
+  repeat
+    now := getct()
+    dt := now - t
+    t := now
+    a := read_raw()
+    angle += wrap(a - last)
+    vel := (vel * 7 + wrap(a - last) * (clkfreq / dt)) / 8      ' (MULDIV64 is unsigned: signed values scale by hand)
+    last := a
+    raw := a
+    elec := elec_of(a)
+    case mode
+      M_OFF:
+        off_now()
+        next
+      M_VOLT:
+        u := uq
+      M_POS, M_VEL:
+        err := target - (mode == M_POS ? angle : vel)
+        integ := -ilim #> (integ + err * (dt / (clkfreq / 1_000_000)) / 1000) <# ilim
+        de := mode == M_POS ? -vel : (err - lasterr) * (clkfreq / dt)
+        lasterr := err
+        u := (kp * err + ki * (integ / 1000) + kd / 1000 * de) / 1000
+    u := -umax #> u <# umax
+    vector(elec + (u * dirn >= 0 ? 90 : -90), abs u)        ' (positive: the way the sensor counts up)
+    loops++
+    looptime := dt
+
+' the voltage vector at electrical angle e (degrees) and magnitude m (1/1000 of half the supply)
+PRI vector(e, m) | h
+  h := frame / 2
+  if en_ >= 0
+    pinhigh(en_)
+  wypin(ina_, h + qcos(muldiv64(h, m, 1000), e, 360))
+  wypin(inb_, h + qcos(muldiv64(h, m, 1000), e - 120, 360))
+  wypin(inc_, h + qcos(muldiv64(h, m, 1000), e - 240, 360))
+
+PRI off_now()                                      ' the driver off (EN low), or with no EN all three low (a brake)
+  if en_ >= 0
+    pinlow(en_)
+  wypin(ina_, 0)
+  wypin(inb_, 0)
+  wypin(inc_, 0)
+
+' the electrical angle (degrees) at a sensor count
+PRI elec_of(a) : e
+  e := wrap(a - zero) * dirn * pp * 360 / 4096
+
+' a count difference as -2048..2047
+PRI wrap(d) : w
+  w := ((d + 2048) & 4095) - 2048
+
+' ── the AS5600 on I2C, bit-banged against the pull-ups ──
+PRI read_raw() : v
+  i2c_start()
+  i2c_wr($6C)
+  i2c_wr($0C)
+  i2c_start()
+  i2c_wr($6D)
+  v := i2c_rd(true) << 8
+  v |= i2c_rd(false)
+  i2c_stop()
+  v &= 4095
+
+PRI i2c_write2(r, b1, b2)
+  i2c_start()
+  i2c_wr($6C)
+  i2c_wr(r)
+  i2c_wr(b1)
+  i2c_wr(b2)
+  i2c_stop()
+
+PRI pause() | h
+  h := hb
+  org
+        waitx   h
+  end
+
+PRI i2c_start()
+  pinfloat(sda_)
+  pinfloat(scl_)
+  pause()
+  pinlow(sda_)
+  pause()
+  pinlow(scl_)
+
+PRI i2c_stop()
+  pinlow(sda_)
+  pause()
+  pinfloat(scl_)
+  pause()
+  pinfloat(sda_)
+
+PRI i2c_wr(b) : ack | i
+  repeat i from 7 to 0
+    if (b >> i) & 1
+      pinfloat(sda_)
+    else
+      pinlow(sda_)
+    pinfloat(scl_)
+    pause()
+    pinlow(scl_)
+  pinfloat(sda_)
+  pinfloat(scl_)
+  pause()
+  ack := pinread(sda_) == 0
+  pinlow(scl_)
+
+PRI i2c_rd(more) : b
+  pinfloat(sda_)
+  repeat 8
+    pinfloat(scl_)
+    pause()
+    b := (b << 1) | pinread(sda_)
+    pinlow(scl_)
+  if more
+    pinlow(sda_)
+  pinfloat(scl_)
+  pause()
+  pinlow(scl_)
+  pinfloat(sda_)

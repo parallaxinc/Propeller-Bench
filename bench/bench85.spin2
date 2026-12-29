@@ -1,0 +1,87 @@
+' P2 bench batch 85 (v109): a streamer capture through WRFAST's block wrap. Until v108 the simulator's capture modes
+' (WFBYTE / WFWORD / WFLONG) ran on through hub RAM whatever WRFAST's block count said.
+' $2000..$21FF is filled with $EE, P8..P15 are driven to $A5, then WRFAST #1 (one 64-byte block, wrapping) and a
+' streamer capture of 200 samples.
+'   wrap-byte :: 8-pin WFBYTE: the bytes at +0, +7, +8, +63, +64, +65, +199, +200, and POLLFBW after (C)
+'   wrap-long :: 32-pin WFLONG, 50 samples (P0..P31: byte 1 is $A5): byte 1 of the longs at +0, +60, +64, +196, +200
+'   nowrap :: WRFAST #0, 8-pin WFBYTE, 200 samples: the bytes at +63, +64, +199, +200
+' No jumpers.
+' BENCH-CLOCKS 20_000_000 200_000_000
+CON _clkfreq = 200_000_000
+
+PUB go()
+  coginit(0, @bench, 0)
+
+DAT             org
+bench           debug("BENCH 85 START")
+                drvl    #8 addpins 7
+                or      outa, ##$A500
+                setxfrq ##$1000_0000
+
+                call    #fill
+                wrfast  #1, ##$2000
+                pollfbw
+                xinit   bytecmd, #0
+                waitxfi
+                waitx   #50
+                pollfbw                         wc
+                wrc     r8
+                mov     ix, #0
+.a              alts    ix, #offs
+                mov     ad, 0-0
+                add     ad, ##$2000
+                rdbyte  v, ad
+                altd    ix, #r0
+                mov     0-0, v
+                incmod  ix, #7                  wc
+        if_nc   jmp     #.a
+                debug("BENCH85 wrap-byte :: ", uhex_byte_(r0), " ", uhex_byte_(r1), " ", uhex_byte_(r2), " ", uhex_byte_(r3), " ", uhex_byte_(r4), " ", uhex_byte_(r5), " ", uhex_byte_(r6), " ", uhex_byte_(r7), " ", udec_(r8))
+
+                call    #fill
+                wrfast  #1, ##$2000
+                xinit   longcmd, #0
+                waitxfi
+                waitx   #50
+                rdbyte  r0, ##$2001
+                rdbyte  r1, ##$2001 + 60
+                rdbyte  r2, ##$2001 + 64
+                rdbyte  r3, ##$2001 + 196
+                rdbyte  r4, ##$2001 + 200
+                debug("BENCH85 wrap-long :: ", uhex_byte_(r0), " ", uhex_byte_(r1), " ", uhex_byte_(r2), " ", uhex_byte_(r3), " ", uhex_byte_(r4))
+
+                call    #fill
+                wrfast  #0, ##$2000
+                xinit   bytecmd, #0
+                waitxfi
+                waitx   #50
+                rdbyte  r0, ##$2000 + 63
+                rdbyte  r1, ##$2000 + 64
+                rdbyte  r2, ##$2000 + 199
+                rdbyte  r3, ##$2000 + 200
+                debug("BENCH85 nowrap :: ", uhex_byte_(r0), " ", uhex_byte_(r1), " ", uhex_byte_(r2), " ", uhex_byte_(r3))
+                debug("BENCH DONE")
+.l              jmp     #.l
+
+fill            mov     ad, ##$2000
+                mov     ix, #128
+.f              wrlong  ee, ad
+                add     ad, #4
+                djnz    ix, #.f
+                ret
+
+bytecmd         long    $EF06_0000 | 9 << 20 | 200          ' 8 pins from P8 -> WFBYTE, 200 samples
+longcmd         long    $FF01_0000 | 8 << 20 | 50           ' 32 pins from P0 -> WFLONG, 50 samples
+ee              long    $EEEE_EEEE
+offs            long    0, 7, 8, 63, 64, 65, 199, 200
+r0              res     1
+r1              res     1
+r2              res     1
+r3              res     1
+r4              res     1
+r5              res     1
+r6              res     1
+r7              res     1
+r8              res     1
+ix              res     1
+ad              res     1
+v               res     1

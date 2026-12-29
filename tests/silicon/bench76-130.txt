@@ -1,0 +1,40 @@
+Cog0  INIT $0000_0000 $0000_0000 load
+Cog0  INIT $0000_0FA8 $0000_1B40 jump
+Cog0  BENCH 76 START
+Cog0  BENCH76 lvl 64 rise :: 17 17
+Cog0  BENCH76 lvl 64 fall :: 19 19
+Cog0  BENCH76 lvl 128 rise :: 18 18
+Cog0  BENCH76 lvl 128 fall :: 18 18
+Cog0  BENCH76 lvl 192 rise :: 19 19
+Cog0  BENCH76 lvl 192 fall :: 17 17
+Cog0  BENCH76 cmp 990 64 rise :: 17 17
+Cog0  BENCH76 cmp 990 64 fall :: 19 19
+Cog0  BENCH76 cmp 990 128 rise :: 18 18
+Cog0  BENCH76 cmp 990 128 fall :: 18 18
+Cog0  BENCH76 cmp 990 192 rise :: 19 19
+Cog0  BENCH76 cmp 990 192 fall :: 17 17
+Cog0  BENCH76 cmp 124 64 rise :: 17 17
+Cog0  BENCH76 cmp 124 64 fall :: 19 19
+Cog0  BENCH76 cmp 124 128 rise :: 18 18
+Cog0  BENCH76 cmp 124 128 fall :: 18 18
+Cog0  BENCH76 cmp 124 192 rise :: 19 19
+Cog0  BENCH76 cmp 124 192 fall :: 17 17
+Cog0  BENCH76 cmp 600 105 rise :: 17 17
+Cog0  BENCH76 cmp 600 105 fall :: 19 19
+Cog0  BENCH76 cmp 600 210 rise :: 18 18
+Cog0  BENCH76 cmp 600 210 fall :: 18 18
+Cog0  BENCH76 cmp 75 105 rise :: 17 17
+Cog0  BENCH76 cmp 75 105 fall :: 19 19
+Cog0  BENCH76 cmp 75 210 rise :: 18 18
+Cog0  BENCH76 cmp 75 210 fall :: 18 18
+Cog0  BENCH76 cmp3 990 128 rise :: 18 18
+Cog0  BENCH76 cmp3 990 128 fall :: 18 18
+Cog0  BENCH76 cmp3 124 128 rise :: 18 18
+Cog0  BENCH76 cmp3 124 128 fall :: 18 18
+Cog0  BENCH76 lvl-1k5 128 rise :: 24 24
+Cog0  BENCH76 lvl-1k5 128 fall :: 24 24
+Cog0  BENCH76 cmp-1k5 990 128 rise :: 24 24
+Cog0  BENCH76 cmp-1k5 990 128 fall :: 24 24
+Cog0  BENCH76 cmp-1k5 124 128 rise :: 24 24
+Cog0  BENCH76 cmp-1k5 124 128 fall :: 24 24
+Cog0  BENCH DONE

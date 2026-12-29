@@ -1,0 +1,82 @@
+' P2 bench batch 103 (v116, item 6): HUBSET %0010 - the write protect of the top 16 KB and its lock bit
+' (docs/verilog-vs-simulator.md part 1 rows 8, 9 and 32). Built WITHOUT DEBUG; prints through P62 as bench97.
+'   protect :: a marker written to $FC010 unprotected and read back; then HUBSET $2001_0000 (write protect): a second
+'              marker written, $FC010 read, $7C010 read (the copy at $7C000 goes away); then HUBSET $2000_0000: a
+'              third marker written and read
+'   lock :: HUBSET $2003_0000 (protect + lock), then HUBSET $2000_0000: a fourth marker written to $FC010 and read
+'           (the lock makes the later HUBSET do nothing: still protected)
+' No jumpers.
+' BENCH-NODEBUG
+' BENCH-CLOCKS 20_000_000 200_000_000
+CON _clkfreq = 200_000_000
+
+PUB go()
+  coginit(0, @bench, @msgs)
+
+DAT             org
+bench           wrpin   #%01_11110_0, #62                   ' async serial transmit, output on
+                wxpin   ##((_clkfreq / 2_000_000) << 16) | 7, #62
+                dirh    #62
+                waitx   ##_clkfreq / 10
+                call    #str
+                call    #str
+                wrlong  ##$1111_1111, ##$FC010
+                rdlong  v, ##$FC010
+                call    #hex
+                hubset  ##$2001_0000
+                wrlong  ##$2222_2222, ##$FC010
+                rdlong  v, ##$FC010
+                call    #hex
+                rdlong  v, ##$7C010
+                call    #hex
+                hubset  ##$2000_0000
+                wrlong  ##$3333_3333, ##$FC010
+                rdlong  v, ##$FC010
+                call    #hex
+                call    #str
+                hubset  ##$2003_0000
+                hubset  ##$2000_0000
+                wrlong  ##$4444_4444, ##$FC010
+                rdlong  v, ##$FC010
+                call    #hex
+                rdlong  v, ##$7C010
+                call    #hex
+                call    #str
+.l              jmp     #.l
+
+str             rdbyte  ch, ptra++      wz
+        if_z    ret
+                call    #tx
+                jmp     #str
+
+hex             mov     ch, #" "
+                call    #tx
+                mov     ch, #"$"
+                call    #tx
+                mov     k, #8
+.h              rol     v, #4
+                mov     ch, v
+                and     ch, #15
+                cmp     ch, #10         wc
+        if_c    add     ch, #"0"
+        if_nc   add     ch, #"A" - 10
+                call    #tx
+                djnz    k, #.h
+                ret
+
+tx              wypin   ch, #62
+                waitx   #30
+.w              rdpin   x, #62          wc
+        if_c    jmp     #.w
+                ret
+
+k               res     1
+x               res     1
+v               res     1
+ch              res     1
+
+                orgh
+msgs            byte    "BENCH 103 START", 13, 10, 0
+                byte    "BENCH103 protect ::", 0
+                byte    13, 10, "BENCH103 lock ::", 0
+                byte    13, 10, "BENCH DONE", 13, 10, 0

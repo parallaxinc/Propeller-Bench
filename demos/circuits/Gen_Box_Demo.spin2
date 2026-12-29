@@ -1,0 +1,32 @@
+{
+  A SIGNAL GENERATOR IS A BOX, AND A CONTROL (v258).
+
+  The box says gen, its designator GEN1, its pin out, and its settings as the breadboard's line has
+  them: sine 1.65V +-1V 1kHz. It drives R7 into C1 - and C1's value is the NAME of a part of the
+  block's own, ELKO100 (the block's line: part ELKO100 c 100u esr=0.1 v0=0), as in SPICE.
+
+  Press Run P2. While it runs, DRAG a figure up or down: the centre, the amplitude, or the frequency
+  (by octaves). CLICK the waveform's name to step it: sine, square, triangle, saw. A changed figure is
+  shown bright over the typed one; nothing of the text changes. Put the Scope on sig to see it.
+}
+{{ schematic genbox
+
+    ┌─────────────────────┐  R7
+    │ GEN1 gen        out ├─────┳── sig
+    │ sine 1.65V ±1V 1kHz │  1k   │
+    └─────────────────────┘   C1  ELKO100
+                                  │
+                                  
+
+
+
+}}
+
+{ breadboard from genbox
+  part ELKO100 c 100u esr=0.1 v0=0
+}
+
+CON _clkfreq = 10_000_000
+
+PUB go()
+  repeat

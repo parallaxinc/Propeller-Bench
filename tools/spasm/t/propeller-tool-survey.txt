@@ -1,0 +1,324 @@
+THE PROPELLER TOOL'S P1 PROGRAMS THROUGH THE SPIN-TO-PASM COMPILER (14 Dec 2026)
+
+Every .spin file under Documents\Propeller Tool (Library, Library\_Demos, Examples\AppNotes, Examples\PE Kit,
+Examples\Help, Templates): 288 files, each taken as a top file the way the Propeller Tool would (objects are
+looked for beside the file, then in Library). Made by tools/spasm/survey.js, behave.js, judge.js and table.js.
+
+THE COUNT
+  252  SAME: compile, assemble, and do the same as the bytecode does - at their pins, or action for action in
+       every Spin cog (see below), or both
+    4  SAME UNTIL TIMED: the same action for action until a time the program has measured (from CNT or a
+       counter) decides which way it goes: from there the two cannot be alike, the compiled one being faster
+    0  SAME AT THE PINS, with a difference inside that is explained in its NOTE
+   29  NOTHING TO COMPARE: compile, assemble and run, but their Spin cogs do nothing that can be seen (an object
+       whose first method only works something out, run as a program), and their pins do not tell
+    0  NEEDS ROOM: the program uses memory at a fixed address without reserving it (_STACK / _FREE); as bytecode
+       it is small enough to miss it, compiled it is not
+    0  DIFFERENT, each with its NOTE
+    0  not judged
+    2  TOO BIG as PASM for the 32 KB even in the smallest form
+    1  not a program by itself
+    0  refused, 0 with PASM that does not assemble
+
+THE TWO COMPARISONS. Both forms run in the P1 simulator for the same simulated time; nothing is connected to the pins.
+  pins: (behave.js) the bytes sent on every pin that carries serial data, and the order of the other pins' changes.
+        It cannot tell when video, a counter or several cogs are at the pins: the compiled program is faster, so the
+        changes fall in another order.
+  cogs: (judge.js) what each Spin cog does, one cog at a time, so the speed does not matter: every write it makes
+        to VAR, DAT and the memory beyond the program, every change it makes to its OUTA and DIRA, every write to
+        its counter and video registers, every cog it starts - in order. "At rest": both came to a stop having done
+        the same, and the memory they leave is compared byte for byte (what the PASM drivers drew is in it).
+        A value that holds a measured time is passed when the source says it can (the compiler works that out).
+THE FORMS. form 1: cog 0's own program is the last thing in the file, under the program's stack and free memory.
+  form 2: also, a file used for several objects has its methods once for all of them. form 3: also, no loop is
+  loaded into the cog. A form is used only when the one before does not fit in the 32 KB.
+
+FILE | RESULT | what the comparisons found | bytes as bytecode -> bytes as PASM | the cogs (longs of 496, + longs of code in the hub)
+Examples/AppNotes/AN001-P8X32ACounters-v2.0/ADC.spin | SAME | pins: the order of the pins' changes differs (speed) | cogs: 1010 actions the same in 1 cog; at rest all 2140 bytes of VAR and DAT the same | 1624 -> 3580 | go:387
+Examples/AppNotes/AN001-P8X32ACounters-v2.0/FrequencyCount.spin | SAME | pins: the order of the pins' changes differs (speed) | cogs: 83633 actions the same in 1 cog | 1600 -> 3556 | go:381
+Examples/AppNotes/AN001-P8X32ACounters-v2.0/NCO.spin | SAME | pins: no pin changes in either | cogs: 3 actions the same in 1 cog | 52 -> 56 | nco_pwm_single_ended_mode:8
+Examples/AppNotes/AN001-P8X32ACounters-v2.0/ScalingDuty(DAC).spin | SAME | pins: no pin changes in either | cogs: 2726 actions the same in 1 cog | 100 -> 248 | go:52
+Examples/AppNotes/AN001-P8X32ACounters-v2.0/ScalingPWM.spin | SAME | pins: no pin changes in either | cogs: 20 actions the same in 1 cog | 100 -> 208 | go:38
+Examples/AppNotes/AN002-GPS-NMEA0183-Code-v1.0/gps_basic.spin | SAME | pins: no pin changes in either | cogs: 2615 actions the same in 2 cogs | 2548 -> 2132 | start:140 parse_gps:250
+Examples/AppNotes/AN002-GPS-NMEA0183-Code-v1.0/gps_basic_demo.spin | SAME | pins: 208 serial bytes the same on P30 | cogs: 677 actions the same in 2 cogs; at rest all 1269 bytes of VAR and DAT the same | 3760 -> 5440 | main:426+406 parse_gps:243
+Examples/AppNotes/AN003-AbstractDataStructures-v1.0/ADS_IndexedArrayDemo_010.spin | SAME | pins: 249 serial bytes the same on P30 | cogs: 567 actions the same in 1 cog; at rest all 984 bytes of VAR and DAT the same | 1264 -> 2724 | start:421
+Examples/AppNotes/AN003-AbstractDataStructures-v1.0/ADS_MultipleArraysDemo_010.spin | SAME | pins: 251 serial bytes the same on P30 | cogs: 571 actions the same in 1 cog; at rest all 984 bytes of VAR and DAT the same | 1244 -> 2684 | start:410
+Examples/AppNotes/AN003-AbstractDataStructures-v1.0/ADS_ObjectArrayDemo_010.spin | SAME | pins: 248 serial bytes the same on P30 | cogs: 565 actions the same in 1 cog; at rest all 984 bytes of VAR and DAT the same | 1384 -> 6468 | start:429+947
+Examples/AppNotes/AN003-AbstractDataStructures-v1.0/ADS_PersonObject_010.spin | NOTHING TO COMPARE | pins: no pin changes in either | cogs: its Spin cogs write no memory, pin or counter; at rest all 36 bytes of VAR and DAT the same | 92 -> 84 | _name:6
+Examples/AppNotes/AN003-AbstractDataStructures-v1.0/FullDuplexSerial_drv_014.spin | SAME | pins: 1 pin changes in the same order | cogs: 20 actions the same in 1 cog; at rest all 408 bytes of VAR and DAT the same | 808 -> 812 | start:103
+Examples/AppNotes/AN004-GUI-StartVGA-Code-v1.0/Keyboard_011.spin | SAME | pins: 571 serial bytes the same on P0 | cogs: 25 actions the same in 1 cog; at rest all 1280 bytes of VAR and DAT the same | 1364 -> 1584 | start:79
+Examples/AppNotes/AN004-GUI-StartVGA-Code-v1.0/Mouse_011.spin | SAME | pins: 593 serial bytes the same on P0 | cogs: 14 actions the same in 1 cog; at rest all 704 bytes of VAR and DAT the same | 920 -> 884 | start:46
+Examples/AppNotes/AN004-GUI-StartVGA-Code-v1.0/VGA_HiRes_Text_010.spin | SAME | pins: 6203 pin changes in the same order | cogs: 18 actions the same in 1 cog (1 of them measured times); at rest all 2096 bytes of VAR and DAT the same | 2280 -> 2668 | start:142
+Examples/AppNotes/AN004-GUI-StartVGA-Code-v1.0/WMF_ColorThemeDemo_010.spin | SAME | pins: the order of the pins' changes differs (speed) | cogs: 10302 actions the same in 1 cog (1 of them measured times); at rest all 9429 bytes of VAR and DAT the same | 8064 -> 15752 | start:429+958
+Examples/AppNotes/AN004-GUI-StartVGA-Code-v1.0/WMF_GuessMyNumber_010.spin | SAME | pins: the order of the pins' changes differs (speed) | cogs: 4091 actions the same in 1 cog (1027 of them measured times); at rest all 9433 bytes of VAR and DAT the same | 6984 -> 14164 | start:431+735
+Examples/AppNotes/AN004-GUI-StartVGA-Code-v1.0/WMF_HelloWorld_010.spin | SAME | pins: the order of the pins' changes differs (speed) | cogs: 3956 actions the same in 1 cog (1 of them measured times) | 6764 -> 12612 | start:431+363
+Examples/AppNotes/AN004-GUI-StartVGA-Code-v1.0/WMF_Terminal_Services_010.spin | SAME | pins: the order of the pins' changes differs (speed) | cogs: 1324 actions the same in 1 cog (1 of them measured times); at rest all 7304 bytes of VAR and DAT the same | 4132 -> 8108 | init:208
+Examples/AppNotes/AN005-SimpleVGAMenu-Code-v1.0/Keyboard_011.spin | SAME | pins: 480 serial bytes the same on P0 | cogs: 25 actions the same in 1 cog; at rest all 1280 bytes of VAR and DAT the same | 1364 -> 1584 | start:79
+Examples/AppNotes/AN005-SimpleVGAMenu-Code-v1.0/Mouse_011.spin | SAME | pins: 563 serial bytes the same on P0 | cogs: 14 actions the same in 1 cog; at rest all 704 bytes of VAR and DAT the same | 920 -> 884 | start:46
+Examples/AppNotes/AN005-SimpleVGAMenu-Code-v1.0/VGA_HiRes_Text_010.spin | SAME | pins: 6203 pin changes in the same order | cogs: 18 actions the same in 1 cog (1 of them measured times); at rest all 2096 bytes of VAR and DAT the same | 2280 -> 2668 | start:142
+Examples/AppNotes/AN005-SimpleVGAMenu-Code-v1.0/WMF_SimpleMenu2_010.spin | SAME | pins: the order of the pins' changes differs (speed) | cogs: 8680 actions the same in 1 cog (1 of them measured times) | 7152 -> 15076 | start:427+951
+Examples/AppNotes/AN005-SimpleVGAMenu-Code-v1.0/WMF_SimpleMenu2b_010.spin | SAME | pins: the order of the pins' changes differs (speed) | cogs: 8713 actions the same in 1 cog (1 of them measured times) | 7452 -> 16000 | start:423+1182
+Examples/AppNotes/AN005-SimpleVGAMenu-Code-v1.0/WMF_SimpleMenu3_010.spin | SAME | pins: the order of the pins' changes differs (speed) | cogs: 11394 actions the same in 1 cog (1 of them measured times) | 7488 -> 15888 | start:428+1109
+Examples/AppNotes/AN005-SimpleVGAMenu-Code-v1.0/WMF_SimpleMenu_010.spin | SAME | pins: the order of the pins' changes differs (speed) | cogs: 8426 actions the same in 1 cog (1 of them measured times) | 7148 -> 14324 | start:429+757
+Examples/AppNotes/AN005-SimpleVGAMenu-Code-v1.0/WMF_Terminal_Services_010.spin | SAME | pins: the order of the pins' changes differs (speed) | cogs: 1324 actions the same in 1 cog (1 of them measured times); at rest all 7304 bytes of VAR and DAT the same | 4132 -> 8108 | init:208
+Examples/AppNotes/AN006-SD-FSS-Code-v1.1/Full File System Driver with DS1302 RTC/!DS1302_RTC_Setup.spin | SAME | pins: 388 pin changes in the same order | cogs: 401 actions the same in 1 cog; at rest all 11 bytes of VAR and DAT the same | 632 -> 896 | main:232
+Examples/AppNotes/AN006-SD-FSS-Code-v1.1/Full File System Driver with DS1302 RTC/!DS1302_SD_Card_Profiler.spin | SAME, form 2 (920 longs over in the standard form) | pins: 2191 serial bytes the same on P3 | cogs: 254 actions the same in 1 cog; at rest all 3461 bytes of VAR and DAT the same | 9920 -> 24012 | main:380+4652
+Examples/AppNotes/AN006-SD-FSS-Code-v1.1/Full File System Driver with DS1302 RTC/DS1302_RTCEngine.spin | NOTHING TO COMPARE | pins: no pin changes in either | cogs: its Spin cogs write no memory, pin or counter; at rest all 11 bytes of VAR and DAT the same | 592 -> 60 | clocksecond:6
+Examples/AppNotes/AN006-SD-FSS-Code-v1.1/Full File System Driver with DS1302 RTC/DS1302_SD-MMC_FATEngine.spin | NOTHING TO COMPARE | pins: no pin changes in either | cogs: its Spin cogs write no memory, pin or counter; at rest all 2709 bytes of VAR and DAT the same | 8256 -> 6000 | readbyte:437+452
+Examples/AppNotes/AN006-SD-FSS-Code-v1.1/Full File System Driver with DS1307 RTC/!DS1307_RTC_Setup.spin | SAME | pins: 199 pin changes in the same order | cogs: 210 actions the same in 1 cog; at rest all 11 bytes of VAR and DAT the same | 824 -> 1240 | main:325
+Examples/AppNotes/AN006-SD-FSS-Code-v1.1/Full File System Driver with DS1307 RTC/!DS1307_SD_Card_Profiler.spin | SAME, form 2 (1233 longs over in the standard form) | pins: 2191 serial bytes the same on P3 | cogs: 254 actions the same in 1 cog; at rest all 3475 bytes of VAR and DAT the same | 10048 -> 24452 | main:384+4759
+Examples/AppNotes/AN006-SD-FSS-Code-v1.1/Full File System Driver with DS1307 RTC/DS1307_RTCEngine.spin | NOTHING TO COMPARE | pins: no pin changes in either | cogs: its Spin cogs write no memory, pin or counter; at rest all 11 bytes of VAR and DAT the same | 704 -> 60 | clocksecond:6
+Examples/AppNotes/AN006-SD-FSS-Code-v1.1/Full File System Driver with DS1307 RTC/DS1307_SD-MMC_FATEngine.spin | NOTHING TO COMPARE | pins: no pin changes in either | cogs: its Spin cogs write no memory, pin or counter; at rest all 2723 bytes of VAR and DAT the same | 8384 -> 6012 | readbyte:437+452
+Examples/AppNotes/AN006-SD-FSS-Code-v1.1/Full File System Driver with S35390A RTC/!S35390A_RTC_Setup.spin | SAME | pins: 189 pin changes in the same order | cogs: 200 actions the same in 1 cog; at rest all 11 bytes of VAR and DAT the same | 1304 -> 1640 | main:431
+Examples/AppNotes/AN006-SD-FSS-Code-v1.1/Full File System Driver with S35390A RTC/!S35390A_SD_Card_Profiler.spin | SAME, form 2 (1084 longs over in the standard form) | pins: 2191 serial bytes the same on P3 | cogs: 254 actions the same in 1 cog; at rest all 3475 bytes of VAR and DAT the same | 10528 -> 24276 | main:380+4715
+Examples/AppNotes/AN006-SD-FSS-Code-v1.1/Full File System Driver with S35390A RTC/S35390A_RTCEngine.spin | NOTHING TO COMPARE | pins: no pin changes in either | cogs: its Spin cogs write no memory, pin or counter; at rest all 11 bytes of VAR and DAT the same | 1184 -> 60 | clocksecond:6
+Examples/AppNotes/AN006-SD-FSS-Code-v1.1/Full File System Driver with S35390A RTC/S35390A_SD-MMC_FATEngine.spin | NOTHING TO COMPARE | pins: no pin changes in either | cogs: its Spin cogs write no memory, pin or counter; at rest all 2723 bytes of VAR and DAT the same | 8864 -> 6012 | readbyte:437+452
+Examples/AppNotes/AN006-SD-FSS-Code-v1.1/Full File System Driver without RTC/!SD_Card_Profiler.spin | SAME, form 1 (58 longs over in the standard form) | pins: 2191 serial bytes the same on P3 | cogs: 245 actions the same in 1 cog; at rest all 3440 bytes of VAR and DAT the same | 9232 -> 31816 | main:434+6575
+Examples/AppNotes/AN006-SD-FSS-Code-v1.1/Full File System Driver without RTC/SD-MMC_FATEngine.spin | NOTHING TO COMPARE | pins: no pin changes in either | cogs: its Spin cogs write no memory, pin or counter; at rest all 2696 bytes of VAR and DAT the same | 7568 -> 5984 | readbyte:437+452
+Examples/AppNotes/AN007-SoftLoadXBee-v1.0/xbee_loader.spin | NOTHING TO COMPARE | pins: no pin changes in either | cogs: its Spin cogs write no memory, pin or counter; at rest all 1892 bytes of VAR and DAT the same | 1640 -> 2552 | start:167
+Examples/AppNotes/AN007-SoftLoadXBee-v1.0/xbee_loader_test.spin | SAME | pins: 18 pin changes in the same order | cogs: 47 actions the same in 1 cog; at rest all 1892 bytes of VAR and DAT the same | 1692 -> 2592 | go:179
+Examples/AppNotes/AN008-SigmaDeltaADC-Code-v1.0/appnote_adc_list1/appnote_adc_list1.spin | SAME | pins: 212 serial bytes the same on P30 | cogs: 339 actions the same in 1 cog; at rest all 488 bytes of VAR and DAT the same | 824 -> 1472 | start:260
+Examples/AppNotes/AN008-SigmaDeltaADC-Code-v1.0/appnote_adc_list2/FullDuplexSerial.spin | SAME | pins: 1 pin changes in the same order | cogs: 20 actions the same in 1 cog; at rest all 408 bytes of VAR and DAT the same | 704 -> 812 | start:103
+Examples/AppNotes/AN008-SigmaDeltaADC-Code-v1.0/appnote_adc_list2/appnote_adc_list2.spin | SAME | pins: 212 serial bytes the same on P30 | cogs: 355 actions the same in 1 cog | 936 -> 1588 | start:262
+Examples/AppNotes/AN011-SimpleMulticore-v1.0/simple_multicore_demo1.spin | SAME | pins: 5 pin changes in the same order | cogs: 20 actions the same in 1 cog; at rest all 962 bytes of VAR and DAT the same | 2040 -> 4576 | go:361 parallel_routine_1:233 parallel_routine_2:242
+Examples/AppNotes/AN011-SimpleMulticore-v1.0/simple_multicore_demo2.spin | SAME | pins: 5 pin changes in the same order | cogs: 20 actions the same in 1 cog; at rest all 966 bytes of VAR and DAT the same | 2072 -> 4596 | go:367 parallel_routine_1:235 parallel_routine_2:236
+Examples/AppNotes/AN011-SimpleMulticore-v1.0/simple_multicore_template.spin | SAME UNTIL TIMED | pins: no pin changes in either | cogs: 2 actions the same, then: cog 0, action 3: as bytecode starts cog 1 (Spin); compiled starts cog 2 (Spin) (the one before, the same in both: long[VAR of the top object + 400] := | NOTE: its second COGNEW gets cog 1 again as bytecode (the first cog has ended by then) and cog 2 compiled (it has not: the main cog is faster) - which cog is free is a matter of time. | 80 -> 652 | main:42 parallel_routine_1:19 parallel_routine_2:10
+Examples/AppNotes/AN012-SRAM-Code-v1.0/FullDuplexSerial_drv_014.spin | SAME | pins: 1 pin changes in the same order | cogs: 20 actions the same in 1 cog; at rest all 408 bytes of VAR and DAT the same | 808 -> 812 | start:103
+Examples/AppNotes/AN012-SRAM-Code-v1.0/SRAM_driver_23K256_v010.spin | SAME | pins: 38 pin changes in the same order | cogs: 44 actions the same in 1 cog; at rest all 774 bytes of VAR and DAT the same | 916 -> 1928 | init:302
+Examples/AppNotes/AN012-SRAM-Code-v1.0/SRAM_menu_demo_010.spin | SAME | pins: 3458 serial bytes the same on P30 | cogs: 5297 actions the same in 1 cog | 4308 -> 8688 | main:430+1216
+Examples/AppNotes/AN012-SRAM-Code-v1.0/string_util_driver_v010.spin | NOTHING TO COMPARE | pins: no pin changes in either | cogs: its Spin cogs write no memory, pin or counter; at rest all 3 bytes of VAR and DAT the same | 644 -> 140 | strcpy:33
+Examples/AppNotes/AN013-WMF-Menus-Code-v1.0/Keyboard_011.spin | SAME | pins: 566 serial bytes the same on P0 | cogs: 25 actions the same in 1 cog; at rest all 1280 bytes of VAR and DAT the same | 1364 -> 1584 | start:79
+Examples/AppNotes/AN013-WMF-Menus-Code-v1.0/Mouse_011.spin | SAME | pins: 552 serial bytes the same on P0 | cogs: 14 actions the same in 1 cog; at rest all 704 bytes of VAR and DAT the same | 920 -> 884 | start:46
+Examples/AppNotes/AN013-WMF-Menus-Code-v1.0/NS_sound_drv_052_11khz_16bit.spin | SAME | pins: no pin changes in either | cogs: 5 actions the same in 1 cog; at rest all 2216 bytes of VAR and DAT the same | 2216 -> 2364 | start:39
+Examples/AppNotes/AN013-WMF-Menus-Code-v1.0/VGA_HiRes_Text_010.spin | SAME | pins: 6203 pin changes in the same order | cogs: 18 actions the same in 1 cog (1 of them measured times); at rest all 2096 bytes of VAR and DAT the same | 2280 -> 2668 | start:142
+Examples/AppNotes/AN013-WMF-Menus-Code-v1.0/WMF_ButtonDemo2_010.spin | SAME | pins: the order of the pins' changes differs (speed) | cogs: 4919 actions the same in 1 cog (1 of them measured times) | 9048 -> 18024 | start:425+1663
+Examples/AppNotes/AN013-WMF-Menus-Code-v1.0/WMF_ButtonDemo_010.spin | SAME | pins: the order of the pins' changes differs (speed) | cogs: 4870 actions the same in 1 cog (1 of them measured times) | 9036 -> 18004 | start:425+1659
+Examples/AppNotes/AN013-WMF-Menus-Code-v1.0/WMF_Framework_010.spin | SAME | pins: the order of the pins' changes differs (speed) | cogs: 1386 actions the same in 1 cog (1 of them measured times); at rest all 9537 bytes of VAR and DAT the same | 8388 -> 11412 | init:464
+Examples/AppNotes/AN013-WMF-Menus-Code-v1.0/WMF_HotBarMenuDemo_010.spin | SAME | pins: the order of the pins' changes differs (speed) | cogs: 5039 actions the same in 1 cog (1 of them measured times) | 9032 -> 18212 | start:421+1701
+Examples/AppNotes/AN013-WMF-Menus-Code-v1.0/WMF_HotListMenuDemo_010.spin | SAME | pins: the order of the pins' changes differs (speed) | cogs: 4079 actions the same in 1 cog (1 of them measured times) | 8884 -> 17804 | start:422+1629
+Examples/AppNotes/AN013-WMF-Menus-Code-v1.0/WMF_MultiControlDemo_010.spin | SAME | pins: the order of the pins' changes differs (speed) | cogs: 6458 actions the same in 1 cog (1 of them measured times) | 12300 -> 22148 | start:467+1984
+Examples/AppNotes/AN013-WMF-Menus-Code-v1.0/WMF_TemplateDemo_010.spin | SAME | pins: the order of the pins' changes differs (speed) | cogs: 3746 actions the same in 1 cog (1 of them measured times) | 8752 -> 17540 | start:424+1594
+Examples/AppNotes/AN013-WMF-Menus-Code-v1.0/pwmAsm_010.spin | SAME | pins: no pin changes in either | cogs: 11 actions the same in 1 cog; at rest all 92 bytes of VAR and DAT the same | 180 -> 296 | start:50
+Examples/AppNotes/AN014-Coroutines-v1.0/appnote_coroutine.spin | SAME | pins: 4 pin changes in the same order | cogs: 3 actions the same in 1 cog; at rest all 124 bytes of VAR and DAT the same | 176 -> 280 | start:35
+Examples/AppNotes/AN015-SchmittTrigger-Code-v1.0/Simple_Numbers_plus.spin | SAME | pins: no pin changes in either | cogs: 8 actions the same in 1 cog; at rest all 260 bytes of VAR and DAT the same | 716 -> 1272 | decf:281
+Examples/AppNotes/AN015-SchmittTrigger-Code-v1.0/appnote_Schmitt-trigger.spin | SAME | pins: 2 pin changes in the same order | cogs: 12017 actions the same in 2 cogs | 1736 -> 3036 | start:433+134 spin_schmitt:12
+Examples/AppNotes/AN018-QuickStartComm-Spin-v1.0/QuickStartCommunicatorV1.0.spin | SAME | pins: 142 pin changes in the same order | cogs: 2308 actions the same, then a measured time decides the way | 960 -> 1996 | main:80 pc_comms:289
+Examples/AppNotes/AN018-QuickStartComm-Spin-v1.0/Touch Buttons.spin | SAME | pins: 2 pin changes in the same order | cogs: 2 actions the same in 1 cog; at rest all 56 bytes of VAR and DAT the same | 92 -> 136 | start:16
+Examples/Help/Spin Tutorial/Exercise 02-1/Output.spin | SAME | pins: 55 pin changes in the same order | cogs: 55 actions the same in 1 cog | 48 -> 64 | toggle:11
+Examples/Help/Spin Tutorial/Exercise 03-1/Output.spin | SAME | pins: 55 pin changes in the same order | cogs: 55 actions the same in 1 cog | 48 -> 64 | toggle:11
+Examples/Help/Spin Tutorial/Exercise 03-2/Output.spin | SAME | pins: 55 pin changes in the same order | cogs: 55 actions the same in 1 cog | 48 -> 64 | toggle:11
+Examples/Help/Spin Tutorial/Exercise 04-1/Output.spin | SAME | pins: 33 pin changes in the same order | cogs: 32 actions the same in 1 cog | 72 -> 136 | main:35
+Examples/Help/Spin Tutorial/Exercise 04-2/Output.spin | SAME | pins: 34 pin changes in the same order | cogs: 33 actions the same in 2 cogs | 76 -> 300 | main:48 toggle:28
+Examples/Help/Spin Tutorial/Exercise 05-1/Blinker1.spin | SAME | pins: 34 pin changes in the same order | cogs: 33 actions the same in 2 cogs | 100 -> 304 | main:47 toggle:28
+Examples/Help/Spin Tutorial/Exercise 05-1/Output.spin | SAME | pins: 2 pin changes in the same order | cogs: 2 actions the same in 2 cogs | 60 -> 232 | start:28 toggle:28
+Examples/Help/Spin Tutorial/Exercise 06-1/Output.spin | SAME | pins: 2 pin changes in the same order | cogs: 3 actions the same in 2 cogs | 100 -> 316 | start:45 toggle:34
+Examples/Help/Spin Tutorial/Exercise 07-1/Blinker2.spin | SAME | pins: the order of the pins' changes differs (speed) | cogs: 256 actions the same in 7 cogs | 308 -> 3508 | main:308+353 toggle:34 toggle:34 toggle:34 toggle:34 toggle:34 toggle:34
+Examples/Help/Spin Tutorial/Exercise 07-1/Output.spin | SAME | pins: 2 pin changes in the same order | cogs: 3 actions the same in 2 cogs | 100 -> 316 | start:45 toggle:34
+Examples/Help/Spin Tutorial/Exercise 08-1/Blinker2.spin | SAME | pins: the order of the pins' changes differs (speed) | cogs: 278 actions the same in 7 cogs | 308 -> 3508 | main:308+353 toggle:34 toggle:34 toggle:34 toggle:34 toggle:34 toggle:34
+Examples/Help/Spin Tutorial/Exercise 08-1/Output.spin | SAME | pins: 2 pin changes in the same order | cogs: 3 actions the same in 2 cogs | 100 -> 316 | start:45 toggle:34
+Examples/Help/Spin Tutorial/Exercise 08-2/Blinker2.spin | SAME | pins: the order of the pins' changes differs (speed) | cogs: 272 actions the same in 7 cogs | 308 -> 3508 | main:308+353 toggle:34 toggle:34 toggle:34 toggle:34 toggle:34 toggle:34
+Examples/Help/Spin Tutorial/Exercise 08-2/Output.spin | SAME | pins: 2 pin changes in the same order | cogs: 3 actions the same in 2 cogs | 100 -> 316 | start:45 toggle:34
+Examples/Help/Spin Tutorial/Exercise 08-3/Blinker2.spin | SAME | pins: the order of the pins' changes differs (speed) | cogs: 279 actions the same in 7 cogs | 308 -> 3508 | main:308+353 toggle:34 toggle:34 toggle:34 toggle:34 toggle:34 toggle:34
+Examples/Help/Spin Tutorial/Exercise 08-3/Output.spin | SAME | pins: 2 pin changes in the same order | cogs: 3 actions the same in 2 cogs | 100 -> 316 | start:45 toggle:34
+Examples/Help/Spin Tutorial/Exercise 08-4/Blinker2.spin | SAME | pins: the order of the pins' changes differs (speed) | cogs: 148 actions the same in 7 cogs | 296 -> 4628 | main:300+353 toggle:89 toggle:89 toggle:89 toggle:89 toggle:89 toggle:89
+Examples/Help/Spin Tutorial/Exercise 08-4/Output.spin | SAME | pins: 2 pin changes in the same order | cogs: 3 actions the same in 2 cogs | 104 -> 508 | start:45 toggle:89
+Examples/Help/Spin Tutorial/Exercise 09-1/Display.spin | SAME | pins: the order of the pins' changes differs (speed) | cogs: 4238 actions the same in 1 cog; at rest all 17683 bytes of VAR and DAT the same | 5784 -> 22252 | main:430+710
+Examples/Help/Spin Tutorial/Exercise 10-1/RealNumbers.spin | SAME | pins: the order of the pins' changes differs (speed) | cogs: 4181 actions the same in 1 cog | 6560 -> 24656 | math:423+1218
+Examples/PE Kit/3 - Setup and Testing 40-Pin DIP PE Platform Lab/DoNothing.spin | NOTHING TO COMPARE | pins: no pin changes in either | cogs: its Spin cogs write no memory, pin or counter | 28 -> 40 | main:4
+Examples/PE Kit/3 - Setup and Testing 40-Pin DIP PE Platform Lab/PushbuttonLedTest-v1.0.spin | SAME | pins: 41 pin changes in the same order | cogs: 41 actions the same in 1 cog | 68 -> 204 | buttonblinkspeed:52
+Examples/PE Kit/4 - IO and Timing Basics Lab/ActuatedStreetlightsEW.spin | SAME | pins: 2 pin changes in the same order | cogs: 2 actions the same in 1 cog | 112 -> 212 | streetlightsactuatedew:49
+Examples/PE Kit/4 - IO and Timing Basics Lab/ButtonShiftSpeed.spin | SAME | pins: 66 pin changes in the same order | cogs: 142 actions the same in 1 cog; at rest all 2 bytes of VAR and DAT the same | 104 -> 320 | shiftledsleft:80
+Examples/PE Kit/4 - IO and Timing Basics Lab/ButtonToLed.spin | SAME | pins: 1 pin changes in the same order | cogs: 1 actions the same in 1 cog | 48 -> 68 | buttonled:12
+Examples/PE Kit/4 - IO and Timing Basics Lab/ConstantBlinkRate.spin | SAME | pins: 5 pin changes in the same order | cogs: 5 actions the same in 1 cog | 60 -> 96 | ledonoff:20
+Examples/PE Kit/4 - IO and Timing Basics Lab/GroupIoSet.spin | SAME | pins: 2 pin changes in the same order | cogs: 2 actions the same in 1 cog | 44 -> 60 | ledson:9
+Examples/PE Kit/4 - IO and Timing Basics Lab/IncrementOuta.spin | SAME | pins: 27 pin changes in the same order | cogs: 27 actions the same in 1 cog | 64 -> 104 | blinkleds:22
+Examples/PE Kit/4 - IO and Timing Basics Lab/IncrementUntilCondition.spin | SAME | pins: 21 pin changes in the same order | cogs: 21 actions the same in 1 cog | 60 -> 120 | blinkleds:26
+Examples/PE Kit/4 - IO and Timing Basics Lab/LedFrequenciesWithoutCogs.spin | SAME | pins: 111 pin changes in the same order | cogs: 72 actions the same in 1 cog | 144 -> 348 | blinks:89
+Examples/PE Kit/4 - IO and Timing Basics Lab/LedOnOffP4.spin | SAME | pins: 29 pin changes in the same order | cogs: 29 actions the same in 1 cog | 64 -> 108 | ledonoff:24
+Examples/PE Kit/4 - IO and Timing Basics Lab/LedOnP4.spin | SAME | pins: 2 pin changes in the same order | cogs: 2 actions the same in 1 cog | 40 -> 44 | ledon:5
+Examples/PE Kit/4 - IO and Timing Basics Lab/LedsOnOff.spin | SAME | pins: 29 pin changes in the same order | cogs: 29 actions the same in 1 cog | 72 -> 112 | blinkleds:25
+Examples/PE Kit/4 - IO and Timing Basics Lab/LedsOnOff50Percent.spin | SAME | pins: 55 pin changes in the same order | cogs: 55 actions the same in 1 cog | 68 -> 128 | blinkleds:28
+Examples/PE Kit/4 - IO and Timing Basics Lab/LedsOnOff50PercentAgain.spin | SAME | pins: 56 pin changes in the same order | cogs: 56 actions the same in 1 cog | 60 -> 92 | blinkleds:19
+Examples/PE Kit/4 - IO and Timing Basics Lab/LedsOnOffAgain.spin | SAME | pins: 29 pin changes in the same order | cogs: 29 actions the same in 1 cog | 72 -> 112 | blinkleds:25
+Examples/PE Kit/4 - IO and Timing Basics Lab/MinuteSet.spin | SAME | pins: 1 pin changes in the same order | cogs: 1 actions the same in 1 cog | 152 -> 532 | settimer:136
+Examples/PE Kit/4 - IO and Timing Basics Lab/NonActuatedStreetlights.spin | SAME | pins: 4 pin changes in the same order | cogs: 4 actions the same in 1 cog | 104 -> 192 | streetlights:44
+Examples/PE Kit/4 - IO and Timing Basics Lab/SecondCountdownTimer.spin | SAME | pins: 1 pin changes in the same order | cogs: 1 actions the same in 1 cog | 188 -> 620 | settimerwicountdown:158
+Examples/PE Kit/4 - IO and Timing Basics Lab/ShiftRightP9toP4.spin | SAME | pins: 156 pin changes in the same order | cogs: 156 actions the same in 1 cog | 72 -> 260 | shiftledsleft:64
+Examples/PE Kit/4 - IO and Timing Basics Lab/TimeCounter.spin | SAME | pins: 32 pin changes in the same order | cogs: 97 actions the same in 1 cog (33 of them measured times); at rest all 24 bytes of VAR and DAT the same | 104 -> 388 | goodtimecount:92
+Examples/PE Kit/4 - IO and Timing Basics Lab/TimekeepingBad.spin | SAME | pins: 32 pin changes in the same order | cogs: 63 actions the same in 1 cog; at rest all 4 bytes of VAR and DAT the same | 48 -> 76 | badtimecount:12
+Examples/PE Kit/4 - IO and Timing Basics Lab/TimekeepingGood.spin | SAME | pins: 32 pin changes in the same order | cogs: 97 actions the same in 1 cog (33 of them measured times); at rest all 12 bytes of VAR and DAT the same | 56 -> 140 | goodtimecount:28
+Examples/PE Kit/5 - Methods and Cogs Lab/AnotherBlinker.spin | SAME | pins: 20 pin changes in the same order | cogs: 19 actions the same in 1 cog | 68 -> 240 | blink:64
+Examples/PE Kit/5 - Methods and Cogs Lab/BlinkWithCogs.spin | SAME | pins: 144 pin changes in the same order | cogs: 144 actions the same in 4 cogs | 112 -> 600 | launchblinkcogs:96 blink:35
+Examples/PE Kit/5 - Methods and Cogs Lab/BlinkWithParams.spin | SAME | pins: 20 pin changes in the same order | cogs: 19 actions the same in 1 cog | 72 -> 232 | blinktest:66
+Examples/PE Kit/5 - Methods and Cogs Lab/ButtonBlink.spin | NOTHING TO COMPARE | pins: no pin changes in either | cogs: its Spin cogs write no memory, pin or counter | 104 -> 192 | main:50
+Examples/PE Kit/5 - Methods and Cogs Lab/CallBlink.spin | SAME | pins: 2 pin changes in the same order | cogs: 2 actions the same in 1 cog | 112 -> 296 | main:83
+Examples/PE Kit/5 - Methods and Cogs Lab/CogStartStopWithButton.spin | NOTHING TO COMPARE | pins: no pin changes in either | cogs: its Spin cogs write no memory, pin or counter; at rest all 240 bytes of VAR and DAT the same | 148 -> 672 | buttonblinktime:82 blink:35
+Examples/PE Kit/5 - Methods and Cogs Lab/TestSquareWaveMethod.spin | SAME | pins: 2063 pin changes in the same order | cogs: 2069 actions the same in 4 cogs; at rest all 339 bytes of VAR and DAT the same | 140 -> 1192 | testsquarewave:153 squarewave:39
+Examples/PE Kit/6 - Objects Lab/AddressBlinker.spin | SAME | pins: 28 pin changes in the same order | cogs: 29 actions the same in 2 cogs | 108 -> 332 | start:41 blink:43
+Examples/PE Kit/6 - Objects Lab/AddressBlinkerControl.spin | SAME | pins: 1222 serial bytes the same on P30 | cogs: 20 actions the same in 1 cog; at rest all 603 bytes of VAR and DAT the same | 1324 -> 2000 | updatevariables:315 blink:43
+Examples/PE Kit/6 - Objects Lab/AddressBlinkerControlWithOffsets.spin | SAME | pins: 1602 serial bytes the same on P30 | cogs: 20 actions the same in 1 cog; at rest all 603 bytes of VAR and DAT the same | 1328 -> 2004 | twowaycom:311 blink:48
+Examples/PE Kit/6 - Objects Lab/AddressBlinkerWithOffsets.spin | SAME | pins: 300 pin changes in the same order | cogs: 290 actions the same in 2 cogs | 112 -> 336 | start:37 blink:48
+Examples/PE Kit/6 - Objects Lab/Blinker.spin | SAME | pins: 2 pin changes in the same order | cogs: 2 actions the same in 2 cogs | 92 -> 320 | start:45 blink:35
+Examples/PE Kit/6 - Objects Lab/Bs2IoLite.spin | SAME | pins: 2 pin changes in the same order | cogs: 2 actions the same in 1 cog | 84 -> 76 | high:16
+Examples/PE Kit/6 - Objects Lab/Button.spin | NOTHING TO COMPARE | pins: no pin changes in either | cogs: its Spin cogs write no memory, pin or counter | 56 -> 104 | time:24
+Examples/PE Kit/6 - Objects Lab/ButtonAndBlink.spin | NOTHING TO COMPARE | pins: no pin changes in either | cogs: its Spin cogs write no memory, pin or counter | 88 -> 104 | buttontime:24
+Examples/PE Kit/6 - Objects Lab/ButtonBlink.spin | NOTHING TO COMPARE | pins: no pin changes in either | cogs: its Spin cogs write no memory, pin or counter | 104 -> 192 | main:50
+Examples/PE Kit/6 - Objects Lab/CogObjectExample.spin | NOTHING TO COMPARE | pins: no pin changes in either | cogs: its Spin cogs write no memory, pin or counter; at rest all 41 bytes of VAR and DAT the same | 168 -> 388 | buttonblinktime:64 blink:35
+Examples/PE Kit/6 - Objects Lab/CogObjectExampleWithSchematic.spin | NOTHING TO COMPARE | pins: no pin changes in either | cogs: its Spin cogs write no memory, pin or counter; at rest all 41 bytes of VAR and DAT the same | 168 -> 388 | buttonblinktime:64 blink:35
+Examples/PE Kit/6 - Objects Lab/DisplayPushbuttons.spin | SAME | pins: 322 serial bytes the same on P30 | cogs: 20 actions the same in 1 cog; at rest all 554 bytes of VAR and DAT the same | 1212 -> 1548 | terminalpushbuttondisplay:248
+Examples/PE Kit/6 - Objects Lab/DotNotationExample.spin | NOTHING TO COMPARE | pins: no pin changes in either | cogs: its Spin cogs write no memory, pin or counter | 120 -> 196 | main:51
+Examples/PE Kit/6 - Objects Lab/EnterAndDisplayValues.spin | SAME | pins: no pin changes in either | cogs: 20 actions the same in 1 cog; at rest all 554 bytes of VAR and DAT the same | 1292 -> 2252 | twowaycom:402
+Examples/PE Kit/6 - Objects Lab/FloatStringTest.spin | SAME | pins: 19 serial bytes the same on P30 | cogs: 20 actions the same in 1 cog; at rest all 975 bytes of VAR and DAT the same | 2588 -> 4680 | testfloat:433+518
+Examples/PE Kit/6 - Objects Lab/HelloPST (Modified for 57.6 kpbs).spin | SAME | pins: 24 serial bytes the same on P30 | cogs: 20 actions the same in 1 cog; at rest all 554 bytes of VAR and DAT the same | 1168 -> 1288 | testmessages:186
+Examples/PE Kit/6 - Objects Lab/HelloPST (Modified to Display Counting).spin | SAME | pins: 36 serial bytes the same on P30 | cogs: 20 actions the same in 1 cog; at rest all 554 bytes of VAR and DAT the same | 1164 -> 1640 | testmessages:285
+Examples/PE Kit/6 - Objects Lab/HelloPST.spin | SAME | pins: 24 serial bytes the same on P30 | cogs: 20 actions the same in 1 cog; at rest all 554 bytes of VAR and DAT the same | 1168 -> 1288 | testmessages:186
+Examples/PE Kit/6 - Objects Lab/Led and Pushbutton Schematic.spin | NOTHING TO COMPARE | pins: no pin changes in either | cogs: its Spin cogs write no memory, pin or counter | 28 -> 40 | emptymethod:4
+Examples/PE Kit/6 - Objects Lab/MultiCogObjectExample.spin | NOTHING TO COMPARE | pins: no pin changes in either | cogs: its Spin cogs write no memory, pin or counter; at rest all 246 bytes of VAR and DAT the same | 220 -> 2104 | buttonblinktime:301 blink:35 blink:35 blink:35 blink:35 blink:35 blink:35
+Examples/PE Kit/6 - Objects Lab/StackLengthDemoModified.spin | SAME | pins: 40 pin changes in the same order | cogs: 99 actions the same in 2 cogs (55 of them measured times); at rest all 651 bytes of VAR and DAT the same | 1340 -> 2348 | teststack:408 blink:35
+Examples/PE Kit/6 - Objects Lab/TerminalButtonLogger.spin | SAME | pins: 45 serial bytes the same on P30 | cogs: 20 actions the same in 1 cog; at rest all 833 bytes of VAR and DAT the same | 1504 -> 2436 | testdatmessages:364 goodtimecount:46
+Examples/PE Kit/6 - Objects Lab/TerminalLedControl.spin | SAME | pins: 1 pin changes in the same order | cogs: 20 actions the same in 1 cog; at rest all 554 bytes of VAR and DAT the same | 1188 -> 1628 | terminalledcontrol:275
+Examples/PE Kit/6 - Objects Lab/TestBs2IoLiteObject.spin | SAME | pins: 3 pin changes in the same order | cogs: 4 actions the same in 1 cog | 152 -> 416 | buttonblinktime:111
+Examples/PE Kit/6 - Objects Lab/TestMessages (Expanding DAT Section).spin | SAME | pins: 5 pin changes in the same order | cogs: 20 actions the same in 1 cog; at rest all 616 bytes of VAR and DAT the same | 1252 -> 1784 | testdatmessages:309
+Examples/PE Kit/6 - Objects Lab/TestMessages.spin | SAME | pins: 71 serial bytes the same on P30 | cogs: 20 actions the same in 1 cog; at rest all 627 bytes of VAR and DAT the same | 1232 -> 1720 | testdatmessages:289
+Examples/PE Kit/6 - Objects Lab/TickTock.spin | SAME | pins: no pin changes in either | cogs: 19 actions the same in 2 cogs; at rest all 181 bytes of VAR and DAT the same | 172 -> 556 | start:47 goodtimecount:46
+Examples/PE Kit/7 - Counter Modules and Circuit Applications/1Hz25PercentDutyCycle.spin | SAME | pins: 4 pin changes in the same order | cogs: 5 actions the same in 1 cog | 72 -> 132 | testpwm:30
+Examples/PE Kit/7 - Counter Modules and Circuit Applications/1Hz25PercentDutyCycleDiffSig.spin | SAME | pins: 3 pin changes in the same order | cogs: 6 actions the same in 1 cog | 84 -> 156 | testpwm:36
+Examples/PE Kit/7 - Counter Modules and Circuit Applications/BetterCountEdges.spin | SAME | pins: the order of the pins' changes differs (speed) | cogs: 8 actions the same in 1 cog | 248 -> 284 | testfrequency:78
+Examples/PE Kit/7 - Counter Modules and Circuit Applications/CalibrateMetalDetector.spin | SAME | pins: 20 serial bytes the same on P30 | cogs: 20 actions the same in 1 cog; at rest all 554 bytes of VAR and DAT the same | 1652 -> 3064 | init:432+206
+Examples/PE Kit/7 - Counter Modules and Circuit Applications/CountEdgeTest.spin | SAME | pins: the order of the pins' changes differs (speed) | cogs: 8 actions the same in 1 cog | 240 -> 268 | testfrequency:71
+Examples/PE Kit/7 - Counter Modules and Circuit Applications/DAC 2 Channel.spin | SAME | pins: 2 pin changes in the same order | cogs: 3 actions the same in 1 cog; at rest all 8 bytes of VAR and DAT the same | 96 -> 288 | init:82
+Examples/PE Kit/7 - Counter Modules and Circuit Applications/DoReMi.spin | SAME | pins: the order of the pins' changes differs (speed) | cogs: 8 actions the same in 1 cog; at rest all 32 bytes of VAR and DAT the same | 120 -> 224 | testfrequency:46
+Examples/PE Kit/7 - Counter Modules and Circuit Applications/DualDac.spin | SAME | pins: no pin changes in either | cogs: 2 actions the same in 1 cog; at rest all 120 bytes of VAR and DAT the same | 336 -> 744 | start:22 dacloop:145
+Examples/PE Kit/7 - Counter Modules and Circuit Applications/IrDetector.spin | SAME | pins: no pin changes in either | cogs: 3 actions the same in 1 cog; at rest all 20 bytes of VAR and DAT the same | 252 -> 96 | init:16
+Examples/PE Kit/7 - Counter Modules and Circuit Applications/IrObjectDetection.spin | SAME | pins: the order of the pins' changes differs (speed) | cogs: 24 actions the same in 1 cog; at rest all 554 bytes of VAR and DAT the same | 1392 -> 2080 | irdetect:394
+Examples/PE Kit/7 - Counter Modules and Circuit Applications/LedDutySweep.spin | SAME | pins: no pin changes in either | cogs: 271 actions the same in 1 cog | 76 -> 156 | testduty:38
+Examples/PE Kit/7 - Counter Modules and Circuit Applications/LedSweepWithSpr.spin | SAME | pins: no pin changes in either | cogs: 360 actions the same in 1 cog | 108 -> 472 | testduty:115
+Examples/PE Kit/7 - Counter Modules and Circuit Applications/MonitorPWM.spin | SAME | pins: no pin changes in either | cogs: 12 actions the same in 2 cogs; at rest all 68 bytes of VAR and DAT the same | 148 -> 500 | start:38 pwmmonitor:69
+Examples/PE Kit/7 - Counter Modules and Circuit Applications/SinglePulseWithCounter.spin | SAME | pins: 3 pin changes in the same order | cogs: 5 actions the same in 1 cog | 56 -> 116 | testpwm:29
+Examples/PE Kit/7 - Counter Modules and Circuit Applications/SinglePwm with Time Increments.spin | SAME | pins: 7 pin changes in the same order | cogs: 6 actions the same in 1 cog | 84 -> 304 | testpwm:82
+Examples/PE Kit/7 - Counter Modules and Circuit Applications/SquareWave.spin | SAME | pins: 2 pin changes in the same order | cogs: 2 actions the same in 1 cog | 156 -> 456 | freq:132
+Examples/PE Kit/7 - Counter Modules and Circuit Applications/SquareWaveTest.spin | SAME | pins: the order of the pins' changes differs (speed) | cogs: 4 actions the same in 1 cog | 60 -> 108 | testfrequency:22
+Examples/PE Kit/7 - Counter Modules and Circuit Applications/Staccato.spin | SAME | pins: the order of the pins' changes differs (speed) | cogs: 28 actions the same in 1 cog | 68 -> 212 | testfrequency:55
+Examples/PE Kit/7 - Counter Modules and Circuit Applications/TerminalFrequencies.spin | SAME | pins: 2 pin changes in the same order | cogs: 23 actions the same in 1 cog; at rest all 554 bytes of VAR and DAT the same | 1260 -> 2068 | init:389
+Examples/PE Kit/7 - Counter Modules and Circuit Applications/Test DAC 2 Channel.spin | SAME | pins: no pin changes in either | cogs: 265 actions the same in 1 cog | 164 -> 524 | testduty:149
+Examples/PE Kit/7 - Counter Modules and Circuit Applications/TestDualDAC.spin | SAME | pins: 3014 serial bytes the same on P30 | cogs: 20 actions the same in 1 cog; at rest all 892 bytes of VAR and DAT the same | 1892 -> 3192 | testpwm:464 dacloop:145
+Examples/PE Kit/7 - Counter Modules and Circuit Applications/TestDualPWM (Project 2).spin | SAME | pins: 500 pin changes in the same order | cogs: 272 actions the same in 1 cog | 196 -> 696 | testpwm:182
+Examples/PE Kit/7 - Counter Modules and Circuit Applications/TestDualPWM(Exercise 12).spin | SAME | pins: 234 pin changes in the same order | cogs: 62 actions the same in 1 cog | 132 -> 528 | testpwm:140
+Examples/PE Kit/7 - Counter Modules and Circuit Applications/TestDualPWM.spin | SAME | pins: 8 pin changes in the same order | cogs: 10 actions the same in 1 cog | 104 -> 296 | testpwm:79
+Examples/PE Kit/7 - Counter Modules and Circuit Applications/TestDualPwmWithProbes.spin | SAME | pins: 68 serial bytes the same on P30 | cogs: 34 actions the same in 2 cogs; at rest all 622 bytes of VAR and DAT the same | 1484 -> 2428 | testpwm:378 pwmmonitor:69
+Examples/PE Kit/7 - Counter Modules and Circuit Applications/TestIrDutyDistanceDetector.spin | SAME | pins: 14 serial bytes the same on P30 | cogs: 20 actions the same in 1 cog; at rest all 574 bytes of VAR and DAT the same | 1440 -> 2296 | testir:452
+Examples/PE Kit/7 - Counter Modules and Circuit Applications/TestPllParameters.spin | SAME | pins: 26 serial bytes the same on P30 | cogs: 20 actions the same in 1 cog; at rest all 554 bytes of VAR and DAT the same | 1420 -> 2132 | testfrequency:401
+Examples/PE Kit/7 - Counter Modules and Circuit Applications/TestRcDecay (Modified Displays Poll Rate).spin | SAME | pins: the order of the pins' changes differs (speed) | cogs: 20 actions the same in 1 cog; at rest all 554 bytes of VAR and DAT the same | 1344 -> 1992 | init:364
+Examples/PE Kit/7 - Counter Modules and Circuit Applications/TestRcDecay (Modified for Concurrent Measurements).spin | SAME | pins: the order of the pins' changes differs (speed) | cogs: 20 actions the same in 1 cog; at rest all 554 bytes of VAR and DAT the same | 1356 -> 1992 | init:362
+Examples/PE Kit/7 - Counter Modules and Circuit Applications/TestRcDecay.spin | SAME | pins: 47 serial bytes the same on P30 | cogs: 20 actions the same in 1 cog; at rest all 554 bytes of VAR and DAT the same | 1276 -> 1840 | init:331
+Examples/PE Kit/7 - Counter Modules and Circuit Applications/TwoTones.spin | SAME | pins: the order of the pins' changes differs (speed) | cogs: 5 actions the same in 1 cog; at rest all 28 bytes of VAR and DAT the same | 268 -> 524 | playtones:142
+Examples/PE Kit/7 - Counter Modules and Circuit Applications/TwoTonesWithSquareWave.spin | SAME | pins: 209 serial bytes the same on P27 | cogs: 5 actions the same in 1 cog; at rest all 28 bytes of VAR and DAT the same | 240 -> 616 | playtones:174
+Library/4x4 Keypad Reader.spin | SAME | pins: 16 pin changes in the same order | cogs: 31 actions the same in 1 cog; at rest all 2 bytes of VAR and DAT the same | 108 -> 220 | readkeypad:52
+Library/AD8803.spin | SAME | pins: 25 pin changes in the same order | cogs: 24 actions the same in 1 cog | 132 -> 424 | set:121
+Library/ADC.spin | SAME | pins: 2 pin changes in the same order | cogs: 1 actions the same in 1 cog; at rest all 60 bytes of VAR and DAT the same | 92 -> 132 | sigmadelta:14
+Library/COILREAD.spin | SAME | pins: no pin changes in either | cogs: 25877 actions the same in 2 cogs (8625 of them measured times) | 516 -> 1028 | start:54 coilread:196
+Library/CTR.spin | SAME | pins: the order of the pins' changes differs (speed) | cogs: 4021 actions the same in 1 cog | 5208 -> 21224 | go:432+475
+Library/Clock.spin | SAME | pins: no pin changes in either | cogs: 2 actions the same in 1 cog; at rest all 54 bytes of VAR and DAT the same | 352 -> 268 | init:53
+Library/Debug_Lcd.spin | SAME | pins: no pin changes in either | cogs: 1 actions the same in 1 cog; at rest all 108 bytes of VAR and DAT the same | 1340 -> 656 | init:158
+Library/Float32.spin | SAME | pins: no pin changes in either | cogs: 3 actions the same in 1 cog; at rest all 1904 bytes of VAR and DAT the same | 2404 -> 2040 | start:33
+Library/Float32A.spin | SAME | pins: no pin changes in either | cogs: 2 actions the same in 1 cog; at rest all 1808 bytes of VAR and DAT the same | 1856 -> 1932 | start:31
+Library/Float32Full.spin | SAME | pins: no pin changes in either | cogs: 5 actions the same in 1 cog; at rest all 3728 bytes of VAR and DAT the same | 4408 -> 3968 | start:62
+Library/FloatMath.spin | NOTHING TO COMPARE | pins: no pin changes in either | cogs: its Spin cogs write no memory, pin or counter | 512 -> 496 | ffloat:124
+Library/FloatString.spin | SAME | pins: no pin changes in either | cogs: 10 actions the same in 1 cog; at rest all 421 bytes of VAR and DAT the same | 1424 -> 3180 | floattostring:439+280
+Library/FullDuplexSerial.spin | SAME | pins: 1 pin changes in the same order | cogs: 20 actions the same in 1 cog; at rest all 408 bytes of VAR and DAT the same | 704 -> 812 | start:103
+Library/Graphics.spin | SAME | pins: no pin changes in either | cogs: 4 actions the same in 1 cog; at rest all 2560 bytes of VAR and DAT the same | 3256 -> 2712 | start:37
+Library/H48C Tri-Axis Accelerometer.spin | NOTHING TO COMPARE | pins: no pin changes in either | cogs: its Spin cogs write no memory, pin or counter; at rest all 688 bytes of VAR and DAT the same | 748 -> 760 | stop:14
+Library/HM55B Compass Module Asm.spin | NOTHING TO COMPARE | pins: no pin changes in either | cogs: its Spin cogs write no memory, pin or counter; at rest all 580 bytes of VAR and DAT the same | 628 -> 652 | stop:14
+Library/Inductor.spin | SAME | pins: 2 pin changes in the same order | cogs: 40365 actions the same in 1 cog | 4552 -> 7036 | demo:433+642
+Library/Keyboard.spin | SAME | pins: 526 serial bytes the same on P0 | cogs: 25 actions the same in 1 cog; at rest all 1280 bytes of VAR and DAT the same | 1364 -> 1584 | start:79
+Library/License.spin | NOTHING TO COMPARE | pins: no pin changes in either | cogs: its Spin cogs write no memory, pin or counter | 32 -> 40 | object_code:4
+Library/MCP3208.spin | SAME | pins: 1 pin changes in the same order | cogs: 7 actions the same in 1 cog; at rest all 284 bytes of VAR and DAT the same | 416 -> 516 | start:59
+Library/MXD2125 Simple.spin | NOTHING TO COMPARE | pins: no pin changes in either | cogs: its Spin cogs write no memory, pin or counter; at rest all 224 bytes of VAR and DAT the same | 196 -> 284 | stop:10
+Library/MXD2125.spin | NOTHING TO COMPARE | pins: no pin changes in either | cogs: its Spin cogs write no memory, pin or counter; at rest all 104 bytes of VAR and DAT the same | 176 -> 164 | stop:10
+Library/Memsic2125_v1.2.spin | SAME | pins: no pin changes in either | cogs: 10 actions the same in 1 cog; at rest all 320 bytes of VAR and DAT the same | 452 -> 716 | start:105
+Library/Monitor.spin | SAME | pins: 2 pin changes in the same order | cogs: 6 actions the same in 2 cogs; at rest all 184 bytes of VAR and DAT the same | 480 -> 1612 | start:63 monitor:294
+Library/Mouse.spin | SAME | pins: 588 serial bytes the same on P0 | cogs: 14 actions the same in 1 cog; at rest all 704 bytes of VAR and DAT the same | 920 -> 884 | start:46
+Library/Numbers.spin | SAME | pins: no pin changes in either | cogs: 7 actions the same in 1 cog; at rest all 79 bytes of VAR and DAT the same | 648 -> 196 | init:30
+Library/Parallax Serial Terminal.spin | SAME | pins: 5 pin changes in the same order | cogs: 22 actions the same in 1 cog; at rest all 554 bytes of VAR and DAT the same | 1104 -> 1176 | start:160
+Library/Ping.spin | SAME | pins: 4 pin changes in the same order | cogs: 4 actions the same in 1 cog | 128 -> 304 | ticks:82
+Library/PropellerLoader.spin | SAME | pins: 3 pin changes in the same order | cogs: 1152 actions the same in 1 cog; at rest all 20 bytes of VAR and DAT the same | 368 -> 1128 | connect:309
+Library/PropellerRTC_Emulator.spin | SAME | pins: no pin changes in either | cogs: 28 actions the same in 2 cogs (3 of them measured times); at rest all 385 bytes of VAR and DAT the same | 884 -> 1516 | start:22 run:259
+Library/Quadrature Encoder.spin | SAME | pins: no pin changes in either | cogs: 6 actions the same in 1 cog; at rest all 206 bytes of VAR and DAT the same | 316 -> 420 | start:56
+Library/RCTIME.spin | SAME | pins: 2 pin changes in the same order | cogs: 8 actions the same in 2 cogs (1 of them measured times); at rest all 20 bytes of VAR and DAT the same | 152 -> 664 | start:52 rctime:116
+Library/RealRandom.spin | SAME | pins: no pin changes in either | cogs: 2 actions the same in 1 cog; at rest all 72 bytes of VAR and DAT the same | 144 -> 280 | start:56
+Library/SPI_Asm.spin | SAME | pins: no pin changes in either | cogs: 1 actions the same in 1 cog; at rest all 644 bytes of VAR and DAT the same | 748 -> 744 | shiftout:18
+Library/SPI_Spin.spin | SAME | pins: no pin changes in either | cogs: 2 actions the same in 1 cog; at rest all 8 bytes of VAR and DAT the same | 296 -> 224 | start:61
+Library/Serial_Lcd.spin | SAME | pins: no pin changes in either | cogs: 1 actions the same in 1 cog; at rest all 40 bytes of VAR and DAT the same | 652 -> 572 | init:149
+Library/Servo32_Ramp_v2.spin | SAME | pins: no pin changes in either | cogs: 1 actions the same in 1 cog; at rest all 624 bytes of VAR and DAT the same | 656 -> 696 | startramp:14
+Library/Servo32v7.spin | SAME | pins: no pin changes in either | cogs: 4 actions the same in 1 cog; at rest all 1528 bytes of VAR and DAT the same | 1372 -> 1816 | start:74
+Library/SimpleDebug.spin | SAME | pins: 1 pin changes in the same order | cogs: 20 actions the same in 1 cog; at rest all 408 bytes of VAR and DAT the same | 932 -> 860 | start:119
+Library/Simple_Numbers.spin | SAME | pins: no pin changes in either | cogs: 67 actions the same in 1 cog; at rest all 68 bytes of VAR and DAT the same | 456 -> 584 | dec:137
+Library/Simple_Serial.spin | SAME | pins: no pin changes in either | cogs: 8 actions the same in 1 cog; at rest all 24 bytes of VAR and DAT the same | 212 -> 340 | init:87
+Library/Stack Length.spin | SAME | pins: no pin changes in either | cogs: 7 actions the same in 1 cog (5 of them measured times); at rest all 566 bytes of VAR and DAT the same | 1216 -> 824 | init:67
+Library/StereoSpatializer.spin | SAME | pins: 2 pin changes in the same order | cogs: 18 actions the same in 1 cog; at rest all 1048 bytes of VAR and DAT the same | 1188 -> 1804 | start:188
+Library/Synth.spin | NOTHING TO COMPARE | pins: no pin changes in either | cogs: its Spin cogs write no memory, pin or counter | 164 -> 428 | synth:123
+Library/TV.spin | SAME | pins: 0 pin changes in the same order | cogs: 2 actions the same in 1 cog; at rest all 1112 bytes of VAR and DAT the same | 1160 -> 1236 | start:31
+Library/TV_Terminal.spin | SAME | pins: 1 pin changes in the same order | cogs: 3832 actions the same in 1 cog; at rest all 17604 bytes of VAR and DAT the same | 4944 -> 20420 | start:437+284
+Library/TV_Text.spin | SAME | pins: 1 pin changes in the same order | cogs: 558 actions the same in 1 cog; at rest all 2360 bytes of VAR and DAT the same | 1740 -> 3492 | start:309
+Library/VGA.spin | SAME | pins: the order of the pins' changes differs (speed) | cogs: 2 actions the same in 1 cog; at rest all 852 bytes of VAR and DAT the same | 900 -> 976 | start:31
+Library/VGA_512x384_Bitmap.spin | SAME | pins: 15 serial bytes the same on P0 | cogs: 7 actions the same in 1 cog; at rest all 236 bytes of VAR and DAT the same | 340 -> 596 | start:88
+Library/VGA_HiRes_Text.spin | SAME | pins: not run (behave: Invalid array length    at Array.push (<anonymous>)) | cogs: 18 actions the same in 1 cog (1 of them measured times); at rest all 2096 bytes of VAR and DAT the same | 2280 -> 2668 | start:142
+Library/VGA_Text.spin | SAME | pins: 1 pin changes in the same order | cogs: 526 actions the same in 1 cog; at rest all 2076 bytes of VAR and DAT the same | 1512 -> 3180 | start:301
+Library/VocalTract.spin | SAME | pins: 2 pin changes in the same order | cogs: 84 actions the same in 1 cog; at rest all 1252 bytes of VAR and DAT the same | 1352 -> 1796 | start:145
+Library/_Demos/4x4 keypad Reader DEMO.spin | SAME | pins: the order of the pins' changes differs (speed) | cogs: 5121 actions the same in 1 cog | 1872 -> 3800 | start:427
+Library/_Demos/AD8803_DEMO.spin | SAME | pins: 28 pin changes in the same order | cogs: 29 actions the same in 1 cog; at rest all 2 bytes of VAR and DAT the same | 164 -> 452 | demo:128
+Library/_Demos/COIL_demo.spin | SAME, form 1 (277 longs over in the standard form) | pins: the order of the pins' changes differs (speed) | cogs: 18505 actions the same in 2 cogs (800 of them measured times) | 5496 -> 9048 | start:430+530 coilread:163
+Library/_Demos/ClockDemo.spin | SAME | pins: the order of the pins' changes differs (speed) | cogs: 1401 actions the same in 2 cogs | 540 -> 1180 | main:183 scrollleds:106
+Library/_Demos/Debug_Lcd_Test.spin | SAME | pins: 335 serial bytes the same on P0 | cogs: 3822 actions the same in 1 cog | 1564 -> 3028 | main:422+325
+Library/_Demos/Dither.spin | SAME | pins: no pin changes in either | cogs: 1 actions the same in 1 cog; at rest all 124 bytes of VAR and DAT the same | 156 -> 196 | start:14
+Library/_Demos/Float_Demo.spin | SAME | pins: the order of the pins' changes differs (speed) | cogs: 4454 actions the same in 1 cog; at rest all 18065 bytes of VAR and DAT the same | 6524 -> 23968 | start:430+1072
+Library/_Demos/FrequencySynth.spin | SAME | pins: no pin changes in either | cogs: 3 actions the same in 1 cog | 192 -> 412 | ctr_demo:120
+Library/_Demos/FullDuplexSerial_Test1.spin | SAME | pins: 45 serial bytes the same on P30 | cogs: 20 actions the same in 1 cog; at rest all 408 bytes of VAR and DAT the same | 816 -> 1184 | main:190
+Library/_Demos/FullDuplexSerial_Test2.spin | SAME | pins: 1 pin changes in the same order | cogs: 20 actions the same in 1 cog; at rest all 456 bytes of VAR and DAT the same | 1420 -> 2564 | main:446
+Library/_Demos/Graphics_Demo.spin | TOO BIG, form 3 (588 longs over in the standard form) | pins: still 148 longs over the 32 KB in the smallest form (588 in the standard form) | 6244 -> - | start:480+777
+Library/_Demos/Graphics_Palette.spin | SAME, form 3 (442 longs over in the standard form) | pins: 18 serial bytes the same on P24, P25 | cogs: 41510 actions the same in 1 cog | 6104 -> 8792 | start:482+408
+Library/_Demos/H48C Tri-Axis Accelerometer DEMO.spin | SAME | pins: the order of the pins' changes differs (speed) | cogs: 3481 actions the same in 1 cog | 2744 -> 5432 | demo_test:442+211
+Library/_Demos/HM55B Compass Calibration.spin | SAME | pins: no pin changes in either | cogs: 7 actions the same in 1 cog; at rest all 56 bytes of VAR and DAT the same | 160 -> 652 | correct:164
+Library/_Demos/HM55B Compass Module_Serial Demo_V1.1.spin | SAME | pins: 272 serial bytes the same on P30 | cogs: 3251 actions the same in 1 cog | 1968 -> 3696 | demo_initialization:433+258
+Library/_Demos/HM55B Compass Module_TVDemo_V1.4.spin | SAME, form 3 (432 longs over in the standard form) | pins: no pin changes in either | cogs: 16381 actions the same in 1 cog | 6184 -> 9576 | demo_initialization:473+626
+Library/_Demos/Inductive Proximity Sensor Part1.spin | SAME | pins: 2 pin changes in the same order | cogs: 171 actions the same in 1 cog | 320 -> 956 | proximity_sensor_demo:240
+Library/_Demos/Inductive Proximity Sensor Part2.spin | SAME | pins: 2 pin changes in the same order | cogs: 26 actions the same in 1 cog | 408 -> 1048 | proximity_sensor_demo:269
+Library/_Demos/Inductor Demo.spin | SAME, form 1 (334 longs over in the standard form) | pins: the order of the pins' changes differs (speed) | cogs: 28223 actions the same in 1 cog | 5868 -> 9480 | start:432+805
+Library/_Demos/Keyboard_Demo.spin | SAME | pins: the order of the pins' changes differs (speed) | cogs: 3907 actions the same in 1 cog; at rest all 18884 bytes of VAR and DAT the same | 6368 -> 22280 | start:432+413
+Library/_Demos/MXD2125 Demo.spin | SAME, form 3 (454 longs over in the standard form) | pins: 6165 pin changes in the same order | cogs: 41368 actions the same in 1 cog | 5448 -> 9796 | setup:484+605
+Library/_Demos/MXD2125 Simple Demo.spin | SAME | pins: the order of the pins' changes differs (speed) | cogs: 649 actions the same in 2 cogs; at rest all 2560 bytes of VAR and DAT the same | 2124 -> 4956 | setup:442+147 accel_driver:28
+Library/_Demos/Memsic2125v2_Graphics_Demo.spin | TOO BIG, form 3 (763 longs over in the standard form) | pins: still 264 longs over the 32 KB in the smallest form (763 in the standard form) | 6296 -> - | start:479+1038
+Library/_Demos/Memsic2125v2_Serial_Demo.spin | SAME | pins: 120 serial bytes the same on P30 | cogs: 219 actions the same in 1 cog | 1320 -> 2364 | main_program:431
+Library/_Demos/Monitor_Demo.spin | SAME | pins: 6 pin changes in the same order | cogs: 10 actions the same in 2 cogs; at rest all 168 bytes of VAR and DAT the same | 504 -> 1620 | go:66 monitor:294
+Library/_Demos/Parallax Serial Terminal Demo.spin | SAME | pins: 626 serial bytes the same on P30 | cogs: 20 actions the same in 1 cog; at rest all 660 bytes of VAR and DAT the same | 1992 -> 3828 | main:440+297
+Library/_Demos/Parallax Serial Terminal Template.spin | SAME | pins: no pin changes in either | cogs: 20 actions the same in 1 cog; at rest all 554 bytes of VAR and DAT the same | 1260 -> 1860 | go:301
+Library/_Demos/Ping_Demo.spin | SAME | pins: 44 serial bytes the same on P1 | cogs: 299 actions the same in 1 cog; at rest all 112 bytes of VAR and DAT the same | 1628 -> 2876 | start:429+288
+Library/_Demos/PropellerRTC_Emulator_DEMO.spin | SAME | pins: 19 serial bytes the same on P30 | cogs: 26 actions the same in 2 cogs (2 of them measured times); at rest all 843 bytes of VAR and DAT the same | 1696 -> 4112 | propellerrtc_emulatordemo:431+161 run:254
+Library/_Demos/RCTIME_background_DEMO.spin | SAME UNTIL TIMED, form 1 (171 longs over in the standard form) | pins: the order of the pins' changes differs (speed) | cogs: 10360 actions the same, then a measured time decides the way | 5460 -> 8768 | start:431+533 rctime:105
+Library/_Demos/RCTIME_foreground_DEMO.spin | SAME UNTIL TIMED, form 1 (152 longs over in the standard form) | pins: the order of the pins' changes differs (speed) | cogs: 3396 actions the same, then a measured time decides the way | 5460 -> 8576 | start:431+564
+Library/_Demos/RealRandom_Demo.spin | SAME UNTIL TIMED | pins: the order of the pins' changes differs (speed) | cogs: 566 actions the same, then: cog 0, action 567: as bytecode word[VAR of text + 648] := $636; compiled word[VAR of text + 648] := $642 (the one before, the same in both: long[VAR o | NOTE: it prints numbers from RealRandom, whose PASM cog makes them from the jitter of a counter: they are meant to differ from run to run. The same until the first number (566 actions). | 1940 -> 3932 | start:389
+Library/_Demos/SPI Asm DEMO.spin | SAME | pins: the order of the pins' changes differs (speed) | cogs: 1137 actions the same in 1 cog | 1760 -> 3248 | spi_demo:417+150
+Library/_Demos/SPI Spin DEMO.spin | SAME | pins: 872 serial bytes the same on P30 | cogs: 2093 actions the same in 1 cog | 1308 -> 2956 | spi_demo:440+224
+Library/_Demos/Servo32v7_RampDemo.spin | SAME | pins: 93 pin changes in the same order | cogs: 13 actions the same in 1 cog | 1448 -> 2424 | servo32_demo:239
+Library/_Demos/SingingDemo.spin | SAME | pins: no pin changes in either | cogs: 906 actions the same in 1 cog; at rest all 19458 bytes of VAR and DAT the same | 3224 -> 23236 | start:443+544
+Library/_Demos/SingingDemoSeven.spin | SAME | pins: no pin changes in either | cogs: 516 actions the same in 1 cog (488 of them measured times); at rest all 19470 bytes of VAR and DAT the same | 3328 -> 23412 | start:445+580
+Library/_Demos/SpatialSoundDemo.spin | SAME | pins: 4 pin changes in the same order | cogs: 2468 actions the same in 1 cog | 3580 -> 21884 | start:430+203
+Library/_Demos/Stack Length Demo.spin | SAME | pins: 5 pin changes in the same order | cogs: 63 actions the same in 2 cogs (55 of them measured times); at rest all 650 bytes of VAR and DAT the same | 1312 -> 2444 | teststack:388 toggle:85
+Library/_Demos/TV_Terminal_Demo.spin | SAME | pins: no pin changes in either | cogs: 4282 actions the same in 1 cog; at rest all 17634 bytes of VAR and DAT the same | 5108 -> 21356 | start:435+506
+Library/_Demos/TV_Text_Demo.spin | SAME | pins: no pin changes in either | cogs: 4324 actions the same in 1 cog | 1920 -> 3884 | start:370
+Library/_Demos/VGA_512x384_Bitmap_Demo.spin | SAME | pins: 13 serial bytes the same on P16 | cogs: 2419 actions the same in 1 cog | 484 -> 26088 | start:241
+Library/_Demos/VGA_Demo.spin | SAME | pins: the order of the pins' changes differs (speed) | cogs: 1547 actions the same in 2 cogs; at rest all 2724 bytes of VAR and DAT the same | 1960 -> 4216 | launch:15 begin:356
+Library/_Demos/VGA_HiRes_Text_Demo.spin | SAME | pins: not run (behave: Invalid array length    at Array.push (<anonymous>)) | cogs: 114 actions the same in 1 cog (1 of them measured times) | 3468 -> 13236 | start:436+117
+Library/_Demos/VGA_Text_Demo.spin | SAME | pins: the order of the pins' changes differs (speed) | cogs: 4368 actions the same in 1 cog | 1692 -> 3576 | start:362
+Library/_Demos/VGA_Tile_Driver_Demo2.spin | SAME | pins: the order of the pins' changes differs (speed) | cogs: 6968 actions the same in 1 cog (1 of them measured times) | 4056 -> 16820 | start:435+400
+Library/_Demos/VGA_Tile_Driver_Demo3.spin | SAME | pins: the order of the pins' changes differs (speed) | cogs: 8892 actions the same in 1 cog (1 of them measured times) | 3664 -> 20984 | start:410+295
+Library/_Demos/VocalTractDemo_mama.spin | SAME | pins: no pin changes in either | cogs: 287 actions the same in 2 cogs; at rest all 2189 bytes of VAR and DAT the same | 2220 -> 3940 | go:172 doit:278
+Library/_Demos/VocalTractDemo_mixer.spin | SAME | pins: the order of the pins' changes differs (speed) | cogs: 3878 actions the same in 2 cogs | 4580 -> 23156 | go:428+112 doit:287
+Library/_Demos/microphone_to_headphones.spin | SAME | pins: 1115 pin changes in the same order | cogs: 1 actions the same in 1 cog; at rest all 76 bytes of VAR and DAT the same | 108 -> 144 | go:12
+Library/_Demos/microphone_to_vga.spin | SAME | pins: 9324 serial bytes the same on P16, P17 | cogs: 218 actions the same in 1 cog; at rest all 26540 bytes of VAR and DAT the same | 720 -> 27064 | start:136
+Library/_Demos/tsl230 DEMO.spin | SAME | pins: 4074 pin changes in the same order | cogs: 576 actions the same in 1 cog; at rest all 2436 bytes of VAR and DAT the same | 2000 -> 4468 | go:442+101
+Library/_Demos/tsl230 simple DEMO.spin | SAME | pins: 4074 pin changes in the same order | cogs: 569 actions the same in 1 cog; at rest all 2360 bytes of VAR and DAT the same | 1812 -> 3816 | go:393
+Library/tsl230.spin | NOTHING TO COMPARE | pins: no pin changes in either | cogs: its Spin cogs write no memory, pin or counter; at rest all 76 bytes of VAR and DAT the same | 216 -> 148 | stop:14
+Library/vga_1280x1024_tile_driver_with_cursor.spin | SAME | pins: the order of the pins' changes differs (speed) | cogs: 19 actions the same in 1 cog (1 of them measured times); at rest all 932 bytes of VAR and DAT the same | 1048 -> 1540 | start:150
+Library/vga_1600x1200_tile_driver_with_cursor.spin | SAME | pins: the order of the pins' changes differs (speed) | cogs: 28 actions the same in 1 cog (1 of them measured times); at rest all 876 bytes of VAR and DAT the same | 980 -> 1480 | start:149
+Templates/Simple_Spin_Template.spin | NOT A PROGRAM | pins: the Propeller Tool's compiler refuses it by itself: 0:0 Can not find/open file. | - -> - | 

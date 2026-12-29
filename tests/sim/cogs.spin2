@@ -1,0 +1,134 @@
+' Multi-cog and PASM check: results go to long[RESULTS][n].
+CON  RESULTS = $7F000
+
+VAR  long stack[64], counter, lk
+
+PUB go() | id, t
+  lk := locknew()
+  id := cogspin(NEWCOG, worker(5), @stack)
+  long[RESULTS][0] := id
+  waitms(5)
+  long[RESULTS][1] := counter
+  long[RESULTS][2] := coginit(NEWCOG, @pasm, RESULTS)
+  waitms(2)
+  t := getct()
+  waitus(250)
+  long[RESULTS][3] := (getct() - t + 50) / 100            ' 250 us at 20 MHz = 5000 clocks -> 50
+  long[RESULTS][4] := lk
+  long[RESULTS][100] := $C0DE
+  repeat
+
+PRI worker(n)
+  repeat n
+    repeat until locktry(lk)
+    counter += 10
+    lockrel(lk)
+
+DAT             org
+pasm            mov     ptrb, ptra              ' results base (PTRA = coginit parameter)
+                add     ptrb, #40*4
+                mov     x, ##1000
+                add     x, #234         wc      ' 1234, C=0
+                wrc     y
+                wrlong  x, ptrb++               ' 40: 1234
+                wrlong  y, ptrb++               ' 41: 0
+                mov     x, ##$FFFF_FFFF
+                add     x, #2           wc      ' 1, C=1
+                wrc     y
+                wrlong  y, ptrb++               ' 42: 1
+                mov     x, #0
+                rep     #1, #10
+                add     x, #3                   ' 30
+                wrlong  x, ptrb++               ' 43: 30
+                mov     x, #5
+                mov     y, #0
+.loop           add     y, x
+                djnz    x, #.loop               ' 5+4+3+2+1 = 15
+                wrlong  y, ptrb++               ' 44: 15
+                mov     x, #2
+                alts    x, #table
+                mov     y, 0-0                  ' table[2] = 300
+                wrlong  y, ptrb++               ' 45: 300
+                mov     x, #1
+                altd    x, #table
+                add     0-0, #5                 ' table[1] = 205
+                wrlong  table+1, ptrb++         ' 46: 205
+                mov     x, ##$1234_5678
+                getbyte y, x, #2                ' $34
+                wrlong  y, ptrb++               ' 47: $34
+                setnib  x, #$F, #0              ' $1234_567F
+                wrlong  x, ptrb++               ' 48: $1234567F
+                rev     x                       ' bit-reverse
+                wrlong  x, ptrb++               ' 49: rev($1234567F)
+                mov     x, ##$0F0F_00F0
+                ones    y, x                    ' 12
+                wrlong  y, ptrb++               ' 50: 12
+                encod   y, x                    ' 27
+                wrlong  y, ptrb++               ' 51: 27
+                mov     x, #0
+                mov     y, #7
+                incmod  x, #3                   ' 1
+                incmod  x, #3                   ' 2
+                incmod  x, #3                   ' 3
+                incmod  x, #3       wc          ' 0, C=1
+                wrc     y
+                shl     y, #8
+                or      y, x
+                wrlong  y, ptrb++               ' 52: $100
+                mov     x, ##-12345
+                mov     y, #100
+                qmul    x, y
+                getqx   x                       ' low 32 of unsigned product
+                wrlong  x, ptrb++               ' 53: (-12345 * 100) & $FFFFFFFF
+                mov     x, ##1000000
+                qdiv    x, #7
+                getqx   x
+                getqy   y
+                wrlong  x, ptrb++               ' 54: 142857
+                wrlong  y, ptrb++               ' 55: 1
+                mov     x, #1
+                skipf   #%0110
+                add     x, #10                  ' runs
+                add     x, #100                 ' skipped
+                add     x, #500                 ' skipped
+                add     x, #400                 ' runs
+                wrlong  x, ptrb++               ' 56: 411
+                call    #dbl
+                wrlong  x, ptrb++               ' 57: 822
+                mov     x, ##-200
+                sar     x, #3                   ' -25
+                wrlong  x, ptrb++               ' 58: -25
+                mov     x, #5
+                negc    y, x                    ' C=0 from shifts? set C explicitly
+                modc    _set        wc
+                negc    y, x                    ' -5
+                wrlong  y, ptrb++               ' 59: -5
+                mov     x, ##$8000_0001
+                rcl     x, #1       wc          ' C=1 out, bit0 = old C (1) -> $00000003
+                wrlong  x, ptrb++               ' 60: 3
+                mov     x, ##$1234_5678
+                movbyts x, #%%0123              ' byte-reverse -> $78563412
+                wrlong  x, ptrb++               ' 61: $78563412
+                setq    #3-1
+                wrlong  table, ptrb             ' 62..64: 100, 205, 300
+                add     ptrb, #3*4
+                mov     x, #0
+                testb   x, #0       wz          ' Z = bit0 = 0
+                wrz     y
+                wrlong  y, ptrb++               ' 65: 0
+                ' toggle pin 16 a few times so the pin log has something
+                drvh    #16
+                waitx   #100
+                drvl    #16
+                waitx   #100
+                drvnot  #16
+                wrlong  ##$600D, ptrb++         ' 66: $600D
+                cogid   x
+                cogstop x
+
+dbl             add     x, x
+                ret
+
+table           long    100, 200, 300, 400
+x               res     1
+y               res     1

@@ -1,0 +1,14 @@
+Cog0  INIT $0000_0000 $0000_0000 load
+Cog0  INIT $0000_0FA8 $0000_1AC0 jump
+Cog0  INIT $0000_1890 $0000_0000 load
+Cog0  BENCH 86 START
+Cog0  BENCH86 ack count :: %00101010
+Cog0  BENCH86 ack sinc :: %00101010
+Cog0  BENCH86 ack scope :: %00000000
+Cog0  BENCH86 ack smps :: %00101010
+Cog0  BENCH86 ack smps-stall :: %00000000
+Cog0  BENCH86 ack timeh :: %00000000
+Cog0  BENCH86 tx-buffer :: $41 $43 $00 $00
+Cog0  BENCH86 rx-overrun :: 1 $52 0 $52
+Cog0  BENCH86 pin-off :: $1111_1111 $1111_1111 $1111_1111
+Cog0  BENCH DONE

@@ -1,0 +1,14 @@
+' a constant an object gets from its parent (OBJ c : "child" | N = 7) reaches the object's DAT too; FIELD on a register
+CON _clkfreq = 20_000_000
+OBJ c : "child" | N = 7
+    d : "child"
+PUB go() | f
+  long[$40000][0] := c.get(0) + c.get(1) << 8 + c.get(2) << 20
+  long[$40000][1] := d.get(0) + d.get(1) << 8 + d.get(2) << 20
+  f := ^@pr0.[11..4]
+  pr0 := $FFFF_FFFF
+  FIELD[f] := $5A
+  FIELD[f][1]~
+  long[$40000][2] := pr0 + FIELD[f]
+  long[$40FF0] := $600D
+  repeat

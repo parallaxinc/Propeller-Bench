@@ -1,0 +1,205 @@
+' P2 bench batch 77: a pulse pin's (%00100) and a transition pin's (%00101) WYPIN against the base period. P40 puts
+' out pulses (high B - 1 clocks of each base period of B) or transitions (one a period), its period counter
+' free-running from DIRH; INB is captured every clock by the streamer
+' (96 longs, from 2 clocks before the DIRH): P40's pin as P41 sees it (P41 plain, A = -1; P40's own INB bit is its IN
+' flag, raised as a train ends and cleared by WYPIN), then that flag; the first clock in the top bit of the first long.
+' (start) WYPIN #3 d clocks (+ a fixed few) after DIRH, d = 0 .. B + 1, for B = 3, 4, 5, 7, 12: which base period
+'   the train takes as the WYPIN lands earlier or later in one.
+' (rearm) B = 4 and 7: WYPIN #2 right after DIRH, then WYPIN #2 d2 clocks later, d2 = 0 .. 2 B + 4: landing in the
+'   train (it goes on seamlessly), in its last period, and after its end.
+' (mid) B = 7: WYPIN #20, then WYPIN #2 d2 clocks later (0 .. 8), in the train with counts left: the periods begun
+'   before the new count takes over stay, 2 follow.
+' (ct) the same with the second WYPIN after a WAITCT1 r clocks (24 .. 31) from a GETCT before the first (as bench63).
+' (cnt) bench63's count in PASM alone: B = 7, WYPIN ##1000 every r clocks (WAITCT1) 20 times, then WYPIN #5; P41
+'   counts P40's rises (P_COUNT_RISES, A = -1).
+' No jumpers.
+' BENCH-CLOCKS 20_000_000 80_000_000 200_000_000
+'
+'   start M B d :: (M = 4 pulses, 5 transitions) 3 longs of P40's pin, a bit per clock, in 3 longs of its IN
+'   rearm M B d2 :: the same; mid M B d2, ct M B r likewise
+'   cnt r :: rises N
+CON _clkfreq = 200_000_000
+    NS = 96
+
+VAR long buf[NS + 4]
+
+PUB go()
+  coginit(0, @bench, @buf)
+
+DAT             org
+bench           debug("BENCH 77 START")
+                mov     mm, #4
+.ml             mov     md, mm
+                shl     md, #1
+                or      md, #$40
+                mov     bi, #0
+.bl             alts    bi, #btab
+                mov     b, 0-0
+                mov     d, #0
+.dl             mov     n2f, #0
+                mov     n1, #3
+                call    #run
+                debug("BENCH77 start ", udec_(mm), " ", udec_(b), " ", udec_(d), " :: ", uhex_long_(r0), " ", uhex_long_(r1), " ", uhex_long_(r2), " in ", uhex_long_(f0), " ", uhex_long_(f1), " ", uhex_long_(f2))
+                add     d, #1
+                mov     t, b
+                add     t, #2
+                cmp     d, t                    wc
+        if_c    jmp     #.dl
+                add     bi, #1
+                cmp     bi, #5                  wc
+        if_c    jmp     #.bl
+
+                mov     b, #4
+.rl             mov     d, #0
+                mov     d2, #0
+.el             mov     n2f, #1
+                mov     n1, #2
+                call    #run
+                debug("BENCH77 rearm ", udec_(mm), " ", udec_(b), " ", udec_(d2), " :: ", uhex_long_(r0), " ", uhex_long_(r1), " ", uhex_long_(r2), " in ", uhex_long_(f0), " ", uhex_long_(f1), " ", uhex_long_(f2))
+                add     d2, #1
+                mov     t, b
+                shl     t, #1
+                add     t, #5
+                cmp     d2, t                   wc
+        if_c    jmp     #.el
+                cmp     b, #7                   wz
+        if_nz   mov     b, #7
+        if_nz   jmp     #.rl
+
+                mov     d2, #0
+.kl             mov     n2f, #1
+                mov     n1, #20
+                call    #run
+                debug("BENCH77 mid ", udec_(mm), " ", udec_(b), " ", udec_(d2), " :: ", uhex_long_(r0), " ", uhex_long_(r1), " ", uhex_long_(r2), " in ", uhex_long_(f0), " ", uhex_long_(f1), " ", uhex_long_(f2))
+                add     d2, #1
+                cmp     d2, #9                  wc
+        if_c    jmp     #.kl
+                mov     d2, #24
+.cl             call    #runct
+                debug("BENCH77 ct ", udec_(mm), " ", udec_(b), " ", udec_(d2), " :: ", uhex_long_(r0), " ", uhex_long_(r1), " ", uhex_long_(r2), " in ", uhex_long_(f0), " ", uhex_long_(f1), " ", uhex_long_(f2))
+                add     d2, #1
+                cmp     d2, #32                 wc
+        if_c    jmp     #.cl
+                add     mm, #1
+                cmp     mm, #6                  wc
+        if_c    jmp     #.ml
+
+                mov     bi, #0
+.nl             alts    bi, #rtab
+                mov     d2, 0-0
+                call    #runcnt
+                debug("BENCH77 cnt ", udec_(d2), " :: rises ", udec_(a1))
+                add     bi, #1
+                cmp     bi, #10                 wc
+        if_c    jmp     #.nl
+                debug("BENCH DONE")
+                jmp     #$
+
+run             fltl    #40
+                wrpin   md, #40                      ' pulse / transition output
+                wrpin   ##$7000_0000, #41            ' P41 reads P40's pin
+                mov     x, ##$0001_0000
+                or      x, b
+                wxpin   x, #40
+                wrfast  #0, ptra
+                setxfrq ##$8000_0000                 ' a sample every clock
+                waitx   #20
+                xinit   xm, #0
+                dirh    #40
+                waitx   d
+                wypin   n1, #40
+                tjz     n2f, #fin
+                waitx   d2
+                wypin   #2, #40
+fin             waitxfi
+                rdfast  #0, #0                       ' (the FIFO's last longs written)
+                waitx   #50
+                fltl    #40
+                mov     ptrb, ptra
+                rep     #5, #32
+                rdlong  v, ptrb++
+                testb   v, #9                   wc
+                rcl     r0, #1
+                testb   v, #8                   wc
+                rcl     f0, #1
+                rep     #5, #32
+                rdlong  v, ptrb++
+                testb   v, #9                   wc
+                rcl     r1, #1
+                testb   v, #8                   wc
+                rcl     f1, #1
+                rep     #5, #32
+                rdlong  v, ptrb++
+                testb   v, #9                   wc
+                rcl     r2, #1
+                testb   v, #8                   wc
+                rcl     f2, #1
+                ret
+
+runct           fltl    #40
+                wrpin   md, #40
+                wrpin   ##$7000_0000, #41
+                mov     x, ##$0001_0000
+                or      x, b
+                wxpin   x, #40
+                wrfast  #0, ptra
+                setxfrq ##$8000_0000
+                waitx   #20
+                xinit   xm, #0
+                dirh    #40
+                getct   t
+                addct1  t, d2
+                wypin   #20, #40
+                waitct1
+                wypin   #2, #40
+                jmp     #fin
+
+runcnt          fltl    #40
+                fltl    #41
+                wrpin   ##$7000_001C, #41            ' P41 counts P40's rises
+                wxpin   #0, #41
+                wypin   #0, #41
+                dirh    #41
+                wrpin   #$48, #40
+                wxpin   ##$0003_0007, #40
+                dirh    #40
+                waitx   #50
+                rdpin   a0, #41
+                mov     n, #20
+                getct   t
+                addct1  t, d2
+.l              wypin   ##1000, #40
+                waitct1
+                addct1  t, d2
+                djnz    n, #.l
+                wypin   #5, #40                      ' end the train: 5 more pulses, then quiet
+                waitx   ##2000
+                rdpin   a1, #41
+                sub     a1, a0
+                fltl    #40
+                fltl    #41
+                ret
+
+btab            long    3, 4, 5, 7, 12
+rtab            long    384, 385, 386, 387, 388, 389, 390, 391, 700, 77
+a0              long    0
+a1              long    0
+n               long    0
+xm              long    X_32P_4DAC8_WFLONG | X_WRITE_ON | 4 << 20 | NS
+mm              long    0
+md              long    0
+bi              long    0
+b               long    0
+d               long    0
+d2              long    0
+n1              long    0
+n2f             long    0
+x               long    0
+t               long    0
+v               long    0
+r0              long    0
+r1              long    0
+r2              long    0
+f0              long    0
+f1              long    0
+f2              long    0

@@ -1,0 +1,166 @@
+' Colour converter mode explorer: every way SETCMOD sets a cog's colour-space converter, one after another. Run it in
+' the Virtual P2, open "Converter…" (and "Streamer…"), and click P0 (toggle its input) to go on to the next line
+' (either edge; after 13, 0 again). MODE is the first one. The line's number shows in binary on P56..P63.
+' To watch it move, set the window's speed to 1/100k or so.
+'
+'   DACs:    P16..P19 in DAC mode for cog 0: channel X0 on P16 .. X3 on P19 (channel = pin & 3)
+'   source:  the four DAC channel bytes going in are either SETDACS levels (a fixed colour) or the streamer's samples:
+'            colour bars, a long each - R, G, B in bytes 3, 2, 1 (X3, X2, X1), and byte 0 the p byte (bit 1 sync, bit 0
+'            blank / burst) - 16 clocks a sample: sync 8 samples, blank 8, then white, yellow, cyan, green, magenta, red,
+'            blue, black, 8 samples each. The composite lines (8, 9, 11) get the bars at $A0 instead of $FF (and line
+'            10's red is $A0): the luma plus the chroma sine (the modulator's CORDIC makes it 1.65 x the I / Q sums)
+'            must stay inside 0..255 at every phase, or the DAC byte wraps. With this NTSC matrix $B0 is the limit
+'            (yellow's peak is 255 there).
+'   HDMI:    lines 12 and 13 turn the HDMI encoder on instead (SETCMOD D[8]): the streamer's pins P8..P15 carry the
+'            TMDS pairs (10 clocks a pixel), reversed in line 13 (D[7])
+'
+' SETCMOD %H_R_MM_S_PPP_I: H HDMI, R its pins reversed, MM the converter's mode (%00 off, %01 VGA / YPbPr, %10 composite
+' + S-video, %11 composite), S signed coefficients, PPP add the p byte to Y, I, Q (VGA mode), I invert the sync (VGA mode).
+' SETCY / SETCI / SETCQ: a row each of the matrix, R G B coefficients (/ 128) and an offset; SETCFRQ: the carrier.
+' Try other values in the table.
+
+CON
+  _clkfreq = 200_000_000
+
+  MODE     = 0              ' the first line (0..13); P0 steps on from it
+  LAST     = 13             ' the table's last line
+
+  ' kinds: where the four channel bytes come from
+  K_DACS = 0, K_BARS = 1, K_HDMI = 2, K_CBARS = 3     ' (K_CBARS: the bars at $A0, for the composite modes)
+
+  ' matrices: a row is $RR_GG_BB_OO, coefficients / 128 (signed with S = 1) and the offset
+  ID_Y   = $80_00_00_00, ID_I  = $00_80_00_00, ID_Q  = $00_00_80_00         ' identity: X3 X2 X1 = R G B
+  HD_Y   = $17_4F_08_10, HD_PB = $F3_D5_38_80, HD_PR = $38_CD_FB_80         ' Y Pb Pr (ITU-R 709): Y 16..235, Pb / Pr 16..240 about mid scale
+  NT_Y   = $26_4B_0F_3C, NT_I  = $2E_EB_E7_28, NT_Q  = $10_D7_18_80         ' NTSC: Y I Q, with the sync / blank levels
+  F_NTSC = 76_870_144                                                       ' 3.579545 MHz at 200 MHz
+  F_PAL  = 95_211_003                                                       ' 4.43361875 MHz
+
+  BAR    = X_IMM_1X32_4DAC8 | X_DACS_3_2_1_0 | 8      ' S's four bytes to the four DAC channels, 8 samples
+  HPIX   = $7081_0000 | 8 << 17             ' the same with the pins on from P8 (the HDMI encoder takes them)
+
+DAT     org
+        wrpin   ##P_DAC_75R_2V | P_TT_01, #16 addpins 3      ' P16..P19: cog 0's DAC channels
+        dirh    #16 addpins 3
+        dirh    #56 addpins 7                       ' the line number's LEDs
+        mov     cur, #MODE
+        testp   #0 wc                               ' (P0 as it is now: a change steps the line)
+        wrc     p0was
+
+        ' -- start this line: SETCMOD, the matrix, the carrier, the source --
+start   xstop
+        setcmod #0                                  ' (the last line's converter / HDMI off, its pins released)
+        dirl    #8 addpins 7
+        wrpin   #0, #8 addpins 7
+        setbyte outb, cur, #3                      ' the line's number on P56..P63
+        mov     ad, cur
+        shl     ad, #5
+        add     ad, ##@modes
+        rdlong  cm, ad
+        add     ad, #4
+        rdlong  cy, ad
+        add     ad, #4
+        rdlong  ci, ad
+        add     ad, #4
+        rdlong  cq, ad
+        add     ad, #4
+        rdlong  cf, ad
+        add     ad, #4
+        rdlong  kk, ad
+        add     ad, #4
+        rdlong  dv, ad
+        setcy   cy
+        setci   ci
+        setcq   cq
+        setcfrq cf
+        setdacs dv
+        setcmod cm
+        cmp     kk, #K_HDMI wz
+ if_z   jmp     #hdmi
+        mov     wo, #0                              ' the bars' words: full scale, or (K_CBARS) the $A0 set after them
+        cmp     kk, #K_CBARS wz
+ if_z   mov     wo, #10
+ if_z   jmp     #bars
+        cmp     kk, #K_BARS wz
+ if_z   jmp     #bars
+
+        ' SETDACS: the four levels stay; nothing else to do but watch P0
+.wait   call    #p0chk
+        waitx   #100
+        jmp     #.wait
+
+        ' the streamer: sync, blank, eight colour bars, again and again (each XCONT waits for the buffer: 8 samples)
+bars    setxfrq ##$0800_0000                        ' a sample every 16 clocks
+        mov     ix, #0
+.bar    mov     bx, ix
+        add     bx, wo
+        alts    bx, #words
+        xcont   dbar, 0-0
+        call    #p0chk
+        incmod  ix, #9
+        jmp     #.bar
+
+        ' HDMI: the encoder takes the streamer's pins; a line of sync symbols, then the colour bars as pixels
+hdmi    drvl    #8 addpins 7
+        wrpin   ##%001001 << 8, #8 addpins 7        ' (1.5 k drive on the TMDS pins)
+        setxfrq ##$0CCC_CCCC + 1                    ' a pixel every 10 clocks
+.line   xzero   dsyn, sync0                         ' (XZERO: the streamer's phase starts again each line - bench108)
+        xcont   dsyn, sync1
+        call    #p0chk
+        mov     ix, #2
+.pix    alts    ix, #words
+        xcont   dpix, 0-0
+        call    #p0chk
+        incmod  ix, #9 wc
+ if_nc  jmp     #.pix
+        jmp     #.line
+
+        ' P0 changed? then the next line
+p0chk   testp   #0 wc
+        wrc     p0now
+        cmp     p0now, p0was wz
+ if_z   ret
+        mov     p0was, p0now
+        incmod  cur, #LAST
+        pop     ad                                  ' (drop the return address)
+        jmp     #start
+
+dbar    long    BAR
+dpix    long    HPIX | 8                            ' 8 pixels a bar
+dsyn    long    HPIX | 16                           ' 16 pixels of each control symbol
+sync0   long    %1101010100_1101010100_1101010100_10         ' HDMI control symbols: no sync
+sync1   long    %1101010100_1101010100_0010101011_10         '   H sync
+words   long    $0000_0002, $0000_0001                       ' sync, blank (the p byte alone)
+        long    $FFFF_FF00, $FFFF_0000, $00FF_FF00, $00FF_0000, $FF00_FF00, $FF00_0000, $0000_FF00, $0000_0000   ' white yellow cyan green magenta red blue black
+        long    $0000_0002, $0000_0001                       ' the same at $A0 (K_CBARS)
+        long    $A0A0_A000, $A0A0_0000, $00A0_A000, $00A0_0000, $A000_A000, $A000_0000, $0000_A000, $0000_0000
+
+'       SETCMOD          SETCY  SETCI  SETCQ  SETCFRQ  kind    SETDACS      (pad)      #  what
+modes   long    %00_0_000_0, ID_Y, ID_I,  ID_Q,  0,      K_DACS, $E0_90_50_20, 0   '  0  off: SETDACS' four levels go straight to the pins
+        long    %00_0_000_0, ID_Y, ID_I,  ID_Q,  0,      K_BARS, 0,            0   '  1  off: the streamer's four bytes go straight to the pins
+        long    %01_0_000_0, ID_Y, ID_I,  ID_Q,  0,      K_BARS, 0,            0   '  2  VGA, identity matrix: R G B on X3 X2 X1, the sync (p bit 0) as $00/$FF on X0
+        long    %01_0_000_1, ID_Y, ID_I,  ID_Q,  0,      K_BARS, 0,            0   '  3  VGA, the sync inverted (D[0])
+        long    %01_0_111_0, ID_Y, ID_I,  ID_Q,  0,      K_BARS, 0,            0   '  4  VGA, the p byte added to all three channels (D[3:1])
+        long    %01_0_100_0, ID_Y, ID_I,  ID_Q,  0,      K_BARS, 0,            0   '  5  VGA, the p byte added to Y only (sync on one channel)
+        long    %01_1_000_0, HD_Y, HD_PB, HD_PR, 0,      K_BARS, 0,            0   '  6  Y Pb Pr: signed coefficients (D[4]), offsets at mid scale
+        long    %01_0_000_0, HD_Y, ID_I,  ID_Q,  0,      K_DACS, $FF_80_00_00, 0   '  7  VGA from SETDACS: one colour (orange) through the matrix, X3 its luma
+        long    %10_1_000_0, NT_Y, NT_I,  NT_Q,  F_NTSC, K_CBARS,0,            0   '  8  composite + S-video (NTSC): X3 X2 composite, X1 chroma, X0 luma
+        long    %11_1_000_0, NT_Y, NT_I,  NT_Q,  F_NTSC, K_CBARS,0,            0   '  9  composite (NTSC) on all four
+        long    %11_1_000_0, NT_Y, NT_I,  NT_Q,  F_NTSC, K_DACS, $A0_00_00_00, 0   ' 10  composite from SETDACS: one colour (red), the carrier at its phase
+        long    %11_1_000_0, NT_Y, NT_I,  NT_Q,  F_PAL,  K_CBARS,0,            0   ' 11  composite with the PAL carrier (4.43 MHz)
+        long    $100,        ID_Y, ID_I,  ID_Q,  0,      K_HDMI, 0,            0   ' 12  HDMI: the encoder on P8..P15, the converter off
+        long    $180,        ID_Y, ID_I,  ID_Q,  0,      K_HDMI, 0,            0   ' 13  HDMI with the pins reversed (D[7])
+
+cur     res     1
+p0was   res     1
+p0now   res     1
+ad      res     1
+ix      res     1
+cm      res     1
+cy      res     1
+ci      res     1
+cq      res     1
+cf      res     1
+kk      res     1
+dv      res     1
+wo      res     1
+bx      res     1

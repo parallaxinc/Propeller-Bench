@@ -1,0 +1,117 @@
+' P2 bench batch 15: sync serial smart pins over the jumpers. P1 makes the clock (NCO frequency output); P0 sends
+' (%11100, clock P1 through B = +1); P2 receives (%11101, data P0 through the P0-P2 jumper, clock P3 = +1 via the
+' P1-P3 jumper).
+' BENCH-WIRES 0-2 1-3
+' BENCH-CLOCKS 20_000_000 200_000_000
+'
+'   word V X L send V (written before DIRH, or after it if L) with X[5:0] (bits - 1, and X[5]) on both pins: clocks from the clock's DIRH to IN rising on the
+'              receiver and to IN rising again on the sender, and what RDPIN reads on the receiver (and its C)
+'   two        two 8-bit words back to back (the second WYPIN as soon as the sender's IN rises): both received words
+CON _clkfreq = 200_000_000
+
+PUB go()
+  coginit(0, @bench, 0)
+
+DAT             org
+bench           debug("BENCH 15 START")
+                mov     v, #$A5
+                mov     x, #%0_00111
+                call    #sendw
+                mov     v, #$3C
+                mov     x, #%1_00111
+                call    #sendw
+                mov     late, #1
+                call    #sendw
+                mov     v, #$A5
+                mov     x, #%0_00111
+                call    #sendw
+                mov     late, #0
+                mov     v, ##$1234_5678
+                mov     x, #%0_11111
+                call    #sendw
+                mov     v, #$5
+                mov     x, #%0_00011
+                call    #sendw
+                call    #pair
+                debug("BENCH DONE")
+                jmp     #$
+
+' set up: clock P1 off, sender P0 and receiver P2 configured and out of reset
+setup           fltl    #0 addpins 3
+                wrpin   ##$0100_0078, #0             ' P0: sync tx, B = P1, output enabled
+                wrpin   ##$0100_003A, #2             ' P2: sync rx, B = P3
+                wrpin   #%01_00110_0, #1             ' P1: NCO frequency, output enabled
+                wxpin   x, #0
+                wxpin   x, #2
+                wxpin   #1, #1
+                wypin   ##$1000_0000, #1             ' a clock period of 16 clocks
+                tjnz    late, #.l
+                wypin   v, #0                        ' early: written while the sender is still in reset
+                waitx   #10
+.l              dirh    #0
+                dirh    #2
+                waitx   #20
+                tjz     late, #.r
+                wypin   v, #0
+.r              ret
+
+sendw           call    #setup
+                waitx   #20
+                getct   t0
+                dirh    #1                           ' the clock starts
+                mov     tr, #0
+                mov     tt, #0
+                mov     k, ##100_000
+.w              testp   #2                           wc
+        if_c    tjz     tr, #.gr
+                testp   #0                           wc
+        if_c    tjz     tt, #.gt
+                tjz     tr, #.nx
+                tjnz    tt, #.dn
+.nx             djnz    k, #.w
+                jmp     #.dn
+.gr             getct   tr
+                sub     tr, t0
+                jmp     #.nx
+.gt             getct   tt
+                sub     tt, t0
+                jmp     #.nx
+.dn             rdpin   r, #2                        wc
+                wrc     rc
+                fltl    #0 addpins 3
+                debug("BENCH15 word ", uhex_long_(v), " ", udec_(x), " ", udec_(late), " :: rx ", udec_(tr), " tx ", udec_(tt), " r ", uhex_long_(r), " c ", udec_(rc))
+                ret
+
+pair            mov     v, #$C3
+                mov     x, #%0_00111
+                call    #setup
+                waitx   #20
+                dirh    #1
+                mov     k, ##100_000
+.t1             testp   #0                           wc
+        if_nc   djnz    k, #.t1
+                wypin   #$69, #0
+                mov     k, ##100_000
+.r1             testp   #2                           wc
+        if_c    jmp     #.r1b
+                djnz    k, #.r1
+.r1b            rdpin   r, #2
+                mov     k, ##100_000
+.r2             testp   #2                           wc
+        if_c    jmp     #.r2b
+                djnz    k, #.r2
+.r2b            rdpin   r2, #2
+                fltl    #0 addpins 3
+                debug("BENCH15 two :: ", uhex_long_(r), " ", uhex_long_(r2))
+                ret
+
+v               long    0
+late            long    0
+x               long    0
+t0              long    0
+tr              long    0
+tt              long    0
+k               long    0
+r               long    0
+r2              long    0
+rc              long    0

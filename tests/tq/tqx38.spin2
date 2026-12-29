@@ -1,0 +1,448 @@
+' tqx38 (gen-x38.js): a CT1 interrupt at every clock of hub code under a SKIPF / SKIP pattern.
+' A row: section, offset :: c0 .. c8 less the first GETCT, the routine's first GETCT, its entries.
+CON _clkfreq = 200_000_000
+
+PUB go()
+  coginit(0, @bench, @hubbase)
+
+DAT             org
+bench
+                mov     hp0, ##(@H0 - @hubbase)
+                add     hp0, ptra
+                mov     hp1, ##(@H1 - @hubbase)
+                add     hp1, ptra
+                mov     hp2, ##(@H2 - @hubbase)
+                add     hp2, ptra
+                mov     hp3, ##(@H3 - @hubbase)
+                add     hp3, ptra
+                mov     q, #0
+l0              call    #clear
+                mov     zz, #0
+                mov     ijmp1, #isr1
+                mov     pat, #214
+                getct   t0
+                mov     tt, t0
+                add     tt, #6
+                add     tt, q
+                addct1  tt, #0
+                setint1 #1
+                call    hp0
+                skipf   #0
+                waitx   #80
+                setint1 #0
+                call    #fixup
+                debug("TQX38 fp11 ", udec_(q), " :: ", udec_reg_array_(#c0, #10), udec_(zz))
+                add     q, #1
+                cmp     q, #48                  wc
+        if_c    jmp     #l0
+                mov     q, #0
+l1              call    #clear
+                mov     zz, #0
+                mov     ijmp1, #isrn
+                mov     pat, #214
+                getct   t0
+                mov     tt, t0
+                add     tt, #6
+                add     tt, q
+                addct1  tt, #0
+                setint1 #1
+                call    hp0
+                skipf   #0
+                waitx   #80
+                setint1 #0
+                call    #fixup
+                debug("TQX38 fp1n ", udec_(q), " :: ", udec_reg_array_(#c0, #10), udec_(zz))
+                add     q, #1
+                cmp     q, #48                  wc
+        if_c    jmp     #l1
+                mov     q, #0
+l2              call    #clear
+                mov     zz, #0
+                mov     ijmp1, #isr1
+                mov     pat, #41
+                getct   t0
+                mov     tt, t0
+                add     tt, #6
+                add     tt, q
+                addct1  tt, #0
+                setint1 #1
+                call    hp0
+                skipf   #0
+                waitx   #80
+                setint1 #0
+                call    #fixup
+                debug("TQX38 fp21 ", udec_(q), " :: ", udec_reg_array_(#c0, #10), udec_(zz))
+                add     q, #1
+                cmp     q, #48                  wc
+        if_c    jmp     #l2
+                mov     q, #0
+l3              call    #clear
+                mov     zz, #0
+                mov     ijmp1, #isrn
+                mov     pat, #41
+                getct   t0
+                mov     tt, t0
+                add     tt, #6
+                add     tt, q
+                addct1  tt, #0
+                setint1 #1
+                call    hp0
+                skipf   #0
+                waitx   #80
+                setint1 #0
+                call    #fixup
+                debug("TQX38 fp2n ", udec_(q), " :: ", udec_reg_array_(#c0, #10), udec_(zz))
+                add     q, #1
+                cmp     q, #48                  wc
+        if_c    jmp     #l3
+                mov     q, #0
+l4              call    #clear
+                mov     zz, #0
+                mov     ijmp1, #isr1
+                mov     pat, #214
+                getct   t0
+                mov     tt, t0
+                add     tt, #6
+                add     tt, q
+                addct1  tt, #0
+                setint1 #1
+                call    hp1
+                skipf   #0
+                waitx   #80
+                setint1 #0
+                call    #fixup
+                debug("TQX38 fc11 ", udec_(q), " :: ", udec_reg_array_(#c0, #10), udec_(zz))
+                add     q, #1
+                cmp     q, #48                  wc
+        if_c    jmp     #l4
+                mov     q, #0
+l5              call    #clear
+                mov     zz, #0
+                mov     ijmp1, #isrn
+                mov     pat, #214
+                getct   t0
+                mov     tt, t0
+                add     tt, #6
+                add     tt, q
+                addct1  tt, #0
+                setint1 #1
+                call    hp1
+                skipf   #0
+                waitx   #80
+                setint1 #0
+                call    #fixup
+                debug("TQX38 fc1n ", udec_(q), " :: ", udec_reg_array_(#c0, #10), udec_(zz))
+                add     q, #1
+                cmp     q, #48                  wc
+        if_c    jmp     #l5
+                mov     q, #0
+l6              call    #clear
+                mov     zz, #0
+                mov     ijmp1, #isr1
+                mov     pat, #41
+                getct   t0
+                mov     tt, t0
+                add     tt, #6
+                add     tt, q
+                addct1  tt, #0
+                setint1 #1
+                call    hp1
+                skipf   #0
+                waitx   #80
+                setint1 #0
+                call    #fixup
+                debug("TQX38 fc21 ", udec_(q), " :: ", udec_reg_array_(#c0, #10), udec_(zz))
+                add     q, #1
+                cmp     q, #48                  wc
+        if_c    jmp     #l6
+                mov     q, #0
+l7              call    #clear
+                mov     zz, #0
+                mov     ijmp1, #isrn
+                mov     pat, #41
+                getct   t0
+                mov     tt, t0
+                add     tt, #6
+                add     tt, q
+                addct1  tt, #0
+                setint1 #1
+                call    hp1
+                skipf   #0
+                waitx   #80
+                setint1 #0
+                call    #fixup
+                debug("TQX38 fc2n ", udec_(q), " :: ", udec_reg_array_(#c0, #10), udec_(zz))
+                add     q, #1
+                cmp     q, #48                  wc
+        if_c    jmp     #l7
+                mov     q, #0
+l8              call    #clear
+                mov     zz, #0
+                mov     ijmp1, #isr1
+                mov     pat, #214
+                getct   t0
+                mov     tt, t0
+                add     tt, #6
+                add     tt, q
+                addct1  tt, #0
+                setint1 #1
+                call    hp2
+                skipf   #0
+                waitx   #80
+                setint1 #0
+                call    #fixup
+                debug("TQX38 sp11 ", udec_(q), " :: ", udec_reg_array_(#c0, #10), udec_(zz))
+                add     q, #1
+                cmp     q, #48                  wc
+        if_c    jmp     #l8
+                mov     q, #0
+l9              call    #clear
+                mov     zz, #0
+                mov     ijmp1, #isrn
+                mov     pat, #214
+                getct   t0
+                mov     tt, t0
+                add     tt, #6
+                add     tt, q
+                addct1  tt, #0
+                setint1 #1
+                call    hp2
+                skipf   #0
+                waitx   #80
+                setint1 #0
+                call    #fixup
+                debug("TQX38 sp1n ", udec_(q), " :: ", udec_reg_array_(#c0, #10), udec_(zz))
+                add     q, #1
+                cmp     q, #48                  wc
+        if_c    jmp     #l9
+                mov     q, #0
+l10             call    #clear
+                mov     zz, #0
+                mov     ijmp1, #isr1
+                mov     pat, #41
+                getct   t0
+                mov     tt, t0
+                add     tt, #6
+                add     tt, q
+                addct1  tt, #0
+                setint1 #1
+                call    hp2
+                skipf   #0
+                waitx   #80
+                setint1 #0
+                call    #fixup
+                debug("TQX38 sp21 ", udec_(q), " :: ", udec_reg_array_(#c0, #10), udec_(zz))
+                add     q, #1
+                cmp     q, #48                  wc
+        if_c    jmp     #l10
+                mov     q, #0
+l11             call    #clear
+                mov     zz, #0
+                mov     ijmp1, #isrn
+                mov     pat, #41
+                getct   t0
+                mov     tt, t0
+                add     tt, #6
+                add     tt, q
+                addct1  tt, #0
+                setint1 #1
+                call    hp2
+                skipf   #0
+                waitx   #80
+                setint1 #0
+                call    #fixup
+                debug("TQX38 sp2n ", udec_(q), " :: ", udec_reg_array_(#c0, #10), udec_(zz))
+                add     q, #1
+                cmp     q, #48                  wc
+        if_c    jmp     #l11
+                mov     q, #0
+l12             call    #clear
+                mov     zz, #0
+                mov     ijmp1, #isr1
+                mov     pat, #214
+                getct   t0
+                mov     tt, t0
+                add     tt, #6
+                add     tt, q
+                addct1  tt, #0
+                setint1 #1
+                call    hp3
+                skipf   #0
+                waitx   #80
+                setint1 #0
+                call    #fixup
+                debug("TQX38 sc11 ", udec_(q), " :: ", udec_reg_array_(#c0, #10), udec_(zz))
+                add     q, #1
+                cmp     q, #48                  wc
+        if_c    jmp     #l12
+                mov     q, #0
+l13             call    #clear
+                mov     zz, #0
+                mov     ijmp1, #isrn
+                mov     pat, #214
+                getct   t0
+                mov     tt, t0
+                add     tt, #6
+                add     tt, q
+                addct1  tt, #0
+                setint1 #1
+                call    hp3
+                skipf   #0
+                waitx   #80
+                setint1 #0
+                call    #fixup
+                debug("TQX38 sc1n ", udec_(q), " :: ", udec_reg_array_(#c0, #10), udec_(zz))
+                add     q, #1
+                cmp     q, #48                  wc
+        if_c    jmp     #l13
+                mov     q, #0
+l14             call    #clear
+                mov     zz, #0
+                mov     ijmp1, #isr1
+                mov     pat, #41
+                getct   t0
+                mov     tt, t0
+                add     tt, #6
+                add     tt, q
+                addct1  tt, #0
+                setint1 #1
+                call    hp3
+                skipf   #0
+                waitx   #80
+                setint1 #0
+                call    #fixup
+                debug("TQX38 sc21 ", udec_(q), " :: ", udec_reg_array_(#c0, #10), udec_(zz))
+                add     q, #1
+                cmp     q, #48                  wc
+        if_c    jmp     #l14
+                mov     q, #0
+l15             call    #clear
+                mov     zz, #0
+                mov     ijmp1, #isrn
+                mov     pat, #41
+                getct   t0
+                mov     tt, t0
+                add     tt, #6
+                add     tt, q
+                addct1  tt, #0
+                setint1 #1
+                call    hp3
+                skipf   #0
+                waitx   #80
+                setint1 #0
+                call    #fixup
+                debug("TQX38 sc2n ", udec_(q), " :: ", udec_reg_array_(#c0, #10), udec_(zz))
+                add     q, #1
+                cmp     q, #48                  wc
+        if_c    jmp     #l15
+                debug("BENCH DONE")
+done            jmp     #done
+isrn            cmp     c9, #0                  wz
+        if_z    getct   c9
+                add     zz, #1
+                reti1
+isr1            setint1 #0
+                getct   c9
+                add     zz, #1
+                reti1
+clear           mov     n, #9
+clr             altd    n, #c0
+                mov     0-0, #0
+                djnf    n, #clr
+                ret
+fixup           mov     n, #0
+fix             alts    n, #c0
+                mov     t, 0-0                  wz
+        if_nz   sub     t, t0
+                altd    n, #c0
+                mov     0-0, t
+                incmod  n, #9                   wc
+        if_nc   jmp     #fix
+                ret
+pat             long    0
+q               long    0
+n               long    0
+t               long    0
+t0              long    0
+tt              long    0
+zz              long    0
+hp0             long    0
+hp1             long    0
+hp2             long    0
+hp3             long    0
+c0              long    0
+c1              long    0
+c2              long    0
+c3              long    0
+c4              long    0
+c5              long    0
+c6              long    0
+c7              long    0
+c8              long    0
+c9              long    0
+                orgh
+hubbase
+H0              skipf   pat
+                getct   c0
+                getct   c1
+                getct   c2
+                getct   c3
+                getct   c4
+                getct   c5
+                getct   c6
+                getct   c7
+                getct   c8
+                nop
+                nop
+                ret
+                nop
+                nop
+H1              skipf   pat
+                getct   c0
+                call    #H1s
+                getct   c3
+                getct   c4
+                getct   c5
+                getct   c6
+                getct   c7
+                getct   c8
+                nop
+                nop
+                ret
+H1s             getct   c1
+                getct   c2
+                ret
+                nop
+                nop
+H2              skip    pat
+                getct   c0
+                getct   c1
+                getct   c2
+                getct   c3
+                getct   c4
+                getct   c5
+                getct   c6
+                getct   c7
+                getct   c8
+                nop
+                nop
+                ret
+                nop
+                nop
+H3              skip    pat
+                getct   c0
+                call    #H3s
+                getct   c3
+                getct   c4
+                getct   c5
+                getct   c6
+                getct   c7
+                getct   c8
+                nop
+                nop
+                ret
+H3s             getct   c1
+                getct   c2
+                ret
+                nop
+                nop

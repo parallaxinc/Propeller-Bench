@@ -1,0 +1,23 @@
+{ addon keypad4x4
+  ROW0..ROW3=P0..P3 COL0..COL3=P4..P7
+}
+CON _clkfreq = 20_000_000
+VAR long last
+PUB go() | r, c, k, was
+  was := -1
+  repeat
+    k := -1
+    repeat r from 0 to 3
+      pinl(r)                          ' this row low
+      waitus(50)
+      c := pinr(4 addpins 3)           ' a pressed key pulls its column low
+      pinf(r)                          ' let the row go
+      if c <> %1111
+        k := r * 4 + encod (!c & %1111)
+    if k <> was
+      was := k
+      last := k
+      pinw(16 addpins 4, k & 31)       ' the key number on P16..P20 (31: none)
+      if k >= 0
+        debug("key ", udec_(k))
+    waitms(1)

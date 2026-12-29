@@ -1,0 +1,92 @@
+' P2 bench batch 44: when the async serial transmitter's busy flag (RQPIN C) rises after WXPIN + WYPIN, the way the
+' DEBUG code sends a byte. P8 sends, nothing listens. For each case six numbers: CT, WAITX d (d = 0..5), WXPIN,
+' WYPIN, WAITX 5 - d, then RQPIN WC until C = 1 (a 6-clock loop that starts at the same time whatever d is):
+' clocks from the CT to the first RQPIN that saw C = 1. Then the byte is let out and the pin goes idle.
+' BENCH-CLOCKS 20_000_000 200_000_000
+'
+'   first P :: the pin set up afresh just before (FLTL, WRPIN, WXPIN, DRVL, WAITX 20; as the DEBUG code does)
+'   idle P  :: the pin idle (set up long before, its last byte long gone)
+' P = bit period in clocks: 10 and 100.
+CON _clkfreq = 200_000_000
+
+PUB go()
+  coginit(0, @bench, 0)
+
+DAT             org
+bench           debug("BENCH 44 START")
+                mov     pidx, #0
+.p              alts    pidx, #ptab
+                mov     per, 0-0
+                mov     xv, per
+                shl     xv, #16
+                or      xv, #7
+
+                mov     d, #0
+.f              fltl    #8
+                wrpin   #%01_11110_0, #8
+                wxpin   xv, #8
+                drvl    #8
+                waitx   #20
+                call    #one
+                altd    d, #f0
+                mov     0-0, r
+                add     d, #1
+                cmp     d, #6                       wc
+        if_c    jmp     #.f
+                debug("BENCH44 first ", udec_(per), " :: ", udec_(f0), " ", udec_(f1), " ", udec_(f2), " ", udec_(f3), " ", udec_(f4), " ", udec_(f5))
+
+                fltl    #8
+                wrpin   #%01_11110_0, #8
+                wxpin   xv, #8
+                drvl    #8
+                waitx   ##5000
+                mov     d, #0
+.i              call    #one
+                altd    d, #f0
+                mov     0-0, r
+                add     d, #1
+                cmp     d, #6                       wc
+        if_c    jmp     #.i
+                debug("BENCH44 idle ", udec_(per), " :: ", udec_(f0), " ", udec_(f1), " ", udec_(f2), " ", udec_(f3), " ", udec_(f4), " ", udec_(f5))
+
+                add     pidx, #1
+                cmp     pidx, #2                    wc
+        if_c    jmp     #.p
+                fltl    #8
+                wrpin   #0, #8
+                debug("BENCH DONE")
+                jmp     #$
+
+' one byte: CT, WAITX d, WXPIN, WYPIN, WAITX 5 - d, poll busy; then wait the byte out
+one             getct   a
+                waitx   d
+                wxpin   xv, #8
+                wypin   #$55, #8
+                mov     t, #5
+                sub     t, d
+                waitx   t
+.w              rqpin   x, #8                       wc
+        if_nc   jmp     #.w
+                getct   b
+                sub     b, a
+                mov     r, b
+                mov     t, per
+                mul     t, #30
+        _ret_   waitx   t
+
+ptab            long    10, 100
+pidx            long    0
+per             long    0
+xv              long    0
+d               long    0
+a               long    0
+b               long    0
+t               long    0
+x               long    0
+r               long    0
+f0              long    0
+f1              long    0
+f2              long    0
+f3              long    0
+f4              long    0
+f5              long    0

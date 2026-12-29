@@ -1,0 +1,144 @@
+' tqx21: the NIXINT hazard, two more things.
+'   wx-ctl / wx-nix / wx-stl q : a LONG instruction (WAITX #20: 22 clocks) in front of the NIXINT1 - CT1 passed q clocks on.
+'                                The hazard's window is the instruction in front, so it should be 22 clocks wide here.
+'                                (ctl: NOP NOP NOP; nix: NIXINT1 NOP NOP; stl: STALLI NIXINT1 ALLOWI)
+'   low ctl / low nix          : TRGINT1, then NOP / NIXINT1; INT1's routine does TRGINT2. Is the LOWER interrupt held off until
+'                                RETI1 (ctl), or does it come inside INT1's routine (nix: the routine is not "in progress")?
+' A wx row: q :: entries, passes, the states at the first pass (GETBRK WCZ: bits 3:2 INT1, 5:4 INT2), IRET1.
+' A low row: INT1's entries and its states inside; INT2's entries, the states inside it, IRET2 (isr1 is at the address printed last).
+CON _clkfreq = 200_000_000
+
+PUB go()
+  coginit(0, @bench, 0)
+
+DAT             org
+bench           mov     ijmp2, #isrL
+                mov     sec, #0
+lowlp           mov     ijmp1, #isrP
+                mov     entP, #0
+                mov     entL, #0
+                mov     bP, #0
+                mov     bL, #0
+                mov     iL, #0
+                cmp     sec, #0                 wz
+        if_z    mov     lowi, nopi
+        if_nz   mov     lowi, nixr
+                nop
+                nop
+                trgint1
+lowi            nop
+                nop
+                nop
+                nop
+                nop
+                nop
+                nop
+                waitx   #40
+                and     iL, ##$FFFFF
+                cmp     sec, #0                 wz
+        if_z    debug("TQX21 low ctl :: ", udec_(entP), " ", uhex_(bP), " ", udec_(entL), " ", uhex_(bL), " ", uhex_(iL))
+        if_nz   debug("TQX21 low nix :: ", udec_(entP), " ", uhex_(bP), " ", udec_(entL), " ", uhex_(bL), " ", uhex_(iL))
+                add     sec, #1
+                cmp     sec, #2                 wc
+        if_c    jmp     #lowlp
+                mov     sec, #0
+seclp           mov     q, #0
+qlp             mov     ijmp1, #isrN
+                mov     ent, #0
+                mov     cnt, #0
+                mov     b0, #0
+                mov     i0, #0
+                mov     v0, nopi
+                mov     v1, nopi
+                mov     v2, nopi
+                cmp     sec, #1                 wz
+        if_z    mov     v0, nixr
+                cmp     sec, #2                 wz
+        if_z    mov     v0, stli
+        if_z    mov     v1, nixr
+        if_z    mov     v2, alwi
+                nop
+                nop
+                getct   t0
+                mov     tt, t0
+                add     tt, #6
+                add     tt, q
+                addct1  tt, #0
+                setint1 #1
+                getct   c0
+                waitx   #20
+v0              nop
+v1              nop
+v2              nop
+                nop
+                nop
+                nop
+                nop
+                waitx   #40
+resume          stalli
+                setint1 #0
+                nixint1
+                allowi
+                and     i0, ##$FFFFF
+                cmp     sec, #0                 wz
+        if_z    debug("TQX21 wx-ctl ", udec_(q), " :: ", udec_(ent), " ", udec_(cnt), " ", uhex_(b0), " ", uhex_(i0))
+                cmp     sec, #1                 wz
+        if_z    debug("TQX21 wx-nix ", udec_(q), " :: ", udec_(ent), " ", udec_(cnt), " ", uhex_(b0), " ", uhex_(i0))
+                cmp     sec, #2                 wz
+        if_z    debug("TQX21 wx-stl ", udec_(q), " :: ", udec_(ent), " ", udec_(cnt), " ", uhex_(b0), " ", uhex_(i0))
+                add     q, #1
+                cmp     q, #48                  wc
+        if_c    jmp     #qlp
+                add     sec, #1
+                cmp     sec, #3                 wc
+        if_c    jmp     #seclp
+                debug("TQX21 isr1 (low) is at ", uhex_(aisrP), ", its last instruction at ", uhex_(aisrPe))
+                debug("BENCH DONE")
+done            jmp     #done
+
+isrP            trgint2
+                nop
+                nop
+                nop
+                getbrk  bP                      wcz
+                add     entP, #1
+isrPe           reti1
+
+isrL            mov     iL, iret2
+                getbrk  bL                      wcz
+                add     entL, #1
+                reti2
+
+isrN            add     ent, #1
+                setint1 #0
+                getbrk  tmp                     wcz
+                cmp     cnt, #0                 wz
+        if_z    mov     b0, tmp
+        if_z    mov     i0, iret1
+                add     cnt, #1
+                cmp     cnt, lim                wz
+        if_z    mov     iret1, #resume
+                reti1
+
+nopi            nop
+nixr            nixint1
+stli            stalli
+alwi            allowi
+aisrP           long    isrP
+aisrPe          long    isrPe
+lim             long    20_000
+q               long    0
+sec             long    0
+ent             long    0
+cnt             long    0
+entP            long    0
+entL            long    0
+b0              long    0
+bP              long    0
+bL              long    0
+i0              long    0
+iL              long    0
+tmp             long    0
+t0              long    0
+tt              long    0
+c0              long    0

@@ -1,0 +1,160 @@
+' P2 bench batch 5: an exact recording of USB packets, with the streamer. Jumpers as before: P0-P2 and P1-P3.
+' BENCH-WIRES 0-2 1-3
+' BENCH-FLOAT-HIGH 0-7
+' BENCH-CLOCKS 20_000_000 200_000_000
+'
+' P0/P1 = USB host (DM/DP), P2/P3 = USB device. P4..P6 are plain inputs that read the bus through their A-input
+' selectors: P4 = P1 (DP), P5 = P2 (DM), P6 = P3 (DP at the device end of the jumper).
+' The streamer records P0..P7 every clock into hub RAM (8-pin capture, WFBYTE, SETXFRQ $8000_0000), starting
+' just before the SOP write, so each byte of the recording is:
+'   bit 0 = P0 IN (host DM: receiver status changed)     bit 4 = DP line level
+'   bit 1 = P1 IN (host DP: room in the FIFO)            bit 5 = DM line level
+'   bit 2 = P2 IN (device DM: status changed)            bit 6 = DP at the device end
+'   bit 3 = P3 IN (device DP: room in the FIFO)          bit 7 = 0
+' Nothing acknowledges the INs during the recording, so each IN shows its first rise.
+' Printed: "rec" lines of changes, each $nnnnnn_vv = clock nnnnnn (from the start of the recording), new byte vv;
+' then the two receivers' final status words.
+CON _clkfreq = 200_000_000
+  CAPN = 12_000                               ' clocks recorded per packet
+
+VAR byte cap[CAPN + 64]
+
+PUB go() | fs, ls, cp
+  fs := (12_000_000 frac clkfreq) >> 16
+  ls := (1_500_000 frac clkfreq) >> 16
+  cp := @cap
+  coginit(0, @bench, @fs)
+
+DAT             org
+bench           rdlong  fsb, ptra++
+                rdlong  lsb, ptra++
+                rdlong  capp, ptra++
+                debug("BENCH 5 START")
+                cmp     fsb, ##$4000                wc
+        if_nc   jmp     #.low
+                mov     mode_h, ##$C000             ' full speed: host, device (pull-up on DP)
+                or      mode_h, fsb
+                mov     mode_d, ##$4000
+                or      mode_d, fsb
+                mov     sendpin, #0
+                call    #packet
+                debug("BENCH5 full-speed host to device :: end ", uhex_long_(n), " status host ", uhex_long_(s0), " device ", uhex_long_(s2))
+                mov     sendpin, #2
+                call    #packet
+                debug("BENCH5 full-speed device to host :: end ", uhex_long_(n), " status host ", uhex_long_(s0), " device ", uhex_long_(s2))
+.low            mov     mode_h, ##$8000             ' low speed: host, device (pull-up on DM)
+                or      mode_h, lsb
+                mov     mode_d, lsb
+                mov     sendpin, #0
+                call    #packet
+                debug("BENCH5 low-speed host to device :: end ", uhex_long_(n), " status host ", uhex_long_(s0), " device ", uhex_long_(s2))
+                mov     sendpin, #2
+                call    #packet
+                debug("BENCH5 low-speed device to host :: end ", uhex_long_(n), " status host ", uhex_long_(s0), " device ", uhex_long_(s2))
+                fltl    #0 addpins 7
+                wrpin   #0, #0 addpins 7
+                debug("BENCH DONE")
+                jmp     #$
+
+' set up both pairs and the watchers, record one packet from sendpin's pair, print the changes
+packet          fltl    #0 addpins 7
+                wrpin   #%00110_0, #0 addpins 3     ' zero the USB NCO (X[31:16]): NCO mode in reset loads it from X[15:0]
+                wxpin   #0, #0 addpins 3            ' (so every packet starts at the same NCO phase, whatever ran before)
+                waitx   #8
+                wrpin   ##%1_11011_0, #0 addpins 3
+                wxpin   mode_h, #0
+                wxpin   mode_d, #2
+                wrpin   ##$5000_0000, #4            ' P4: A = pin-3 = P1
+                wrpin   ##$5000_0000, #5            ' P5: A = pin-3 = P2
+                wrpin   ##$5000_0000, #6            ' P6: A = pin-3 = P3
+                dirh    #0 addpins 3
+                waitx   ##20_000                    ' settle
+                mov     pp, sendpin
+                or      pp, #%001_000000            ' both pins of the sending pair
+                mov     p, sendpin
+                add     p, #1
+                wrfast  #0, capp
+                setxfrq ##$8000_0000                ' a sample every clock
+                xinit   xmode, #0                   ' record P0..P7 from here
+                wypin   #$80, pp                    ' start of packet
+                mov     pk, #pk1
+                mov     k, #6
+.nx             call    #room
+                alts    pk
+                mov     t, 0-0
+                add     pk, #1
+                wypin   t, pp
+                djnz    k, #.nx
+                waitxfi                             ' the recording is complete
+                rqpin   s0, #0
+                rqpin   s2, #2
+                ' walk the recording: print each change as clock:value, eight to a line
+                rdfast  #0, capp
+                mov     n, #0
+                mov     i, #0
+                mov     j, #0
+                mov     prev, #$100                 ' (so the first byte always counts as a change)
+.w              rfbyte  t
+                cmp     t, prev                     wz
+        if_z    jmp     #.s
+                mov     prev, t
+                mov     e, i
+                shl     e, #8
+                or      e, t
+                altd    j, #r0
+                mov     0-0, e
+                add     n, #1
+                add     j, #1
+                cmp     j, #8                       wz
+        if_z    call    #flush
+.s              add     i, #1
+                cmp     i, ##CAPN                   wc
+        if_c    jmp     #.w
+                tjz     j, #.done
+.f              cmp     j, #8                       wz      ' pad the last line with zeros
+        if_nz   altd    j, #r0
+        if_nz   mov     0-0, #0
+        if_nz   add     j, #1
+        if_nz   jmp     #.f
+                call    #flush
+.done           ret
+
+flush           debug("BENCH5 rec :: r ", uhex_long_(r0), " ", uhex_long_(r1), " ", uhex_long_(r2), " ", uhex_long_(r3), " ", uhex_long_(r4), " ", uhex_long_(r5), " ", uhex_long_(r6), " ", uhex_long_(r7))
+        _ret_   mov     j, #0
+
+' wait (at most ~80k clocks) for room in the transmit FIFO: the DP pin's IN
+room            mov     tw, ##10_000
+.w              testp   p                           wc
+        if_c    ret
+                djnz    tw, #.w
+                ret
+
+xmode           long    $E08E_0000 | CAPN           ' 8-pin capture of P0..P7 + WFBYTE, CAPN samples
+pk1             long    $C3, $01, $02, $FF, $FF, $A5
+fsb             long    0
+lsb             long    0
+capp            long    0
+mode_h          long    0
+mode_d          long    0
+sendpin         long    0
+pp              long    0
+p               long    0
+pk              long    0
+k               long    0
+t               long    0
+tw              long    0
+s0              long    0
+s2              long    0
+n               long    0
+i               long    0
+j               long    0
+e               long    0
+prev            long    0
+r0              long    0
+r1              long    0
+r2              long    0
+r3              long    0
+r4              long    0
+r5              long    0
+r6              long    0
+r7              long    0

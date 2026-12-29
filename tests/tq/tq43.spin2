@@ -1,0 +1,128 @@
+{Spin2_v45}
+CON
+  _clkfreq = 200_000_000
+VAR
+  LONG sourceData[80], destData[80], k, a, b, j, p
+
+PUB Main() | r, n
+  debug("TQ 43 0 ", udec_(L0(1)), " ", udec_(L0(2)), " ", udec_(L0(3)), " ", udec_(L0(4)))
+  debug("TQ 43 0 ", udec_(L0(5)), " ", udec_(L0(6)), " ", udec_(L0(7)), " ", udec_(L0(8)))
+  debug("TQ 43 0 ", udec_(L0(9)), " ", udec_(L0(10)), " ", udec_(L0(11)), " ", udec_(L0(12)))
+  debug("TQ 43 0 ", udec_(L0(13)), " ", udec_(L0(14)), " ", udec_(L0(15)), " ", udec_(L0(16)))
+  debug("TQ 43 5 ", udec_(L5(1)), " ", udec_(L5(2)), " ", udec_(L5(3)), " ", udec_(L5(4)))
+  debug("TQ 43 5 ", udec_(L5(5)), " ", udec_(L5(6)), " ", udec_(L5(7)), " ", udec_(L5(8)))
+  debug("TQ 43 5 ", udec_(L5(9)), " ", udec_(L5(10)), " ", udec_(L5(11)), " ", udec_(L5(12)))
+  debug("TQ 43 5 ", udec_(L5(13)), " ", udec_(L5(14)), " ", udec_(L5(15)), " ", udec_(L5(16)))
+  debug("BENCH DONE")
+
+PRI Helper3(x, y, z) : r
+  r := x * 5 + long[z][x & 7] - y
+
+PRI Two(x) : u, v
+  u := x + 1
+  v := x >> 1
+
+PRI EqualBytes(m, n, c) : ok | q
+  repeat q from 0 to c-1
+    if byte[m][q] <> byte[n][q]
+      return 0
+  return 1
+
+PRI L0(n) : e | i, t
+  k++
+  k++
+  k++
+  k++
+  k++
+  k++
+  k++
+  t := getct()
+  repeat i from 1 to n
+    k := k.[7..4] + i
+  e := getct()-t
+
+PRI L1(n) : e | i, t
+  k++
+  t := getct()
+  repeat i from 1 to n
+    k.[3..0] := i
+  e := getct()-t
+
+PRI L2(n) : e | i, t
+  k++
+  k++
+  k++
+  k++
+  t := getct()
+  repeat i from 1 to n
+    k.[7..4] := i
+  e := getct()-t
+
+PRI L3(n) : e | i, t
+  k++
+  k++
+  k++
+  k++
+  k++
+  k++
+  k++
+  t := getct()
+  repeat i from 1 to n
+    a := k.[3..0]
+  e := getct()-t
+
+PRI L4(n) : e | i, t
+  k++
+  t := getct()
+  repeat i from 1 to n
+    k.[5] := i
+  e := getct()-t
+
+PRI L5(n) : e | i, t
+  k++
+  k++
+  k++
+  k++
+  k++
+  k++
+  t := getct()
+  repeat i from 1 to n
+    k := k.[7..4] + i
+  e := getct()-t
+
+PRI L6(n) : e | i, t
+  t := getct()
+  repeat i from 1 to n
+    k.[3..0] := i
+  e := getct()-t
+
+PRI L7(n) : e | i, t
+  k++
+  k++
+  k++
+  t := getct()
+  repeat i from 1 to n
+    k.[7..4] := i
+  e := getct()-t
+
+PRI L8(n) : e | i, t
+  k++
+  k++
+  k++
+  k++
+  k++
+  k++
+  t := getct()
+  repeat i from 1 to n
+    a := k.[3..0]
+  e := getct()-t
+
+PRI L9(n) : e | i, t
+  t := getct()
+  repeat i from 1 to n
+    k.[5] := i
+  e := getct()-t
+
+DAT
+str1 byte "Propeller 2 timing",0
+str2 byte "Propeller 2 timinG",0

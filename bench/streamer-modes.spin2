@@ -1,0 +1,297 @@
+' Streamer mode explorer: every streamer mode, one after another. Run it in the Virtual P2, open "Streamer…", and
+' click P0 (toggle its input) to go on (either edge; after 54, 0 again). MODE is the first one. A mode with an a bit
+' (D[16], the alternate bit order: lines 4..9, 16..18, 20..25, 37..42) runs twice, a = 0 and then a = 1, before the
+' next. The mode's number shows in binary on P56..P62 (the P2 Edge's LEDs) and a on P63; the name is in the Streamer
+' window.
+' To watch it move, set the window's speed to 1/1M or so.
+'
+'   outputs: port 1, P8..P15 driven (wider modes go on up from P8; only P8..P15 have DIR set)
+'   DACs:    P16..P19 in DAC mode for cog 0 (DAC channel X0..X3 = pin & 3)
+'   inputs:  P32..P39 (port 4) count in binary (cog 1): the WF and DDS modes sample them; P44..P47 count too
+'   scope:   SETSCP P40..P43 for the scope / ADC modes (49..53): P40 a scope pin (70-tap) on P37, P41 a scope pin
+'            (30-tap Hann) on P38, P42 a SINC2 pin (64-clock samples) on P39, P43 a SINC2 pin on P46
+'   hub:     $1000: 256 longs of a colourful ramp (RDFAST, wrapping every 1 KB); WF modes write to $2000 (wrapping)
+'   LUT:     $000..$0FF a palette (very different longs) for the LUT modes, $100..$1FF a sine / cosine table for DDS
+'
+' Each mode runs XINIT, then XCONT again and again (COUNT samples each), each queued as the buffer empties (XMT), so
+' the one-command buffer stays full; DDS runs forever ($FFFF). P0 is checked every few clocks meanwhile: a click on
+' it starts the next mode, at once even in slow motion - its XINIT takes over from the running command within ~40
+' clocks, so the streamer never stops in between (only a hub RAM mode stops it, for the few clocks RDFAST / WRFAST
+' take). For that every line is made ready once at the start (a record at RECS: D complete, S, what the loop needs,
+' the next record's address) and the next record is read while the mode runs. (The start-up, filling hub RAM, the
+' LUT and the records, takes ~30k clocks: run it at real time first, then slow it down.) Try XFRQ, COUNT, OUTPORT and
+' the S column too.
+
+CON
+  _clkfreq = 200_000_000
+
+  MODE     = 0              ' the first mode (a line of the table, 0..54); P0 steps on from it
+  ALT      = 0              ' the first mode's a bit (0 or 1), if it has one
+  XFRQ     = $0745_D174     ' NCO frequency: $8000_0000 = every clock, $0745_D174 = every ~17.6 clocks (not a power
+                            ' of 2: the samples drift against the clock, the input counter (11 clocks a step) and the
+                            ' 64-clock SINC2 pins, so the picture never sits still)
+  COUNT    = 0              ' samples per command; 0 = auto: the table's n (one long's worth of S) for the immediate
+                            ' modes, else 32 (past one long, an immediate mode repeats S's top group)
+  OUTPORT  = 1              ' the 8-pin port the output starts at (P8)
+  INPORT   = 4              ' the 8-pin port WF / DDS read (P32)
+  LAST     = 54             ' the table's last line
+  RECS     = $3000          ' hub: the ready records, 4 longs for each line and a setting ((line * 2 + a) * 16)
+
+  ' kinds (the setup a mode needs)
+  K_IMM = 0, K_IMMLUT = 1, K_RF = 2, K_WF = 3, K_DDS = 4
+  K_A = $10                 ' added to a kind: the mode has an a bit (D[16]): within each byte the 1 / 2 / 4-bit samples
+                            ' go out (or, for WF, are packed) from the top down instead of from the bottom up
+                            ' (cog_xfr.sv m_alt1 / m_alt2 / m_alt4, wfbx)
+
+DAT     org
+        ' DAC pins for cog 0, the output port's DIR, the mode number's LEDs
+        wrpin   ##P_DAC_75R_2V | P_TT_01, #16 addpins 3
+        dirh    #16 addpins 3
+        dirh    #8 addpins 7
+        dirh    #56 addpins 7
+
+        ' inputs: cog 1 counts in binary on P32..P39 (plain pins: a smart pin's IN is its flag, not its level)
+        coginit #1, ##@counter
+
+        ' the scope bus: P40..P43 (each pin's A input is a counter pin; DIR high starts them)
+        wrpin   ##%0101 << 28 | %11010 << 1, #40 addpins 1  ' scope, A = pin - 3: P37, P38
+        wxpin   #0, #40                                     ' 70-tap Tukey
+        wxpin   #2, #41                                     ' 30-tap Hann
+        wrpin   ##%0101 << 28 | %11000 << 1, #42            ' SINC2 sampling, A = pin - 3: P39
+        wrpin   ##%0011 << 28 | %11000 << 1, #43            ' SINC2 sampling, A = pin + 3: P46
+        wxpin   #%00_0110, #42 addpins 1                    ' 64-clock samples
+        dirh    #40 addpins 3
+        setscp  #%1_1010_00                                 ' group 10: P40..P43
+
+        ' hub: a ramp, each byte stepping at its own rate
+        mov     ad, ##$1000
+        mov     val, #0
+.hub    wrlong  val, ad
+        add     val, ##$0B07_0301
+        add     ad, #4
+        cmp     ad, ##$1400 wc
+ if_c   jmp     #.hub
+
+        ' LUT: a palette at $000..$0FF, a sine (byte 3) / cosine (byte 2) table at $100..$1FF
+        mov     ix, #0
+        mov     val, #0
+.pal    wrlut   val, ix
+        add     val, ##$1F4B_6E93
+        incmod  ix, #255 wc
+ if_nc  jmp     #.pal
+.sin    mov     ang, ix
+        shl     ang, #24
+        qrotate #127, ang
+        getqx   cx
+        getqy   sy
+        shl     sy, #24
+        and     cx, #255
+        shl     cx, #16
+        or      sy, cx
+        mov     ad, ix
+        add     ad, #$100
+        wrlut   sy, ad
+        incmod  ix, #255 wc
+ if_nc  jmp     #.sin
+
+        setxfrq ##XFRQ
+
+        ' -- every line made ready, once: a record of 4 longs for each line and a setting (ix = line * 2 + a) --
+        '    D (with the a bit, e / w, the port, the count), S, info (the kind, K_A, bit 5: a short command,
+        '    byte 1: the LEDs), the next record's address
+        mov     ix, #0
+.rec    mov     ad, ix
+        shr     ad, #1
+        shl     ad, #4
+        add     ad, ##@modes
+        setq    #3
+        rdlong  nd, ad                              ' nd, ns, ninfo (kind + K_A), nx (n): the table's line
+        mov     kk, ninfo
+        and     kk, #15                             ' the kind
+        mov     val, ninfo
+        shr     val, #4
+        and     val, ix wz                           ' the line has an a bit and this is its a = 1 record?
+ if_nz  bith    nd, #16
+        mov     ang, ix                             ' the LEDs: the line on P56..P62, a on P63
+        shr     ang, #1
+ if_nz  bith    ang, #7
+        shl     ang, #8
+        or      ninfo, ang
+        cmp     kk, #K_RF wcz                       ' IMM, IMMLUT, RF: e = 1, to the pins from OUTPORT
+ if_be  or      nd, ##(8 | OUTPORT) << 20
+        cmp     kk, #K_WF wz                        ' WF: w = 1, the pins at INPORT written to hub
+ if_z   or      nd, ##(8 | INPORT) << 20
+        cmp     kk, #K_DDS wz                       ' DDS: inputs from INPORT, forever
+ if_z   or      nd, ##(INPORT << 20) | $FFFF
+ if_z   jmp     #.nxt
+        mov     cn, ##COUNT wz                      ' the count: COUNT, else the table's n, else 32
+ if_z   mov     cn, nx wz
+ if_z   mov     cn, #32
+        or      nd, cn
+        cmp     cn, #5 wc                           ' under 5 samples a command: the short loop
+ if_c   bith    ninfo, #5
+.nxt    mov     nx, ix                              ' the record after this one: the next line's a = 0 ...
+        shr     nx, #1
+        incmod  nx, #LAST
+        shl     nx, #1
+        test    ninfo, #K_A wz
+        testb   ix, #0 wc
+ if_nz_and_nc   mov     nx, ix                      ' ... or this line's a = 1, after its a = 0
+ if_nz_and_nc   add     nx, #1
+        shl     nx, #4
+        add     nx, rbase
+        mov     ad, ix
+        shl     ad, #4
+        add     ad, rbase
+        setq    #3
+        wrlong  nd, ad
+        incmod  ix, #LAST * 2 + 1 wc
+ if_nc  jmp     #.rec
+
+        testp   #0 wc                               ' (P0 as it is now: a change steps the mode)
+        wrc     p0was
+        mov     nxt, ##RECS + (MODE * 2 + ALT) * 16
+        call    #prep
+
+        ' -- start the mode whose record is in nd / ns / ninfo: the FIFO if it needs it, XINIT (it takes over from
+        '    the last mode's command at once), an XCONT into the buffer, then the record after it is read --
+start   mov     val, ninfo
+        and     val, #15
+        cmp     val, #K_RF wz
+ if_z   xstop                                       ' (a hub RAM mode: the last mode off the FIFO first)
+ if_z   rdfast  #16, ##$1000                        ' (hub reads wrap every 16 x 64 bytes)
+        cmp     val, #K_WF wz
+ if_z   xstop
+ if_z   wrfast  #16, ##$2000
+        pollxmt                                     ' (clear a stale XMT event)
+        xinit   nd, ns
+        cmp     val, #K_DDS wz
+ if_nz  xcont   nd, ns                              ' into the empty buffer: no stall
+        mov     dd, nd
+        mov     ss, ns
+        mov     info, ninfo
+        mov     nxt, nx
+        getbyte val, info, #1                       ' the line on P56..P62, a on P63
+        setbyte outb, val, #3
+        testb   info, #5 wc
+ if_c   xcont   dd, ss                              ' (short commands: one more, or reading the next record would let them run out)
+        call    #prep
+        testb   info, #5 wc
+ if_c   jmp     #.short
+        mov     val, info
+        and     val, #15
+        cmp     val, #K_DDS wz
+ if_z   jmp     #.dwait
+.wait   call    #p0chk                              ' P0 checked every few clocks while the command runs
+        pollxmt wc
+ if_nc  jmp     #.wait                              ' XMT: the buffer emptied (the XCONT started): queue another
+        xcont   dd, ss
+        jmp     #.wait
+.short  xcont   dd, ss                              ' commands of 2 or 4 samples: wait for the buffer here (one command
+        call    #p0chk                              ' at most), so none is late
+        jmp     #.short
+.dwait  call    #p0chk                              ' DDS: nothing to queue
+        jmp     #.dwait
+
+        ' the record at nxt into nd, ns, ninfo, nx
+prep    setq    #3
+        rdlong  nd, nxt
+        ret
+
+        ' P0 changed? then the mode that is ready (a = 1 on the same line if it has an a bit and a was 0, else the
+        ' next line with a = 0)
+p0chk   testp   #0 wc
+        wrc     p0now
+        cmp     p0now, p0was wz
+ if_z   ret
+        mov     p0was, p0now
+        pop     ad                                  ' (drop the return address)
+        jmp     #start
+
+rbase   long    RECS
+
+ix      res     1
+p0was   res     1
+p0now   res     1
+ad      res     1
+val     res     1
+dd      res     1                                   ' the running mode: D, S, info
+ss      res     1
+info    res     1
+nxt     res     1                                   ' the address of the record after it
+nd      res     1                                   ' the mode ready to start (a record: 4 longs in a row)
+ns      res     1
+ninfo   res     1
+nx      res     1
+kk      res     1
+cn      res     1
+ang     res     1
+cx      res     1
+sy      res     1
+
+' cog 1: a binary counter on P32..P39 (P32 the fastest), the WF and DDS modes' inputs
+        org
+counter dirh    #32 addpins 7
+        dirh    #44 addpins 3
+.l      add     outb, cinc                          ' P32..P39 +1, P44..P47 +1
+        waitx   #3
+        jmp     #.l
+cinc    long    $0000_1001
+
+' the table (after the cogs' code: only its hub address is used)
+'       D template ($mode_dddd_0_low; e / ppp / count added above)   S          kind      n      #  cog_xfr.sv name (n: samples in S)
+modes   long    $0F00_0000, $A5A5_3C3C, K_IMMLUT, 32   '  0  m_immlut_1b    imm -> LUT, 1-bit offsets
+        long    $1F00_0000, $E4E4_1B1B, K_IMMLUT, 16   '  1  m_immlut_2b    imm -> LUT, 2-bit offsets
+        long    $2F00_0000, $7654_3210, K_IMMLUT,  8   '  2  m_immlut_4b    imm -> LUT, 4-bit offsets
+        long    $3F00_0000, $C080_4000, K_IMMLUT,  4   '  3  m_immlut_8b    imm -> LUT, 8-bit offsets
+        long    $4400_0000, $8421_C3A5, K_IMM|K_A,32   '  4  m_imm_1p1d     imm 1 pin, 1 DAC
+        long    $5C00_0000, $8421_C3A5, K_IMM|K_A,16   '  5  m_imm_2p2d     imm 2 pins, 2 DACs
+        long    $5402_0000, $8421_C3A5, K_IMM|K_A,16   '  6  m_imm_2p1d     imm 2 pins, 1 DAC
+        long    $6F00_0000, $8421_C3A5, K_IMM|K_A, 8   '  7  m_imm_4p4d     imm 4 pins, 4 DACs
+        long    $6C02_0000, $8421_C3A5, K_IMM|K_A, 8   '  8  m_imm_4p2d     imm 4 pins, 2 DACs
+        long    $6404_0000, $8421_C3A5, K_IMM|K_A, 8   '  9  m_imm_4p1d     imm 4 pins, 1 DAC
+        long    $6F06_0000, $8421_C3A5, K_IMM,     4   ' 10  m_imm_8p4d     imm 8 pins, 4 DACs
+        long    $6C07_0000, $8421_C3A5, K_IMM,     4   ' 11  m_imm_8p2d     imm 8 pins, 2 DACs
+        long    $640E_0000, $8421_C3A5, K_IMM,     4   ' 12  m_imm_8p1d     imm 8 pins, 1 DAC
+        long    $6F0F_0000, $8421_C3A5, K_IMM,     2   ' 13  m_imm_16p4d    imm 16 pins, 4 DACs
+        long    $7C00_0000, $8421_C3A5, K_IMM,     2   ' 14  m_imm_16p2d    imm 16 pins, 2 DACs
+        long    $7F01_0000, $8421_C3A5, K_IMM,     8   ' 15  m_imm_32p4d    imm 32 pins, 4 DACs (S each sample: 8 a command, not 1)
+        long    $7F02_0000, 0,          K_RF|K_A,  0   ' 16  m_rflut_1b     RFLONG -> LUT, 1-bit offsets
+        long    $7F04_0000, 0,          K_RF|K_A,  0   ' 17  m_rflut_2b     RFLONG -> LUT, 2-bit offsets
+        long    $7F06_0000, 0,          K_RF|K_A,  0   ' 18  m_rflut_4b     RFLONG -> LUT, 4-bit offsets
+        long    $7F08_0000, 0,          K_RF,      0   ' 19  m_rflut_8b     RFLONG -> LUT, 8-bit offsets
+        long    $8400_0000, 0,          K_RF|K_A,  0   ' 20  m_rfbyte_1p1d  RFBYTE 1 pin, 1 DAC
+        long    $9C00_0000, 0,          K_RF|K_A,  0   ' 21  m_rfbyte_2p2d  RFBYTE 2 pins, 2 DACs
+        long    $9402_0000, 0,          K_RF|K_A,  0   ' 22  m_rfbyte_2p1d  RFBYTE 2 pins, 1 DAC
+        long    $AF00_0000, 0,          K_RF|K_A,  0   ' 23  m_rfbyte_4p4d  RFBYTE 4 pins, 4 DACs
+        long    $AC02_0000, 0,          K_RF|K_A,  0   ' 24  m_rfbyte_4p2d  RFBYTE 4 pins, 2 DACs
+        long    $A404_0000, 0,          K_RF|K_A,  0   ' 25  m_rfbyte_4p1d  RFBYTE 4 pins, 1 DAC
+        long    $AF06_0000, 0,          K_RF,      0   ' 26  m_rfbyte_8p4d  RFBYTE 8 pins, 4 DACs
+        long    $AC07_0000, 0,          K_RF,      0   ' 27  m_rfbyte_8p2d  RFBYTE 8 pins, 2 DACs
+        long    $A40E_0000, 0,          K_RF,      0   ' 28  m_rfbyte_8p1d  RFBYTE 8 pins, 1 DAC
+        long    $AF0F_0000, 0,          K_RF,      0   ' 29  m_rfword_16p4d RFWORD 16 pins, 4 DACs
+        long    $BC00_0000, 0,          K_RF,      0   ' 30  m_rfword_16p2d RFWORD 16 pins, 2 DACs
+        long    $BF01_0000, 0,          K_RF,      0   ' 31  m_rflong_32p4d RFLONG 32 pins, 4 DACs
+        long    $BF02_0000, 6,          K_RF,      0   ' 32  m_rfbyte_luma8 RFBYTE LUMA8 (S = colour 6)
+        long    $BF03_0000, 0,          K_RF,      0   ' 33  m_rfbyte_rgbi8 RFBYTE RGBI8
+        long    $BF04_0000, 0,          K_RF,      0   ' 34  m_rfbyte_rgb8  RFBYTE RGB8 (3:3:2)
+        long    $BF05_0000, 0,          K_RF,      0   ' 35  m_rfword_rgb16 RFWORD RGB16 (5:6:5)
+        long    $BF06_0000, 0,          K_RF,      0   ' 36  m_rflong_rgb24 RFLONG RGB24
+        long    $C400_0000, 0,          K_WF|K_A,  0   ' 37  m_wfbyte_1p1d  1 pin -> WFBYTE, 1 DAC
+        long    $DC00_0000, 0,          K_WF|K_A,  0   ' 38  m_wfbyte_2p2d  2 pins -> WFBYTE, 2 DACs
+        long    $D402_0000, 0,          K_WF|K_A,  0   ' 39  m_wfbyte_2p1d  2 pins -> WFBYTE, 1 DAC
+        long    $EF00_0000, 0,          K_WF|K_A,  0   ' 40  m_wfbyte_4p4d  4 pins -> WFBYTE, 4 DACs
+        long    $EC02_0000, 0,          K_WF|K_A,  0   ' 41  m_wfbyte_4p2d  4 pins -> WFBYTE, 2 DACs
+        long    $E404_0000, 0,          K_WF|K_A,  0   ' 42  m_wfbyte_4p1d  4 pins -> WFBYTE, 1 DAC
+        long    $EF06_0000, 0,          K_WF,      0   ' 43  m_wfbyte_8p4d  8 pins -> WFBYTE, 4 DACs
+        long    $EC07_0000, 0,          K_WF,      0   ' 44  m_wfbyte_8p2d  8 pins -> WFBYTE, 2 DACs
+        long    $E40E_0000, 0,          K_WF,      0   ' 45  m_wfbyte_8p1d  8 pins -> WFBYTE, 1 DAC
+        long    $EF0F_0000, 0,          K_WF,      0   ' 46  m_wfword_16p4d 16 pins -> WFWORD, 4 DACs
+        long    $FC00_0000, 0,          K_WF,      0   ' 47  m_wfword_16p2d 16 pins -> WFWORD, 2 DACs
+        long    $FF01_0000, 0,          K_WF,      0   ' 48  m_wflong_32p4d 32 pins -> WFLONG, 4 DACs
+        long    $FF02_0000, 0,          K_WF,      0   ' 49  m_wfbyte_1a    1 ADC -> WFBYTE: P40's scope byte (S = 0..3: P40..P43)
+        long    $FF03_0000, 1,          K_WF,      0   ' 50  m_wfword_8p1a  8 pins + 1 ADC -> WFWORD: P32..P39, P41's byte
+        long    $FF04_0000, 0,          K_WF,      0   ' 51  m_wfword_2a    2 ADCs -> WFWORD: P40, P41 (S = 2: P42, P43)
+        long    $FF05_0000, 2,          K_WF,      0   ' 52  m_wflong_16p2a 16 pins + 2 ADCs -> WFLONG: P32..P47, P42, P43
+        long    $FF06_0000, 0,          K_WF,      0   ' 53  m_wflong_4a    4 ADCs -> WFLONG: P40..P43
+        long    $FF07_0000, $0000_1300, K_DDS,     0   ' 54  m_dds          DDS / Goertzel: input P32 (S[12]), LUT $100 (S[8:0]), 8-bit phase (S[11:9] = 1)

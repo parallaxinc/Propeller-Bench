@@ -1,0 +1,49 @@
+{
+  AN OP-AMP, A COMPARATOR AND A REGULATOR (v258), each a box: its kind and part number in it, its pins
+  wires into its walls.
+
+  U3, an LM7805, makes V5 from GEN2's 9 V; U2's vcc is V5 (drawn at its top - left out, it would be 3.3 V).
+  GEN1 is a slow sine. U1, a comparator (MCP6541), lights LED1 while the sine is above POT1's wiper (ref):
+  drag POT1 while it runs. U2, an op-amp (MCP6002), amplifies the sine by 2 (R2 over R3, plus one): put the Scope
+  on P1 to see it.
+
+  Press Run P2 and watch the schematic.
+}
+{{ schematic amps
+
+    ┌─────────────────────┐               ┌─────────────┐
+    │ GEN2 gen        out ├───────────────┤ in      out ├─── V5
+    │ dc 9V               │               │ vreg  LM7805│
+    └─────────────────────┘               │     gnd     │
+                                          └──────┬──────┘
+                                                 │
+                                                 
+
+
+    ┌─────────────────────┐               ┌─────────────┐
+    │ GEN1 gen        out ├──────┳────────┤ in+     out ├───┳─── P0
+    │ sine 0.8V ±0.5V 2Hz │      │ ref────┤ in-  MCP6541│   │
+    └─────────────────────┘      │        │ comp     U1 │    R1
+                                 │        └─────────────┘   │ 220
+        3.3V                     │              V5          LED1 red
+                                │                         │
+    30%  │                       │               │          
+   POT1  ─── ref               │        ┌──────┬──────┐
+    10k  │                       │        │     vcc     │
+                                └────────┤ in+     out ├───┳─── P1
+                                fb ──┳────┤ in-  MCP6002│   │
+                                     │    │ opamp    U2 │    R2
+                                 R3   10k└─────────────┘   │ 10k
+                                     │                      
+                                                          fb
+
+
+}}
+
+{ breadboard from amps
+}
+
+CON _clkfreq = 10_000_000
+
+PUB go()
+  repeat

@@ -1,0 +1,12 @@
+[p1run 2026-11-22 19:23:41 port COM6]
+[p1run: P1 version 1, 664 bytes loaded into RAM, checksum good]
+BENCH START p1bench1
+BENCH clkfreq 80000000 clkmode $6F version 1
+BENCH rom font sum $000D8F09 rolxor $EAB98EDF
+BENCH rom log sum $00086D38 rolxor $E0DDDE3D
+BENCH rom antilog sum $00077EEE rolxor $C092BE57
+BENCH rom sine sum $00092D2F rolxor $49066B9B
+BENCH rom code sum $00067AA2 rolxor $1D464AB1
+BENCH waitcnt 80000 took 80176
+BENCH ina $F0000000
+BENCH DONE

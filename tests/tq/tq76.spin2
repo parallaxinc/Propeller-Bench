@@ -1,0 +1,156 @@
+{Spin2_v45}
+CON
+  _clkfreq = 200_000_000
+VAR
+  LONG sourceData[80], destData[80], k, a, b, j, f, mp, sq, cnt
+  LONG stk[64*8]
+
+PUB Main() | r, n
+  mp := @Helper1
+  send := @Sink
+  debug("TQ 76 0 ", udec_(L0(1)), " ", udec_(L0(2)), " ", udec_(L0(3)), " ", udec_(L0(64)))
+  debug("TQ 76 1 ", udec_(L1(1)), " ", udec_(L1(2)), " ", udec_(L1(3)), " ", udec_(L1(64)))
+  debug("TQ 76 2 ", udec_(L2(1)), " ", udec_(L2(2)), " ", udec_(L2(3)), " ", udec_(L2(64)))
+  debug("TQ 76 3 ", udec_(L3(1)), " ", udec_(L3(2)), " ", udec_(L3(3)), " ", udec_(L3(64)))
+  debug("TQ 76 4 ", udec_(L4(1)), " ", udec_(L4(2)), " ", udec_(L4(3)), " ", udec_(L4(64)))
+  debug("TQ 76 5 ", udec_(L5(1)), " ", udec_(L5(2)), " ", udec_(L5(3)), " ", udec_(L5(64)))
+  debug("TQ 76 6 ", udec_(L6(1)), " ", udec_(L6(2)), " ", udec_(L6(3)), " ", udec_(L6(64)))
+  debug("TQ 76 7 ", udec_(L7(1)), " ", udec_(L7(2)), " ", udec_(L7(3)), " ", udec_(L7(64)))
+  debug("TQ 76 8 ", udec_(L8(1)), " ", udec_(L8(2)), " ", udec_(L8(3)), " ", udec_(L8(64)))
+  debug("TQ 76 9 ", udec_(L9(1)), " ", udec_(L9(2)), " ", udec_(L9(3)), " ", udec_(L9(64)))
+  debug("BENCH DONE")
+
+PRI Helper1(x) : r
+  r := x + 7
+
+PRI Sink(ch)
+  cnt += ch
+
+PRI Fib(x) : r
+  if x < 2
+    return x
+  return Fib(x - 1) + Fib(x - 2)
+
+PRI Helper3(x, y, z) : r
+  r := x * 5 + long[z][x & 7] - y
+
+PRI Two2(x, y) : r | u, v
+  u, v := x + y, x - y
+  r := u * v
+
+PRI abc(x) | t1, t2[4]
+  t2[x & 3] := x
+  cnt += t2[0]
+
+PRI L0(n) : e | i, t, u
+  k++
+  k++
+  t := getct()
+  repeat i from 1 to n
+    k := strsize(@str1 + (i & 7))
+    k += strcomp(@str1, @str1)
+  e := getct()-t
+
+PRI L1(n) : e | i, t, u
+  k++
+  k++
+  k++
+  k++
+  k++
+  t := getct()
+  repeat i from 1 to n
+    repeat until k & 1
+      k++
+    k--
+  e := getct()-t
+
+PRI L2(n) : e | i, t, u
+  k++
+  k++
+  k++
+  k++
+  k++
+  k++
+  k++
+  k++
+  t := getct()
+  repeat i from 1 to n
+    byte[@destData][i & 31]++
+    word[@destData][i & 15] += i
+    long[@destData][i & 7] -= i
+  e := getct()-t
+
+PRI L3(n) : e | i, t, u
+  k++
+  k++
+  t := getct()
+  repeat i from 1 to n
+    k := Two2(i, k)
+  e := getct()-t
+
+PRI L4(n) : e | i, t, u
+  k++
+  k++
+  k++
+  k++
+  k++
+  t := getct()
+  repeat i from 1 to n
+    k := (k +< i) + (k <=> i) + (encod k)
+  e := getct()-t
+
+PRI L5(n) : e | i, t, u
+  k++
+  t := getct()
+  repeat i from 1 to n
+    k := strsize(@str1 + (i & 7))
+    k += strcomp(@str1, @str1)
+  e := getct()-t
+
+PRI L6(n) : e | i, t, u
+  k++
+  k++
+  k++
+  k++
+  t := getct()
+  repeat i from 1 to n
+    repeat until k & 1
+      k++
+    k--
+  e := getct()-t
+
+PRI L7(n) : e | i, t, u
+  k++
+  k++
+  k++
+  k++
+  k++
+  k++
+  k++
+  t := getct()
+  repeat i from 1 to n
+    byte[@destData][i & 31]++
+    word[@destData][i & 15] += i
+    long[@destData][i & 7] -= i
+  e := getct()-t
+
+PRI L8(n) : e | i, t, u
+  k++
+  t := getct()
+  repeat i from 1 to n
+    k := Two2(i, k)
+  e := getct()-t
+
+PRI L9(n) : e | i, t, u
+  k++
+  k++
+  k++
+  k++
+  t := getct()
+  repeat i from 1 to n
+    k := (k +< i) + (k <=> i) + (encod k)
+  e := getct()-t
+
+DAT
+str1 byte "Propeller 2 timing",0
+str2 byte "Propeller 2 timinG",0

@@ -1,0 +1,276 @@
+' P2 bench batch 95 (v111, item 6): cog core rows of docs/verilog-vs-simulator.md part 2 still open, measured
+' before any change.
+'   skipf :: (row 29) SKIPF pat and ten ADD cnt,#1 between two GETCTs, for the patterns %0, %1, %10, %110, seven
+'            1s, eight, nine, ten: the clocks, then the ADDs that ran
+'   execf :: (row 29) the same block reached by EXECF (in a CALL, the block ends in RET)
+'   int-hold :: (row 33) TRGINT1 and six ADD n,#1; the ISR notes n. Plain; then with GETCT x WC in place 0, 1, 2
+'               after the TRGINT1 (not counted); then with CRCNIB there
+'   getbrk NAME :: (row 54) GETBRK WCZ outside a debug interrupt: the value, C, Z - plain; after STALLI, SETINT1 #5
+'                  and SETINT3 #9; after WRFAST; after RDFAST; with the streamer running; with SETCMOD #$40
+'                  (the converter on); in hub code
+'   selfmod :: (row 57) MOV into the next instruction, and into the one after next: 1 = the old one ran, 2 = the new
+'   rdpin-span :: (row 46) P40 and P41 both with IN high; RDPIN of #40 ADDPINS 1, then IN of each; the same after a
+'                 RDPIN of #40 alone
+'   ptr-top :: (row 18) PTRA = $123F_FFFC, RDLONG x, PTRA++: PTRA
+'   setq-rdbyte :: SETQ2 + RDBYTE, SETQ + RDBYTE, SETQ2 + RDWORD of a byte $AA into a register holding $55
+' No jumpers.
+' BENCH-CLOCKS 20_000_000 200_000_000
+CON _clkfreq = 200_000_000
+
+PUB go()
+  coginit(0, @bench, @hub)
+
+DAT             org
+bench           mov     hb, ptra
+                debug("BENCH 95 START")
+                mov     ix, #0
+sk              alts    ix, #pats
+                mov     pat, 0-0
+                mov     cnt, #0
+                getct   t0
+                skipf   pat
+                add     cnt, #1
+                add     cnt, #1
+                add     cnt, #1
+                add     cnt, #1
+                add     cnt, #1
+                add     cnt, #1
+                add     cnt, #1
+                add     cnt, #1
+                add     cnt, #1
+                add     cnt, #1
+                getct   t1
+                sub     t1, t0
+                altd    ix, #ra
+                mov     0-0, t1
+                altd    ix, #rb
+                mov     0-0, cnt
+                incmod  ix, #7          wc
+        if_nc   jmp     #sk
+                debug("BENCH95 skipf :: ", udec_reg_array_(#ra, #8), " :: ", udec_reg_array_(#rb, #8))
+
+                mov     ix, #0
+ex              alts    ix, #pats
+                mov     pat, 0-0
+                shl     pat, #10
+                or      pat, #blk
+                mov     cnt, #0
+                getct   t0
+                call    #exg
+                getct   t1
+                sub     t1, t0
+                altd    ix, #ra
+                mov     0-0, t1
+                altd    ix, #rb
+                mov     0-0, cnt
+                incmod  ix, #7          wc
+        if_nc   jmp     #ex
+                debug("BENCH95 execf :: ", udec_reg_array_(#ra, #8), " :: ", udec_reg_array_(#rb, #8))
+
+                mov     ijmp1, #isr
+                mov     n, #0
+                trgint1
+                add     n, #1
+                add     n, #1
+                add     n, #1
+                add     n, #1
+                add     n, #1
+                add     n, #1
+                mov     ra, snap
+                mov     n, #0
+                trgint1
+                getct   x               wc
+                add     n, #1
+                add     n, #1
+                add     n, #1
+                add     n, #1
+                add     n, #1
+                add     n, #1
+                mov     ra+1, snap
+                mov     n, #0
+                trgint1
+                add     n, #1
+                getct   x               wc
+                add     n, #1
+                add     n, #1
+                add     n, #1
+                add     n, #1
+                add     n, #1
+                mov     ra+2, snap
+                mov     n, #0
+                trgint1
+                add     n, #1
+                add     n, #1
+                getct   x               wc
+                add     n, #1
+                add     n, #1
+                add     n, #1
+                add     n, #1
+                mov     ra+3, snap
+                mov     n, #0
+                trgint1
+                crcnib  x, y
+                add     n, #1
+                add     n, #1
+                add     n, #1
+                add     n, #1
+                add     n, #1
+                add     n, #1
+                mov     ra+4, snap
+                mov     n, #0
+                trgint1
+                add     n, #1
+                crcnib  x, y
+                add     n, #1
+                add     n, #1
+                add     n, #1
+                add     n, #1
+                add     n, #1
+                mov     ra+5, snap
+                mov     n, #0
+                trgint1
+                add     n, #1
+                add     n, #1
+                crcnib  x, y
+                add     n, #1
+                add     n, #1
+                add     n, #1
+                add     n, #1
+                mov     ra+6, snap
+                debug("BENCH95 int-hold :: ", udec_reg_array_(#ra, #7))
+
+                getbrk  x               wcz
+                call    #cz
+                debug("BENCH95 getbrk plain :: ", uhex_(x), " ", udec_(c), " ", udec_(z))
+                stalli
+                setint1 #5
+                setint3 #9
+                getbrk  x               wcz
+                call    #cz
+                setint1 #0
+                setint3 #0
+                allowi
+                debug("BENCH95 getbrk stalli :: ", uhex_(x), " ", udec_(c), " ", udec_(z))
+                wrfast  #0, ##$3000
+                getbrk  x               wcz
+                call    #cz
+                debug("BENCH95 getbrk wrfast :: ", uhex_(x), " ", udec_(c), " ", udec_(z))
+                rdfast  #0, ##$3000
+                getbrk  x               wcz
+                call    #cz
+                debug("BENCH95 getbrk rdfast :: ", uhex_(x), " ", udec_(c), " ", udec_(z))
+                setxfrq ##$0010_0000
+                xinit   nodac, #0
+                waitx   #20
+                getbrk  x               wcz
+                call    #cz
+                xstop
+                debug("BENCH95 getbrk streamer :: ", uhex_(x), " ", udec_(c), " ", udec_(z))
+                setcmod #$40
+                waitx   #20
+                getbrk  x               wcz
+                call    #cz
+                setcmod #0
+                debug("BENCH95 getbrk converter :: ", uhex_(x), " ", udec_(c), " ", udec_(z))
+                call    hb
+                call    #cz
+                debug("BENCH95 getbrk hub :: ", uhex_(x), " ", udec_(c), " ", udec_(z))
+
+                mov     x, #0
+                mov     y, #0
+                mov     sm1, newx
+sm1             mov     x, #1
+                mov     sm2, newy
+                nop
+sm2             mov     y, #1
+                debug("BENCH95 selfmod :: ", udec_(x), " ", udec_(y))
+
+                wrpin   #%00001_0, #40                      ' two long repositories: a WXPIN raises IN
+                wrpin   #%00001_0, #41
+                dirh    #40 addpins 1
+                wxpin   #1, #40 addpins 1
+                waitx   #20
+                rdpin   x, #40 addpins 1
+                waitx   #20
+                testp   #40             wc
+                wrc     ra
+                testp   #41             wc
+                wrc     ra+1
+                wxpin   #1, #40 addpins 1
+                waitx   #20
+                rdpin   x, #40
+                waitx   #20
+                testp   #40             wc
+                wrc     ra+2
+                testp   #41             wc
+                wrc     ra+3
+                dirl    #40 addpins 1
+                wrpin   #0, #40 addpins 1
+                debug("BENCH95 rdpin-span :: ", udec_(ra), " ", udec_(ra+1), " ", udec_(ra+2), " ", udec_(ra+3))
+
+                mov     ptra, ##$123F_FFFC
+                rdlong  x, ptra++
+                mov     ra, ptra
+                mov     ptra, ##$1230_0004
+                rdlong  x, --ptra
+                rdlong  x, --ptra
+                mov     ra+1, ptra
+                debug("BENCH95 ptr-top :: ", uhex_(ra), " ", uhex_(ra+1))
+
+                mov     pb, ##$3000
+                wrlong  ##$1234_56AA, pb
+                mov     ra, #$55
+                setq2   #0
+                rdbyte  ra, pb
+                mov     ra+1, #$55
+                setq    #0
+                rdbyte  ra+1, pb
+                mov     ra+2, #$55
+                setq2   #0
+                rdword  ra+2, pb
+                debug("BENCH95 setq-rdbyte :: ", uhex_(ra), " ", uhex_(ra+1), " ", uhex_(ra+2))
+                debug("BENCH DONE")
+.l              jmp     #.l
+
+exg             execf   pat
+blk             add     cnt, #1
+                add     cnt, #1
+                add     cnt, #1
+                add     cnt, #1
+                add     cnt, #1
+                add     cnt, #1
+                add     cnt, #1
+                add     cnt, #1
+                add     cnt, #1
+                add     cnt, #1
+                ret
+
+isr             mov     snap, n
+                reti1
+
+cz              wrc     c
+                wrz     z
+                ret
+
+pats            long    %0, %1, %10, %110, %0111_1111, %1111_1111, %1_1111_1111, %11_1111_1111
+newx            mov     x, #2
+newy            mov     y, #2
+nodac           long    $6006_0000 | $FFFF
+hb              res     1
+ix              res     1
+pat             res     1
+cnt             res     1
+t0              res     1
+t1              res     1
+n               res     1
+snap            res     1
+x               res     1
+y               res     1
+c               res     1
+z               res     1
+ra              res     8
+rb              res     8
+
+                orgh
+hub             getbrk  x               wcz
+                ret

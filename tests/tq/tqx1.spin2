@@ -1,0 +1,84 @@
+' tqx1: EXECF skip patterns with a CALL inside and skipped instructions after its return (the Spin2 interpreter's
+' read of a bit field: ALTI puts CALL #\rdf in a _RET_ slot; rdf ends in _RET_; three skipped; _RET_). GETCT to GETCT.
+CON _clkfreq = 200_000_000
+
+PUB go()
+  coginit(0, @bench, 0)
+
+DAT             org
+bench           mov     q, #0
+lp              alts    q, #tab
+                mov     pat, 0-0
+                getct   t0
+                call    #doit
+                getct   t1
+                mov     t, t1
+                sub     t, t0
+                altd    q, #rsl
+                mov     0-0, t
+                add     q, #1
+                cmp     q, #12                  wc
+        if_c    jmp     #lp
+                debug("TQX1 a :: ", udec_reg_array_(#rsl, #6))
+                debug("TQX1 b :: ", udec_reg_array_(#rsl+6, #6))
+                debug("BENCH DONE")
+                jmp     #$
+
+doit            execf   pat
+
+' sequence S1: nop, nop, nop, _ret_ nop          (bits: which are skipped)
+s1              nop
+                nop
+                nop
+        _ret_   mov     x, x
+' sequence S2: nop, call #sub, x0, x1, x2, _ret_ nop
+s2              nop
+                call    #sbr
+                nop
+                nop
+                nop
+        _ret_   mov     x, x
+' sequence S3: nop, alti rdx, _ret_ nop (-> call #\sub), x0, x1, x2, _ret_ nop
+s3              nop
+                alti    rdx
+        _ret_   mov     x, x
+                nop
+                nop
+                nop
+        _ret_   mov     x, x
+' sequence S4: as S3, the sub is the interpreter's rdf
+s4              nop
+                alti    rdy
+        _ret_   mov     x, x
+                nop
+                nop
+                nop
+        _ret_   zerox   x, #7
+
+sbr            nop
+        _ret_   mov     x, x
+rdf             mov     x, #5                   wz
+                ror     x, #3
+        _ret_   zerox   x, #7                   wz
+
+rdx             call    #\sbr
+rdy             call    #\rdf
+tab             long    s1 | %0000 << 10                ' 0: four run
+                long    s1 | %0010 << 10                ' 1: one skipped
+                long    s1 | %0110 << 10                ' 2: two skipped
+                long    s2 | %000000 << 10              ' 3: call, three run after
+                long    s2 | %000100 << 10              ' 4: call, one skipped after its return
+                long    s2 | %001100 << 10              ' 5: two skipped
+                long    s2 | %011100 << 10              ' 6: three skipped
+                long    s3 | %0000000 << 10             ' 7: the ALTI form, three run
+                long    s3 | %0111000 << 10             ' 8: the ALTI form, three skipped
+                long    s4 | %0111000 << 10             ' 9: the interpreter's shape
+                long    s4 | %0000000 << 10             ' 10
+                long    s2 | %011101 << 10              ' 11: first skipped, call, three skipped
+pat             long    0
+q               long    0
+t               long    0
+t0              long    0
+t1              long    0
+x               long    0
+rsl             long    0[12]

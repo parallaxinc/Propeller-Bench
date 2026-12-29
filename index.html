@@ -1,0 +1,458 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Propeller Bench</title><link rel="icon" type="image/png" sizes="64x64" href="assets/icon-64.png"><link rel="icon" type="image/svg+xml" sizes="any" href="assets/propeller-hat.svg"><meta name="claude:search" content="Propeller Bench is a code editor and workbench for the Parallax Propeller 2 and Propeller 1 microcontrollers. Write Spin2, Spin and PASM, compile, and run programs on a virtual chip with a scope, breadboard, video monitors, debugger and add-on devices, or download to a real board. A dark, dense engineering IDE with dockable tool windows; also a P2 simulator, P1 emulator and Spin IDE.">
+<link rel="stylesheet" href="src/style.css">
+</head>
+<body>
+  <div id="mem-pop" class="vp2-pop" hidden>
+    <div class="mem-sec">
+      <div class="mem-sec-h">Propeller 1 board</div>
+      <div class="vp2-pop-h">EEPROM <span class="dim">· over the serial port at 115,200 baud; a small helper goes into the P1's RAM, nothing is left on the chip, and the P1 is reset afterwards</span></div>
+      <div class="vp2-files" id="vp2-ee-real"><button id="vp2-ee-rd" title="Read the real board's EEPROM and save it to eeprom-board.bin">Read the EEPROM into a file…</button><select id="vp2-ee-size" title="How much is read: the 32 KB a P1 boots from, or all of a 64 KB part (its upper half is free for a program's own data)"><option value="32768">32 KB</option><option value="65536">64 KB</option></select><button id="vp2-ee-wr" title="Write a file's bytes into the real board's EEPROM from address 0 (up to 64 KB), then read them back and compare. What the board boots from is overwritten">Write a file into the EEPROM…</button><button id="vp2-ee-vf" title="Read the real board's EEPROM and compare it with a file">Compare the EEPROM with a file…</button></div>
+      <div class="vp2-files"><button id="vp2-ee-pull" title="Read the real board's 32 KB into the Virtual P1's EEPROM">Copy the EEPROM into the Virtual P1</button><button id="vp2-ee-push" title="Write the Virtual P1's EEPROM into the real board's, then read it back and compare">Write the Virtual P1's EEPROM into the board</button></div>
+      <div class="vp2-files dim" id="vp2-ee-real-info"></div>
+    </div>
+    <div class="mem-sec">
+      <div class="mem-sec-h">Propeller 2 board</div>
+      <div class="vp2-pop-h">Boot flash <span class="dim">· P58..P61, over the serial port at 2 Mbaud; a small helper goes into the P2's RAM, nothing is left on the chip, and the P2 is reset afterwards</span></div>
+      <div class="vp2-files" id="vp2-fl-real"><button id="vp2-fl-rd" title="Read the real board's flash from address 0 and save it to flash-board.bin">Read the flash into a file…</button><select id="vp2-fl-size" title="How much is read from address 0 (about 5 seconds a megabyte). &quot;the whole chip&quot; reads as much as the chip says it holds, whatever its size"><option value="65536">64 KB</option><option value="131072">128 KB</option><option value="262144">256 KB</option><option value="524288">512 KB</option><option value="1048576" selected>1 MB</option><option value="2097152">2 MB</option><option value="4194304">4 MB</option><option value="8388608">8 MB</option><option value="16777216">16 MB</option><option value="0">the whole chip</option></select><button id="vp2-fl-wr" title="Write a file's bytes into the real board's flash from address 0: only sectors that differ are erased and programmed, the rest of the chip is left as it is; then read back and compared. What the board boots from is overwritten">Write a file into the flash…</button><button id="vp2-fl-vf" title="Read the real board's flash and compare it with a file">Compare the flash with a file…</button></div>
+      <div class="vp2-files"><button id="vp2-fl-pull" title="Read that much of the real board's flash into the simulated flash (the rest of the simulated chip is erased)">Copy the flash into the Virtual P2</button><button id="vp2-fl-push" title="Write the simulated flash (up to its last 4 KB page in use) into the real board's flash from address 0: only sectors that differ are erased and programmed; then read back and compared. What the board boots from is overwritten">Write the Virtual P2's flash into the board</button></div>
+      <div class="vp2-files dim" id="vp2-fl-real-info"></div>
+      <div class="vp2-pop-h" style="margin-top:8px">SD card <span class="dim">· the socket's card (P58..P61), through the same helper; FAT32 and FAT16 cards' files, and any card's sectors</span></div>
+      <div class="vp2-files" id="mem-sd-files"><button id="mem-sd-list" title="Read the card and show the files of the folder named here">Show the card's files</button><input id="mem-sd-path" type="text" spellcheck="false" value="/" title="The folder on the card: / is the root, e.g. /LOGS/2026"><button id="mem-sd-put" title="Copy files from this computer into the folder shown (a file of the same name is replaced; folders that are missing are made)">Copy files onto the card…</button></div>
+      <div id="mem-sd-dir" hidden></div>
+      <div class="vp2-files" id="mem-sd-secs">Sectors: from <input id="mem-sd-from" type="text" inputmode="numeric" spellcheck="false" autocomplete="off" value="0" title="The first sector (512 bytes each)"> count <input id="mem-sd-count" type="text" inputmode="numeric" spellcheck="false" autocomplete="off" value="2048" title="How many sectors to read (about 8 seconds a megabyte = 2048 sectors)"><button id="mem-sd-rd" title="Read those sectors and save them to sd-sectors.img">Read the sectors into a file…</button><button id="mem-sd-wr" title="Write a file's bytes to the card from the first sector given (whole sectors: the last is filled with zeros), then read them back and compare. This writes under the file system: the card's files are not looked at">Write a file onto the sectors…</button></div>
+      <div class="vp2-files dim" id="mem-sd-info"></div>
+    </div>
+    <div class="vp2-pop-n dim">These work on the real board on the serial port - the REAL group's port button, which reads "no port" until one is chosen - with or without a simulation. "Virtual" is the simulated chip's memory: Chips… in the VIRTUAL group's Board menu (a P2) and EEPROM… in the Virtual P1's tools show it and load and save it as files.</div>
+  </div>
+  <header id="toolbar">
+    <span class="brand"><img class="brand-hat" src="assets/propeller-hat.svg" alt="" title="Propeller Bench"><a class="brand-link" href="https://www.parallax.com/pages/propeller" target="_blank" rel="noopener" title="The Propeller at parallax.com: opens in a new tab"><img class="brand-logo" src="assets/parallax-logo.avif" alt="Parallax" onerror="this.parentNode.remove()"></a><span class="brand-txt"><span>Propeller Bench</span><span class="brand-sub"><span class="brand-ver" title="The version of Propeller Bench you are running">v266</span><span class="brand-chip"><span class="p2-only" title="P2: the app is set for the Propeller 2. Compile uses the Spin2 compiler, Run and Step start the Virtual P2, and Load RAM and Load Flash go to a real P2. How it is chosen: by the TOP file (the tab marked TOP) - a .spin2 file is a P2 program, a .spin file is a P1 program. One exception: after you pick a file with Load binary file…, the app uses that file in place of the editor's program until you click its ✕ or Compile. During that time, P1 or P2 is whichever chip that file was built for.">P2</span><span class="p1-only" title="P1: the app is set for the Propeller 1. Compile uses the Spin compiler, Run and Step start the Virtual P1, and Load RAM, + Debug and Load EEPROM go to a real P1. How it is chosen: by the TOP file (the tab marked TOP) - a .spin2 file is a P2 program, a .spin file is a P1 program. One exception: after you pick a file with Load binary file…, the app uses that file in place of the editor's program until you click its ✕ or Compile. During that time, P1 or P2 is whichever chip that file was built for.">P1</span></span></span></span></span>
+    <span class="tb-menu" id="tbm-file"><button class="tb-menu-btn" aria-haspopup="true" aria-expanded="false" title="New, Open, Add files, Choose folder, Save, Save As, Save All. Ctrl+M: the menus by keyboard">File</button><span class="tb-menu-pop" hidden>
+    <button data-cmd="newP2" title="A new, empty Spin2 file: a Propeller 2 program (Ctrl+N makes a file of the kind the top file is)">New .spin2 (P2)</button><button data-cmd="newP1" title="A new, empty Spin file: a Propeller 1 program (Ctrl+N makes a file of the kind the top file is)">New .spin (P1)</button>
+    <button data-cmd="open" title="Open one or more files, each in a tab (Ctrl+O)">Open…</button><button data-cmd="starters" id="tb-starters" title="Open the two starter programs again: blink.spin2 for the P2 and blink.spin for the P1">Starter programs</button>
+    <span class="tb-menu-h">Files the program uses</span>
+    <button id="bp-files" title="Add OBJ child files and FILE data files the program needs (they are not opened in tabs)">Add files…</button><button id="bp-folder" title="Open a project folder: the compiler reads OBJ and FILE files from it, and Save writes back into it">Choose folder…</button>
+    <span class="tb-menu-h">Save</span>
+    <button data-cmd="save" title="Save (Ctrl+S)">Save</button>
+    <button data-cmd="saveAs" title="Save As (Ctrl+Shift+S)">Save As…</button>
+    <button id="tb-savebin" title="Save the compiled program as a binary file (.bin for the P2, .binary for the P1). It is here once a compile has succeeded; the Listing has the same button.">Save .bin…</button>
+    <button data-cmd="saveAll" id="tb-saveall" title="Save every changed file (Ctrl+Alt+S). Where the page can't write files, this downloads the whole project as a .zip">Save All</button>
+    <button id="tb-reset" title="Put Propeller Bench back as it first was: its settings, window places and layout - and, if you choose, the virtual SD card, flash and EEPROM. Your open files stay. (Adding ?reset to the page's address does the first of these before the page starts, for a page that will not work.)">Reset Propeller Bench…</button>
+    </span></span>
+    <span class="tb-menu" id="tbm-edit"><button class="tb-menu-btn" aria-haspopup="true" aria-expanded="false" title="Undo and redo; cut, copy and paste; find and replace; drawing in a comment; your add-ons">Edit</button><span class="tb-menu-pop" hidden>
+    <button data-cmd="undo" title="Undo the last change in this tab (Ctrl+Z)">Undo</button>
+    <button data-cmd="redo" title="Redo what was undone (Ctrl+Y, or Ctrl+Shift+Z)">Redo</button>
+    <button data-cmd="editCut" id="edit-cut" title="Take the selected text out, to the clipboard (Ctrl+X)">Cut</button>
+    <button data-cmd="editCopy" id="edit-copy" title="The selected text, to the clipboard (Ctrl+C)">Copy</button>
+    <button data-cmd="editPaste" id="edit-paste" title="Put the clipboard's text in here (Ctrl+V)">Paste</button>
+    <button data-cmd="editAll" id="edit-all" title="Select the whole file (Ctrl+A)">Select all</button>
+    <button data-cmd="find" title="Find and replace (Ctrl+F, Ctrl+H)">Find / Replace…</button>
+    <button data-cmd="diagram" title="Draw schematics, tables, flow charts and waveforms in a comment with the diagram characters">Diagram…</button>
+    <button data-cmd="addons" id="edit-addons" title="Your add-ons: the ones that work with the editor (a table maker, a code generator) and the parts and devices for the virtual chip. The same window as Add-ons… in the Tools list">Add-ons…</button>
+    </span></span>
+    <span class="tb-menu" id="tbm-view"><button class="tb-menu-btn" aria-haspopup="true" aria-expanded="false" title="The tools list, text size, flow pipes, the app map, the minimap, plain text, the colours of each kind of word, the app's theme and the editor's">View</button><span class="tb-menu-pop" hidden>
+    <button id="vp2-tools-btn" data-sw aria-expanded="false" title="Show or hide the tools: instruments on the pins (Scope, Breadboard, decoders, monitors), the board's chips, the chip's own hardware in windows, the profiler">Tools</button>
+    <button data-cmd="zoomOut" title="Smaller text (Ctrl+−)">A−</button>
+    <button data-cmd="zoomIn" title="Larger text (Ctrl+=)">A+</button>
+    <button data-cmd="togglePipes" data-sw title="Show/hide flow pipes (Ctrl+Shift+P)">Pipes</button>
+    <button data-cmd="toggleAppMap" id="appmap-btn" data-sw title="A map of the program at the left of the code: every object, its file and its methods. Click one to go there. Stopped in a debugger, it shows the call path and the method each cog is in">App map</button>
+    <button data-cmd="toggleMinimap" id="mm-btn" data-sw title="The whole file small at the editor's right edge, as VS Code has it: the box on it is what is on screen - press anywhere on it to go there, drag to scroll">Minimap</button>
+    <button data-cmd="toggleLiveSchematic" id="live-btn" data-sw title="While a virtual chip runs a program whose block says { breadboard from NAME }: that schematic is shown as the run has it - wires in their level's colour with their volts, LEDs lit, buttons and switches as they stand, and a click works one. Nothing of the text changes">Live schematic</button>
+    <button data-cmd="toggleLiveCurrents" id="live-amps-btn" data-sw title="With the live schematic on: each part's current beside it while the run goes, under the wire that leaves it. Off, the mouse over a part still says its current">Live currents</button>
+    <button data-cmd="togglePlain" id="plain-btn" data-sw title="Switch between coloured text and plain white-on-black (Ctrl+Shift+L)">Plain text</button>
+    <button data-cmd="styles" title="Colours and effects for each kind of word (Ctrl+,)">Styles…</button><i class="tb-menu-h">App theme</i><select id="app-theme" title="The colours of the whole app: Dark is the built-in scheme; Dark, high contrast makes its dim text brighter; Light turns the page to dark words on a pale page; Light, high contrast makes those words darker. The editor and the instruments' screens keep their own colours. The choice is kept"><option value="dark">Dark</option><option value="contrast">Dark, high contrast</option><option value="light">Light</option><option value="light-contrast">Light, high contrast</option></select><i class="tb-menu-h">Editor theme</i><select id="view-theme" title="The whole look of the editor's text: Classic is the built-in one, High contrast is brighter on black; the others are the looks in Styles. The choice is kept. Styles changes any part of it"></select>
+    </span></span>
+    <span class="sep"></span>
+    <button data-cmd="compile" id="tb-compile" class="tb-compile" title="Compile (F8): a .spin2 file for the P2 with PNut-TS, a .spin file for the P1 with OpenSpin">Compile</button>
+    <label class="tb-debug p2-only" title="debug(): compile the program's debug() statements in - DEBUG mode, for Compile, the Virtual P2 and downloads alike. It puts the P2's debugger in the program and shows its messages and its windows. (This box read DEBUG until v263.)"><input type="checkbox" id="bp-debug"> debug()</label>
+    <span class="tbg tbg-v" id="tbg-virtual" title="THE VIRTUAL CHIP: the simulator in this page"><span class="cap">VIRTUAL</span>
+    <span class="tb-vgo" id="tb-vgo"><button data-cmd="simToggle" class="tb-sim" title="Run (F9): compile and run on the Virtual chip, showing its pins">Run</button><button data-cmd="simStep" class="tb-sim tb-vstep" id="tb-vstep" title="Step (F7): compile and start the Virtual chip STOPPED AT ITS FIRST LINE, with the debugger open - Step, Over, Out and the rest are then in the bar under the editor">Step</button></span>
+    <span class="tb-menu" id="tbm-vboard"><button class="tb-menu-btn" aria-haspopup="true" aria-expanded="false" title="The VIRTUAL chip's board, for the next run: for a P2 its chips and what it boots from; a binary file to run, or to use in place of the program">Board</button><span class="tb-menu-pop" hidden>
+    <button class="v-p2-only" id="vp2-chips" title="The Virtual P2's board: which chips it has, for the next run - PSRAM (how many, and their timing), the flash, the SD card, a USB keyboard, the HyperRAM / HyperFlash board">Chips…</button>
+    <button class="v-p2-only" id="vp2-bootcfg" title="The Virtual P2's board: what the P2's boot ROM does at power-on (the Boot button): serial load, the flash or the SD card - set by the pull resistors on P61, P60 and P59, as on a real board">Boot from…</button>
+    <button id="vp2-loadbin" title="Run a binary image file (.binary / .bin): it goes into hub RAM at $00000 and cog 0 starts there. No source lines: step by instruction. A P1 image is known by its header and runs on the Virtual P1." data-p1-title="Run a P1 image (a .binary or .eeprom file as the Propeller Tool, OpenSpin or BST write them): it is put in hub RAM as the booter leaves it after a serial load and the Spin interpreter starts in cog 0. No source lines: step by instruction. Restart runs it again; Load EEPROM writes it into the EEPROM and boots; running the program in the editor goes back to the source">Run binary file…</button><input id="vp2-binfile" type="file" accept=".binary,.bin,.bix,.eeprom,application/octet-stream" hidden>
+    <button id="tb-loadbin-v" data-cmd="loadBinary" class="tb-load" title="Use a binary image file (.binary / .bin / .eeprom) in place of the editor's program, until its ✕ or Compile is clicked. ONE file serves both chips: the Virtual chip runs it, and Load RAM and Load Flash / EEPROM send it to the real board. The same item is in the REAL frame's Board menu.">Load binary file…</button>
+    </span></span></span>
+    <span id="tb-binchip" class="tb-binchip" hidden title="This binary image is what Load RAM, Load Flash / EEPROM and the simulator use now, not the program in the editor"><span id="tb-binname"></span><button id="tb-binclear" title="Forget the binary image: back to the program in the editor">✕</button></span>
+    <span class="tbg tbg-r" id="tbg-real" title="THE REAL BOARD on the serial port: these act on the chip on your desk"><span class="cap">REAL</span><span class="tb-menu tb-menu-port" id="tbm-port"><button id="tb-realport" class="tb-port tb-menu-btn" aria-haspopup="true" aria-expanded="false" title="The serial port of the real board. Click to choose it.">no port</button><span class="tb-menu-pop tb-port-pop" hidden>
+    <!-- (v264-pre8; Chip, 28 Dec 2026: "All this port configuration stuff needs to go somewhere, too" - "Build it") THE PORT'S THINGS, from the real Terminal's own bar -->
+    <span id="term-port" class="tb-port-name">no port chosen</span>
+    <button id="term-choose" title="Choose the serial port of your Prop Plug">Choose port…</button>
+    <button id="term-disconnect" title="Release the serial port">Disconnect</button>
+    <i class="tb-menu-sep"></i>
+    <label title="Speed the terminal listens at after a download">Baud
+            <select id="term-baud">
+              <option value="auto" selected>auto</option>
+              <option>115200</option><option>230400</option><option>460800</option><option>921600</option>
+              <option>1000000</option><option>2000000</option><option>3000000</option>
+            </select></label>
+    <label title="Which line resets the P2: both together (as PNut does), or DTR or RTS alone" data-p1-title="Which line resets the P1: both together, or DTR or RTS alone (a Prop Plug resets on DTR)">Reset line
+            <select id="term-reset-line" title="The line(s) pulsed to reset the P2: both, as PNut does, unless your adapter needs one"><option value="both" selected>DTR+RTS</option><option value="dtr">DTR</option><option value="rts">RTS</option></select></label>
+    <button id="term-reset" data-p1-title="Reset the P1 (it then boots from its EEPROM, if programmed)" data-p1-text="Reset P1" title="Reset the P2 (it then boots from flash, if programmed)">Reset P2</button>
+    <i class="tb-menu-sep"></i>
+    <label class="p1-only" id="term-ai-label" title="Let an AI assistant use the board on this port: load programs, run and debug them, read what they print and the pins. Kept for this port; untick to take it back"><input type="checkbox" id="term-ai"> AI may use the board</label>
+    </span></span>
+    <button data-cmd="loadRam" class="tb-load" title="Compile and download to the P2's RAM (F10). With a binary image taken by Load binary…: download that file">Load RAM</button>
+    <button data-cmd="debugP1" id="tb-p1debug" class="tb-load tb-seg p1-only" title="+ Debug: Load RAM with the debugger in. On a real P1 it loads into RAM with a small debugger (1.5 KB, one cog): breakpoints, stepping, variables, pins. Shift+click: stop at the first statement. PASM cogs too with the PASM box.">+ Debug</button>
+    <span class="tb-dbgbox p1-only" id="tb-dbgbox"><label class="tb-check p1-only" title="Debug PASM cogs too: breakpoints, single-stepping and registers in the PASM programs the Spin code starts. Takes 0.5 KB more, and the top 11 registers of each such cog for a monitor."><input type="checkbox" id="tb-p1pasm">PASM</label></span>
+    <button id="tb-aib" class="tb-aib p1-only" title="Whether an AI assistant may use the board on the serial port: load programs into its RAM or its EEPROM or flash, run and debug them, read what they print and its pins. Click to allow it (with no port chosen, the list to pick the board's opens) or to take that back. It is kept for the port, also when the page is opened again.">AI board<span id="tb-aib-state">: off</span></button>
+    <span class="tb-menu" id="tbm-board"><button class="tb-menu-btn" aria-haspopup="true" aria-expanded="false" title="The REAL board on the serial port: Load Flash (F11; a P1: Load EEPROM) puts the program in its memory, so it runs at every power-up; a binary file in place of the program; the board's memories; the Terminal">Board</button><span class="tb-menu-pop" hidden>
+    <button data-cmd="loadFlash" class="tb-load" title="Compile and download to the P2's flash (F11). With a binary image taken by Load binary…: put that file in flash">Load Flash</button>
+    <button data-cmd="loadBinary" id="tb-loadbin" class="tb-load" title="Use a binary image file (.binary / .bin / .eeprom) in place of the editor's program for Load RAM, Load Flash and the Virtual chip, until its ✕ or Compile is clicked. A P1 image is known by its header." data-p1-title="Take a P1 image file (.binary or .eeprom, as the Propeller Tool, OpenSpin or BST write them) in place of the program in the editor: Load RAM, Load EEPROM and Virtual P1 then use that file, until its ✕ is clicked or Compile is. A P2 image is taken for a P2">Load binary file…</button><input id="tb-binfile" type="file" accept=".binary,.bin,.bix,.eeprom,application/octet-stream" hidden>
+    <button id="tb-boardmem" title="The real board's memories, over the serial port: read the P2's boot flash or the P1's EEPROM into a file, write a file into it, compare, copy to and from the simulated chip">Board memory…</button>
+    <button data-cmd="terminal" id="tb-terminal" title="Open the real board's Terminal: what the board prints, and what you type to it. (The port, the baud rate, the reset line, Reset and Disconnect are in the port button's menu, at the left of Load RAM.)">Terminal</button>
+    </span></span>
+    <button id="tb-hwstop" data-p1-title="Stop the program on the P1: reset it (it then boots from its EEPROM, if programmed) and release the serial port" class="tb-hwstop" disabled title="Stop the program on the P2: reset it and close the DEBUG windows">■ Stop</button></span>
+    <span class="grow"></span>
+    <span id="tb-name"></span>
+    <button id="tb-ailink" class="tb-ailink tb-brain" aria-haspopup="true" aria-expanded="false" aria-label="AI Access"><svg class="tb-brain-pic" viewBox="0 0 128 128" aria-hidden="true"><defs><path id="aib_b" d="M118 53.3s-.25-8.1-4.6-15.27c-3.75-6.18-9.1-6.81-9.1-6.81s-1.06-3.89-4.78-6.87s-11.37-5.47-11.37-5.47c-15.32-6.9-24.87-1.25-24.87-1.25s-22.72-5.4-40.91 10.03c0 0-9.18 4.32-12.93 12.48c-2.07 4.52-1.18 11.89-1.18 11.89c-6.37 7.4-4.62 19.12 2.53 24.99c3.41 2.79 7.62 4.64 12.01 5.11c1.72.18 2.59-.23 3.31 1.52c1.06 2.58 1.89 5.23 4.02 7.08c2.17 1.88 4.7 3.34 7.39 4.34c5.22 1.93 11.12 2.14 16.39.25c1.75-.63 7.36-.69 7.36-.69s2.97 2.45 13.51 2.06s14.99-4.94 17.4-5.79c1.85-.65 4.12-2.08 6.14-1.71c1.15.21 2.18.8 3.23 1.3c2.94 1.41 6.24 2.18 9.48 1.88c12.25-1.13 13.54-15.24 12.33-24.94C122.14 57.64 118 53.3 118 53.3z"/><clipPath id="aib_c"><use href="#aib_b"/></clipPath><radialGradient id="aib_h" cx=".33" cy=".2" r=".75"><stop offset="0" stop-color="#fff" stop-opacity=".85"/><stop offset=".35" stop-color="#fff" stop-opacity=".28"/><stop offset=".7" stop-color="#fff" stop-opacity="0"/></radialGradient><linearGradient id="aib_s" x1="0" y1="0" x2="0" y2="1"><stop offset=".45" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".38"/></linearGradient></defs><path class="cb" d="M61.53 89.7s1.87 7.96 12.23 13.88c6.53 3.73 20.26 7.6 27.27 2.42c7.98-5.9 9.7-11.74 10.08-13.89c.38-2.15-.76-8.08-.76-8.08l-13.13-4.67s-21.71 5.3-22.09 5.3c-.37.01-13.6 5.04-13.6 5.04z"/><path class="cl" d="M110.39 94.67c.29-.75.47-1.39.6-1.92c-2.32-.62-5.01-1.62-7.45-2.66c.2-.09.4-.18.59-.28c1.2-.61 2.38-1.32 3.23-2.36c.92-1.12 1.34-2.57 1.29-4.02l-11.43-4.07s-21.71 5.3-22.09 5.3c-.38 0-13.6 5.03-13.61 5.04c-.17.06 1.23 3 1.32 3.15c1.27 2.37 4.19 5.67 6.19 7.46c0 0-.92-2.12.82-2.91c.77-.35 1.7-.18 2.49.13c1.98.79 4.46 3.83 10.66 7.09c4.21 2.22 8.54 3.92 9.94 3.86c1.87-.08 5.26-.99 5.26-.99s-4.32-.41-11.26-3.64c-2.1-.98-9.87-4.8-10.61-6.93c-.21-.6-.96-1.66.4-2.26c2.08-.93 7.75 3.96 12.62 6.2c5.8 2.66 12.12 4.79 12.12 4.79c.68-.52 1.32-1.04 1.92-1.56c-3.23-.83-6.39-1.97-9.44-3.3c-3.04-1.32-6.02-3.03-8.77-4.91c-1.75-1.2-2.96-3.22-1.08-3.48c3.08-.43 7.06 2.5 11.05 4.57c3.6 1.87 7.92 2.73 11.97 3.24c.52-.65 1.37-1.89 1.37-1.89s-1.53-.26-6.05-1.26c-1.98-.44-3.9-1.01-5.66-2c-.46-.26-2.07-1.91.13-2.67s4.29.75 7.61 1.52c3.33.79 5.84.83 5.87.76z"/><path class="sm" d="M27.52 72.45c-.25.57-2.75 6.03-4.85 6.91c-3.63 1.53-9.25-2.11-11.4-3.11c-.42-.2-.7.3-.7.3c-.35.45.56 1.38 1.02 1.71c1.78 1.28 6.05 4.18 9.22 4.97c4.09 1.02 7.16 0 7.16 0s1.12-8.19 1.21-8.56s0-3.63 0-3.63l-1.66 1.41z"/><use class="bd" href="#aib_b"/><use class="hl" href="#aib_b" fill="url(#aib_h)"/><path class="fd" d="M63.25 95.56s-2.06-.32-5.22-.27c-3.16.05-7.61.96-7.61.96s3.14-1.43 4.54-2.68c1.4-1.26 1.68-4.32 1.45-6.14c-.24-1.86-.87-2.8-5.63-3.79l14.26-.79c-4.78 3.18-5.65 9.73-1.79 12.71zM106.42 65.47c-2.48.33-4.89-.14-7.03-1.41c-.93-.56-1.03-1.88-.21-2.59c.55-.47 1.34-.5 1.95-.1c3.46 2.27 6.98.78 8.86-.39c4.8-2.99 7.18-8.29 6.86-13.85c.96 1.7 1.66 3.58 1.83 5.52c.43 4.71-2.96 8.38-6.75 10.75c-1.81 1.14-3.68 1.83-5.51 2.07zM117.14 70.16c-1.08 0-2.25-.23-3.36-.91c-1.14-.7-1.78-1.64-2.35-2.8c-.47-.95-1.13-1.54-2.34-1.45c-.85.07-1.67.55-2.52.43c1.13-2 2.94-3.6 5.07-4.47c.98-.4 2.08-.65 3.08-.34c.11.7-.36 1.35-.63 2.01c-.47 1.17-.28 2.57.48 3.57c.52.68 1.51 1.41 2.42 1.35c.6-.04 1.02-.55 1.61-.6c1.83-.13 2.29 2.55.49 2.97c-.58.14-1.24.24-1.95.24zM99.54 33.08c-.73.09-1.47.01-1.85-.63c-.49-.83-.08-1.87.83-2.19c2.51-.88 5.33-.72 7.78.26c2.14.86 3.43 2.32 4.28 3.31c.85.99 1.43 2.95 1.43 2.95c-2.13-1.85-3.34-4.76-12.47-3.7zM89.96 31.15c-2.16-.09-.06 0-.08 0c-3.42 0-7.51-1.18-8.06-5.08c-.99-7.1 9.49-4.34 13.33-3.81c0 0-3.03-3.11-7-3.38c-1.85-.12-3.76-.07-5.56.41c-1.98.53-2.98 2.02-4.78 2.76c-1.36.55-2.91.34-4.31-.08c-1.29-.39-5.48-2.64-5.6.16c-.03.77.52 1.43 1.27 1.54c3.04.43 7.24 1.79 8.8 4.69c.72 1.33.89 2.94.47 4.39c-.2.71-.49 1.62.1 2.07c.45.35 1.14.12 1.55-.28c.41-.4.67-.94 1.08-1.34c1.28-1.26 2.44-.36 3.8.12c1.57.56 3.23.83 4.9.83c.04 0-2.93-.29.11 0c3.03.28 2.13-2.91-.02-3zM41.89 27.89c-1.66-1.5-2.45-7.34 2.32-10.35c0 0-2.6.09-4.77 1.79c-1.85 1.45-2.22 3.96-1.78 6.61c.11.68-.42 1.3-1.11 1.26c-2.48-.13-4.95.32-7.08 1.3c-.81.38-1.09 1.4-.61 2.16a1.5 1.5 0 0 0 1.91.54c2.39-1.1 5.87-1.69 8.66-.99c2.83.71 4.82 1.53 7.04 5.38c.38.65 1.2.88 1.82.46c.48-.33.68-.95.48-1.49c-1.9-5.24-4.64-4.65-6.88-6.67zM48.08 45.9a1.496 1.496 0 0 0-1.87-1.03c-2.4.72-5.87.51-7.42-1.05c-2.07-4.79-3.64-5.64-6.15-6.49c-1-.34-2 .52-1.9 1.56c.06.59.45 1.09 1.02 1.26c1.78.53 3.57 2.92 4.49 5.36c.84 2.21.94 5.12-.96 7.2c-.49.54-.59 1.32-.16 1.91l.02.03c.55.76 1.65.82 2.29.13c.68-.74 1.39-1.7 1.69-2.67c.31-1.03.22-1.95 1.11-2.77c.99-.92 1.93-.73 3.12-.73c1.22 0 2.53-.44 3.68-.85c.78-.25 1.28-1.08 1.04-1.86zM17.42 59.46c-.34 0-.67-.01-1.02-.04c-4.63-.4-7.06-3.73-8.16-7.38s-.17-7.62-.17-7.62c1.4 10.8 7.03 11.87 8.59 12.01c2.95.26 5.77-1.02 6.54-2.97c1.22-3.08-2.52-6.1-4.35-7.97c-1.21-1.24-1.66-3.35-1.34-5.02c.16-.86.54-1.7 1.25-2.25c.7-.54 2.46-1.03 2.22.51c-.07.48-.38.88-.57 1.32c-1.37 3.12 3.5 6.01 4.83 8.32c1.09 1.87 1.57 4.13.75 6.19c-1.16 2.94-4.67 4.9-8.57 4.9zM16.35 58.66c.81.1 1.64-.04 2.37-.4c.7-.34 1.33-.88 2.1-.94c.37-.02.83.2.77.56c-.02.13.83.37.72.44c-1.99 1.24-7.03 2.47-3.55 11.4c.28.71.06 1.51-.59 1.9c-.76.46-1.77.16-2.13-.65c-.95-2.09-1.41-4.4-1.38-6.7c.03-2.24.26-4.2-1.24-6.07c-.16-.19-.33-.46-.2-.67c.08-.13.24-.18.39-.22c.62-.16 1.28-.33 1.91-.2c.28.06 3.41 1.79 3.44 1.73M105.56 73.1c-2.07-.25-4.2-.1-6.16.64c-1.66.63-2.9 1.9-4.81 1.48c-1.14-.25-2.15-.98-2.86-1.91c-1.5-1.95-1.3-4-.74-6.22c.56-2.2.5-4.75-.49-6.82c-.26-.55-.7-1.04-1.27-1.24c-.58-.2-1.29-.03-1.63.48c-.34.52-.21 1.21-.09 1.82c.39 1.87.89 3.89.33 5.72c-.53 1.74-1.26 3.3-2.51 4.64c-2.37 2.55-5.81 3.72-8.78 2.97c-2.19-.55-3.96-2.08-5.15-4.42c-.42-1.83-.86-4.21-3.13-4.47c-.46-.05-.96.02-1.31.31c-.35.3-.51.78-.51 1.24c0 1.15 1.1 2.01 1.3 3.14c.63 3.46-1.67 7.42-5.16 9.34c-2.7 1.49-10.11 2.33-16.75-3.24c-.28-.24-.28-.7-.55-.95c-.18-.16-.41-.26-.64-.3c-.99-.19-2.02.75-1.93 1.75c.08.91.83 1.61 1.5 2.23c1.74 1.62.96 2.27.66 3.14c-.07.22-.2.42-.22.65c-.06.64.92.43 1.56.38c.64-.05 1.22-.4 1.84-.58c.78-.22 4.35 1.09 5.05 1.24c2.03.44 2.73.64 4.48.64c2.19 0 4.05 1.13 5.65-.37c2.28-2.13 4.05-3.52 6.07-4.21c1-.34 2.2-.51 3.04.14c.6.46.87 1.23 1.08 1.95c.43 1.48.75 2.99 1.38 4.4c.63 1.4 1.63 2.71 3.03 3.34c.44.2.94.33 1.42.22s.9-.52.91-1c.01-.33-.16-.63-.34-.9c-.69-1.1-1.51-2.12-2.12-3.26c-.61-1.14-1.01-2.47-.76-3.74c.46-2.35 3.18-3.01 5.13-3.6c1.87-.57 3.74-1.64 5.75-1.53c1.26.07 3.93 1.54 4.73 2.52c.16.2.23.45.27.71c.34 2.11-1.21 4.01-2.68 5.55c-.26.27-.53.68-.31.99c.08.11.2.17.32.21c1.06.41 2.3.05 3.2-.64c1.98-1.5 2.67-4.07 4.36-5.85c1.39-1.45 3.26-2.4 5.15-3.02c6.76-2.22 7.11 3.1 8.32 6.08s3 .92 3.02.1c.07-3.89-2.42-9.01-8.65-9.75zM42.25 88.89c-1.03-.06-1.71-1.13-1.29-2.08c.67-1.52 1.93-3.03 3.56-4.19c2.48-1.76 4.96-2.08 7.45-1.37l.51 2.54c-1.61-.46-4.49.05-6.22 1.28c-1.25.89-2.11 1.98-2.53 2.89c-.27.59-.84.97-1.48.93zM107.01 42.8c-.19-1.27-1.18-2.45-2.46-2.49c-.63-.02-1.33.31-1.5.92c-.08.27-.04.57-.03.85c.08 2.08-1.59 4.09-3.65 4.38c-2.33.33-4.05-1.11-5.81-2.31c-1.68-1.14-3.78-1.91-5.72-2.46c-5.17-1.45-9.62-.48-13.01 3.79c-1.26 1.59-2.46 3.33-4.23 4.31c-2.78 1.54-8.65 1.65-10.38-1.37c-2.27-3.95-2.35-16.09 4.93-14.71c2.25.43 3.92 2.38 4.08 3.83c.1.92-.47 1.72-1.2 2.34a1.49 1.49 0 0 0-.3 1.91c.48.79 1.56.96 2.26.37c2.05-1.76 2.37-3.61 2.22-4.95c-.47-4.27-5.28-6.68-9.1-6.79c-.84-.03-1.81-.3-2.13-1.09c-.14-.34-.12-.71-.15-1.07c-.2-2.55-2.81-5.32-4.85-6.64c-.75-.49-1.76-.17-2.15.63c-.33.69-.07 1.5.57 1.92c1.94 1.28 3.12 3.14 3.51 5.54c.44 2.76-.16 5.58-1.32 8.09c-.58 1.26-1.29 2.48-2.12 3.6c-.71.97-1.72 1.62-2.18 2.78c-.05.13-.1.27-.06.4c.07.25.38.32.64.33c.74.03 1.48-.13 2.14-.44c-.38 1.47.6 2.9 1.41 4.18c.81 1.28 1.46 3.02.54 4.23c-.04.05-.09.1-.13.16c-1.97.83-3.87 1.96-5.35 3.52c-2.55 2.7-4.44 5.13-8.17 6.33c-3.3 1.07-6.97.94-10.18-.35c-.62-.25-1.25-.54-1.92-.52c-.67.02-1.38.49-1.4 1.16c-.01.34.16.65.31.96c1.7 3.45-1.42 5.69-2.75 8.69c-1.25 2.8-1.89 5.87-1.89 8.94c0 3.35 1.15 5.79 5.3 10.05c1.88 1.92 4.34 3.06 6.41 3.73c.65.21 1.06-.68.48-1.05c-4.27-2.72-4.94-5.13-6.24-7.61c-3.12-5.97.29-15.07 6.16-19.69c2.27-1.78 5.49-1.64 8.23-.7c2.94 1.01 4.68 3.17 6.89 5.18c.6.55 1.37 1.14 2.14.9c.7-.21 1.05-1.04.97-1.76c-.08-.72-.49-1.36-.88-1.97c-.43-.67-.86-1.34-1.3-2.01c-.57-.88-1.16-1.8-1.34-2.84c-.2-1.13.8-5.04 10.3-7.46c1.61-.41 3.25-.23 4.87.23c2.18.62 3.74 2.22 5.57 3.47c.51.35 1.07.72 1.69.74c.78.03 1.54-.56 1.7-1.33c.22-1.06-.58-2.01-1.11-2.95c-1.76-3.1.29-7.24 2.88-9.22c2.32-1.76 5.37-2.41 8.26-2.11c4.4.45 8.74 3.39 9.75 7.69c.23.97.51 2.22 1.5 2.35c1.1.15 1.69-1.32 1.58-2.43s-.47-2.36.22-3.24c.32-.4.8-.63 1.27-.84c1.35-.59 2.76-1.08 3.97-1.93c1.21-.84 2.22-2.13 2.31-3.6c-.01-.17-.02-.37-.05-.57zM52.86 44.9c.74.03 1.48-.13 2.14-.44c-.38 1.47.6 2.9 1.41 4.18c.59.94 1.41 2.61.52 4.32c0 0 1.34-.75 3.51-1.38s4.29-.77 4.29-.77c-1.54-.32-3.82-1.19-4.52-2.4c-2.27-3.95-2.35-16.09 4.93-14.71c2.25.43 3.92 2.38 4.08 3.83c.1.92-.47 1.72-1.2 2.34a1.49 1.49 0 0 0-.3 1.91c.48.79 1.56.96 2.26.37c2.05-1.76 2.37-3.61 2.22-4.95c-.47-4.27-5.28-6.68-9.1-6.79c-.84-.03-1.81-.3-2.13-1.09c-.14-.34-.12-.71-.15-1.07c-.2-2.55-2.81-5.32-4.85-6.64c-.75-.49-1.76-.17-2.15.63c-.33.69-.07 1.5.57 1.92c1.94 1.28 3.12 3.14 3.51 5.54c.44 2.76-.16 5.58-1.32 8.09c-.58 1.26-1.29 2.48-2.12 3.6c-.71.97-1.72 1.62-2.18 2.78c-.05.13-.1.27-.06.4c.07.25.38.32.64.33z"/><use class="sh" href="#aib_b" fill="url(#aib_s)"/><g class="gl" clip-path="url(#aib_c)"><ellipse cx="38" cy="27" rx="15" ry="5.5" transform="rotate(-24 38 27)"/><ellipse cx="74" cy="20" rx="11" ry="3.6" transform="rotate(-6 74 20)"/></g><circle class="sp" cx="30" cy="24" r="2.6"/><circle class="sp" cx="24" cy="31" r="1.3"/></svg><span class="tb-brain-txt">AI Access</span></button>
+    <button data-cmd="kb" id="tb-kb" class="tb-kb tb-face" title="Knowledge Base: search and read the P2 and P1 Knowledge Bases: every instruction, command, register and technique, as the assistant reads them (Ctrl+Shift+K; F1 looks up the word at the cursor)" aria-label="Knowledge Base"><img src="assets/kb-book.svg" alt="Knowledge Base"></button>
+    <button id="tb-comment" class="tb-comment tb-face" title="Comment: tell the maker of Propeller Bench about a problem or an idea: a short message, sent with the app's version and your browser - and your program, if you tick it" aria-label="Comment"><img src="assets/comment-face.svg" alt="Comment"></button>
+    <button id="tb-help" class="tb-comment tb-face" title="Getting Started: what the app is and how to use it, step by step, with each control shown (F1 when the cursor is on no word; Shift+F1 always)" aria-label="Getting Started"><img src="assets/help-ball.svg" alt="Getting Started"></button>
+  </header>
+  <div id="term-ai-ask" class="term-bar term-ask ai-ask" hidden>
+    <span><b>An AI assistant asks to use the board<span id="term-ai-what"> on this port</span>:</b> to load programs into its RAM or its EEPROM or flash, run them, and read what they print - on a P1 also to debug them and read its pins. Allow is kept for this port, also when the page is opened again, until you take it back at AI Access on the top bar.</span>
+    <button id="term-ai-yes" title="Let it, for this serial port - with no port chosen yet, this opens the list to pick the board's. It is kept for the port: the AI board button on the top bar (or the box in the Terminal bar) takes it back.">Allow</button>
+    <button class="p1-only" id="term-ai-no" title="Do not let it. The board is not touched.">Not now</button>
+  </div>
+
+  <div id="vp2-chips-pop" class="vp2-pop" hidden>
+              <div class="vp2-pop-h">Chips on the board <span class="dim">· from the next run (Restart)</span></div>
+              <label title="Which Parallax board the Virtual P2 is, for its PSRAM. P2 Edge (P2-EC): no PSRAM. P2 Edge 32MB (P2-EC32MB): four PSRAM chips on their own pins - data P40..P55, CLK P56, CE P57 - which a board cannot change. Your own: what the PSRAM line below says."><span>Board</span> <select id="vp2-boardkind"><option value="ec" selected>P2 Edge (P2-EC)</option><option value="ec32">P2 Edge 32MB (P2-EC32MB)</option><option value="own">your own (the PSRAM below)</option></select></label>
+              <label title="PSRAM chips on the P2 Edge's pins, for the next run: APS6404L-style, CSn = P57, CLK = P56, four data pins each from P55 down. Real: 3.5 ns read delay, with notes on marginal reads. Ideal: no delay. Contents are random at power-up."><span>PSRAM</span> <select id="vp2-psn"><option value="0" selected>none</option><option value="1">1 chip, P52..P55</option><option value="2">2 chips, P48..P55</option><option value="4">4 chips, P40..P55 (P2-EC32MB)</option><option value="8">8 chips, P24..P55</option></select> <select id="vp2-pstiming"><option value="real" selected>real</option><option value="ideal">ideal</option></select></label>
+              <label title="The P2 Edge's SPI flash, for the next run: W25Q128JV on CS# = P61, CLK = P60, DI = P59, DO = P58. Real: the datasheet's read delay and program / erase times. Ideal: at once. It keeps its contents between runs and page reloads."><span>Flash</span> <select id="vp2-fln"><option value="none" selected>none</option><option value="real">W25Q128JV</option><option value="ideal">W25Q128JV, ideal timing</option></select></label>
+              <label title="A 32 GB SDHC card in the P2 Edge's socket, for the next run. It speaks SPI (CS = P60, CLK = P61, DI = P59, DO = P58) and its own SD bus - with four data lines on a six-line breakout (the second box). Real: the card's delays (ready, read, write busy). Ideal: at once. Its files are in the SD card window and are kept."><span>SD card</span> <select id="vp2-sdn"><option value="none" selected>none</option><option value="real">32 GB SDHC</option><option value="ideal">32 GB SDHC, ideal timing</option></select> <select id="vp2-sdw" title="Where the card is. In the socket: the P2 Edge's four lines - an SPI card, or the card's own SD bus on ONE data line (CLK P61, CMD P59, DAT0 P58; DAT3 P60 kept high). A six-line breakout: the SD bus with four data lines - DAT0..DAT3 on the base pin and the three above, CMD on base + 4, CLK on base + 5, with its pull-ups; SPI works there too (CS = DAT3, DI = CMD, DO = DAT0)."><option value="socket" selected>in the socket (P58..P61)</option><option value="0">breakout on P0..P5</option><option value="8">breakout on P8..P13</option><option value="16">breakout on P16..P21</option><option value="24">breakout on P24..P29</option><option value="32">breakout on P32..P37</option><option value="40">breakout on P40..P45</option><option value="48">breakout on P48..P53</option></select></label>
+              <label title="A USB keyboard plugged into a pair of pins, for the next run: low speed (1.5 Mbit/s), D- on the even pin with its 1.5 k pull-up, D+ on the next. A program that runs a USB host on those pins finds it, sets it up and reads its keys. Type into it in the USB keyboard window."><span>USB</span> <select id="vp2-usbk"><option value="none" selected>none</option><option value="0">keyboard on P0 (D-), P1 (D+)</option><option value="2">keyboard on P2 (D-), P3 (D+)</option><option value="4">keyboard on P4 (D-), P5 (D+)</option><option value="6">keyboard on P6 (D-), P7 (D+)</option><option value="8">keyboard on P8 (D-), P9 (D+)</option><option value="10">keyboard on P10 (D-), P11 (D+)</option><option value="12">keyboard on P12 (D-), P13 (D+)</option><option value="14">keyboard on P14 (D-), P15 (D+)</option><option value="16">keyboard on P16 (D-), P17 (D+)</option><option value="18">keyboard on P18 (D-), P19 (D+)</option><option value="20">keyboard on P20 (D-), P21 (D+)</option><option value="22">keyboard on P22 (D-), P23 (D+)</option><option value="24">keyboard on P24 (D-), P25 (D+)</option><option value="26">keyboard on P26 (D-), P27 (D+)</option><option value="28">keyboard on P28 (D-), P29 (D+)</option><option value="30">keyboard on P30 (D-), P31 (D+)</option><option value="32">keyboard on P32 (D-), P33 (D+)</option><option value="34">keyboard on P34 (D-), P35 (D+)</option><option value="36">keyboard on P36 (D-), P37 (D+)</option><option value="38">keyboard on P38 (D-), P39 (D+)</option><option value="40">keyboard on P40 (D-), P41 (D+)</option><option value="42">keyboard on P42 (D-), P43 (D+)</option><option value="44">keyboard on P44 (D-), P45 (D+)</option><option value="46">keyboard on P46 (D-), P47 (D+)</option><option value="48">keyboard on P48 (D-), P49 (D+)</option><option value="50">keyboard on P50 (D-), P51 (D+)</option><option value="52">keyboard on P52 (D-), P53 (D+)</option><option value="54">keyboard on P54 (D-), P55 (D+)</option><option value="56">keyboard on P56 (D-), P57 (D+)</option></select></label>
+              <label title="HyperBus chips, for the next run: Parallax's HyperRAM / HyperFlash add-on board (64004) on a group of 16 pins - 16 MB of HyperRAM (IS66WVH16M8BLL) and 32 MB of HyperFlash (IS26KL256S) on one 8-bit bus - or chips on pins you choose (the grid below: one or two chips, either kind, each pin set). The board: DQ0..7 on the base pin and the seven above; the RAM's CK, RWDS, CS# on base + 8, + 10, + 12; the flash's on base + 9, + 11, + 13; RESET# on base + 15, held low until the program drives it high. Real: the chips' read delays, with notes on marginal reads, and the flash's program / erase times. Ideal: no delays. The flash keeps its contents."><span>HyperRAM</span> <select id="vp2-hyn"><option value="none" selected>none</option><option value="0">HyperRAM + HyperFlash board on P0..P15</option><option value="16">HyperRAM + HyperFlash board on P16..P31</option><option value="32">HyperRAM + HyperFlash board on P32..P47</option><option value="48">HyperRAM + HyperFlash board on P48..P63</option><option value="pins">chips on pins you choose</option></select> <select id="vp2-hytiming"><option value="real" selected>real</option><option value="ideal">ideal</option></select></label>
+              <div id="vp2-hygrid" class="vp2-hygrid" hidden title="Each chip's kind and pins. The same DQ0..7 pins as the other chip: one shared 8-bit bus, CS# picks the chip. Other DQ pins: a bus of its own. CK, RWDS and RESET# may be shared too. RESET# none: tied high, the chip works from power-up.">
+                <span></span><span>chip</span><span>DQ0..7</span><span>CK</span><span>RWDS</span><span>CS#</span><span>RESET#</span>
+                <span>1</span><select data-hy="0" data-f="kind"></select><select data-hy="0" data-f="dq"></select><select data-hy="0" data-f="ck"></select><select data-hy="0" data-f="rwds"></select><select data-hy="0" data-f="cs"></select><select data-hy="0" data-f="rst"></select>
+                <span>2</span><select data-hy="1" data-f="kind"></select><select data-hy="1" data-f="dq"></select><select data-hy="1" data-f="ck"></select><select data-hy="1" data-f="rwds"></select><select data-hy="1" data-f="cs"></select><select data-hy="1" data-f="rst"></select>
+                <div class="vp2-hybus dim" id="vp2-hybus"></div>
+              </div>
+              <label title="The crystal on XI. Auto: the program says - the crystal it was compiled for (_xtlfreq / _xinfreq), or for a binary the clock record it carries (Spin2: $40 / $44, FlexProp: $18 / $14) - and else 20 MHz, as on the P2 Edge. A fixed value is used whatever the program says."><span>Crystal</span> <select id="vp2-xtal"><option value="auto" selected>auto (the program, else 20 MHz)</option><option value="10">10 MHz</option><option value="12">12 MHz</option><option value="16">16 MHz</option><option value="20">20 MHz</option><option value="25">25 MHz</option><option value="26">26 MHz</option><option value="other">other…</option></select> <input id="vp2-xtal-mhz" type="text" inputmode="decimal" spellcheck="false" autocomplete="off" placeholder="MHz" style="width:6em" hidden></label>
+              <div class="vp2-pop-n dim">PSRAM: CSn P57, CLK P56, data from P55 down (P55 the MSB). Flash: CS# P61, CLK P60, DI P59, DO P58. SD card: CS P60, CLK P61, DI P59, DO P58. USB keyboard: D- on the even pin chosen, D+ on the next. HyperRAM board: DQ0..7 from its base pin; RAM CK / RWDS / CS# on base + 8 / 10 / 12, flash on base + 9 / 11 / 13, RESET# on base + 15; or each chip's pins set in the grid. The flash, the card and the HyperFlash keep their contents from run to run and across page reloads. What the boot ROM does with them: Boot from…</div>
+              <div class="vp2-files" title="The simulated flash's contents to and from files on this computer (also in the Flash window, System ▸ Flash)">Flash contents: <button id="vp2-fl-load" title="Put a file's bytes into the flash from address 0; the rest of the chip is erased">Load image…</button><button id="vp2-fl-save" title="Save up to the last 4 KB sector that holds data">Save image…</button><button id="vp2-fl-full" title="Save all 16 MB">Save whole chip…</button></div>
+              <div class="vp2-files dim">The SD card's files, image and sectors: the SD card window (System ▸ SD card).</div>
+              <div class="vp2-files dim">The USB keyboard's keys and lamps: the USB keyboard window.</div>
+              <div class="vp2-files dim">The HyperRAM / HyperFlash chips' state, transfers and memory: the HyperRAM window.</div>
+              <div class="vp2-ask" id="vp2-chips-ask" hidden></div>
+            </div>
+  <div id="vp2-boot-pop" class="vp2-pop" hidden>
+              <div class="vp2-pop-h">Boot from <span class="dim">· what the boot ROM does at power-on (Boot)</span></div>
+              <div class="vp2-bootmodes">
+                <label title="No pulls on P59, P60 or P61 (a pull-down on P59 is the same): the ROM waits 60 s for a serial load"><input type="radio" name="vp2-bootmode" value="serial60"> Serial load, 60 s window</label>
+                <label title="P59 pulled up: the ROM waits for a serial load and never looks at the flash or the card"><input type="radio" name="vp2-bootmode" value="serial"> Serial load only</label>
+                <label title="P61 pulled up (10k), P59 no pull: the ROM checks the flash, waits 100 ms for a serial load, then boots from the flash"><input type="radio" name="vp2-bootmode" value="flash"> Flash, after a 100 ms serial window</label>
+                <label title="P61 pulled up (10k), P59 pulled down: the ROM boots from the flash at once, no serial window"><input type="radio" name="vp2-bootmode" value="flashnow"> Flash only, no serial window</label>
+                <label title="P60 pulled up (a card's own pull-up on CS), no pull-up on P61 or P59: the ROM reads FAT32 and boots _BOOT_P2.BIX, else _BOOT_P2.BIY"><input type="radio" name="vp2-bootmode" value="sd"> SD card (_BOOT_P2.BIX / .BIY)</label>
+              </div>
+              <div class="vp2-pop-h">Pull resistors <span class="dim">· read by the ROM's pin check</span></div>
+              <label title="P61, the flash's CS#: a 10k pull-up tells the ROM a flash is there (the P2 Edge's FLASH switch). A pull-down reads as none"><span>P61</span> <select id="vp2-p61"><option value="up" selected>10k pull-up</option><option value="none">none</option></select></label>
+              <label title="P60, the SD card's CS: a card pulls it up itself (its own resistor on CD / DAT3), so with a card fitted it is always up"><span>P60</span> <select id="vp2-p60"><option value="none" selected>none</option><option value="up">pull-up</option></select> <span class="dim" id="vp2-p60-note"></span></label>
+              <label title="P59: pull-up - serial load only; pull-down - with P61 pulled up, the flash at once (no serial window); none - a serial window first"><span>P59</span> <select id="vp2-p59"><option value="none" selected>none</option><option value="up">pull-up</option><option value="down">pull-down</option></select></label>
+              <div class="vp2-pop-n" id="vp2-boot-sum"></div>
+              <div class="vp2-ask" id="vp2-boot-ask" hidden></div>
+            </div>
+  <div id="mainrow">
+  <!-- (v225) THE TOOLS, A LIST DOWN THE LEFT SIDE (Kaio, forum #303; Chip, 28 Nov: "I kind of like the left-hand list idea"): the buttons that open a window - the chip's own hardware, the board's chips, the bench, the signals - with the profiler and the next run's settings, beside the code while the Virtual P2 / P1 panel is open. The same buttons with the same ids; the run's own controls stay with the pin trace -->
+  <aside id="vp2-tools" class="vp2-tools" hidden aria-label="Tools"><div class="vp2-tools-h" title="These tools are for the VIRTUAL chip - the simulator in this page - and what is on its board. None of them touches a real board."><span class="v-p2-only">VIRTUAL P2</span><span class="v-p1-only">VIRTUAL P1</span></div>
+          <span class="vp2-grp vp2-grp-top" title="The serial terminal on the chip's programming pins: the tool used on nearly every run">
+            <button id="vp2-term" data-p1-title="A serial terminal on the virtual P1&#x27;s P31 (RX) / P30 (TX), as a Prop Plug gives a real board: what you type goes into P31 as a real 8N1 waveform at the baud chosen, and P30 is read at it" title="A serial terminal on the Virtual P2's P63 (RX) / P62 (TX), as a Prop Plug gives a real board: what you type goes into P63 as a real 8N1 waveform, so the boot ROM's autobaud, its Monitor and TAQOZ, and your own programs' receivers take it">Terminal</button>
+          </span>
+          <span class="vp2-grp" title="On the bench, outside the chip: parts wired to the pins, add-ons, an oscilloscope, protocol decoders on the trace, video monitors, a DAC pin through the speakers"><i>on the pins</i>
+            <button id="vp2-addons" title="Add-ons: parts and devices that are not built into the app - a chip on a bus, a keypad, a display, anything - each a model with a window of its own, made by your AI on request (AI Access). Lists the ones on this program's board ({ addons } block) and the ones you have">Add-ons…</button>
+            <button id="vp2-breadboard" title="Parts on the pins: pots, LEDs, buttons, switches, resistors, capacitors… (from the program's { breadboard } block)">Breadboard…</button>
+            <button id="vp2-scope" title="A triggered oscilloscope on pins and breadboard nodes - four traces at first, up to 16 (its own window: the trace keeps rolling)">Scope…</button>
+            <button id="vp2-decode" title="Decode serial, SPI or I2C on the trace">Decode…</button>
+            <button id="vp2-monitor" title="A VGA monitor on the pins: R, G, B (DAC or digital) and H / V sync" data-p1-title="A display on the pins: a VGA monitor (V and H sync, two bits each of blue, green and red, as the Demo Board wires P16..P23) or a TV (composite on three pins, as P12..P14). A cog whose video generator is on gets its monitor by itself">Monitor…</button>
+            <button id="vp2-listen" data-p1-title="Play any pin or breadboard node through the speakers, as a speaker would make of its voltage: a switching pin averaged (a counter in DUTY mode, PWM), a node after a filter (the last seconds of the run, at their real speed)" title="Play any pin or breadboard node through the speakers, as a speaker would make of its voltage - a DAC's levels, a switching pin averaged (PWM, an NCO in duty mode), a node after a filter - or the sound an HDMI monitor decoded (the last seconds of the run, at their real speed)">Listen…</button>
+          </span>
+          <span class="vp2-grp" title="Chips on the board, outside the chip: PSRAM on P57 / P56 / P55 down, the SPI flash and the microSD card on P61..P58"><i>on the board</i>
+            <button id="vp2-boot" title="Power-on through the P2's boot ROM: it reads P61 / P60 / P59's pull resistors (Boot from…) and boots from the flash or the SD card's _BOOT_P2.BIX / .BIY, or waits for a serial load - as a real board does">Boot</button>
+            <button id="vp2-loadflash" title="Like Load Flash in the REAL board's Board menu, into the simulated flash: compile, then run the compiler's flash loader with the program, which writes it into the flash and runs it (fit the flash with Chips…)">Load flash</button>
+            <button class="v-p1-only" id="vp2-eeprom" title="The board's 32 KB EEPROM (what Load EEPROM writes and the P1 boots from): look at its bytes, save them to a file, load a file into it">EEPROM…</button>
+            <div id="vp2-eeprom-pop" class="vp2-pop" hidden>
+              <div class="vp2-pop-h">The board's EEPROM <span class="dim">· 32 KB at I2C address $50 on P28 / P29 · kept in this browser between visits</span></div>
+              <div class="vp2-files"><button id="vp2-ee-load" title="Put a file's bytes into the EEPROM from address 0 (a .binary or .eeprom file, or an image read from a real board); the rest is $FF. A running P1 has it at once">Load image…</button><button id="vp2-ee-save" title="Save all 32,768 bytes to eeprom.bin">Save image…</button><button id="vp2-ee-erase" title="Every byte back to $FF: an EEPROM with no program in it (the Virtual P1's EEPROM is kept in this browser from one visit to the next)">Erase</button><span class="dim" id="vp2-ee-info"></span></div>
+              <pre id="vp2-ee-hex"></pre>
+            </div>
+            <button class="v-p2-only" id="vp2-flash" title="The flash (fit it with Chips…): its status registers, BUSY, the commands as they were sent, the timing and protocol notes, and its memory">Flash…</button>
+            <button class="v-p2-only" id="vp2-sd" title="The SD card: what is on it (its files, as FAT32; add files or a folder, load or save an image, format), its state, the commands as they were sent, the notes, and any sector">SD card…</button>
+            <button class="v-p2-only" id="vp2-psram" title="The PSRAMs (fit them with Chips…): each chip's mode, the bursts as they were sent (command, address, bytes, CLK rate), the timing and protocol notes, and their memory">PSRAM…</button>
+            <button class="v-p2-only" id="vp2-hyper" title="The HyperRAM / HyperFlash board (fit it with Chips…): each chip's registers and state, the transfers as they were sent (what, address, bytes, latency, CK rate), the timing and protocol notes, and either chip's memory">HyperRAM…</button>
+            <button class="v-p2-only" id="vp2-usbkbd" title="The USB keyboard (plug it in with Chips…): type into it, see its Num / Caps / Scroll lamps, what the host has asked of it, and unplug it">USB…</button>
+          </span>
+          <span class="vp2-grp" title="The chip's own hardware, each in a window of its own"><i>in the chip</i>
+            <button id="vp2-pinmap" title="Every pin at once: its level, the cogs whose DIR bit is set on it (in the cogs' colours), the P2's smart pin modes, and what looks wrong - two cogs driving one pin, OUT high with DIR low, a counter set to drive a pin its cog leaves as an input">Pin map…</button>
+            <button class="v-p1-only" id="vp2-p1hub" title="The hub: the eight cogs (Spin or PASM, where each is, what it waits for), whose turn it is, the 8 locks, the CLK register and CNT">Hub…</button>
+            <button class="v-p2-only" id="vp2-hub" title="The hub: the eight cogs and their hub slots, the 16 locks, the clock and CT">Hub…</button>
+            <button class="v-p1-only" id="vp2-p1mem" title="Memory: a cog's 512 registers, or hub memory (RAM and ROM) - 128 longs from an address, changed values highlighted">Memory…</button>
+            <button class="v-p2-only" id="vp2-mem" title="Memory: a cog's registers, its LUT RAM, or hub RAM - 128 longs from an address, changed values highlighted">Memory…</button>
+            <span class="vp2-sep"></span>
+            <button class="v-p1-only" id="vp2-p1ctr" title="A cog's two counters, CTRA and CTRB: the mode in words, what is added to PHS and when, the PLL's frequencies, the pins">Counters…</button>
+            <button class="v-p1-only" id="vp2-p1vid" title="A cog's video generator: VCFG and VSCL in words, PLLA and the pixel rate, the colours and pixels of the frame in hand, the pins it drives">Video…</button>
+            <button class="v-p1-only" id="vp2-p1exec" title="A cog's execution state: the instruction in hand and which of its four clocks it is in, C and Z, S and D, what it waits for - and for a Spin cog the interpreter: the bytecode, PCURR / DCURR / DBASE / VBASE / PBASE, the calls with their parameters and locals, the stack">Executor…</button>
+            <button class="v-p2-only" id="vp2-cordic" title="The hub's CORDIC: every cog's commands moving through the pipeline, and each cog's result pair">CORDIC…</button>
+            <button class="v-p2-only" id="vp2-fifo" title="A cog's hub FIFO: RDFAST / WRFAST, the block and its wrap, the pointer moving through hub RAM, who takes or puts the data (RFxxxx / WFxxxx, the streamer, hub code)">FIFO…</button>
+            <button class="v-p2-only" id="vp2-streamer" title="A cog's streamer register by register, by cog_xfr.sv's names, replayed clock by clock: its command and buffer, the NCO, the rows, the pins and DAC channels it uses, and what its mode does. Each click opens another window (the next cog with a streamer)">Streamer…</button>
+            <button class="v-p2-only" id="vp2-csc" title="A cog's colour-space converter as a picture, clock by clock: DAC channels in, the matrix, the carrier, the levels out. Each click opens the next cog's.">Colorspace…</button>
+            <button class="v-p2-only" id="vp2-pinstate" title="A smart pin's internal registers by their Verilog names, replayed clock by clock. Each click opens another window (the next smart pin not shown yet), so several pins can be watched at once; right-click a pin for its own window">Smart pin…</button>
+            <button class="v-p2-only" id="vp2-events" title="A cog's 16 event flags and what each watches (the CT targets, SETSE1..4, SETPAT), and INT1..3: source, pending, in service">Events…</button>
+            <button class="v-p2-only" id="vp2-exec" title="A cog's execution state: the next instruction, the flags, Q, SKIP, REP, the 8-level call stack, XBYTE">Executor…</button>
+          </span>
+          <span class="vp2-grp" title="Where the time goes: the clocks spent on each source line"><i>also show</i>
+            <label title="Beside each source line: its share of the clocks, the time, the clocks and the hits (the times the line was come to), with a heat bar. A REPEAT or IF line, a method and an assembly label also show the total of their block. Includes waiting: hub slots, WAITxxx, the FIFO (P2)."><input type="checkbox" id="vp2-prof"> Profile</label>
+            <button id="vp2-prof-reset" title="Start counting again" hidden>Reset</button>
+          </span>
+          <span class="vp2-grp vp2-grp-bare">      <!-- (Chip, 28 Dec 2026: "just below the profiler check box" - no caption of its own) -->
+            <label class="others-label" title="Also list async serial bytes sent on pins other than the Terminal's (the P2's DEBUG pin, the P1's P30), as P25: … lines. A P1 sends serial by its program's own timing: a pin is listed once its bit time fits a standard baud rate (300 to 3,000,000, 8N1, idle high) and three bytes read well"><input type="checkbox" id="vp2-others"> Serial from other pins</label>
+          </span>
+          <span class="vp2-grp v-p2-only" title="How the next run behaves: each pin's ADC spread, real or ideal pin timing"><i>next run</i>
+          <label class="v-p2-only" title="Each pin's ADC as on a real chip, for the next run: its own offset, gain and GIO / VIO / FLOAT readings (measured on Chip's P2 Edge, P0..P55, or drawn at random with the same spread). Ideal: every pin alike.">Pins
+            <select id="vp2-spread"><option value="off" selected>ideal</option><option value="chip">like Chip's P2 Edge</option><option value="random">random spread</option></select></label>
+          <label class="v-p2-only" title="Pin timing, from the next run. Real: the analog delays measured on silicon (pads, receivers, pin capacitance, DAC settling, ADC lag). Ideal: none of those; the register stages between OUT, pin and IN stay.">Timing
+            <select id="vp2-timing"><option value="real" selected>real</option><option value="ideal">ideal</option></select></label>
+          </span>
+        </aside>
+<div id="maincol">
+  <div id="workspace">
+    <aside id="appmap" aria-label="App map" hidden><div class="am-h"><span>App map</span><span class="am-hb"><button class="am-cb" aria-pressed="false" title="Calls: a pane under the list with what calls a method and what it calls - the method shown at a stop, else the one the caret is in. Click one of them to go there">Calls</button><button class="am-x" title="Close the app map (View, App map brings it back)" aria-label="Close the app map">✕</button></span></div><div class="am-f"><input class="am-q" type="text" placeholder="Filter" spellcheck="false" autocomplete="off" aria-label="Filter the app map" title="Type part of a name: only the methods and objects with it in their names are listed. Esc clears it"></div><div class="am-list"></div><div class="am-calls" hidden></div><div class="am-foot"></div><div class="am-grip" title="Drag to make the app map wider or narrower"></div></aside>
+    <div id="edcol"><div id="tabs"></div><div id="aichange" hidden><span class="aic-tag">AI</span><span class="aic-what"></span><span class="aic-where"></span><span class="grow"></span><button class="aic-run" hidden>Run it</button><button class="aic-keep" title="Keep the change: the marks go, the text stays as it is now">Keep</button><button class="aic-undo" title="Take the change out again: the text goes back to what it was before the AI changed it">Undo</button></div><div id="callpath" role="navigation" aria-label="Call path" hidden><div class="cpath-row"></div></div><main id="editor"></main></div><i id="gutter-ink" hidden><b></b></i>
+    <aside id="stylepanel" hidden></aside>
+    <!-- (v264; Chip, 27 Dec 2026: "minimizing the horizontal size of this and putting it on the right side of the editor pane") THE STOPPED COG, beside the code:
+         the Virtual chips' debug view, narrow - the line, the locals, the VARs; the interpreter's and PASM's detail when asked for. It comes at a run's first stop and
+         stays until the run ends. -->
+    <div id="dbgcol-grip" class="side-grip dbgcol-grip" hidden title="Drag to set the width of the stopped cog's column (double click: its own width)"></div>
+    <div id="dbgcol" hidden>
+      <div id="vp2-dbgbar" class="term-bar" title="The steps, over the debug view (it shows when the run is paused)">
+      <span class="vp2-into" title="For the Virtual chip's steps: Step goes into code that has no line in your program, instruction by instruction">Into <label title="The Spin2 interpreter's PASM for each bytecode" data-p1-title="Step, Over and Out go by PASM instruction of the ROM's Spin interpreter instead of by Spin statement"><input type="checkbox" id="vp2-into-interp"> <span data-p1-text="interpreter">interpreter</span></label> <label class="v-p2-only" title="The DEBUG interrupt (each debug() and breakpoint), from the ROM's entry at $1F8"><input type="checkbox" id="vp2-into-isr"> debug()</label></span>
+      <button type="button" id="dbgcol-more" class="dbgcol-more" aria-pressed="false" hidden title="Also show the Spin pointers, the bytecodes, the registers and what was recently written - what the interpreter is doing. (Into: interpreter shows them too.)">More</button>
+      </div>
+      <div id="vp2-debug" class="dbg-panel" hidden></div>
+      <div id="p1d-pane" class="dbg-panel" hidden></div>
+      <div id="dbgcol-idle" class="dbgcol-idle">running</div>
+    </div>
+  </div>
+
+  <div id="findbar" hidden>
+    <div class="fb-row">
+      <input id="find-input" placeholder="Find" spellcheck="false" title="What to find (Ctrl+F). Enter: the next match; Shift+Enter: the one before; Esc: close">
+      <button id="find-case" class="fb-toggle" title="Match case (Alt+C)">Aa</button>
+      <button id="find-word" class="fb-toggle fb-word" title="Whole words only (Alt+W)">ab</button>
+      <span id="find-count"></span>
+      <button data-cmd="findPrev" title="Previous match (Shift+Enter)">↑</button>
+      <button data-cmd="findNext" title="Next match (Enter)">↓</button>
+      <button id="find-close" class="fb-close" title="Close (Esc)">✕</button>
+    </div>
+    <div class="fb-row">
+      <input id="replace-input" placeholder="Replace with" spellcheck="false" title="What to put in its place (Ctrl+H comes straight here). Enter: replace this match and go to the next">
+      <button id="replace-one" title="Replace this match and go to the next (Enter in the Replace box)">Replace</button>
+      <button id="replace-all" title="Replace every match (Ctrl+Alt+Enter)">Replace all</button>
+    </div>
+  </div>
+
+  <section id="buildpanel" hidden>
+    <div id="bp-resize" title="Drag to resize"></div>
+    <!-- (v263-pre9; Chip, 27 Dec 2026: "we need a mode where the download status and debugging buttons (Continue/Pause, Over, Step, ...) are along the bottom
+         row and the editor has plenty of room above. A button could then put the pins, terminal, and execution view below that line. That way, your
+         debugging control is always just below the editor pane.") THE CONTROL ROW: the state, the stepping buttons and the status, always just under the
+         editor; Details puts the rest of the panel - its tabs, the pins and traces, the Terminal, the debugger's views - below it or away.
+         .ctl-v: the Virtual chip's; .ctl-r: the real P1's debugger's (shown in its place while that debugger is the one in front - src/app.js ctlSync). -->
+    <!-- (v264-pre5; Chip, 28 Dec 2026: "Let's do this") THE BUTTONS' ORDER: Pause / Continue | Step, Over, Out (the smallest move to the largest) | Step & Solve, Solve | ... the same on every chip. -->
+    <div id="ctl-row" class="ctl-row term-bar" data-front="virtual">
+      <span class="ctl-v ctl-btns"><button id="vp2-run" title="Run, or pause (F5). Paused, Continue - the first of the steps under this row - goes on (F5 too)">Run</button><button id="vp2-continue" title="Continue: let the run go on (F5)">Continue</button><i class="ctl-sep"></i><button id="vp2-step" data-p1-title="Step: the selected cog runs one Spin statement, going into a method it calls (a PASM cog: one instruction) (F7); the other cogs run on alongside it" title="Step into: run to the next source line, entering methods and calls (F7)">Step</button><button id="vp2-over" data-p1-title="Step over: as Step, but a method called (PASM: a CALL) runs until it returns (F6)" title="Step over: run to the next line, finishing any method or CALL first (F6)">Over</button><button id="vp2-out" data-p1-title="Step out: run until the selected cog returns from the method it is in (PASM: a RET, or any JMP that is not a CALL) (Shift+F7)" title="Step out: run until the current method or routine returns (Shift+F7)">Out</button><i class="ctl-sep"></i><button id="vp2-stepsolve" title="Step &amp; Solve: as Solve, and into the methods the line calls: their lines are worked too, then this line goes on with the result in its place (Ctrl+Shift+F7)">Step &amp; Solve</button><button id="vp2-solve" title="Solve: work the line's expressions through one operation at a time, their values shown on a line under it; after the last, on to the next line (Ctrl+F7)">Solve</button><i class="ctl-sep"></i><button id="vp2-clock" data-p1-title="Step by clocks: run exactly this many system clocks, then stop (Shift+F6). Every cog, counter and the video generators advance; a cog&#x27;s instruction takes 4 clocks plus its waits" title="Step by clocks: run exactly this many system clocks, then stop (Shift+F6). Every cog and smart pin advances; an instruction issued in those clocks runs whole. Breakpoints don't stop it.">Clock</button><input id="vp2-clock-n" type="text" inputmode="numeric" spellcheck="false" autocomplete="off" value="1" title="Clocks per Clock step: 1 to 10,000,000, as 16, $10 or %1_0000 (the box widens while you type in it)" style="width:44px"><i class="ctl-sep"></i><button id="vp2-restart" title="Compile if needed and start again from reset (a loaded binary image: that image again)">Restart</button><label class="ctl-speed" title="Simulated time per real second. 1/1M and 1/10M are slow motion (at 200 MHz, 200 and 20 clocks a second): the Streamer and Smart pin windows' rows scroll clock by clock" data-p1-title="Simulated time per real second; slow motion for watching single clocks. The virtual P1 runs slower than real time while busy (about 5 - 8 million clocks a second)">Speed
+            <select id="vp2-speed"><option value="1" selected>real time</option><option value="0.1">1/10</option><option value="0.01">1/100</option><option value="0.001">1/1000</option><option value="0.0001">1/10k</option><option value="0.00001">1/100k</option><option value="0.000001">1/1M</option><option value="0.0000001">1/10M</option><option value="100">fast</option></select></label><label class="vp2-fly" title="Fly: when a step goes into another file the two pages fly past each other; to a line out of view the text glides there. Unticked, the place is simply shown"><input type="checkbox" id="vp2-fly" checked> Fly</label><span class="ctl-right"><span id="values-cogs" class="val-cogs" hidden></span><button id="values-btn" aria-pressed="false" title="Values: each variable's and register's value in a box over its name, live - green: gone up, red: gone down, gray: unchanged. Click a box: hex / decimal; double click: change it (Ctrl+Shift+U)">Values</button></span></span>
+      <span class="ctl-r ctl-btns"><button class="p1-only" id="p1d-run" title="Continue, or pause every Spin cog at its next statement (F5). A PASM cog stops only at a breakpoint.">Pause</button><i class="ctl-sep"></i><button class="p1-only" id="p1d-step" title="One statement, into calls (F7). A PASM cog: one instruction.">Step</button><button class="p1-only" id="p1d-over" title="One statement, over calls (F6). A PASM cog: one instruction, a CALL as one.">Over</button><button class="p1-only" id="p1d-out" title="Run until this method returns (Shift+F7)">Out</button><button class="p1-only" id="p1d-watch" title="Watch a PASM cog live, without stopping it. Best: Shift+click the number of a PASM line before Debug (a blue ring) - the cog is watched there from its start. Or, with the cog stopped at a breakpoint, this button puts the mark on that line in place of the breakpoint and lets the cog run. A watched cog looks each time it passes the line whether its registers are wanted (about 30 clocks a pass). The values then show live in the panel and on hover, and Pause can stop that cog. Press it again at a stop to end the watch.">Watch</button><i class="ctl-sep"></i><button class="p1-only" id="p1d-stepsolve" title="Step &amp; Solve: as Solve, and into the methods the line calls: their lines are worked too, then this line goes on with the result in its place (Ctrl+Shift+F7)">Step &amp; Solve</button><button class="p1-only" id="p1d-solve" title="Solve: work the line's expressions through one operation at a time, their values shown on a line under it; after the last, on to the next line (Ctrl+F7). A PASM cog: one instruction.">Solve</button><i class="ctl-sep"></i><button class="p1-only" id="p1d-restart" title="Restart: load the program again with the debugger and start it from reset - compiled anew if the text has changed; the breakpoints stay. Shift+click: stop at its first statement">Restart</button><button class="p1-only" id="p1d-end" title="Take the breakpoints out and let the program run on">End debugging</button><label class="vp2-fly" id="p1d-fly-label" title="Fly: when a step goes into another file the two pages fly past each other; to a line out of view the text glides there. Unticked, the place is simply shown"><input type="checkbox" id="p1d-fly" checked> Fly</label><label class="p1-only ctl-keep" id="p1d-keep-label" title="Auto-continue: a cog that stops at a breakpoint is shown - its line, the panel, the values - and continued by itself a few times a second: watch locals and registers change. Far slower than free"><input type="checkbox" id="p1d-keep"> Auto-continue</label><i class="ctl-sep"></i><button class="p1-only" id="p1d-pinmap" title="The Pin map: every pin, and which cog drives it - from the stopped cogs' DIRA and OUTA (and a watched PASM cog's), INA as it is now. A cog that is running can't be read until it stops.">Pin map…</button><button class="p1-only" id="p1d-mem" title="Memory: the real P1's hub RAM and ROM by address, read from the chip - or a stopped PASM cog's registers. Changed values are lit; click one to change it">Memory…</button><span class="ctl-right"><span id="p1d-values-cogs" class="val-cogs p1-only" hidden></span><button class="p1-only" id="p1d-values" aria-pressed="false" title="Values: each value in a box over its name, read from the P1 - VAR and DAT as it runs, locals and PASM registers at each stop. Gray with a dash: the chip cannot give it now (Ctrl+Shift+U)">Values</button></span></span>
+      <span class="ctl-v ctl-state"><div id="vp2-state" class="rs-row"></div></span>
+      <span class="ctl-r ctl-state"><div id="p1d-state" class="rs-row p1-only" hidden></div><button class="p1-only" id="p1d-pins" hidden title="The pins now, and a capture over time">Pins</button></span><span id="p1d-status" class="ctl-r ctl-figs p1d-status"></span>
+      <span id="vp2-status" class="ctl-figs">not running</span>
+      <span class="ctl-status"><span id="bp-status"></span> <button id="bp-stop" hidden title="Stop this compile">Stop</button></span>
+      <span class="ctl-panes" role="group" aria-label="What is shown under this row"><button type="button" class="pane-btn" id="pane-b-pins" data-pane="pins" aria-pressed="true" title="Pins: the chip's pins and their traces, with the cog boxes - shown at the left under this row, or put away">Pins</button><button type="button" class="pane-btn" id="pane-b-term" data-pane="term" aria-pressed="true" title="Terminal: what the program prints and what you type to it - the Virtual chip's while a Virtual run lives, the real board's otherwise. Shown at the right under this row, or put away">Terminal</button><i class="ctl-sep"></i><button type="button" class="pane-btn" id="pane-b-msgs" data-pane="msgs" aria-pressed="false" title="Messages: the last compile's errors and warnings - shown under the pins, or put away. A compile that fails shows them by itself">Messages</button><button type="button" class="pane-btn" id="pane-b-list" data-pane="list" aria-pressed="false" title="Listing: the compiler's listing of the last build - shown under the Terminal, or put away">Listing</button></span>
+    </div>
+    <div class="bp-head">
+      <span class="grow"></span>
+      <button class="bp-tab on" data-view="messages" title="The last compile's errors and warnings">Messages</button>
+      <button class="bp-tab" data-view="listing" id="bp-listing" title="The compiler's listing of the last build">Listing</button>
+      <button class="bp-tab" data-view="terminal" title="The real board: its serial port, what it prints, the P1 debugger">Terminal</button>
+      <button class="bp-tab" data-view="vp2" title="The chip simulated in this page: its run, pins and debugger"><span class="v-p2-only">Virtual P2</span><span class="v-p1-only">Virtual P1</span></button>
+      <button id="bp-savebin" title="Save the compiled binary">Save .bin</button>
+      <button id="bp-close" class="bp-close" title="Put the details away - the control row stays, and its Details button brings them back">✕</button>
+    </div>
+    <div id="bp-body">
+      
+      
+      
+      <div id="vp2" hidden>
+        <div class="vp2-body">
+          <!-- (v264-pre4; Chip, 27 / 28 Dec 2026) THE PANES UNDER THE CONTROL ROW, FIXED HOMES: left - Pins, Messages under them; right - Terminal, Listing under it.
+               Each is shown by its button in the row; each has a detach button in its head's right corner (the pop-out). -->
+          <div class="pane-col" id="col-left">
+            <div class="bp-pane" id="pane-pins" data-pane="pins"><div class="vp2-main">
+            <!-- (v264; Chip, 27 Dec 2026: "the Trace drop-down menu could be right-justified after the 8 cogs' boxes"; "placed them above the pin circles") -->
+            <div class="vp2-coghead bp-pane-head"><div id="vp2-cogs"></div><label class="vp2-trace-pick" title="How much time the trace shows (or turn the scroll wheel over the trace: up = longer, down = shorter; the wheel stays on the timed lengths, auto is in the list)">Trace
+            <select id="vp2-window"><option value="0" selected>auto</option><option value="0.0000002">200 ns</option><option value="0.0000005">500 ns</option><option value="0.000001">1 µs</option><option value="0.000002">2 µs</option><option value="0.000005">5 µs</option><option value="0.00001">10 µs</option><option value="0.00002">20 µs</option><option value="0.00005">50 µs</option><option value="0.0001">100 µs</option><option value="0.0002">200 µs</option><option value="0.0005">500 µs</option><option value="0.001">1 ms</option><option value="0.002">2 ms</option><option value="0.005">5 ms</option><option value="0.01">10 ms</option><option value="0.02">20 ms</option><option value="0.05">50 ms</option><option value="0.1">100 ms</option><option value="0.2">200 ms</option><option value="0.5">500 ms</option><option value="1">1 s</option><option value="2">2 s</option><option value="5">5 s</option></select></label></div>
+            <canvas id="vp2-pins" data-p1-title="Pins P0..P31: bright = driven high, dark ring = driven low, hollow = input (blue: reads high). Click a pin to drive it high from outside; click again to release. Right-click a pin to set an analog voltage on it." title="Pins P0..P63: bright = driven high, dark ring = driven low, hollow = input (blue: reads high). Click a pin to drive it high from outside; click again to release. Right-click a pin to set an analog voltage on it."></canvas>
+            <canvas id="vp2-trace"></canvas>
+          </div><div id="p1d-pinswrap" class="p1d-pinswrap"><div class="bp-pane-head p1d-pinshead"><b class="pane-name">Real P1 pins</b></div><div id="p1d-pinsbox" class="p1d-pinsbox"></div></div></div>
+            <div class="pane-split" id="split-left" title="Drag to share the height between the two panes (double click: even)"></div>
+            <div class="bp-pane" id="pane-msgs" data-pane="msgs"><div class="bp-pane-head"><b class="pane-name">Messages</b></div><div id="bp-msgs"></div></div>
+          </div>
+          <div class="pane-col" id="col-right">
+            <div class="bp-pane" id="pane-term" data-pane="term"><div class="bp-pane-head"><b class="pane-name">Terminal</b><label class="hide-cmds-label vp2-term-tick v-p2-only" title="Untick to also list the DEBUG window commands (lines starting with a backtick), dimmed"><input type="checkbox" class="hide-cmds" checked> Don't show backtick messages</label><label class="hide-cmds-label term-real-tick p2-only" title="Untick to also list the DEBUG window commands (lines starting with a backtick), dimmed"><input type="checkbox" class="hide-cmds" checked> Don't show backtick messages</label><button id="term-clear" title="Clear what the board has printed here">Clear</button></div><div class="vp2-side">
+            <div id="vp2-termbar" hidden>
+              <span>Terminal</span> typing goes to <span class="v-p2-only">P63</span><span class="v-p1-only">P31</span> (RX) as serial at <select id="vp2-baud" title="The baud rate the terminal sends at (8N1). The boot ROM measures it from the first &quot;&gt; &quot; (autobaud)"><option>115200</option><option>230400</option><option>460800</option><option>921600</option></select> baud; <span class="v-p2-only">P62</span><span class="v-p1-only">P30</span> (TX) shows here. <button id="vp2-termclear" title="Clear the terminal: the text shown and the typed line start again (the run goes on; DEBUG windows are untouched)">Clear</button>
+              <div class="dim v-p1-only">P30 is read at this baud (8N1, idle high): a P1 program's own serial driver must use the same.</div>
+              <div class="dim v-p2-only">Boot from serial, then type <b>&gt;</b> space and <b>Esc</b> for TAQOZ, or <b>&gt;</b> space and <b>Ctrl-D</b> for the Monitor (FC000-FC01F lists, 01000: 12 34 stores, Esc Enter = TAQOZ). Paste works.</div>
+            </div>
+            <pre id="vp2-serial" hidden title="DEBUG output and async serial output from smart pins"></pre>
+            <div id="vp2-typed" hidden title="What you have typed into P63: this line, and the last one (control keys as tags: CR = Enter, ESC, TAB, BS, ^D = Ctrl-D)"><span class="t-lab">typed</span> <span class="t-prev"></span><span class="t-cur"></span><span class="t-caret"></span></div>
+          </div><div id="bp-term" hidden>
+        <div class="term-bar">
+          
+          
+          
+          
+          
+          <span class="grow"></span>
+          
+          
+          
+          
+        </div>
+        <div id="p1d-bar" class="term-bar p1-only" hidden>
+          <b>P1 debugger</b>
+          
+          
+          
+          
+          
+          
+          
+        </div>
+        <div class="term-main">
+          
+          <pre id="term-out" data-p1-title="Click here and type to send keys to the P1 (P31)" tabindex="0" title="Click here and type to send keys to the P2"></pre>
+        </div>
+      </div></div>
+            <div class="pane-split" id="split-right" title="Drag to share the height between the two panes (double click: even)"></div>
+            <div class="bp-pane" id="pane-list" data-pane="list"><div class="bp-pane-head"><b class="pane-name">Listing</b><button type="button" id="list-savebin" title="Save the compiled program as a binary file (.bin for the P2, .binary for the P1) - the File menu has it too">Save .bin</button></div><pre id="bp-list" class="bp-listing" hidden></pre></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+  </div><div id="dock-grip" hidden title="Drag to set the width of the docked windows' column; double-click: as wide as they need"></div><aside id="dock" hidden aria-label="Docked windows"></aside></div>
+
+  <footer id="statusbar">
+    <span id="st-pos" title="Where the cursor is: its line and its column. With text selected, how many characters are selected"></span>
+    <span id="st-ins" title="Insert: what you type pushes the text along. Overstrike: it takes the place of what is there, so nothing on the line moves. The Ins key, or a click here, changes it."></span>
+    <span id="st-block" title="The block the cursor is in: CON, VAR, OBJ, DAT, PUB or PRI"></span>
+    <span id="st-diag"></span>
+    <span class="grow"></span>
+    <span id="st-zoom" title="The size of the code's letters. View has A− and A+ (Ctrl+− and Ctrl+=)"></span>
+    <span id="st-enc" title="How this file's letters are stored on disk. It is saved as it was opened"></span>
+    <span id="st-eol" title="This file's line ends: CRLF as Windows writes them, or LF. They are saved as the file had them"></span>
+  </footer>
+
+  <div id="dbgwins" hidden></div>
+
+  <script src="src/ro-shim.js"></script>
+
+  <script src="src/reset.js"></script>
+  <script src="src/keywords.js"></script>
+  <script src="src/keywords-p1.js"></script>
+  <script src="src/theme.js"></script>
+  <script src="src/lexer.js"></script>
+  <script src="src/buffer.js"></script>
+  <script src="src/docs.js"></script>
+  <script src="src/docs-p1.js"></script>
+  <script src="src/hover.js"></script><script src="src/bpcond.js"></script>
+  <script src="src/editor.js"></script>
+  <script src="src/demo.js"></script>
+  <script src="src/settings.js"></script>
+  <script src="src/compile.js"></script>
+  <script src="src/callpath.js"></script>
+  <script src="src/appmap.js"></script>
+  <script src="src/project.js"></script>
+  <script src="src/memhelpers.js"></script>
+  <script src="src/memtool.js"></script>
+  <script src="src/fatfs.js"></script>
+  <script src="src/baudcheck.js"></script>
+  <script src="src/sharerun.js"></script>
+  <script src="src/iofx.js"></script>
+  <script src="src/download.js"></script>
+  <script src="src/debugwin.js"></script>
+  <script src="vendor/p2debugger.browser.js"></script>
+  <script src="src/p2dbglink.js"></script>
+  <script src="src/p2disasm.js"></script>
+  <script src="src/debugview.js"></script>
+  <script src="src/p1disasm.js"></script>
+  <script src="src/p1debugview.js"></script>
+  <script src="src/p1dbg-image.js"></script>
+  <script src="src/solve.js"></script>
+  <script src="src/p1debug.js"></script>
+  <script src="src/decoders.js"></script>
+  <script src="src/bb-examples.js"></script>
+  <script src="src/schematic.js"></script>
+  <script src="src/breadboard.js"></script>
+  <script src="src/scope.js"></script>
+  <script src="src/pinstate.js"></script>
+<script src="src/xfrwin.js"></script>
+<script src="src/cscwin.js"></script>
+<script src="src/p1win.js"></script>
+<script src="src/addons.js"></script>
+<script src="src/vboard.js"></script>
+<script src="src/addonmem.js"></script>
+<script src="src/addonuse.js"></script>
+<script src="src/addonwin.js"></script>
+<script src="src/syswin.js"></script>
+<script src="src/diagram.js"></script>
+<script src="src/liveschem.js"></script>
+<script src="src/solveview.js"></script>
+  <script src="src/runstate.js"></script><script src="src/writes.js"></script><script src="src/vp2.js"></script><script src="src/values.js"></script>
+  <script src="src/kb-extra.js"></script>
+  <script src="src/kb-gen.js"></script>
+  <script src="src/kb-findings.js"></script>
+  <script src="src/kb-examples.js"></script>
+  <script src="src/addon-guide.js"></script>
+  <script src="src/bench-core.js"></script>
+  <script src="src/assistant.js"></script>
+  <script src="src/ailink.js"></script>
+  <script src="src/kbwin.js"></script>
+  <script src="src/help.js"></script>
+  <script src="src/popout.js"></script>
+  <!-- the P2 simulator, kept as text and run on a background thread -->
+  <script type="text/plain" id="p2ops-src" data-src="src/p2ops.js"></script>
+  <script type="text/plain" id="bbparts-src" data-src="src/bbparts.js"></script>
+  <script type="text/plain" id="solve-src" data-src="src/solve.js"></script>
+  <script type="text/plain" id="addons-src" data-src="src/addons.js"></script>
+  <script type="text/plain" id="p2sim-src" data-src="src/p2sim.js"></script>
+  <script type="text/plain" id="p2sim-worker-src" data-src="src/p2sim-worker.js"></script>
+  <script type="text/plain" id="p1rom-src" data-src="src/p1rom.js"></script>
+  <script type="text/plain" id="p1sim-src" data-src="src/p1sim.js"></script>
+  <script type="text/plain" id="p1circuit-src" data-src="src/p1circuit.js"></script>
+  <script type="text/plain" id="p1mon-src" data-src="src/p1mon.js"></script>
+  <script type="text/plain" id="p1sim-worker-src" data-src="src/p1sim-worker.js"></script>
+  <script type="text/plain" id="vboard-src" data-src="src/vboard.js"></script>
+  <script type="text/plain" id="vboard-worker-src" data-src="src/vboard-worker.js"></script>
+  <script type="text/plain" id="p1kb-pack" data-src="vendor/p1kb.b64"></script>
+  <script type="text/plain" id="p2kb-pack" data-src="vendor/p2kb.b64"></script>
+  <!-- PNut-TS compiler (MIT, Iron Sheep Productions / Parallax): kept as text, run on a background thread -->
+  <script type="text/plain" id="pnut-src" data-src="vendor/pnut-ts.browser.js"></script>
+  <script type="text/plain" id="pnut-worker" data-src="vendor/pnut-worker.js"></script>
+  <script type="text/plain" id="openspin-src" data-src="vendor/openspin.browser.js"></script>
+  <script src="src/lint.js"></script>
+  <script src="src/dock.js"></script>
+  <script src="src/sidegrip.js"></script>
+  <script src="src/app.js"></script>
+  <script src="src/complete.js"></script>
+  <script src="src/p1debug-ui.js"></script>
+  <script src="src/board-ai.js"></script>
+  <script src="src/figures.js"></script>
+</body>
+</html>

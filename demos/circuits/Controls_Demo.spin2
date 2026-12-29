@@ -1,0 +1,61 @@
+{
+  THE NEW DRAWN PARTS, AND THE CONTROLS (v258).
+
+  SW1 is a TOGGLE SWITCH (a wire, its arm, then 27): its common comes in from the left, one
+  throw from above (3.3 V), one from below (ground). CLICK IT while it runs: its arm turns over
+  and P0 follows. SW2 is a toggle with one throw wired (the lower): drawn up, it is off.
+
+  LED1 is the UPRIGHT LED (anode on top). Q1, the phototransistor beside it, takes its light from
+  LED1 - the word LED1 to its right says so - so P1 blinking the LED pulls P2 down: an opto-coupler.
+
+  LDR1 is the light-dependent resistor (the light falling into the resistor from its left); the 40%
+  beside it is where its light starts. Q2 is a phototransistor with no LED named beside it: its light
+  is set with the mouse. CLICK the right half of either to brighten it a step, the left half to darken
+  it, or drag. D1 is the upright diode.
+
+  Press Run P2 and watch the schematic.
+}
+{{ schematic controls
+
+             3.3V         P1           3.3V            3.3V            3.3V            P5
+                                                                                   
+              │            │            │               │               │               │
+    P0 ───── SW1    R1   220    R2   10k     LDR1  40%       R4   10k       D1 
+              │            │            ┣── P2         ┣── P3         ┣── P4         │
+                    LED1  red   Q1  LED1      R3   10k           Q2        R6   1k
+                           │            │               │               │               │
+                                                                                    
+
+
+    3V3 ───── SW2
+              │
+    P6 ──────┫
+          R5   10k
+              
+
+
+}}
+
+{{ schematic genbox
+
+    ┌─────────────────────┐  R7
+    │ GEN1 gen        out ├─────┳── sig
+    │ sine 1.65V ±1V 1kHz │  1k   │
+    └─────────────────────┘   C1  ELKO100
+                                  │
+                                  
+
+
+
+}}
+
+{ breadboard from controls
+}
+
+CON _clkfreq = 10_000_000
+
+PUB go()
+  repeat
+    pintoggle(1)
+    pintoggle(5)
+    waitms(300)

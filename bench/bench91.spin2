@@ -1,0 +1,140 @@
+' P2 bench batch 91 (v111, item 6): the pin input filters (FFF = %100..%111, P_FILT0_AB .. P_FILT3_AB), which the
+' simulator does not model. pin.sv: a filtered input takes a sample of A at each filter step and changes when the
+' last 2 / 3 / 5 / 8 samples agree; hub.sv: the steps are every clock (filt0), every 32 clocks (filt1), every 512K
+' (filt2) and every 4096K clocks (filt3) of CT, and HUBSET %0100 sets a filter's length and step.
+' P40 is a plain pin with A = P41 (+1) through filter f; P41 is driven by the cog. SE1 = P40's IN rising.
+'   filt F :: P41 rises at CT = a multiple of the step + k (the k's of ktab, then the delays in clocks from P41's
+'             DRVH to P40's IN seen rising, by WAITSE1 / GETCT)
+'   glitch :: filt1 and pulses on P41 of 40 and of 110 clocks: did IN rise (POLLSE1 300 clocks on)
+'   custom :: HUBSET $4000_0000 + filt0 = 3 samples at every 8 clocks: the delays for k = 0, 2, 4, 6; then filt0 is
+'             put back (2 samples, every clock) and measured again
+' No jumpers.
+' BENCH-CLOCKS 20_000_000 200_000_000
+CON _clkfreq = 200_000_000
+
+PUB go()
+  coginit(0, @bench, 0)
+
+DAT             org
+bench           debug("BENCH 91 START")
+                drvl    #41
+                setse1  #%001_000000 | 40
+
+                mov     f, #0                               ' filt0: every clock
+                mov     per, #1
+                mov     settle, #400
+                mov     kstep, #0
+                mov     nk, #4
+                call    #sweep
+                debug("BENCH91 filt 0 :: ", udec_reg_array_(#ra, #4))
+
+                mov     f, #1                               ' filt1: every 32 clocks
+                mov     per, #32
+                mov     settle, #400
+                mov     kstep, #4
+                mov     nk, #8
+                call    #sweep
+                debug("BENCH91 filt 1 :: ", udec_reg_array_(#ra, #8))
+
+                mov     f, #2                               ' filt2: every 524288 clocks
+                mov     per, ##524288
+                mov     settle, ##3_200_000
+                mov     kstep, ##131072
+                mov     nk, #4
+                call    #sweep
+                debug("BENCH91 filt 2 :: ", udec_reg_array_(#ra, #4))
+
+                mov     f, #3                               ' filt3: every 4194304 clocks
+                mov     per, ##4194304
+                mov     settle, ##38_000_000
+                mov     kstep, ##2097152
+                mov     nk, #2
+                call    #sweep
+                debug("BENCH91 filt 3 :: ", udec_reg_array_(#ra, #2))
+
+                mov     wr, ##%0001 << 28 | %101 << 21      ' filt1: glitches
+                wrpin   wr, #40
+                waitx   #400
+                pollse1
+                drvh    #41
+                waitx   #38
+                drvl    #41
+                waitx   #300
+                pollse1                 wc
+                wrc     ra
+                waitx   #400
+                pollse1
+                drvh    #41
+                waitx   #108
+                drvl    #41
+                waitx   #300
+                pollse1                 wc
+                wrc     ra+1
+                debug("BENCH91 glitch :: ", udec_(ra), " ", udec_(ra+1))
+
+                hubset  ##$4000_0000 | %00 << 7 | %01 << 5 | 3      ' filt0: 3 samples, every 8 clocks
+                mov     f, #0
+                mov     per, #8
+                mov     settle, #400
+                mov     kstep, #2
+                mov     nk, #4
+                call    #sweep
+                mov     rb, ra
+                mov     rb+1, ra+1
+                mov     rb+2, ra+2
+                mov     rb+3, ra+3
+                hubset  ##$4000_0000 | %00 << 7                     ' back: 2 samples, every clock
+                mov     per, #1
+                mov     kstep, #0
+                call    #sweep
+                debug("BENCH91 custom :: ", udec_reg_array_(#rb, #4), " :: ", udec_reg_array_(#ra, #4))
+                wrpin   #0, #40
+                debug("BENCH DONE")
+.l              jmp     #.l
+
+' nk measurements with filter f: P41 rises at CT = a multiple of per + k (k = 0, kstep, 2 kstep ..)
+sweep           mov     wr, f
+                or      wr, #%100
+                shl     wr, #21
+                or      wr, ##%0001 << 28
+                wrpin   wr, #40
+                mov     k, #0
+                mov     ix, #0
+.s              drvl    #41
+                waitx   settle
+                getct   a
+                add     a, #100
+                mov     m, per                              ' the next multiple of per at or after a (per is a power of 2)
+                sub     m, #1
+                add     a, m
+                andn    a, m
+                add     a, k
+                addct1  a, #0
+                pollse1
+                waitct1
+                drvh    #41
+                waitse1
+                getct   b
+                sub     b, a
+                altd    ix, #ra
+                mov     0-0, b
+                add     k, kstep
+                add     ix, #1
+                cmp     ix, nk          wc
+        if_c    jmp     #.s
+                drvl    #41
+                ret
+
+f               res     1
+per             res     1
+settle          res     1
+kstep           res     1
+nk              res     1
+wr              res     1
+k               res     1
+ix              res     1
+m               res     1
+a               res     1
+b               res     1
+ra              res     8
+rb              res     8

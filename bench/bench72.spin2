@@ -1,0 +1,72 @@
+' P2 bench batch 72: an immediate streamer mode run past the samples its long holds (4-bit: 8, 2-bit: 16, 8-bit: 4).
+' cog_xfr.sv shifts imm2 down keeping its top group ({imm2[31:28], imm2[31:04]} for 4 bits), so the last group
+' repeats; a sign fill would give all ones. No jumpers: the streamer drives P40..P47 (P0..P3 are jumpered on the bench), read back with INB.
+' BENCH-CLOCKS 200_000_000
+'
+'   imm B S N :: v0 v1 ... v(N-1)   B-bit immediate mode with S, N samples at a sample every 64 clocks: P40..P47
+'                                    read ~32 clocks into each sample
+CON _clkfreq = 200_000_000
+
+PUB go()
+  coginit(0, @bench, 0)
+
+DAT             org
+bench           debug("BENCH 72 START")
+                dirh    #40 addpins 7
+                setxfrq ##$0200_0000
+                mov     d, ##$60D0_0000 | 12          ' imm 8 x 4 -> 4-pin, P40..P43
+                mov     s, ##$8421_C3A5
+                mov     bits, #4
+                call    #run
+                mov     s, ##$7421_C3A5
+                call    #run
+                mov     d, ##$50D0_0000 | 20          ' imm 16 x 2 -> 2-pin, P40..P41
+                mov     s, ##$9000_0006
+                mov     bits, #2
+                call    #run
+                mov     s, ##$5000_0006
+                call    #run
+                mov     d, ##$60D0_000E | 6           ' imm 4 x 8 -> 8-pin, P40..P47
+                mov     s, ##$A512_3456
+                mov     bits, #8
+                call    #run
+                mov     s, ##$3512_3456
+                call    #run
+                debug("BENCH DONE")
+                jmp     #$
+
+run             mov     n, d
+                and     n, #$FF
+                mov     k, #0
+                mov     w0, #0
+                mov     w1, #0
+                mov     w2, #0
+                mov     w3, #0
+                mov     w4, #0
+                xinit   d, s
+.l              waitxro
+                waitx   #30
+                mov     v, inb
+                shr     v, #8
+                and     v, #$FF
+                altsb   k, #w0
+                setbyte v
+                add     k, #1
+                cmp     k, n                        wz
+        if_nz   jmp     #.l
+                waitxfi
+                debug("BENCH72 imm ", udec_(bits), " ", uhex_long_(s), " ", udec_(n), " :: ", uhex_long_(w0, w1, w2, w3, w4))
+                ret
+
+d               long    0
+s               long    0
+bits            long    0
+n               long    0
+k               long    0
+v               long    0
+w0              long    0
+w1              long    0
+w2              long    0
+w3              long    0
+w4              long    0
+

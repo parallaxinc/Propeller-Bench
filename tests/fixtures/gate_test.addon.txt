@@ -1,0 +1,19 @@
+// == WHAT IT IS ==
+addon({
+  about: { name: 'gate', describes: 'a serial lock: three rising edges on CLK while EN is low open it', use: 'gate: CLK, EN, OUT. status: phase, count.' },
+  // == PINS ==
+  pins: [{ name: 'CLK', dir: 'in' }, { name: 'EN', dir: 'in', idle: 1 }, { name: 'OUT', dir: 'out' }],
+  status: { phase: { is: 'where the lock is', values: ['locked', 'counting', 'open'] }, count: { is: 'clock edges taken so far', get(s) { return s.n; } } },
+  // == POWER-ON STATE ==
+  make() { return { phase: 'locked', n: 0, en: 1 }; },
+  // == SIMULATOR INTERFACE ==
+  edge(s, t, pin, level) {
+    if (pin === 'EN') { s.en = level; if (level) { s.phase = 'locked'; s.n = 0; return [{ pin: 'OUT', level: 0 }]; } s.phase = 'counting'; return; }
+    if (!level) return;
+    if (s.en) return [{ note: 'a clock edge with EN high: ignored' }];
+    if (s.phase === 'open') return [{ note: 'already open: the extra clock edge is ignored' }];
+    s.n++; if (s.n >= 3) { s.phase = 'open'; return [{ pin: 'OUT', level: 1 }]; }
+  },
+  // == WHAT IT SHOWS ==
+  view(s) { return { phase: s.phase, n: s.n }; },
+});

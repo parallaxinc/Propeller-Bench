@@ -1,0 +1,176 @@
+' tqx16 (gen-x15.js): the NIXINT hazard - INT2, cog code; sections: 0 ct-ctl, 1 ct-nix, 2 ct-stl, 3 ct-off, 4 ct-ofn, 5 rise-ctl, 6 rise-nix, 7 rise-stl, 8 rise-off, 9 rise-ofn, 10 high-ctl, 11 high-nix, 12 high-stl, 13 high-off, 14 high-ofn
+' A row: section, q :: entries, passes, the interrupt states at the first pass (GETBRK WCZ), IRET2 at the first pass.
+CON _clkfreq = 200_000_000
+
+PUB go()
+  coginit(1, @cog1, @hubbase)
+  waitms(20)
+  coginit(0, @bench, @hubbase)
+
+DAT             org
+bench           mov     ijmp2, #isr
+                mov     pdesc, ptra
+                add     pdesc, #4
+                mov     hp, ##(@hseq - @hubbase)
+                add     hp, ptra
+                mov     sn, #0
+seclp           rdlong  d0, pdesc
+                add     pdesc, #4
+                rdlong  d1, pdesc
+                add     pdesc, #4
+                rdlong  sem, pdesc
+                add     pdesc, #4
+                mov     i, d0
+                and     i, #$1FF
+                alts    i
+                mov     x, 0-0
+                mov     cset, x
+                mov     i, d0
+                shr     i, #9
+                and     i, #$1FF
+                alts    i
+                mov     x, 0-0
+                mov     cv0, x
+                mov     i, d0
+                shr     i, #18
+                and     i, #$1FF
+                alts    i
+                mov     x, 0-0
+                mov     cv1, x
+                mov     i, d1
+                and     i, #$1FF
+                alts    i
+                mov     x, 0-0
+                mov     cv2, x
+                mov     base, d1
+                shr     base, #11
+                mov     q, #0
+qlp             mov     ent, #0
+                mov     cnt, #0
+                mov     b0, #0
+                mov     i0, #0
+                setse1  sem
+                rdlong  x, ptra
+                getct   t0
+                mov     tt, t0
+                add     tt, base
+                add     tt, q
+                mov     x, t0
+                add     x, #150
+                addct2  x, #0
+                testb   d1, #9                  wc
+        if_c    wrlong  tt, ptra
+        if_nc   addct1  tt, #0
+                call    #cseq
+resume          stalli
+                setint2 #0
+                nixint2
+                allowi
+                waitx   ##4000
+                and     i0, ##$FFFFF
+                debug("TQX16 ", udec_(sn), " ", udec_(q), " :: ", udec_(ent), " ", udec_(cnt), " ", uhex_(b0), " ", uhex_(i0))
+                add     q, #1
+                cmp     q, #40                wc
+        if_c    jmp     #qlp
+                add     sn, #1
+                cmp     sn, #15               wc
+        if_c    jmp     #seclp
+                debug("TQX16 isr is at ", uhex_(aisr), ", resume at ", uhex_(ares))
+                debug("BENCH DONE")
+done            jmp     #done
+isr             add     ent, #1
+                setint2 #0
+                getbrk  tmp                     wcz
+                cmp     cnt, #0                 wz
+        if_z    mov     b0, tmp
+        if_z    mov     i0, iret2
+                add     cnt, #1
+                cmp     cnt, lim                wz
+        if_z    mov     iret2, #resume
+                reti2
+cseq            waitct2
+cset            nop
+                getct   c0
+                getct   c1
+cv0             nop
+cv1             nop
+cv2             nop
+                nop
+                nop
+                nop
+                nop
+                waitx   #80
+                ret
+tNop            nop
+tStl            stalli
+tAlw            allowi
+tSc             setint2 #1
+tSs             setint2 #4
+tSz             setint2 #0
+tN              nixint2
+aisr            long    isr
+ares            long    resume
+lim             long    20_000
+pdesc           long    0
+hp              long    0
+sn              long    0
+q               long    0
+d0              long    0
+d1              long    0
+sem             long    0
+base            long    0
+i               long    0
+x               long    0
+y               long    0
+ent             long    0
+cnt             long    0
+b0              long    0
+i0              long    0
+tmp             long    0
+t0              long    0
+tt              long    0
+c0              long    0
+c1              long    0
+
+                org
+cog1            rdlong  r1, ptra                wz
+        if_z    jmp     #cog1
+                addct1  r1, #0
+                waitct1
+                drvh    #20
+                waitx   #300
+                drvl    #20
+                wrlong  #0, ptra
+                jmp     #cog1
+r1              long    0
+
+                orgh
+hubbase         long    0
+                long    tSc | tNop << 9 | tNop << 18, tNop | 0 << 9 | 140 << 11, 0
+                long    tSc | tN << 9 | tNop << 18, tNop | 0 << 9 | 140 << 11, 0
+                long    tSc | tStl << 9 | tN << 18, tAlw | 0 << 9 | 140 << 11, 0
+                long    tSc | tSz << 9 | tN << 18, tNop | 0 << 9 | 140 << 11, 0
+                long    tSc | tSz << 9 | tNop << 18, tN | 0 << 9 | 140 << 11, 0
+                long    tSs | tNop << 9 | tNop << 18, tNop | 1 << 9 | 130 << 11, 84
+                long    tSs | tN << 9 | tNop << 18, tNop | 1 << 9 | 130 << 11, 84
+                long    tSs | tStl << 9 | tN << 18, tAlw | 1 << 9 | 130 << 11, 84
+                long    tSs | tSz << 9 | tN << 18, tNop | 1 << 9 | 130 << 11, 84
+                long    tSs | tSz << 9 | tNop << 18, tN | 1 << 9 | 130 << 11, 84
+                long    tSs | tNop << 9 | tNop << 18, tNop | 1 << 9 | 130 << 11, 404
+                long    tSs | tN << 9 | tNop << 18, tNop | 1 << 9 | 130 << 11, 404
+                long    tSs | tStl << 9 | tN << 18, tAlw | 1 << 9 | 130 << 11, 404
+                long    tSs | tSz << 9 | tN << 18, tNop | 1 << 9 | 130 << 11, 404
+                long    tSs | tSz << 9 | tNop << 18, tN | 1 << 9 | 130 << 11, 404
+hseq            waitct2
+hset            nop
+                getct   c0
+                getct   c1
+hv0             nop
+hv1             nop
+hv2             nop
+                nop
+                nop
+                nop
+                nop
+                waitx   #80
+                ret

@@ -1,0 +1,27 @@
+{ addon motor M
+  IN_A=P0 IN_B=P1 IN_C=P2
+  SCL=P4 SDA=P5
+  offset=37
+}
+' foc_demo.spin2 - learn the motor, then hold and step its position with a PID (bldc_foc.spin2). The Virtual P2 with
+' the motor add-on (the block above: IN P0..P2, AS5600 on P4 / P5), or a real P2 with a DRV8313 board and an AS5600 wired the same way.
+' DEBUG on: the learned numbers and each step's result go to the DEBUG window.
+CON
+  _clkfreq = 200_000_000
+OBJ
+  m : "bldc_foc"
+VAR
+  long p, d, z, k
+PUB main() | a, i, s
+  m.start(0, 1, 2, -1, 4, 5)
+  p, d, z, k := m.learn()
+  debug("learned: pole pairs ", sdec_(p), ", direction ", sdec_(d), ", electrical zero at count ", udec_(z), ", Kv ", udec_(k), " rpm/V")
+  a := m.get_angle()
+  m.position(a)
+  waitms(200)
+  repeat i from 1 to 4
+    s := getct()
+    a += 1024
+    m.position(a)
+    waitms(300)
+    debug("step ", sdec_(i), ": target ", sdec_(a), ", angle ", sdec_(m.get_angle()), ", velocity ", sdec_(m.get_velocity()), ", loops/us/err ", sdec_(m.stats()))

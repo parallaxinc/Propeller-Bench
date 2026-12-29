@@ -1,0 +1,15 @@
+pub go() | x
+
+  coginit(newcog, @pasm, 0)        'launch PASM program
+
+  repeat                           'in Spin2, toggle pins 0..7
+    pinwrite(7..0, getrnd())
+    waitms(100)
+    debug(udec(x++))
+   
+    
+DAT       org
+
+pasm      drvrnd  #28 addpins 3    'in PASM, toggle pins 28..31
+          waitx   ##clkfreq_ / 10
+          jmp     #pasm

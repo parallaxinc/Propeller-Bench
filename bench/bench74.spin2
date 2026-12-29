@@ -1,0 +1,121 @@
+' P2 bench batch 74: SETXFRQ while a streamer command runs, and SETQ + a buffered XZERO / XCONT. cog_xfr.sv writes frq
+' at once and the NCO adds frq every clock, so the running command's rate changes mid-command; SETQ's frequency goes
+' into the buffer and loads frq when the buffered command starts. No jumpers; the mode drives nothing.
+' BENCH-CLOCKS 200_000_000
+'
+'   K F2 W :: c1 c2 t1 t2   every command 3 samples at F1 = $0200_0000 (64 clocks a sample); clocks from the GETCT
+'                           before the first command to the GETCT after WAITXRO / WAITXMT (c1) and WAITXFI (c2), and
+'                           their timeout flags.
+'                           K 0: XINIT, WAITX W, SETXFRQ F2, POLLXRO, then WAITXRO (the next rollover) and WAITXFI
+'                           K 1: XINIT, XCONT (buffered), WAITX W, SETXFRQ F2, then WAITXMT and WAITXFI
+'                           K 2: XINIT, XZERO (buffered), WAITX W, SETXFRQ F2, then WAITXMT and WAITXFI
+'                           K 3: XINIT, SETQ F2, XCONT (buffered), then WAITXMT and WAITXFI (W 0)
+'                           K 4: XINIT, SETQ F2, XZERO (buffered), then WAITXMT and WAITXFI (W 0)
+CON _clkfreq = 200_000_000
+  XMODE = %0000_0000 << 24                   ' immediate 32 x 1-bit to DAC, no pin output
+  NF = 4
+  NW = 40
+
+PUB go()
+  coginit(0, @bench, 0)
+
+DAT             org
+bench           debug("BENCH 74 START")
+                mov     fi, #0
+.lf             alts    fi, #f2tab
+                mov     f2, 0-0
+                mov     kind, #0
+.lk             mov     wi, #0
+.lw             alts    wi, #wtab
+                mov     w, 0-0
+                call    #xt
+                add     wi, #1
+                cmp     wi, #NW                     wz
+        if_nz   jmp     #.lw
+                add     kind, #1
+                cmp     kind, #3                    wz
+        if_nz   jmp     #.lk
+                mov     w, #0
+                call    #xt
+                mov     kind, #4
+                call    #xt
+                add     fi, #1
+                cmp     fi, #NF                     wz
+        if_nz   jmp     #.lf
+                debug("BENCH DONE")
+                jmp     #$
+
+xt              setxfrq f1
+                mov     d, ##XMODE | 3
+                waitx   #100
+                pollxro
+                pollxmt
+                pollxfi
+                getct   a
+                cmp     kind, #0                    wz
+        if_z    jmp     #.k0
+                cmp     kind, #3                    wz
+        if_z    jmp     #.k3
+                cmp     kind, #4                    wz
+        if_z    jmp     #.k4
+                xinit   d, #0
+                cmp     kind, #1                    wz
+        if_z    xcont   d, #0
+        if_nz   xzero   d, #0
+                waitx   w
+                setxfrq f2
+                jmp     #.wm
+.k0             xinit   d, #0
+                waitx   w
+                setxfrq f2
+                pollxro
+                getct   tq
+                add     tq, ##5000
+                setq    tq
+                waitxro                             wc
+                getct   c1
+                wrc     t1
+                jmp     #.wf
+.k3             xinit   d, #0
+                setq    f2
+                xcont   d, #0
+                jmp     #.wm
+.k4             xinit   d, #0
+                setq    f2
+                xzero   d, #0
+.wm             getct   tq
+                add     tq, ##5000
+                setq    tq
+                waitxmt                             wc
+                getct   c1
+                wrc     t1
+.wf             getct   tq
+                add     tq, ##5000
+                setq    tq
+                waitxfi                             wc
+                getct   c2
+                wrc     t2
+                sub     c1, a
+                sub     c2, a
+                debug("BENCH74 ", udec_(kind), " ", uhex_long_(f2), " ", udec_(w), " :: ", udec_(c1), " ", udec_(c2), " ", udec_(t1), " ", udec_(t2))
+                ret
+
+f2tab           long    $8000_0000, $1000_0000, $0080_0000, $0333_3333
+wtab            long    0, 1, 2, 3, 4, 5, 6, 7, 8, 61
+                long    62, 63, 64, 65, 66, 67, 120, 125, 126, 127
+                long    128, 129, 130, 180, 186, 187, 188, 189, 190, 191
+                long    192, 193, 194, 250, 300, 330, 370, 380, 385, 390
+
+f1              long    $0200_0000
+f2              long    0
+fi              long    0
+wi              long    0
+w               long    0
+d               long    0
+kind            long    0
+a               long    0
+c1              long    0
+c2              long    0
+t1              long    0
+t2              long    0
+tq              long    0

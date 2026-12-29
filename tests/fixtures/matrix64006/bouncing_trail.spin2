@@ -1,0 +1,80 @@
+' bouncing_trail.spin2 - a ball bounces around the P2-ES LED Matrix (64006)
+' leaving a fading trail behind it.
+' Board: P2 Eval (64000), matrix on the P0-P7 header (BASE = 0).
+'
+' The main cog moves the ball and keeps its last TRAIL_LEN positions in trail[]
+' (trail[0] = the ball, trail[1] = where it just was, ...).
+' A second cog shows them: it gives each position a SLOT_US time slot in turn
+' and keeps that LED lit for part of the slot - glow[k] microseconds - so the
+' ball is brightest and each older position dimmer. A whole pass is 1 ms, so
+' the trail refreshes 1000 times a second with no flicker.
+
+' Simulator wiring for the Bench's LEDMatrix64006 add-on (comments to the compiler: runs
+' the same on a real board). Change P0..P7 if BASE changes.
+{ addon LEDMatrix64006  L0..L7=P0..P7  avg=20 }
+
+CON
+  _clkfreq  = 200_000_000
+
+  BASE      = 0                    'first pin of the header the matrix is on
+  MOVE_MS   = 100                  'time between moves: smaller is a faster ball
+  TRAIL_LEN = 5                    'the ball plus 4 fading positions
+  SLOT_US   = 200                  'each position's time slot in the refresh
+  NONE      = 255                  'an empty place in trail[]
+
+VAR
+  long  refresh_stack[48]
+  byte  trail[TRAIL_LEN]           'LED numbers 0..55 (row * 8 + column), newest first
+
+DAT
+' How long each position is lit in its 200 us slot: the ball, then older and older.
+' Each step is about a third of the one before, which the eye sees as even fading.
+glow    byte    200, 60, 18, 6, 2
+
+' Charlieplex wiring: for each LED, row 1..7 and column 1..8, the line driven
+' HIGH and the line driven LOW (offsets from BASE). Table for the 64006C board.
+leds    byte    0,1, 0,2, 0,3, 0,4, 0,5, 0,6, 0,7, 1,0      'row 1
+        byte    1,2, 1,3, 1,4, 1,5, 1,6, 1,7, 2,0, 2,1      'row 2
+        byte    2,3, 2,4, 2,5, 2,6, 2,7, 3,0, 3,1, 3,2      'row 3
+        byte    3,4, 3,5, 3,6, 3,7, 4,0, 4,1, 4,2, 4,3      'row 4
+        byte    4,5, 4,6, 4,7, 5,0, 5,1, 5,2, 5,3, 5,4      'row 5
+        byte    5,6, 5,7, 6,0, 6,1, 6,2, 6,3, 6,4, 6,5      'row 6
+        byte    6,7, 7,0, 7,1, 7,2, 7,3, 7,4, 7,5, 7,6      'row 7
+
+
+PUB go() | x, y, dx, dy, k
+
+  bytefill(@trail, NONE, TRAIL_LEN)                 'no trail yet
+  cogspin(newcog, refresh(), @refresh_stack)
+
+  x, y := 2, 0                                      'start: column 3, top row (0-based)
+  dx, dy := 1, 1                                    'moving right and down
+
+  repeat
+    repeat k from TRAIL_LEN - 1 to 1                'every position gets one older
+      trail[k] := trail[k - 1]
+    trail[0] := y * 8 + x                           'the ball's new place
+    waitms(MOVE_MS)
+
+    if x + dx < 0 or x + dx > 7                     'would leave the left or right edge: bounce
+      dx := -dx
+    if y + dy < 0 or y + dy > 6                     'would leave the top or bottom edge: bounce
+      dy := -dy
+    x += dx
+    y += dy
+
+
+PRI refresh() | k, i, on
+
+  repeat
+    repeat k from 0 to TRAIL_LEN - 1
+      i := trail[k]
+      if i == NONE
+        waitus(SLOT_US)                             'nothing here yet: a dark slot
+      else
+        on := glow[k]
+        pinhigh(BASE + leds[i * 2])                 'anode
+        pinlow(BASE + leds[i * 2 + 1])              'cathode: this LED lights
+        waitus(on)
+        pinfloat(BASE addpins 7)                    'off for the rest of the slot
+        waitus(SLOT_US - on)

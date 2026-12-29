@@ -1,0 +1,163 @@
+{Spin2_v52}
+' structures and typed pointers, the same as bytecode and compiled (results at $40000.., $600D at $40FF0 when done)
+CON _clkfreq = 20_000_000
+  STRUCT sPoint(byte x, byte y)
+  STRUCT sLine(sPoint a, sPoint b, byte color)
+  STRUCT sRec(long id, word w[3], byte tag, sLine ln[2], long tail)
+  STRUCT sAlias = sPoint
+  N = 6
+VAR
+  sLine Line[N]
+  sRec rec, rec2
+  ^sRec gp
+  ^byte gb
+  long plain
+  byte buf[40]
+  word wbuf[8]
+  sAlias al
+
+PUB go() | i, k, ^byte p, byte buff[20], ^sLine pl, ^long lp, sPoint pt, sRec lr, ^word wp, t0
+  t0 := getct()
+  k := 0
+  repeat N with i
+    Line[i].a.x := i * 3
+    Line[i].a.y := i * 5 + 1
+    Line[i].b.x := 200 - i
+    Line[i].b.y := i << 2
+    Line[i].color := $A0 + i
+  out(sum(@Line, N))
+  out(sizeof(sPoint) + sizeof(sLine) << 8 + sizeof(sRec) << 16)
+  out(sizeof(Line) + sizeof(rec) << 16)
+  ' a pointer to structures: index, members, stepping
+  [pl] := @Line[1]
+  out(pl.a.x + pl.b.y << 8 + pl[2].color << 16)
+  pl[1].b.x += 7
+  pl.color++
+  [pl]++
+  out(pl.b.x + pl.color << 8 + pl[1].color << 16)
+  out([pl] - @Line)
+  pl[++].a.y := $11
+  [++]pl.a.y := $22
+  pl[--].a.y := $33
+  [--]pl.a.y += $44
+  repeat N with i
+    k := k * 7 + Line[i].a.y + Line[i].b.x
+  out(k)
+  out([pl] - @Line)
+  ' members of every size, arrays in a structure, nested arrays
+  rec.id := $12345678
+  rec.w[0] := $1111
+  rec.w[2] := $3333
+  i := 1
+  rec.w[i] := $FFFF2222
+  rec.tag := $1FF
+  rec.ln[1].b.y := $77
+  rec.ln[i].color := $5A
+  rec.tail := -2
+  out(rec.id + rec.w[1] + rec.w[2] << 4 + rec.tag << 20)
+  out(rec.ln[1].b.y + rec.ln[1].color << 8 + rec.tail << 16)
+  rec2 := rec
+  rec.id~
+  rec.ln[1]~~
+  out(rec2.id ^ rec.id + rec2.ln[1].b.y + rec.ln[1].a.x << 8 + rec.ln[1].color << 16 + rec.ln[0].color << 24)
+  rec :=: rec2
+  out(rec.id + rec2.ln[1].a.y)
+  lr := rec
+  lr.w[2]++
+  out(lr.w[2] + lr.id)
+  [gp] := @rec2
+  gp.tail := $0BADF00D
+  gp.w[1].[7..4] := 9
+  out(rec2.tail ^ gp.w[1])
+  gp.ln[0].a := gp.ln[1].b
+  pt.x := 5
+  pt.y := 9
+  rec2.ln[0].b := pt
+  pt~
+  out(gp.ln[0].a.y + rec2.ln[0].b.x << 8 + rec2.ln[0].b.y << 16 + pt.y << 24)
+  al.x := 4
+  al.y := al.x + 1
+  out(al.y)
+  ' byte pointers: sizes, indexes, bit fields
+  [p] := @buff
+  bytefill(@buff, 0, 20)
+  p[++].byte := $50
+  p[++].long := $77777777
+  p[++].word := endianw($BEEF)
+  p[++].byte := $01
+  p[++] := $02
+  p[++].byte := $03
+  p[++].long := $FFFFFFFF
+  dump(@buff)
+  [--]p.word := $5555
+  [++]p.word := $AAAA
+  dump(@buff)
+  p := $22
+  p[-1] := $33
+  dump(@buff)
+  p++
+  p[1]--
+  dump(@buff)
+  p~~
+  [--]p.long[-1].[31..28]++
+  dump(@buff)
+  out([p] - @buff)
+  i := 3
+  p[i] := p[i - 1] + p.word[i]
+  p.[3] := 1
+  p[2].[7..6] := 2
+  dump(@buff)
+  ' long and word pointers, the pointer itself
+  longfill(@buf, 0, 10)
+  [lp] := @buf
+  lp := 100
+  lp[1] := 200
+  lp[++] += 5
+  lp += lp[-1]
+  lp[2] := lp + [lp] - @buf
+  [lp] += 8
+  lp-- 
+  out(long[@buf] + long[@buf][1] << 10 + long[@buf][3] << 20 + long[@buf][2])
+  [wp] := @wbuf
+  repeat 8 with i
+    wp[++] := i * $101
+  out(wbuf[7] + wbuf[3] << 16)
+  out(--[wp] - @wbuf)
+  [gb] := @buf + 1
+  gb.long := $01020304
+  gb[4] := gb + gb[1]
+  out(long[@buf + 1] + buf[5] << 4)
+  plain := @rec
+  [gp] := plain
+  out(gp.id)
+  out(strlen(@"hello there") + scan(@"a,b,,c", ","))
+  k := 0
+  repeat i from 0 to 9
+    k += [gb]++ & 3
+  out(k)
+  long[$40FF4] := getct() - t0
+  long[$40FF0] := $600D
+  repeat
+
+VAR oi
+
+PRI out(v)
+  long[$40000][oi++] := v
+
+PRI dump(a) | i, v
+  repeat i from 0 to 19
+    v := v * 31 + byte[a][i]
+  out(v)
+
+PRI sum(^sLine pLine, count) : s | i
+  repeat count with i
+    s := s * 3 + pLine[i].a.x + pLine[i].a.y + pLine[i].b.x + pLine[i].b.y + pLine[i].color
+
+PRI strlen(^byte pStr) : length
+  repeat while pStr[++] <> 0
+    length++
+
+PRI scan(^byte ps, ch) : cnt
+  repeat while ps
+    if ps[++] == ch
+      cnt++

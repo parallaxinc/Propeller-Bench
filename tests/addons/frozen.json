@@ -1,0 +1,345 @@
+{
+ "note": "What the app's built-in LED strings and motor gave at v239-pre25, the last build that had them (frozen by /tmp/freeze.js, 7 Dec 2026). The add-ons are held to these numbers now. (18 Dec 2026, v255-pre8: the two P2 MOTOR entries were taken again. The plant is the same - until that build it gave these files' old numbers to the last digit - but a look at an add-on while the program waits is now at the time of the look, not at the program's last instruction: the PWM pins went on for about 90 more edges in that wait. The P1's entries and the leds' are untouched.)",
+ "leds": [
+  {
+   "chip": "p2",
+   "file": "leds_demo.spin2",
+   "clocks": 3000000,
+   "strings": [
+    {
+     "leds": 20,
+     "colors": [
+      "0 #00FF00",
+      "1 #0AF501",
+      "2 #14EB02",
+      "3 #1EE103",
+      "4 #28D704",
+      "5 #32CD05",
+      "6 #3CC306",
+      "7 #46B907",
+      "8 #50AF08",
+      "9 #5AA509",
+      "10 #649B0A",
+      "11 #6E910B",
+      "12 #78870C",
+      "13 #827D0D",
+      "14 #8C730E",
+      "15 #96690F",
+      "16 #A05F10",
+      "17 #AA5511",
+      "18 #B44B12",
+      "19 #BE4113"
+     ],
+     "frames": 1,
+     "zero_high": [
+      0.4,
+      0.4
+     ],
+     "one_high": [
+      0.8,
+      0.8
+     ],
+     "bit_period": [
+      1.26,
+      1.345
+     ]
+    },
+    {
+     "leds": 64,
+     "colors": [
+      "0 #FFFFFF",
+      "1..8 #000010",
+      "9 #FFFFFF",
+      "10..17 #000010",
+      "18 #FFFFFF",
+      "19..26 #000010",
+      "27 #FFFFFF",
+      "28..35 #000010",
+      "36 #FFFFFF",
+      "37..44 #000010",
+      "45 #FFFFFF",
+      "46..53 #000010",
+      "54 #FFFFFF",
+      "55..62 #000010",
+      "63 #FFFFFF"
+     ],
+     "frames": 1,
+     "zero_high": [
+      0.4,
+      0.4
+     ],
+     "one_high": [
+      0.8,
+      0.8
+     ],
+     "bit_period": [
+      1.26,
+      1.345
+     ]
+    }
+   ]
+  },
+  {
+   "chip": "p2",
+   "file": "leds_demo.spin2",
+   "clocks": 9000000,
+   "strings": [
+    {
+     "leds": 20,
+     "colors": [
+      "0 #ED1200",
+      "1 #C93600",
+      "2 #A25D00",
+      "3 #7B8400",
+      "4 #54AB00",
+      "5 #2DD200",
+      "6 #09F600",
+      "7 #02A31E",
+      "8 #022E45",
+      "9 #01B96C",
+      "10 #014493",
+      "11 #00D8B7",
+      "12 #0063DE",
+      "13 #0600F9",
+      "14 #2D00D2",
+      "15 #5400AB",
+      "16 #780087",
+      "17 #9F0060",
+      "18 #C60039",
+      "19 #ED0012"
+     ],
+     "frames": 3,
+     "zero_high": [
+      0.4,
+      0.4
+     ],
+     "one_high": [
+      0.8,
+      0.8
+     ],
+     "bit_period": [
+      1.26,
+      1.345
+     ]
+    },
+    {
+     "leds": 64,
+     "colors": [
+      "0 #000004",
+      "1 #FF8000",
+      "2..63 #000004"
+     ],
+     "frames": 3,
+     "zero_high": [
+      0.4,
+      0.4
+     ],
+     "one_high": [
+      0.8,
+      0.8
+     ],
+     "bit_period": [
+      1.26,
+      1.345
+     ]
+    }
+   ]
+  },
+  {
+   "chip": "p1",
+   "file": "leds_demo.spin",
+   "clocks": 1400000,
+   "strings": [
+    {
+     "leds": 20,
+     "colors": [
+      "0 #00FF00",
+      "1 #0AF501",
+      "2 #14EB02",
+      "3 #1EE103",
+      "4 #28D704",
+      "5 #32CD05",
+      "6 #3CC306",
+      "7 #46B907",
+      "8 #50AF08",
+      "9 #5AA509",
+      "10 #649B0A",
+      "11 #6E910B",
+      "12 #78870C",
+      "13 #827D0D",
+      "14 #8C730E",
+      "15 #96690F",
+      "16 #A05F10",
+      "17 #AA5511",
+      "18 #B44B12",
+      "19 #BE4113"
+     ],
+     "frames": 1,
+     "zero_high": [
+      0.4,
+      0.4
+     ],
+     "one_high": [
+      0.8,
+      0.8
+     ],
+     "bit_period": [
+      1.25,
+      1.85
+     ]
+    },
+    {
+     "leds": 64,
+     "colors": [
+      "0 #FFFFFF",
+      "1..8 #000010",
+      "9 #FFFFFF",
+      "10..17 #000010",
+      "18 #FFFFFF",
+      "19..26 #000010",
+      "27 #FFFFFF",
+      "28..35 #000010",
+      "36 #FFFFFF",
+      "37..44 #000010",
+      "45 #FFFFFF",
+      "46..53 #000010",
+      "54 #FFFFFF",
+      "55..62 #000010",
+      "63 #FFFFFF"
+     ],
+     "frames": 1,
+     "zero_high": [
+      0.4,
+      0.4
+     ],
+     "one_high": [
+      0.8,
+      0.8
+     ],
+     "bit_period": [
+      1.25,
+      1.85
+     ]
+    }
+   ]
+  },
+  {
+   "chip": "p1",
+   "file": "leds_demo.spin",
+   "clocks": 4000000,
+   "strings": [
+    {
+     "leds": 20,
+     "colors": [
+      "0 #FF0000",
+      "1 #DB2400",
+      "2 #B44B00",
+      "3 #8D7200",
+      "4 #669900",
+      "5 #3FC000",
+      "6 #1BE400",
+      "7 #02D90C",
+      "8 #026433",
+      "9 #01EF5A",
+      "10 #017A81",
+      "11 #010EA5",
+      "12 #0099CC",
+      "13 #0024F3",
+      "14 #1B00E4",
+      "15 #4200BD",
+      "16 #660099",
+      "17 #8D0072",
+      "18 #B4004B",
+      "19 #DB0024"
+     ],
+     "frames": 2,
+     "zero_high": [
+      0.4,
+      0.4
+     ],
+     "one_high": [
+      0.8,
+      0.8
+     ],
+     "bit_period": [
+      1.25,
+      1.85
+     ]
+    },
+    {
+     "leds": 64,
+     "colors": [
+      "0 #FF8000",
+      "1..63 #000004"
+     ],
+     "frames": 2,
+     "zero_high": [
+      0.4,
+      0.4
+     ],
+     "one_high": [
+      0.8,
+      0.8
+     ],
+     "bit_period": [
+      1.25,
+      1.85
+     ]
+    }
+   ]
+  }
+ ],
+ "motor": [
+  {
+   "chip": "p2",
+   "file": "motor_demo.spin2",
+   "clocks": 30000000,
+   "rpm": -70.401,
+   "rotor_deg": 310.008,
+   "electrical_deg": 10.058,
+   "currents_A": [
+    1.084,
+    -0.38,
+    -0.704
+   ],
+   "reads": 149,
+   "energy_J": 0.724,
+   "input_changes": 22350,
+   "debugOutput": ""
+  },
+  {
+   "chip": "p1",
+   "file": "motor_demo.spin",
+   "clocks": 16000000,
+   "rpm": -72.664,
+   "rotor_deg": 289.535,
+   "electrical_deg": 226.748,
+   "currents_A": [
+    -0.825,
+    -0.261,
+    1.086
+   ],
+   "reads": 40,
+   "energy_J": 0.981,
+   "input_changes": 11956,
+   "debugOutput": null
+  },
+  {
+   "chip": "p2",
+   "file": "motor_foc_demo.spin2",
+   "clocks": 240000000,
+   "rpm": 20.534,
+   "rotor_deg": 79.347,
+   "electrical_deg": 195.431,
+   "currents_A": [
+    -0.689,
+    0.171,
+    0.518
+   ],
+   "reads": 560,
+   "energy_J": 1.837,
+   "input_changes": 105380,
+   "debugOutput": "Cog0  INIT $0000_0000 $0000_0000 load\nCog0  INIT $0000_0FA8 $0000_20AC jump\n"
+  }
+ ]
+}

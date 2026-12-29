@@ -1,0 +1,49 @@
+[p2run 2026-11-10 10:53:53 port COM5]
+Cog0  INIT $0000_0000 $0000_0000 load
+Cog0  INIT $0000_0FA8 $0000_1B50 jump
+Cog0  BENCH 53 START
+Cog0  BENCH53 a logic rise :: 15
+Cog0  BENCH53 a logic fall :: 15
+Cog0  BENCH53 a logic-sync rise :: 16
+Cog0  BENCH53 a logic-sync fall :: 16
+Cog0  BENCH53 a logic-inv rise :: 15
+Cog0  BENCH53 a logic-inv fall :: 15
+Cog0  BENCH53 a schmitt rise :: 15
+Cog0  BENCH53 a schmitt fall :: 15
+Cog0  BENCH53 a schmitt-sync rise :: 16
+Cog0  BENCH53 a schmitt-sync fall :: 16
+Cog0  BENCH53 a compare rise :: 17
+Cog0  BENCH53 a compare fall :: 17
+Cog0  BENCH53 a compare-sync rise :: 18
+Cog0  BENCH53 a compare-sync fall :: 18
+Cog0  BENCH53 a level128 rise :: 17
+Cog0  BENCH53 a level128 fall :: 16
+Cog0  BENCH53 a level128-sync rise :: 17
+Cog0  BENCH53 a level128-sync fall :: 17
+Cog0  BENCH53 a level32 rise :: 16
+Cog0  BENCH53 a level32 fall :: 18
+Cog0  BENCH53 a level224 rise :: 18
+Cog0  BENCH53 a level224 fall :: 16
+Cog0  BENCH53 b logic rise :: 15
+Cog0  BENCH53 b logic fall :: 15
+Cog0  BENCH53 b logic-sync rise :: 16
+Cog0  BENCH53 b logic-sync fall :: 16
+Cog0  BENCH53 b schmitt rise :: 15
+Cog0  BENCH53 b schmitt fall :: 15
+Cog0  BENCH53 b level128 rise :: 17
+Cog0  BENCH53 b level128 fall :: 17
+Cog0  BENCH53 rep logic rise :: 15
+Cog0  BENCH53 rep logic fall :: 15
+Cog0  BENCH53 rep logic-sync rise :: 16
+Cog0  BENCH53 rep logic-sync fall :: 16
+Cog0  BENCH53 rep logic-invout rise :: 15
+Cog0  BENCH53 rep logic-invout fall :: 15
+Cog0  BENCH53 rep schmitt rise :: 16
+Cog0  BENCH53 rep schmitt fall :: 16
+Cog0  BENCH53 rep level128-fbp rise :: 20
+Cog0  BENCH53 rep level128-fbp fall :: 20
+Cog0  BENCH53 rep level128-fbn rise :: 21
+Cog0  BENCH53 rep level128-fbn fall :: 20
+Cog0  BENCH53 rep logic-15k rise :: 41
+Cog0  BENCH53 rep logic-15k fall :: 47
+Cog0  BENCH DONE

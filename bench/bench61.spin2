@@ -1,0 +1,81 @@
+' P2 bench batch 61: the weak drives in the LOGIC modes, measured as static I-V points (NEXT item 5).
+' P0 is a DAC (990R/3.3V or 124R/3.3V, level L) jumpered to P2 (BENCH-WIRES 0-2). P0's OUT is high, so its own ADC
+' runs on its pin (the node); P1 (jumpered to P3, both idle) counts it (SINC2, A = P0, 8192 clocks, the second whole
+' conversion). P2 drives the node with one strength, high or low, either as a plain logic pin (P_HIGH_x | P_LOW_x,
+' DIR high, OUT = level) or in ADC mode (P_ADC_1X | the same drive bits, smart pin off: DIR enables the drive), as
+' bench48 / bench60 measured them, for comparison.
+'   open DAC L :: P0's own count with P2 off (the DAC's open-circuit level through its own ADC)
+'   drive DAC L NAME logic|adc h|l :: P0's own count with P2 driving
+' The current into the node is (V(drive) - V(open)) / DAC_R; the 124R DAC holds the node near its level, so the
+' drive sees almost the DAC's voltage: its 1 mA lines give the current against headroom from ~0 to ~3.3 V.
+' BENCH-WIRES 0-2 1-3
+' BENCH-ADC-SPREAD chip
+' BENCH-CLOCKS 20_000_000 80_000_000 200_000_000
+CON _clkfreq = 200_000_000
+
+VAR long dmodes[2], dnames[2], hs[6], ls[6], snames[6]
+
+PUB go() | i, k, l, s
+  debug("BENCH 61 START")
+  dmodes[0] := P_DAC_990R_3V
+  dmodes[1] := P_DAC_124R_3V
+  dnames[0] := string("990r")
+  dnames[1] := string("124r")
+  hs[0] := P_HIGH_1K5
+  hs[1] := P_HIGH_15K
+  hs[2] := P_HIGH_150K
+  hs[3] := P_HIGH_1MA
+  hs[4] := P_HIGH_100UA
+  hs[5] := P_HIGH_10UA
+  ls[0] := P_LOW_1K5
+  ls[1] := P_LOW_15K
+  ls[2] := P_LOW_150K
+  ls[3] := P_LOW_1MA
+  ls[4] := P_LOW_100UA
+  ls[5] := P_LOW_10UA
+  snames[0] := string("1k5")
+  snames[1] := string("15k")
+  snames[2] := string("150k")
+  snames[3] := string("1ma")
+  snames[4] := string("100ua")
+  snames[5] := string("10ua")
+  repeat i from 0 to 1
+    repeat k from 0 to 8
+      l := lookupz(k : 0, 32, 64, 96, 128, 160, 192, 224, 255)
+      meas(i, l, -1, 0, 0)
+      repeat s from 0 to 5
+        meas(i, l, s, 0, 1)
+        meas(i, l, s, 0, 0)
+        meas(i, l, s, 1, 1)
+        meas(i, l, s, 1, 0)
+  debug("BENCH DONE")
+  repeat
+
+' P0 a DAC at level l with its own ADC on; P2 driving (s >= 0: strength s, adc = ADC mode, o = level); P1 counts P0
+PRI meas(i, l, s, adc, o) | m, r
+  pinclear(0 addpins 3)
+  wrpin(0, dmodes[i] | l << 8)
+  pinh(0)                                        ' OUT high: P0's own ADC runs, its bits on IN
+  if s >= 0
+    m := hs[s] | ls[s]
+    if adc
+      m |= P_ADC_1X                              ' (the pad's ADC mode only: P_ADC is the SINC2 smart pin, whose TT = %00 would disable the drive)
+    wrpin(2, m)
+    pinwrite(2, o)                               ' DIR high, OUT = o (smart pin off: DIR enables the drive)
+  pinstart(1, P_MINUS1_A | P_ADC, %00_1101, 0)
+  waitus(100)
+  r := second(1)
+  if s < 0
+    debug("BENCH61 open ", zstr_(dnames[i]), " ", udec_(l), " :: ", udec_(r))
+  else
+    debug("BENCH61 drive ", zstr_(dnames[i]), " ", udec_(l), " ", zstr_(snames[s]), " ", zstr_(adc ? string("adc") : string("logic")), " ", zstr_(o ? string("h") : string("l")), " :: ", udec_(r))
+  pinclear(0 addpins 3)
+
+PRI second(p) : r
+  akpin(p)
+  repeat until pinr(p)
+  akpin(p)
+  repeat until pinr(p)
+  akpin(p)
+  repeat until pinr(p)
+  r := rdpin(p)

@@ -1,0 +1,29 @@
+
+CON
+  _clkfreq      = 300_000_000        'change to your frequency
+  video_pin     = 32+7*3 addpins 1   'change to your video pin(s)
+  pal           = 0                  'set to 0 or 1
+  interlaced    = 1                  'set to 0 or 1
+
+OBJ
+
+  video : "NTSC_PAL_4bpp_interrupt"
+
+PUB go() : i, p
+
+  p := (interlaced ? @image_i : @image_p) + $76                      'point to 4bpp bitmap
+  repeat i from $0 to $F                                             'shift palette values
+    long[p - $40][i] <<= 8
+  repeat i from $0 to interlaced ? 832 * 480 / 2 : 416 * 240 / 2     'swap nibbles in bytes
+    byte[p][i] := (byte[p][i] * $01000001) rol 4
+
+ video.start(pal, interlaced, interlaced ? 1100 : 550, interlaced ? 832 : 416, 0, 240, 0, p - $40, p, video_pin)
+
+  repeat             'do not let the cog die, else the video dies
+    pintoggle(0)     'show that Spin2 interpreter is running
+    i *= 2           'do multiply to force longest interrupt delay due to CORDIC operation
+
+DAT            orgh
+
+image_p        file    "sea_416x240_4bpp.bmp"       'progressive image with 16:9 aspect ratio
+image_i        file    "sea_832x480_4bpp.bmp"       'interlaced image with 16:9 aspect ratio

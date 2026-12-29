@@ -1,0 +1,10 @@
+' The Scope window's tests: a 1 MHz NCO square on P8, a DAC ramp on P4 (16 steps of 16, one every ~6.4 us,
+' PWM-dithered with a 256-clock period so each WYPIN takes effect at once)
+CON _clkfreq = 200_000_000
+PUB main() | x
+  pinstart(8, P_NCO_FREQ | P_OE, 1, 21_474_836)
+  pinstart(4, P_DAC_990R_3V | P_OE | P_DAC_DITHER_PWM, 256, 0)
+  repeat
+    repeat x from 0 to 255 step 16
+      wypin(4, x << 8)
+      waitus(5)

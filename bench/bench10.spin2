@@ -1,0 +1,410 @@
+' P2 bench batch 10: events and interrupts. No jumpers needed (only P0 is driven, by this cog).
+' BENCH-CLOCKS 20_000_000 200_000_000
+'
+' Each test prints clock counts (CT differences) and flags, all measured between DEBUG statements:
+'   ct-wait     ADDCT1 to n clocks ahead, WAITCT1: clocks from the GETCT before ADDCT1 to the GETCT after WAITCT1
+'   ct-level    after WAITCT1, POLLCT1 at once and 20 clocks later (does the event stay set until the next ADDCT1?),
+'               then a second WAITCT1 with a timeout (SETQ): C = 1 if it timed out
+'   se-rise     SETSE1 on P0 rising, DRVH #0, WAITSE1: clocks from the GETCT before DRVH to the GETCT after
+'   se-early    POLLSE1 right after SETSE1 on P0 high (the pin is already high; a level mode, then a rise mode)
+'   se-fall     SETSE1 on P0 falling, DRVL, POLLSE1 at 0..14 clocks after: when the event appears
+'   lut         SETSE1 on this cog's LUT write to $1FF, WRLUT to $1FE then $1FF, POLLSE1 after each
+'   lock        SETSE1 on lock L owned / freed: LOCKTRY then LOCKREL, POLLSE1 after each
+'   pat         SETPAT on P0 = 1 (equal), POLLPAT now; DRVL, DRVH, POLLPAT 0..14 clocks after
+'   int-ct      INT1 on CT1: clocks from the GETCT before ADDCT1 (n ahead) to the handler's GETCT
+'   int-trg     TRGINT1: clocks from the GETCT before it to the handler's GETCT, with NOPs or a WAITX after
+'   int-stall   STALLI, TRGINT1, 20 NOPs, ALLOWI: where the handler runs (clocks after ALLOWI's GETCT)
+'   int-prio    TRGINT2 then TRGINT1 together: the order the handlers ran (1 = INT1 first)
+'   int-nix     TRGINT1 under STALLI, then NIXINT1, ALLOWI: did the handler run (count)
+'   int-resi    RESI1 in the handler (the next interrupt resumes after it), two TRGINT1s: handler entries count
+'   pat2 Z C    SETPAT with Z/C set first (MODCZ): Z = 1 match when equal, C = 0 INA; event a rise of the match
+'   int-se      INT1 on SE1 (P0 rising): clocks from the GETCT before DRVH to the handler's GETCT
+'   int-nest    INT2's handler raises TRGINT1 and runs on: the order the handlers start and finish (hex digits)
+'   int-resi    the INT1 handler ends with RESI1 the first time: two TRGINT1s, entries counted, resume point
+'   wait-to     WAITSE1 with a SETQ timeout and no event: C, and the clocks it took
+'   pollint     POLLINT right after an interrupt returns, and again
+'   atn         cog 1 does COGATN to cog 0 at a known clock: clocks from that to cog 0's GETCT after WAITATN
+'   int-atn     the same with INT1 on ATN: clocks to the handler's GETCT
+CON _clkfreq = 200_000_000
+
+PUB go()
+  coginit(0, @bench, @atncog)                ' PTRA = cog 1's code, for the ATN test
+
+DAT             org
+bench           mov     atnhub, ptra
+                debug("BENCH 10 START")
+                ' ── CT1 ──
+                mov     k, #4
+.ctw            getct   a
+                mov     b, a
+                add     b, k
+                addct1  b, #0
+                waitct1
+                getct   c
+                sub     c, a
+                debug("BENCH10 ct-wait ", udec_(k), " :: ", udec_(c))
+                add     k, #13
+                cmp     k, #60                      wc
+        if_c    jmp     #.ctw
+
+                getct   a
+                addct1  a, #50
+                waitct1
+                pollct1                             wc
+                wrc     f1
+                waitx   #20
+                pollct1                             wc
+                wrc     f2
+                getct   a
+                add     a, #200
+                setq    a
+                waitct1                             wc
+                wrc     f3
+                debug("BENCH10 ct-level :: ", udec_(f1), " ", udec_(f2), " ", udec_(f3))
+
+                ' ── SE1 on a pin ──
+                drvl    #0
+                waitx   #50
+                setse1  #%001_000000                ' P0 rise
+                waitx   #10
+                getct   a
+                drvh    #0
+                waitse1
+                getct   c
+                sub     c, a
+                debug("BENCH10 se-rise :: ", udec_(c))
+
+                setse1  #%110_000000                ' P0 high (P0 is high now)
+                pollse1                             wc
+                wrc     f1
+                waitx   #4
+                pollse1                             wc
+                wrc     f2
+                setse1  #%001_000000                ' P0 rise (P0 stays high)
+                waitx   #10
+                pollse1                             wc
+                wrc     f3
+                debug("BENCH10 se-early :: ", udec_(f1), " ", udec_(f2), " ", udec_(f3))
+
+                mov     k, #0
+.sef            drvh    #0
+                setse1  #%010_000000                ' P0 fall
+                waitx   #20
+                pollse1                             wc  ' (clear)
+                drvl    #0
+                waitx   k
+                pollse1                             wc
+                wrc     f1
+                debug("BENCH10 se-fall ", udec_(k), " :: ", udec_(f1))
+                add     k, #1
+                cmp     k, #15                      wc
+        if_c    jmp     #.sef
+
+                ' ── SE1 on LUT writes and locks ──
+                setse1  #%000_00_01_11              ' this cog's LUT write to $1FF
+                waitx   #10
+                pollse1                             wc
+                mov     t, #$1FE
+                wrlut   k, t
+                waitx   #4
+                pollse1                             wc
+                wrc     f1
+                mov     t, #$1FF
+                wrlut   k, t
+                waitx   #4
+                pollse1                             wc
+                wrc     f2
+                debug("BENCH10 lut :: ", udec_(f1), " ", udec_(f2))
+
+                locknew lk
+                mov     t, lk
+                or      t, #%000_01_0000            ' lock owned
+                setse1  t
+                waitx   #10
+                pollse1                             wc
+                locktry lk                          wc
+                waitx   #4
+                pollse1                             wc
+                wrc     f1
+                mov     t, lk
+                or      t, #%000_10_0000            ' lock freed
+                setse1  t
+                waitx   #10
+                pollse1                             wc
+                lockrel lk
+                waitx   #4
+                pollse1                             wc
+                wrc     f2
+                lockret lk
+                debug("BENCH10 lock :: ", udec_(f1), " ", udec_(f2))
+
+                ' ── pattern ──
+                drvh    #0
+                setpat  #1, #1                      ' C=0 Z=0: INA & 1 == 1
+                waitx   #10
+                pollpat                             wc
+                wrc     f1
+                drvl    #0
+                waitx   #20
+                pollpat                             wc
+                mov     k, #0
+.pat            drvl    #0
+                waitx   #20
+                pollpat                             wc
+                drvh    #0
+                waitx   k
+                pollpat                             wc
+                wrc     f2
+                debug("BENCH10 pat ", udec_(k), " :: ", udec_(f1), " ", udec_(f2))
+                add     k, #1
+                cmp     k, #15                      wc
+        if_c    jmp     #.pat
+
+                mov     k, #0
+.pat2           drvl    #0
+                modcz   _clr, _set                  wcz ' C = 0: INA, Z = 1: equal
+                setpat  #1, #1
+                waitx   #20
+                pollpat                             wc
+                drvh    #0
+                waitx   k
+                pollpat                             wc
+                wrc     f1
+                drvl    #0
+                modcz   _clr, _clr                  wcz ' Z = 0: not equal (P0 low is the match)
+                setpat  #1, #1
+                drvh    #0
+                waitx   #20
+                pollpat                             wc
+                drvl    #0
+                waitx   k
+                pollpat                             wc
+                wrc     f2
+                debug("BENCH10 pat2 ", udec_(k), " :: ", udec_(f1), " ", udec_(f2))
+                add     k, #1
+                cmp     k, #15                      wc
+        if_c    jmp     #.pat2
+
+                ' ── interrupts ──
+                mov     ijmp1, #isrc
+                mov     ijmp2, #isr2
+                mov     k, #6
+.ict            setint1 #0
+                getct   far
+                addct1  far, ##$4000_0000            ' CT1 event off
+                setint1 #1                          ' CT1
+                mov     hit, #0
+                getct   a
+                mov     b, a
+                add     b, k
+                addct1  b, #0
+                mov     t, #40
+.icw            djnz    t, #.icw
+                mov     c, hct
+                sub     c, a
+                debug("BENCH10 int-ct ", udec_(k), " :: ", udec_(c), " ", udec_(hit))
+                add     k, #7
+                cmp     k, #40                      wc
+        if_c    jmp     #.ict
+                setint1 #0
+                mov     ijmp1, #isr1
+
+                mov     hit, #0
+                getct   a
+                trgint1
+                nop
+                nop
+                nop
+                nop
+                nop
+                nop
+                mov     c, hct
+                sub     c, a
+                debug("BENCH10 int-trg nop :: ", udec_(c), " ", udec_(hit))
+                mov     hit, #0
+                getct   a
+                trgint1
+                waitx   #20
+                mov     c, hct
+                sub     c, a
+                debug("BENCH10 int-trg waitx :: ", udec_(c), " ", udec_(hit))
+
+                mov     hit, #0
+                stalli
+                trgint1
+                rep     #1, #20
+                nop
+                getct   a
+                allowi
+                nop
+                nop
+                nop
+                nop
+                mov     c, hct
+                sub     c, a
+                debug("BENCH10 int-stall :: ", udec_(c), " ", udec_(hit))
+
+                mov     order, #0
+                stalli
+                trgint2
+                trgint1
+                allowi
+                waitx   #50
+                debug("BENCH10 int-prio :: ", uhex_(order))
+
+                mov     hit, #0
+                stalli
+                trgint1
+                nixint1
+                allowi
+                waitx   #50
+                debug("BENCH10 int-nix :: ", udec_(hit))
+
+                ' INT1 on a pin edge
+                drvl    #0
+                setse1  #%001_000000
+                setint1 #4                          ' SE1
+                waitx   #20
+                mov     hit, #0
+                getct   a
+                drvh    #0
+                mov     t, #20
+.ise            djnz    t, #.ise
+                mov     c, hct
+                sub     c, a
+                setint1 #0
+                debug("BENCH10 int-se :: ", udec_(c), " ", udec_(hit))
+
+                ' INT2's handler triggers INT1, which runs inside it
+                mov     ijmp2, #isrn2
+                mov     order, #0
+                trgint2
+                waitx   #60
+                mov     ijmp2, #isr2
+                debug("BENCH10 int-nest :: ", uhex_(order))
+
+                ' RESI1: the first entry ends with RESI1, so the second resumes after it
+                mov     ijmp1, #isrr
+                mov     hit, #0
+                mov     order, #0
+                trgint1
+                waitx   #30
+                trgint1
+                waitx   #30
+                mov     ijmp1, #isr1
+                debug("BENCH10 int-resi :: ", udec_(hit), " ", uhex_(order))
+
+                ' WAITSE1 timing out
+                setse1  #%001_000001                ' P1 rise (nothing drives P1)
+                waitx   #10
+                getct   a
+                mov     b, a
+                add     b, #100
+                setq    b
+                waitse1                             wc
+                getct   c
+                wrc     f1
+                sub     c, a
+                debug("BENCH10 wait-to :: ", udec_(f1), " ", udec_(c))
+
+                ' the INT event
+                pollint                             wc
+                trgint1
+                waitx   #20
+                pollint                             wc
+                wrc     f1
+                pollint                             wc
+                wrc     f2
+                debug("BENCH10 pollint :: ", udec_(f1), " ", udec_(f2))
+
+                ' ── ATN ──
+                getct   a
+                add     a, ##400_000
+                mov     atnct, a
+                setq    a                           ' cog 1's PTRA = the clock to signal at
+                coginit #1, atnhub
+                waitatn
+                getct   c
+                sub     c, atnct
+                debug("BENCH10 atn :: ", udec_(c))
+                cogstop #1
+                setint1 #14                         ' ATN
+                getct   a
+                add     a, ##400_000
+                mov     atnct, a
+                mov     hct, #0
+                setq    a
+                coginit #1, atnhub
+                mov     t, ##200_000
+.iat            djnz    t, #.iat
+                mov     t, ##200_000
+.iat2           djnz    t, #.iat2
+                setint1 #0
+                mov     c, hct
+                sub     c, atnct
+                debug("BENCH10 int-atn :: ", udec_(c))
+                cogstop #1
+
+                drvl    #0
+                fltl    #0
+                debug("BENCH DONE")
+                jmp     #$
+
+isrc            getct   hct                         ' CT1 interrupt: count it, push CT1 far ahead (ends the event)
+                add     hit, #1
+                getct   far
+                addct1  far, ##$4000_0000
+                reti1
+isr1            getct   hct
+                add     hit, #1
+                shl     order, #4
+                or      order, #1
+                reti1
+isrn2           shl     order, #4                   ' INT2 handler that raises INT1 and runs on
+                or      order, #2
+                trgint1
+                nop
+                nop
+                nop
+                nop
+                shl     order, #4
+                or      order, #$A                  ' INT2 done
+                reti2
+isrr            add     hit, #1                     ' INT1 handler ending in RESI1 the first time
+                shl     order, #4
+                or      order, #1
+                resi1
+                add     hit, #$10                   ' second entry resumes here
+                shl     order, #4
+                or      order, #2
+                reti1
+isr2            getct   hct2
+                shl     order, #4
+                or      order, #2
+                reti2
+
+k               long    0
+a               long    0
+b               long    0
+c               long    0
+t               long    0
+f1              long    0
+f2              long    0
+f3              long    0
+lk              long    0
+hit             long    0
+hct             long    0
+hct2            long    0
+order           long    0
+atnct           long    0
+atnhub          long    0
+far             long    0
+
+' cog 1: at the clock in PTRA, COGATN cog 0
+                org
+atncog          mov     x, ptra
+                addct1  x, #0
+                waitct1
+                cogatn  #1
+                jmp     #$
+x               long    0

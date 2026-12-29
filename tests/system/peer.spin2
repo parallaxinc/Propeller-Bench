@@ -1,0 +1,34 @@
+' a peer of a system, a P2 (tests/system-checks.js): after its turn (20 ms an id) it says its id as a digit on the bus,
+' then "L" if it is the chip called logger, then "r" and its ROLE if the chip line gave one
+#ifndef _CHIP_ID
+CON _CHIP_ID = 0
+#endif
+#ifndef ROLE
+CON ROLE = 0
+#endif
+CON _clkfreq = 20_000_000
+  BUS = 0
+  BT = 20_000_000 / 9600
+PUB go()
+  pinf(BUS)
+  waitms(20 * _CHIP_ID)
+  tx("0" + _CHIP_ID)
+#ifdef _CHIP_LOGGER
+  tx("L")
+#endif
+  if ROLE
+    tx("r")
+    tx("0" + ROLE)
+  repeat
+PRI tx(c) | i, t
+  t := getct()
+  pinl(BUS)
+  waitct(t += BT)
+  repeat i from 0 to 7
+    if (c >> i) & 1
+      pinf(BUS)
+    else
+      pinl(BUS)
+    waitct(t += BT)
+  pinf(BUS)
+  waitct(t += BT)

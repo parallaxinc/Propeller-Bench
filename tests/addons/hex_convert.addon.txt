@@ -1,0 +1,146 @@
+// HEX CONVERT - C-style hex numbers (0xFF) made into Spin's ($FF), or Spin's into C's: from the highlighted text or the clipboard,
+// into the file or onto the clipboard. An add-on that works with the editor: no pins, nothing the simulator calls.
+
+// == BEHAVIOUR: the conversion ==
+// 0x1F / 0X1f -> $1F / $1f (the digits as they were written); a C suffix (u, l, ul, ull) is dropped; a C++ digit
+// separator (0xFF'FF) becomes Spin's (_). With binary on: 0b1010 -> %1010. With tight on: "$1F, $A0" -> "$1F,$A0".
+// Everything else is left as it is.
+function convert(text, binary, tight, toC) {
+  var n = 0, commas = 0;
+  // THE OTHER WAY (for data going out to C): $1F -> 0x1F, %1010 -> 0b1010; Spin's _ in a number is dropped. A lone $
+  // (PASM's "here") and %% (base 4) are not numbers of this kind and stay.
+  if (toC) {
+    var back = String(text).replace(/(^|[^A-Za-z0-9_$%])\$([0-9A-Fa-f][0-9A-Fa-f_]*)(?![A-Za-z0-9_])/g, function (m, pre, digits) { n++; return pre + '0x' + digits.replace(/_/g, ''); });
+    if (binary) back = back.replace(/(^|[^A-Za-z0-9_$%])%([01][01_]*)(?![A-Za-z0-9_])/g, function (m, pre, digits) { n++; return pre + '0b' + digits.replace(/_/g, ''); });
+    if (tight) back = back.replace(/,[ \t]+/g, function (m, at, all) { var c = all[at + m.length]; if (c === undefined || c === '\n' || c === '\r') return m; commas++; return ','; });
+    return { text: back, count: n, commas: commas };
+  }
+  var out = String(text).replace(/(^|[^A-Za-z0-9_$%])0[xX]([0-9A-Fa-f]+(?:'[0-9A-Fa-f]+)*)(?:[uU](?:[lL]{1,2})?|[lL]{1,2}[uU]?)?(?![A-Za-z0-9_])/g,
+    function (m, pre, digits) { n++; return pre + '$' + digits.replace(/'/g, '_'); });
+  if (binary) out = out.replace(/(^|[^A-Za-z0-9_$%])0[bB]([01]+(?:'[01]+)*)(?:[uU](?:[lL]{1,2})?|[lL]{1,2}[uU]?)?(?![A-Za-z0-9_])/g,
+    function (m, pre, digits) { n++; return pre + '%' + digits.replace(/'/g, '_'); });
+  // tight: the spaces and tabs after a comma go (a line's end stays: the lines are kept)
+  if (tight) out = out.replace(/,[ \t]+/g, function (m, at, all) { var c = all[at + m.length]; if (c === undefined || c === '\n' || c === '\r') return m; commas++; return ','; });
+  return { text: out, count: n, commas: commas };
+}
+// the place of { line, ch } in a text, as a count of characters
+function offsetOf(text, pos) {
+  var at = 0, line = 0;
+  while (line < pos.line) { var k = text.indexOf('\n', at); if (k < 0) return text.length; at = k + 1; line++; }
+  var end = text.indexOf('\n', at); if (end < 0) end = text.length;
+  return Math.min(at + pos.ch, end);
+}
+
+addon({
+  // == WHAT IT IS ==
+  about: { name: 'hex_convert', describes: 'Makes 0xFF-style hex numbers into $FF-style, or the other way: from the highlighted text or the clipboard, into the file or onto the clipboard',
+    from: 'C / C++ number spellings: 0x and 0X, the suffixes u l ul ull, the digit separator. Optionally 0b binary. Octal, floats and character constants are left alone.',
+    use: `AN EDITOR ADD-ON: it has no pins and no model. Open it (Edit menu, Add-ons, Open - or a file tab's right-click menu, hex_convert…).
+ITS COMMAND: convert, with args { dir: "spin" (0xFF -> $FF) | "c" ($FF -> 0xFF; with binary %1010 -> 0b1010; _ in a number dropped), from: "selection" | "clipboard" | "text", to: "editor" | "clipboard", binary: true | false, tight: true | false (take out the spaces after commas),
+text: "..." (for from: "text"), clipboard: true (needed for from: "clipboard": the app then reads the clipboard, on a press only) }.
+Left out, dir / from / to / binary / tight are its settings (dir=spin from=selection to=editor binary=0 tight=0).
+to "editor": the converted text goes in place of the highlighted text of the file in front (at the cursor if nothing is
+highlighted), as one edit. to "clipboard": it is answered as copy. Its view: { count, commas, lines, from, to, sample }.
+For an AI: addon { action: "run", name: "hex_convert", do: "convert", args: { from: "text", text: "0x1F, 0xA0", to: "clipboard" } }
+answers the converted text as copy without touching anything.` },
+  // == SETTINGS ==
+  settings: [
+    { name: 'dir', default: 'spin', says: 'which way: spin (0xFF becomes $FF) or c ($FF becomes 0xFF, for data going out)' },
+    { name: 'from', default: 'selection', says: 'where the text comes from: selection (the highlighted text) or clipboard' },
+    { name: 'to', default: 'editor', says: 'where the result goes: editor (in place of the highlighted text) or clipboard' },
+    { name: 'binary', default: 0, min: 0, max: 1, says: '1: 0b1010 becomes %1010 too' },
+    { name: 'tight', default: 0, min: 0, max: 1, says: '1: the spaces after commas are taken out ($1F,$A0)' },
+  ],
+  // == EDITOR ==
+  editor: {
+    commands: [{ name: 'convert', says: 'Make 0xFF-style numbers into $FF-style' }],
+    run(command, args, project, tools) {
+      var s = project.settings || {};
+      var from = String(args.from || s.from || 'selection').toLowerCase(), to = String(args.to || s.to || 'editor').toLowerCase();
+      var binary = args.binary !== undefined ? !!args.binary : !(s.binary === 0 || s.binary === '0' || !s.binary);
+      var tight = args.tight !== undefined ? !!args.tight : !(s.tight === 0 || s.tight === '0' || !s.tight);
+      var toC = String(args.dir || s.dir || 'spin').toLowerCase() === 'c';
+      if (from !== 'clipboard' && from !== 'text') from = 'selection';
+      if (to !== 'clipboard') to = 'editor';
+      var file = project.file, src;
+      if (from === 'selection') { src = project.selection; if (!src) return { view: { need: 'selection' }, say: 'Nothing is highlighted in ' + (file || 'the editor') + ': highlight the text first' }; }
+      else if (from === 'clipboard') { src = project.clipboard; if (src === null || src === undefined) return { view: { need: 'paste' }, say: 'The clipboard could not be read here: paste the text into the box' }; if (!src) return { view: { need: 'clipboard' }, say: 'The clipboard has no text' }; }
+      else { src = String(args.text || ''); if (!src) return { view: { need: 'paste' }, say: 'The box is empty: paste the text into it' }; }
+      var r = convert(src, binary, tight, toC), lines = src.split('\n').length, what = binary ? 'hex or binary' : 'hex';
+      var view = { dir: toC ? 'c' : 'spin', count: r.count, commas: r.commas, lines: lines, from: from, to: to, sample: r.text.slice(0, 300) };
+      if (!r.count && !r.commas) return { view: view, say: 'No ' + (toC ? '$' : '0x') + (binary ? ' or ' + (toC ? '%' : '0b') : '') + ' numbers' + (tight ? ' and no spaces after commas' : '') + ' in ' + (from === 'selection' ? 'the highlighted text' : from === 'clipboard' ? 'the clipboard' : 'the box') + ': nothing was changed' };
+      var did = [r.count ? r.count + ' ' + what + ' number' + (r.count > 1 ? 's' : '') + ' converted' : '', r.commas ? (r.count ? 'the ' : 'The ') + 'spaces after ' + r.commas + ' comma' + (r.commas > 1 ? 's' : '') + ' taken out' : ''].filter(Boolean).join(', ');
+      if (to === 'clipboard') return { view: view, copy: r.text, say: did + ': the result is on the clipboard' };
+      if (!file || project.files[file] === undefined) return { view: view, copy: r.text, say: did + ', but no file is in front: the result is on the clipboard' };
+      var text = project.files[file], a, b;
+      if (project.range) { a = offsetOf(text, project.range.from); b = offsetOf(text, project.range.to); }
+      else {      // (an app older than v250 does not say where the selection is: it ends or begins at the cursor)
+        var at = offsetOf(text, project.cursor || { line: 0, ch: 0 }), sel = project.selection || '';
+        if (sel && text.slice(at - sel.length, at) === sel) { a = at - sel.length; b = at; } else if (sel && text.slice(at, at + sel.length) === sel) { a = at; b = at + sel.length; } else { a = b = at; }
+      }
+      return { view: view, edit: [{ file: file, text: text.slice(0, a) + r.text + text.slice(b) }],
+        say: did + (b > a ? ', in place of the highlighted text in ' : ', put at the cursor in ') + file };
+    },
+  },
+  // == WINDOW ==
+  window: `<style>
+  /* A FORM: Bench.look('form') below - it follows the app's light or dark theme, so the colours are the app's variables. The radio buttons, the check
+     boxes and the box to paste into are the app's own; Convert is the app's main button. */
+  body{padding:12px;width:380px;box-sizing:border-box}
+  .g{display:flex;gap:14px;align-items:center;margin:0 0 8px}
+  .g b{width:44px;font-weight:600;color:var(--dim)}
+  label{display:flex;gap:6px;align-items:center;white-space:nowrap;cursor:pointer}
+  .x{font:12px var(--mono);margin:2px 0 10px;padding-left:58px;gap:22px}
+  .x i{font-style:normal;color:var(--accent)}
+  #go,#gobox{width:100%}
+  .m{font:11px var(--mono);color:var(--dim);height:15px;margin-top:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .m.bad{color:var(--bad)} .m.ok{color:var(--ok)}
+  #box{display:none;margin-top:8px}
+  textarea{display:block;width:100%;box-sizing:border-box;height:84px;font-size:11px;resize:none}
+  #box button{margin-top:6px}
+</style>
+<div class="g x"><label title="C's hex numbers into Spin's - data coming in"><input type="radio" name="dir" value="spin"> 0xFF <i>&rarr;</i> $FF</label>
+  <label title="Spin's hex numbers into C's - data going out. An underscore in a number is dropped"><input type="radio" name="dir" value="c"> $FF <i>&rarr;</i> 0xFF</label></div>
+<div class="g"><b>From</b>
+  <label title="The text highlighted in the file in front"><input type="radio" name="from" value="selection"> Highlighted text</label>
+  <label title="The text on the clipboard"><input type="radio" name="from" value="clipboard"> Clipboard</label></div>
+<div class="g"><b>To</b>
+  <label title="In place of the highlighted text; at the cursor if nothing is highlighted. Ctrl+Z takes it back"><input type="radio" name="to" value="editor"> The file</label>
+  <label title="Onto the clipboard; the file is not changed"><input type="radio" name="to" value="clipboard"> Clipboard</label></div>
+<div class="g"><b></b><label title="Ticked: binary numbers are converted too, the same way round"><input id="binary" type="checkbox"> Binary too (0b1010 &harr; %1010)</label></div>
+<div class="g"><b></b><label title="Ticked: the spaces and tabs after each comma are taken out. Lines stay as they are"><input id="tight" type="checkbox"> No spaces after commas ($1F,$A0)</label></div>
+<button id="go" class="main" title="Convert now">Convert</button>
+<div class="m" id="msg">Ctrl+Z in the file takes a conversion back.</div>
+<div id="box"><textarea id="ta" spellcheck="false" placeholder="Paste here (Ctrl+V)"></textarea><button id="gobox" title="Convert what is in the box">Convert what is in the box</button></div>
+<script>
+  // == WINDOW: SETUP FACE ==
+  var $ = function (id) { return document.getElementById(id); }, sized = false, boxMode = '';
+  function pick(name) { var r = document.querySelector('input[name=' + name + ']:checked'); return r ? r.value : ''; }
+  function size() { Bench.fit(380); }
+  Bench.on(function (d) {
+    var s = d.settings || {}, f = String(s.from || 'selection').toLowerCase() === 'clipboard' ? 'clipboard' : 'selection', t = String(s.to || 'editor').toLowerCase() === 'clipboard' ? 'clipboard' : 'editor';
+    document.querySelector('input[name=dir][value=' + (String(s.dir || 'spin').toLowerCase() === 'c' ? 'c' : 'spin') + ']').checked = true;
+    document.querySelector('input[name=from][value=' + f + ']').checked = true;
+    document.querySelector('input[name=to][value=' + t + ']').checked = true;
+    $('binary').checked = !(s.binary === 0 || s.binary === '0' || !s.binary);
+    $('tight').checked = !(s.tight === 0 || s.tight === '0' || !s.tight);
+    if (!sized) { sized = true; Bench.look('form'); size(); }
+  });
+  ['dir', 'from', 'to'].forEach(function (n) { Array.prototype.forEach.call(document.querySelectorAll('input[name=' + n + ']'), function (r) { r.addEventListener('change', function () { Bench.set(n, pick(n)); }); }); });
+  $('binary').addEventListener('change', function () { Bench.set('binary', $('binary').checked ? 1 : 0); });
+  $('tight').addEventListener('change', function () { Bench.set('tight', $('tight').checked ? 1 : 0); });
+  function show(r) {
+    var m = $('msg'), v = (r && r.view) || {};
+    if (!r || r.error) { m.textContent = m.title = (r && r.error) || 'no answer'; m.className = 'm bad'; return; }
+    var bad = !!v.need || !(v.count || v.commas);
+    m.textContent = r.say || 'Done'; m.className = bad ? 'm bad' : 'm ok';
+    if (v.need === 'paste') { boxMode = 'in'; $('ta').readOnly = false; $('ta').placeholder = 'Paste here (Ctrl+V)'; $('gobox').style.display = ''; $('box').style.display = 'block'; size(); $('ta').focus(); }
+    else if (r.copy && !r.copied) { boxMode = 'out'; $('ta').value = r.copy; $('ta').readOnly = true; $('gobox').style.display = 'none'; $('box').style.display = 'block'; size(); $('ta').select(); m.textContent = (r.say || '') + ' - the clipboard could not be filled from here: copy it from the box'; m.className = 'm bad'; }
+    else if (!bad) { if (boxMode === 'out') { $('box').style.display = 'none'; boxMode = ''; size(); } }
+    m.title = m.textContent;      // (a long answer is cut with dots in its one line: the whole of it under the pointer)
+  }
+  function run(from, text) { var a = { dir: pick('dir') || 'spin', from: from, to: pick('to'), binary: $('binary').checked, tight: $('tight').checked }; if (from === 'clipboard') a.clipboard = true; if (from === 'text') a.text = text; Bench.run('convert', a).then(show); }
+  $('go').addEventListener('click', function () { run(pick('from') || 'selection'); });
+  $('gobox').addEventListener('click', function () { run('text', $('ta').value); });
+</script>`,
+});

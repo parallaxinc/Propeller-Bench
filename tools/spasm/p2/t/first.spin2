@@ -1,0 +1,30 @@
+CON _clkfreq = 20_000_000
+    CNT = 100
+VAR long r[4], total
+    byte buf[10]
+PUB go() | i, x, t
+  t := getct()
+  repeat i from 1 to CNT
+    x += sq(i)
+  r[0] := x
+  r[1] := x / 7
+  total := r[0] + r[1] // 10
+  repeat i from 0 to 9
+    buf[i] := i * 3
+  if total > 5 and buf[3] == 9
+    x := -x
+  long[$40000][0] := r[0]
+  long[$40000][1] := r[1]
+  long[$40000][2] := total
+  long[$40000][3] := x
+  long[$40000][4] := buf[9] + strsize(@"hello")
+  long[$40000][5] := fib(10)
+  long[$40FF4] := getct() - t
+  long[$40FF0] := $600D
+  repeat
+PRI sq(v) : y
+  y := v * v
+PRI fib(n) : f
+  if n < 2
+    return n
+  return fib(n - 1) + fib(n - 2)

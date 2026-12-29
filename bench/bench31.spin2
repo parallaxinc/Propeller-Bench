@@ -1,0 +1,181 @@
+' P2 bench batch 31: hub reads and writes at every byte offset. A byte, word or long access at buf + o (o = 0..7, so
+' words and longs that span two longs are included), after WAITX k (k = 0..7, every hub slot phase): CT before and
+' after (the instruction's clocks + 2).
+' BENCH-CLOCKS 20_000_000 200_000_000
+'
+'   rdbyte/rdword/rdlong/wrbyte/wrword/wrlong o :: eight costs, k = 0..7
+'   rdword2 o  :: two RDWORDs in a row        wrlongrd o :: WRLONG then RDLONG of the same address
+CON _clkfreq = 200_000_000
+
+VAR long buf[8]
+
+PUB go()
+  coginit(0, @bench, @buf)
+
+DAT             org
+bench           debug("BENCH 31 START")
+                mov     bufp, ptra
+                mov     o, #0
+.rdbyteo        mov     p, bufp
+                add     p, o
+                mov     k, #0
+.rdbytek        waitx   k
+                getct   a
+                rdbyte  v, p
+                getct   b
+                sub     b, a
+                altd    k, #res0
+                mov     0-0, b
+                add     k, #1
+                cmp     k, #8                       wc
+        if_c    jmp     #.rdbytek
+                debug("BENCH31 rdbyte ", udec_(o), " :: ", udec_(res0), " ", udec_(res1), " ", udec_(res2), " ", udec_(res3), " ", udec_(res4), " ", udec_(res5), " ", udec_(res6), " ", udec_(res7))
+                add     o, #1
+                cmp     o, #8                       wc
+        if_c    jmp     #.rdbyteo
+                mov     o, #0
+.rdwordo        mov     p, bufp
+                add     p, o
+                mov     k, #0
+.rdwordk        waitx   k
+                getct   a
+                rdword  v, p
+                getct   b
+                sub     b, a
+                altd    k, #res0
+                mov     0-0, b
+                add     k, #1
+                cmp     k, #8                       wc
+        if_c    jmp     #.rdwordk
+                debug("BENCH31 rdword ", udec_(o), " :: ", udec_(res0), " ", udec_(res1), " ", udec_(res2), " ", udec_(res3), " ", udec_(res4), " ", udec_(res5), " ", udec_(res6), " ", udec_(res7))
+                add     o, #1
+                cmp     o, #8                       wc
+        if_c    jmp     #.rdwordo
+                mov     o, #0
+.rdlongo        mov     p, bufp
+                add     p, o
+                mov     k, #0
+.rdlongk        waitx   k
+                getct   a
+                rdlong  v, p
+                getct   b
+                sub     b, a
+                altd    k, #res0
+                mov     0-0, b
+                add     k, #1
+                cmp     k, #8                       wc
+        if_c    jmp     #.rdlongk
+                debug("BENCH31 rdlong ", udec_(o), " :: ", udec_(res0), " ", udec_(res1), " ", udec_(res2), " ", udec_(res3), " ", udec_(res4), " ", udec_(res5), " ", udec_(res6), " ", udec_(res7))
+                add     o, #1
+                cmp     o, #8                       wc
+        if_c    jmp     #.rdlongo
+                mov     o, #0
+.wrbyteo        mov     p, bufp
+                add     p, o
+                mov     k, #0
+.wrbytek        waitx   k
+                getct   a
+                wrbyte  v, p
+                getct   b
+                sub     b, a
+                altd    k, #res0
+                mov     0-0, b
+                add     k, #1
+                cmp     k, #8                       wc
+        if_c    jmp     #.wrbytek
+                debug("BENCH31 wrbyte ", udec_(o), " :: ", udec_(res0), " ", udec_(res1), " ", udec_(res2), " ", udec_(res3), " ", udec_(res4), " ", udec_(res5), " ", udec_(res6), " ", udec_(res7))
+                add     o, #1
+                cmp     o, #8                       wc
+        if_c    jmp     #.wrbyteo
+                mov     o, #0
+.wrwordo        mov     p, bufp
+                add     p, o
+                mov     k, #0
+.wrwordk        waitx   k
+                getct   a
+                wrword  v, p
+                getct   b
+                sub     b, a
+                altd    k, #res0
+                mov     0-0, b
+                add     k, #1
+                cmp     k, #8                       wc
+        if_c    jmp     #.wrwordk
+                debug("BENCH31 wrword ", udec_(o), " :: ", udec_(res0), " ", udec_(res1), " ", udec_(res2), " ", udec_(res3), " ", udec_(res4), " ", udec_(res5), " ", udec_(res6), " ", udec_(res7))
+                add     o, #1
+                cmp     o, #8                       wc
+        if_c    jmp     #.wrwordo
+                mov     o, #0
+.wrlongo        mov     p, bufp
+                add     p, o
+                mov     k, #0
+.wrlongk        waitx   k
+                getct   a
+                wrlong  v, p
+                getct   b
+                sub     b, a
+                altd    k, #res0
+                mov     0-0, b
+                add     k, #1
+                cmp     k, #8                       wc
+        if_c    jmp     #.wrlongk
+                debug("BENCH31 wrlong ", udec_(o), " :: ", udec_(res0), " ", udec_(res1), " ", udec_(res2), " ", udec_(res3), " ", udec_(res4), " ", udec_(res5), " ", udec_(res6), " ", udec_(res7))
+                add     o, #1
+                cmp     o, #8                       wc
+        if_c    jmp     #.wrlongo
+                mov     o, #0
+.rdword2o       mov     p, bufp
+                add     p, o
+                mov     k, #0
+.rdword2k       waitx   k
+                getct   a
+                rdword  v, p
+                rdword  v, p
+                getct   b
+                sub     b, a
+                altd    k, #res0
+                mov     0-0, b
+                add     k, #1
+                cmp     k, #8                       wc
+        if_c    jmp     #.rdword2k
+                debug("BENCH31 rdword2 ", udec_(o), " :: ", udec_(res0), " ", udec_(res1), " ", udec_(res2), " ", udec_(res3), " ", udec_(res4), " ", udec_(res5), " ", udec_(res6), " ", udec_(res7))
+                add     o, #1
+                cmp     o, #8                       wc
+        if_c    jmp     #.rdword2o
+                mov     o, #0
+.wrlongrdo      mov     p, bufp
+                add     p, o
+                mov     k, #0
+.wrlongrdk      waitx   k
+                getct   a
+                wrlong  v, p
+                rdlong  v, p
+                getct   b
+                sub     b, a
+                altd    k, #res0
+                mov     0-0, b
+                add     k, #1
+                cmp     k, #8                       wc
+        if_c    jmp     #.wrlongrdk
+                debug("BENCH31 wrlongrd ", udec_(o), " :: ", udec_(res0), " ", udec_(res1), " ", udec_(res2), " ", udec_(res3), " ", udec_(res4), " ", udec_(res5), " ", udec_(res6), " ", udec_(res7))
+                add     o, #1
+                cmp     o, #8                       wc
+        if_c    jmp     #.wrlongrdo
+                debug("BENCH DONE")
+                jmp     #$
+
+v               long    $1234_5678
+bufp            long    0
+p               long    0
+o               long    0
+k               long    0
+a               long    0
+b               long    0
+res0            long    0
+res1            long    0
+res2            long    0
+res3            long    0
+res4            long    0
+res5            long    0
+res6            long    0
+res7            long    0

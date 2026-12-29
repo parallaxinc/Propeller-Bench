@@ -1,0 +1,44 @@
+' GETCRC, GETREGS and SETREGS
+CON _clkfreq = 20_000_000
+VAR long buf[8], sv[8]
+    byte msg[40]
+PUB go() | i, n
+  repeat i from 0 to 39
+    msg[i] := i * 7 + 3
+  long[$40000] := getcrc(@msg, $EDB88320, 40)
+  long[$40004] := getcrc(@msg, $A001, 9)
+  long[$40008] := getcrc(@msg, $8C, 5)
+  long[$4000C] := getcrc(@msg + 3, $EDB88320, 0)
+  long[$40010] := getcrc(@msg, $82F63B78, 1)
+  n := 17
+  long[$40014] := getcrc(@msg + 1, $1021, n)
+  long[$40018] := getcrc(@msg, $8408, n + 3)
+  long[$4001C] := getcrc(@msg, 1, 4)
+  long[$40020] := getcrc(@msg, $8000_0000, 3)
+  repeat i from 0 to 7
+    buf[i] := $1000 + i * i
+  setregs(@buf, $40, 8)
+  getregs(@sv, $42, 4)
+  repeat i from 0 to 3
+    long[$40030][i] := sv[i]
+  pr3 := $7777
+  getregs(@sv, $1D8, 8)
+  long[$40040] := sv[3]
+  sv[5] := $5555
+  setregs(@sv, $1D8, 8)
+  long[$40044] := pr5
+  n := 0
+  getregs(@sv, $40, n)
+  long[$40048] := sv[0]
+  n := 3
+  setregs(@buf + 8, $100 + n, n)
+  long[$4004C] := reg[$104]
+  long[$40050] := addup()
+  long[$40FF0] := $600D
+  repeat
+PRI addup() : r
+  org
+        mov r, $40
+        add r, $47
+        add r, $105
+  end

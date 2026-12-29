@@ -1,0 +1,23 @@
+' The ADC's modulator keeps its integrator from clock to clock: P2 in ADC mode at 1x drives itself through 1k5 to
+' VIO or GND, flipped by another cog every few clocks, so the modulator's input changes hundreds of times inside each
+' SINC2 conversion (8192 clocks). The conversions should read the average of the two densities. Results to hub $7000..
+CON _clkfreq = 20_000_000
+    ADC_DRV = P_ADC | P_ADC_1X | P_HIGH_1K5 | P_LOW_1K5 | P_OE
+VAR long stk[16]
+PUB go() | i
+  pinstart(2, ADC_DRV, %00_1101, 0)
+  pinstart(4, ADC_DRV, %00_1101, 0)            ' (P4: held high, a reference)
+  pinhigh(4)
+  coginit(NEWCOG, @flip, 0)
+  repeat i from 0 to 7
+    repeat until pinr(2)
+    long[$7000][i] := rdpin(2)
+  repeat until pinr(4)
+  long[$7020] := rdpin(4)
+  long[$7024] := 1
+  repeat
+DAT     org
+flip    drvh    #2
+.loop   outnot  #2
+        waitx   #3
+        jmp     #.loop

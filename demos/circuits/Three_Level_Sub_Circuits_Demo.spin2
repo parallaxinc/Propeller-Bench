@@ -1,0 +1,66 @@
+{
+  SUB-CIRCUITS THREE LEVELS DEEP, ALL DRAWN.
+
+  top_circuit    the circuit: two BUFFER boxes and one INVERTER box.
+  buffer_cell    the inside of a BUFFER: two INVERTER boxes, one after the other.
+  inverter_cell  the inside of an INVERTER: a P-FET and an N-FET between 3.3 V and ground.
+
+  The breadboard block names the circuit and makes the two cells sub-circuits:
+      sub INVERTER in out from inverter_cell
+      sub BUFFER   in out from buffer_cell
+
+  Press Run P2. P0 toggles twice a second: LED1 follows P0 through a buffer; LED2 is the
+  opposite, through an inverter and a buffer.
+
+  There are two BUFFERs and five INVERTERs in all. Each cell's drawing shows the inside of ONE
+  of them and says which after its first line. The box that is shown glows steadily; a box
+  that pulses can be clicked to look inside it instead.
+  CLICK A BUFFER BOX in top_circuit: buffer_cell shows that buffer.
+  CLICK AN INVERTER BOX, in top_circuit or in buffer_cell: inverter_cell shows that inverter.
+}
+{{ schematic top_circuit
+
+            ┌─────────────┐         LED1
+  P0 ──┳───┤ in      out ├───────────┐
+        │   │    BUFFER   │    220  red   │
+        │   └─────────────┘               
+        │
+        │
+        │
+        │   ┌─────────────┐         ┌─────────────┐         LED2
+        └───┤ in      out ├─────────┤ in      out ├───────────┐
+            │   INVERTER  │         │    BUFFER   │    220  green │
+            └─────────────┘         └─────────────┘               
+
+}}
+
+{{ schematic buffer_cell
+
+            ┌─────────────┐          ┌─────────────┐
+  in ──────┤ in      out ├──────────┤ in      out ├────── out
+            │   INVERTER  │          │   INVERTER  │
+            └─────────────┘          └─────────────┘
+}}
+
+{{ schematic inverter_cell
+
+
+                  3.3V
+                   
+                ┌─AO3401A
+           in ─┫  ┣─ out
+                └─AO3400A
+                   
+}}
+
+{ breadboard from top_circuit
+  sub INVERTER in out from inverter_cell
+  sub BUFFER   in out from buffer_cell
+}
+
+CON _clkfreq = 10_000_000
+
+PUB go()
+  repeat
+    pintoggle(0)
+    waitms(500)

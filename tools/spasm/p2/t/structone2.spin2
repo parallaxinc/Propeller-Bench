@@ -1,0 +1,36 @@
+' (14 Dec 2026) one-value STRUCTs in arrays, through pointers and parameters, inside another STRUCT, and sizeof
+{Spin2_v51}
+CON
+  _clkfreq = 20_000_000
+  STRUCT sb(BYTE)
+  STRUCT sw(WORD)
+  STRUCT pair(sb a, sw b)
+VAR
+  sb arr[4]
+  pair pr
+  long after
+PUB go() | ^sb p, i
+  after := $1111_1111
+  repeat i from 0 to 3
+    arr[i] := $10 * i + $F
+  long[$40000][0] := arr[2].[7..4]
+  arr[3].[0] := 0
+  long[$40000][1] := arr[3]
+  [p] := @arr[1]
+  long[$40000][2] := p.[3..0]
+  p.[7..4] := 9
+  long[$40000][3] := arr[1]
+  long[$40000][4] := lowbits(@arr[2])
+  pr.a := $C3
+  pr.b := $BEEF
+  long[$40000][5] := pr.a.[7..6]
+  pr.b.[15..12] := 1
+  long[$40000][6] := pr.b
+  long[$40000][7] := after
+  long[$40000][8] := sizeof(sb)
+  long[$40000][9] := sizeof(pair)
+  long[$40FF0] := $600D
+  repeat
+PRI lowbits(^sb q) : r
+  r := q.[1..0]
+  q.[7] := 1

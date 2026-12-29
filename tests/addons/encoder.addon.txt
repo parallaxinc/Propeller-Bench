@@ -1,0 +1,192 @@
+// encoder: a dial you turn with the mouse - an incremental (quadrature) rotary encoder
+addon({
+  // == WHAT IT IS ==
+  about: { name: 'encoder', describes: 'a rotary dial encoder turned with the mouse: quadrature outputs A and B, an index pulse Z and a push switch SW',
+    from: 'a generic incremental optical encoder (600 PPR class). Left out: contact bounce, output rise times, detents; the outputs are push-pull.',
+    use: `HOW A PROGRAM USES IT. One block a dial, near the program's top:
+  { addon encoder
+    A=P0 B=P1
+    ppr=600
+  }
+PINS: A and B (the quadrature pair); Z (index: high for the one count where the dial is at 0 of a turn) and SW (push
+switch: pulled up, low while pressed) may be left out. Any pin may go on a chip pin (PIN=P8) or on a breadboard node
+(PIN=name). SETTINGS: ppr= pulses a turn on each of A and B (counts a turn = 4 x ppr: every edge of A and B is a count);
+max_rpm= how fast the dial can be turned by hand - a drag or a turn action is carried out no faster than this, one count
+at a time, so the program sees every edge.
+THE SIGNALS: turning the dial clockwise (the angle going up) A leads B: A rises, B rises, A falls, B falls. With A on bit 0
+and B on bit 1 the two bits go 00, 01, 11, 10. At power-on both are low (count 0, Z high).
+ITS VIEW (the addon tool's read; test_program's addons): deg (the dial's angle, not wrapped), target (where it is being
+turned to, degrees), count (counts from power-on, signed), cpr (counts a turn), A, B, Z (the levels now), spin_rpm,
+moving, pressed, steps (count changes put out). Signal: angle. ITS STATUS: moving (it still has counts to put out),
+spin_rpm (0: not spinning by itself), pressed. A test turns it and waits until moving is false before it reads what the
+program counted. ACTIONS: turn { deg } turns it by that many degrees (negative: the other way) from where it is going;
+to { deg } turns it to that angle; spin { rpm } turns it steadily until spin { rpm: 0 }; press { down } the switch.
+DEMO: Encoder_BLDC_1to1.spin - a P1 reads the dial and turns the motor add-on to the same angle.` },
+  // == PINS ==
+  pins: [
+    { name: 'A', dir: 'out' }, { name: 'B', dir: 'out' },
+    { name: 'Z', dir: 'out', optional: true },
+    { name: 'SW', dir: 'out', drive: 'open-drain', pull: 'up', optional: true },
+  ],
+  // == SETTINGS ==
+  settings: [
+    { name: 'ppr', default: 600, min: 1, max: 10000, says: 'pulses a turn on A and on B (counts a turn = 4 x ppr)' },
+    { name: 'max_rpm', default: 120, min: 1, max: 3000, unit: 'rpm', says: 'how fast a hand turns the dial: a drag is carried out no faster' },
+  ],
+  // == POWER-ON STATE ==
+  make(settings) {
+    const ppr = Math.max(1, Math.round(+settings.ppr || 600));
+    return { cpr: 4 * ppr, max: Math.max(1, +settings.max_rpm || 120), pos: 0, target: 0, spin: 0, tnext: null, t: 0, pressed: false, steps: 0 };
+  },
+  // == STATUS ==
+  status: {
+    moving: { is: 'it still has counts to put out (a turn in hand, or spinning)', values: [true, false], get(s) { return s.tnext !== null; } },
+    spin_rpm: { is: 'the speed it turns at by itself (0: only when turned)', unit: 'rpm', get(s) { return s.spin; } },
+    pressed: { is: 'the push switch is down (SW low)', values: [true, false] },
+  },
+  // == BEHAVIOUR: the levels for a count ==
+  outs(s) {
+    const ph = ((s.pos % 4) + 4) % 4, z = ((s.pos % s.cpr) + s.cpr) % s.cpr === 0;
+    return [{ pin: 'A', level: ph === 1 || ph === 2 ? 1 : 0 }, { pin: 'B', level: ph >= 2 ? 1 : 0 },
+      { pin: 'Z', level: z ? 1 : 0 }, { pin: 'SW', level: s.pressed ? 0 : null }];
+  },
+  // == BEHAVIOUR: one count at a time, at the speed of the hand ==
+  gap(s) { return 60 / ((s.spin ? Math.abs(s.spin) : s.max) * s.cpr); },
+  want(s) { return s.spin ? (s.spin > 0 ? 1 : -1) : Math.sign(Math.round(s.target) - s.pos); },
+  go(s) { if (s.tnext === null && this.want(s)) s.tnext = s.t + this.gap(s); if (!this.want(s)) s.tnext = null; },
+  // == SIMULATOR INTERFACE ==
+  advance(s, t) {
+    s.t = t;
+    if (s.tnext === null || t < s.tnext) return;
+    const d = this.want(s);
+    if (!d) { s.tnext = null; return; }
+    s.pos += d; s.steps++;
+    if (s.spin) s.target = s.pos;
+    const g = this.gap(s);
+    s.tnext = this.want(s) ? (t - s.tnext > g ? t + g : s.tnext + g) : null;
+    return this.outs(s);
+  },
+  wake(s) { return s.tnext; },
+  // == WHAT IT SHOWS ==
+  view(s) {
+    const ph = ((s.pos % 4) + 4) % 4;
+    return { deg: s.pos * 360 / s.cpr, target: Math.round(s.target) * 360 / s.cpr, count: s.pos, cpr: s.cpr,
+      A: ph === 1 || ph === 2 ? 1 : 0, B: ph >= 2 ? 1 : 0, Z: ((s.pos % s.cpr) + s.cpr) % s.cpr === 0 ? 1 : 0,
+      spin_rpm: s.spin, moving: s.tnext !== null, pressed: s.pressed, steps: s.steps, max_rpm: s.max };
+  },
+  signals(s) { return [{ name: 'angle', unit: 'deg', value: s.pos * 360 / s.cpr }]; },
+  // == CONTROLS ==
+  actions: [
+    { name: 'turn', args: { deg: 'degrees to turn the dial by (negative: the other way)' }, says: 'turns the dial by hand' },
+    { name: 'to', args: { deg: 'the angle to turn it to' }, says: 'turns the dial to an angle' },
+    { name: 'spin', args: { rpm: 'speed, signed; 0 stops' }, says: 'turns the dial steadily' },
+    { name: 'press', args: { down: 'true or false' }, says: 'the push switch' },
+  ],
+  act(s, action, args) {
+    args = args || {};
+    if (action === 'turn' || action === 'to') {
+      const deg = +args.deg;
+      if (!isFinite(deg)) return { error: 'deg is not a number' };
+      if (s.spin) { s.spin = 0; s.target = s.pos; }
+      s.target = action === 'turn' ? s.target + deg * s.cpr / 360 : deg * s.cpr / 360;
+      this.go(s);
+      return { target_deg: Math.round(s.target) * 360 / s.cpr };
+    }
+    if (action === 'spin') {
+      const rpm = Math.max(-3000, Math.min(3000, +args.rpm || 0));
+      s.spin = rpm; s.target = s.pos; s.tnext = null; this.go(s);
+      return { spin_rpm: rpm };
+    }
+    if (action === 'press') { s.pressed = !!args.down; return { pressed: s.pressed, drive: this.outs(s) }; }
+    return { error: 'no action ' + action };
+  },
+  // == WINDOW ==
+  window: `
+<style>
+  /* The dial is its own; the buttons, the slider and the two boxes are the app's, the figures in the app's font. */
+  body { padding: 10px 12px; font-size: 12px; user-select: none; width: 354px; }
+  .wrap { display: flex; gap: 14px; align-items: flex-start; }
+  svg { touch-action: none; cursor: grab; flex: none; }
+  .side { width: 170px; }
+  .big { font: 22px var(--mono); color: #fff; height: 28px; }
+  .dim { color: var(--dim); font: 12px var(--mono); height: 17px; white-space: nowrap; }
+  .row { display: flex; gap: 4px; margin: 6px 0; flex-wrap: nowrap; }
+  .row button { flex: 1; padding: 2px 0; }
+  input[type=range] { width: 170px; display: block; }
+  input[type=number] { width: 72px; }
+  label { display: flex; justify-content: space-between; align-items: center; margin: 6px 0; color: var(--dim); }
+  .lamp { display: inline-block; width: 22px; text-align: center; border-radius: 4px; background: #2a2f3a; color: #6b7484; margin-right: 3px; }
+  .lamp.on { background: #4fc36a; color: #06200d; }
+  #setup, #live { height: 120px; }
+</style>
+<div class="wrap">
+  <svg id="dial" width="170" height="170" viewBox="-85 -85 170 170">
+    <circle r="80" fill="#1a1f29" stroke="#3a4250" stroke-width="2"/>
+    <g id="ticks"></g>
+    <line id="ghost" x1="0" y1="-78" x2="0" y2="-66" stroke="#ffcf40" stroke-width="3"/>
+    <g id="knob"><circle r="58" fill="#2a3140" stroke="#566176" stroke-width="2"/>
+      <line x1="0" y1="-56" x2="0" y2="-30" stroke="#fff" stroke-width="5" stroke-linecap="round"/><circle r="6" fill="#566176"/></g>
+  </svg>
+  <div class="side">
+    <div class="big" id="ang"></div>
+    <div class="dim" id="cnt"></div>
+    <div class="dim" id="lv"><span class="lamp" id="la">A</span><span class="lamp" id="lb">B</span><span class="lamp" id="lz">Z</span></div>
+    <div id="live">
+      <div class="row"><button data-d="-90" title="Turn 90 degrees back">-90</button><button data-d="-10" title="Turn 10 degrees back">-10</button><button data-d="10" title="Turn 10 degrees on">+10</button><button data-d="90" title="Turn 90 degrees on">+90</button></div>
+      <div class="dim" id="sp"></div>
+      <input type="range" id="spin" min="-120" max="120" step="1" value="0" title="Spin the dial steadily (rpm)">
+      <div class="row"><button id="stop" title="Stop spinning">Stop</button><button id="zero" title="Turn back to 0">To 0</button><button id="sw" title="Hold: the push switch">SW</button></div>
+    </div>
+    <div id="setup">
+      <label title="Pulses a turn on A and on B">ppr <input type="number" id="ppr" min="1" max="10000"></label>
+      <label title="How fast a drag turns the dial">max rpm <input type="number" id="mx" min="1" max="3000"></label>
+      <div class="dim">Run, then drag the dial</div>
+    </div>
+  </div>
+</div>
+<script>
+  var $ = function (id) { return document.getElementById(id); };
+  var dial = $('dial'), live = false, last = null;
+  var tk = '';
+  for (var i = 0; i < 36; i++) tk += '<line x1="0" y1="-79" x2="0" y2="' + (i % 9 ? -74 : -68) + '" stroke="#566176" stroke-width="' + (i % 9 ? 1 : 2) + '" transform="rotate(' + (i * 10) + ')"/>';
+  $('ticks').innerHTML = tk;
+  // == WINDOW: SETUP FACE ==
+  $('ppr').onchange = function () { Bench.set('ppr', Math.max(1, Math.round(+this.value || 600))); };
+  $('mx').onchange = function () { Bench.set('max_rpm', Math.max(1, +this.value || 120)); };
+  // == WINDOW: LIVE FACE: drag the dial; the buttons; the spin slider ==
+  function ang(e) { var r = dial.getBoundingClientRect(); return Math.atan2(e.clientY - r.top - r.height / 2, e.clientX - r.left - r.width / 2) * 180 / Math.PI; }
+  dial.onpointerdown = function (e) { if (!live) return; last = ang(e); dial.setPointerCapture(e.pointerId); dial.style.cursor = 'grabbing'; };
+  dial.onpointermove = function (e) {
+    if (last === null) return;
+    var a = ang(e), d = a - last;
+    if (d > 180) d -= 360; if (d < -180) d += 360;
+    if (Math.abs(d) < 0.5) return;
+    last = a; Bench.act('turn', { deg: d });
+  };
+  dial.onpointerup = dial.onpointercancel = function () { last = null; dial.style.cursor = 'grab'; };
+  var bs = document.querySelectorAll('button[data-d]');
+  for (var k = 0; k < bs.length; k++) bs[k].onclick = function () { Bench.act('turn', { deg: +this.getAttribute('data-d') }); };
+  $('spin').oninput = function () { Bench.act('spin', { rpm: +this.value }); };
+  $('stop').onclick = function () { Bench.act('spin', { rpm: 0 }); };
+  $('zero').onclick = function () { Bench.act('to', { deg: 0 }); };
+  $('sw').onpointerdown = function () { Bench.act('press', { down: true }); };
+  $('sw').onpointerup = $('sw').onpointerleave = function () { Bench.act('press', { down: false }); };
+  // == WINDOW: DRAWING ==
+  var sized = false;
+  Bench.on(function (data) {
+    var v = data.view; if (!v) return;
+    live = data.mode === 'live';
+    $('live').style.display = live ? 'block' : 'none';
+    $('setup').style.display = live ? 'none' : 'block';
+    if (!sized) { sized = true; Bench.fit(378); }      // (once a face is shown: the two are the same size)
+    $('knob').setAttribute('transform', 'rotate(' + v.deg + ')');
+    $('ghost').setAttribute('transform', 'rotate(' + v.target + ')');
+    $('ghost').style.display = v.moving && !v.spin_rpm ? '' : 'none';
+    $('ang').textContent = v.deg.toFixed(1) + '\\u00b0';
+    $('cnt').textContent = 'count ' + v.count + '  (' + v.cpr + '/turn)';
+    $('la').className = 'lamp' + (v.A ? ' on' : ''); $('lb').className = 'lamp' + (v.B ? ' on' : ''); $('lz').className = 'lamp' + (v.Z ? ' on' : '');
+    if (live) { $('sp').textContent = 'spin ' + v.spin_rpm + ' rpm'; if (document.activeElement !== $('spin')) $('spin').value = v.spin_rpm; }
+    else { if (document.activeElement !== $('ppr')) $('ppr').value = data.settings.ppr; if (document.activeElement !== $('mx')) $('mx').value = data.settings.max_rpm; }
+  });
+</script>`,
+});

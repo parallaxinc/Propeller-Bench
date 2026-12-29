@@ -1,0 +1,9 @@
+DAT       org
+entry     mov     x, #0
+loop      add     x, #1
+          sets    patch, x
+patch     mov     y, #0
+          waitx   #100
+          jmp     #loop
+x         long    0
+y         long    0

@@ -1,0 +1,54 @@
+{Spin2_v47}
+' A bytecode loop: what a taken branch costs. The branch bytecode reads a signed offset,
+' counts down, and while the count is not zero restarts the FIFO at the target.
+' At dispatch XBYTE leaves in PB the address of the byte after the bytecode (here the offset byte).
+' P0 brackets the stream; P1 pulses on the right sum.
+CON
+  _clkfreq = 250_000_000
+  PASSES = 1024
+VAR
+  long request
+PUB main() | worker
+  request := @program
+  worker := coginit(newcog,@engine,@request)
+  if worker < 0
+    return
+  repeat while request
+    tasknext()
+DAT
+        org 0
+engine  rdlong src,ptra
+        wrlut #finish,#0
+        wrlut #addOne,#1
+        wrlut #loopOp,#2
+        mov total,#0
+        mov count,##PASSES
+        rdfast #0,src
+        drvl #0
+        drvl #1
+        drvh #0
+        push #$1ff
+ _ret_  setq #0
+addOne
+ _ret_  add total,#1
+loopOp  rfvars pa                       ' signed offset; PB still holds the offset byte's own address
+        add pb,pa                       ' the target
+        sub count,#1 wz
+ if_nz  rdfast #0,pb                    ' taken: restart the FIFO there
+        ret
+finish  drvl #0
+        pop pa
+        cmp total,##PASSES wz
+ if_z   drvh #1
+ if_z   drvl #1
+        wrlong #0,ptra
+        cogid pa
+        cogstop pa
+src     res 1
+count   res 1
+total   res 1
+        fit 496
+        orgh
+program byte 1                          ' body: add 1
+        byte 2,$7E                      ' loop: 2 bytes back from the offset byte, to the body
+        byte 0

@@ -1,0 +1,64 @@
+{Spin2_v53}
+' his 128-bit math object (math_128.spin2: structures by value, inline ORG and ORGH on them) both ways
+CON _clkfreq = 20_000_000
+  STRUCT BIG(n[4])
+OBJ q : "math_128"
+VAR oi, seed, BIG acc
+
+PUB go() | BIG a, BIG b, BIG c, i, k, t0
+  t0 := getct()
+  seed := $1234_5678
+  repeat i from 0 to 5
+    a := rnd(i)
+    b := rnd(i + 3)
+    out4(a)
+    c := q.addq(a, b)
+    out4(c)
+    c := q.subq(a, b)
+    out4(c)
+    out4(q.negq(a))
+    out4(q.absq(b))
+    out(q.sign(a) + q.cmpq(a, b) << 4 + q.IsZero(a) << 8 + q.magq(a) << 12)
+    out(q.floatq(a))
+    c := q.shlq(a, i * 7 + 1)
+    out4(c)
+    c := q.sarq(a, i * 9 + 2)
+    out4(c)
+    out(q.LongLSB(a, i * 5) ^ q.LongMSB(a, 40 + i * 3))
+    acc := a
+    q.sumq(@acc, b)
+    out4(acc)
+    q.ToZero(@acc, q.intf(1000))
+    out4(acc)
+    out(q.truncf(a) ^ q.roundf(b) ^ q.roundx(a, 20))
+  ' fixed point: small values so products and quotients stay in range
+  repeat i from 1 to 4
+    a := q.ScaleSHL(i * 1234567, $4000_0000 + i, 20)
+    b := q.LongSHL(i * 77 + 3, 48)
+    out4(a)
+    out4(b)
+    c := q.mulf(a, b)
+    out4(c)
+    c := q.divf(a, b)
+    out4(c)
+    c := q.sqrf(q.absq(a))
+    out4(c)
+    c := q.logq(q.absq(b))
+    out4(c)
+    c := q.expq(q.LongSHL(i, 46))
+    out4(c)
+    out4(q.mulf(q.negq(a), b))
+    out4(q.divf(q.negq(b), q.intf(i + 1)))
+  long[$40FF4] := getct() - t0
+  long[$40FF0] := $600D
+  repeat
+
+PRI rnd(k) : BIG r
+  r.n[0] := ??seed
+  r.n[1] := ??seed
+  r.n[2] := ??seed >> (k * 4)
+  r.n[3] := (??seed sar (k * 5)) sar 3
+PRI out(v)
+  long[$40000][oi++ <# 250] := v
+PRI out4(BIG v)
+  out(v.n[0] ^ v.n[1] rol 5 ^ v.n[2] rol 11 ^ v.n[3] rol 17)

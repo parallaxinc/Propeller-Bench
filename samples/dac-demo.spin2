@@ -1,0 +1,36 @@
+' DAC demo for the Virtual P2: P8 ramps up and down (DAC level from WRPIN), P9 ramps the other way (cog 0's DAC
+' channel 1, set with SETDACS), and P10 is a 16-bit dithered DAC at one third of full scale.
+CON _clkfreq = 20_000_000
+
+PUB go()
+  coginit(0, @start, 0)
+
+DAT             org
+start           wrpin   ##%101_00_0000_0000_00_00000_0, #8     ' P8: DAC, level from P[7:0]
+                wrpin   ##%101_00_0000_0000_01_00000_0, #9     ' P9: cog 0's DAC channel 1 (9 & 3)
+                wrpin   ##%101_00_0000_0000_01_00011_0, #10    ' P10: 16-bit PWM-dithered DAC
+                wypin   ##$5555_0000, #10
+                dirh    #8 addpins 2
+loop            mov     lvl, #0
+.up             call    #show
+                add     lvl, #8
+                cmp     lvl, #256                    wc
+        if_c    jmp     #.up
+                mov     lvl, #248
+.dn             call    #show
+                sub     lvl, #8                      wc
+        if_nc   jmp     #.dn
+                jmp     #loop
+
+show            mov     m, lvl
+                shl     m, #8
+                or      m, ##%101_00_0000_0000_00_00000_0
+                wrpin   m, #8                        ' P8 = lvl
+                mov     m, #255
+                sub     m, lvl
+                shl     m, #8
+                setdacs m                            ' channel 1 = 255 - lvl
+        _ret_   waitx   ##20_000                     ' 1 ms per step
+
+lvl             long    0
+m               long    0

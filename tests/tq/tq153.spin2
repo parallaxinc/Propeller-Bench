@@ -1,0 +1,194 @@
+{Spin2_v45}
+CON
+  _clkfreq = 200_000_000
+VAR
+  LONG sourceData[80], destData[80], k, a, b, j, f, mp, sq, cnt
+  LONG stk[64*8]
+
+PUB Main() | r, n
+  pr6 := 997
+  regexec(@chunk)
+  mp := @Helper1
+  send := @Sink
+  debug("TQ 153 0 ", udec_(L0(1)), " ", udec_(L0(2)), " ", udec_(L0(3)), " ", udec_(L0(64)))
+  debug("TQ 153 1 ", udec_(L1(1)), " ", udec_(L1(2)), " ", udec_(L1(3)), " ", udec_(L1(64)))
+  debug("TQ 153 2 ", udec_(L2(1)), " ", udec_(L2(2)), " ", udec_(L2(3)), " ", udec_(L2(64)))
+  debug("TQ 153 3 ", udec_(L3(1)), " ", udec_(L3(2)), " ", udec_(L3(3)), " ", udec_(L3(64)))
+  debug("TQ 153 4 ", udec_(L4(1)), " ", udec_(L4(2)), " ", udec_(L4(3)), " ", udec_(L4(64)))
+  debug("TQ 153 5 ", udec_(L5(1)), " ", udec_(L5(2)), " ", udec_(L5(3)), " ", udec_(L5(64)))
+  debug("TQ 153 6 ", udec_(L6(1)), " ", udec_(L6(2)), " ", udec_(L6(3)), " ", udec_(L6(64)))
+  debug("TQ 153 7 ", udec_(L7(1)), " ", udec_(L7(2)), " ", udec_(L7(3)), " ", udec_(L7(64)))
+  debug("TQ 153 8 ", udec_(L8(1)), " ", udec_(L8(2)), " ", udec_(L8(3)), " ", udec_(L8(64)))
+  debug("TQ 153 9 ", udec_(L9(1)), " ", udec_(L9(2)), " ", udec_(L9(3)), " ", udec_(L9(64)))
+  debug("TQ 153 99 ", udec_(pr5), " 0 0 0")
+  debug("BENCH DONE")
+
+PRI Helper1(x) : r
+  r := x + 7
+
+PRI Sink(ch)
+  cnt += ch
+
+PRI Fib(x) : r
+  if x < 2
+    return x
+  return Fib(x - 1) + Fib(x - 2)
+
+PRI Helper3(x, y, z) : r
+  r := x * 5 + long[z][x & 7] - y
+
+PRI Two2(x, y) : r | u, v
+  u, v := x + y, x - y
+  r := u * v
+
+PRI abc(x) | t1, t2[4]
+  t2[x & 3] := x
+  cnt += t2[0]
+
+PRI L0(n) : e | i, t, u
+  k++
+  k++
+  k++
+  k++
+  k++
+  call(#isr_start)
+  t := getct()
+  repeat i from 1 to n
+    a, b := rotxy(i * 1000, k, i << 20)
+    k := a + b
+  e := getct()-t
+
+PRI L1(n) : e | i, t, u
+  k++
+  k++
+  k++
+  k++
+  k++
+  k++
+  k++
+  k++
+  call(#isr_start)
+  t := getct()
+  repeat i from 1 to n
+    a, b := xypol(i * 37, 1000 - i)
+    k += a
+  e := getct()-t
+
+PRI L2(n) : e | i, t, u
+  k++
+  k++
+  call(#isr_start)
+  t := getct()
+  repeat i from 1 to n
+    k := mp(i):1 + k
+  e := getct()-t
+
+PRI L3(n) : e | i, t, u
+  k++
+  k++
+  k++
+  k++
+  k++
+  call(#isr_start)
+  t := getct()
+  repeat i from 1 to n
+    send("A" + (i & 7))
+  e := getct()-t
+
+PRI L4(n) : e | i, t, u
+  k++
+  k++
+  k++
+  k++
+  k++
+  k++
+  k++
+  k++
+  call(#isr_start)
+  t := getct()
+  repeat i from 1 to n
+    strcopy(@destData, @str1, 20)
+    k += byte[@destData + (i & 7)]
+  e := getct()-t
+
+PRI L5(n) : e | i, t, u
+  k++
+  k++
+  k++
+  k++
+  call(#isr_start)
+  t := getct()
+  repeat i from 1 to n
+    a, b := rotxy(i * 1000, k, i << 20)
+    k := a + b
+  e := getct()-t
+
+PRI L6(n) : e | i, t, u
+  k++
+  k++
+  k++
+  k++
+  k++
+  k++
+  k++
+  call(#isr_start)
+  t := getct()
+  repeat i from 1 to n
+    a, b := xypol(i * 37, 1000 - i)
+    k += a
+  e := getct()-t
+
+PRI L7(n) : e | i, t, u
+  k++
+  call(#isr_start)
+  t := getct()
+  repeat i from 1 to n
+    k := mp(i):1 + k
+  e := getct()-t
+
+PRI L8(n) : e | i, t, u
+  k++
+  k++
+  k++
+  k++
+  call(#isr_start)
+  t := getct()
+  repeat i from 1 to n
+    send("A" + (i & 7))
+  e := getct()-t
+
+PRI L9(n) : e | i, t, u
+  k++
+  k++
+  k++
+  k++
+  k++
+  k++
+  k++
+  call(#isr_start)
+  t := getct()
+  repeat i from 1 to n
+    strcopy(@destData, @str1, 20)
+    k += byte[@destData + (i & 7)]
+  e := getct()-t
+
+DAT
+str1 byte "Propeller 2 timing",0
+str2 byte "Propeller 2 timinG",0
+
+chunk   word    isr_start, isr_end - isr_start - 1
+        org     $100
+isr_start
+        stalli
+        setint1 #0
+        nixint1
+        mov     ijmp1, #isr
+        getct   pr7
+        addct1  pr7, pr6
+        setint1 #1
+        allowi
+        ret
+isr     addct1  pr7, pr6
+        add     pr5, #1
+        reti1
+isr_end

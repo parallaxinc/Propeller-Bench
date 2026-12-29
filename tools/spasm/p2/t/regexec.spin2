@@ -1,0 +1,76 @@
+' REGEXEC and REGLOAD: a chunk of PASM in the registers with a timer interrupt, REG[ ] by name, the program's own
+' registers keeping out of the chunk's (it sits low, at $30, where they would lie)
+CON _clkfreq = 20_000_000
+VAR long g1, g2, tab[8], big[24]
+PUB go() | i, x, y, s
+  reg[seed] := 12345
+  reg[limit] := 25
+  regexec(@chunk)
+  ' work while the interrupt runs: the answers must not feel it
+  repeat i from 1 to 400
+    x += i * i // 7
+    y ^= x rol i
+    tab[i & 7] += x sca y
+    if x > y
+      s++
+    big[i // 24] += i
+  repeat until reg[ticks] >= 25
+  long[$40000][0] := x
+  long[$40000][1] := y
+  long[$40000][2] := s
+  long[$40000][3] := reg[ticks]
+  long[$40000][4] := reg[seed]
+  long[$40000][5] := reg[hist][3] + reg[hist][i & 3]
+  repeat i from 0 to 7
+    g1 += tab[i]
+  long[$40000][6] := g1
+  repeat i from 0 to 23
+    g2 += big[i] * i
+  long[$40000][8] := g2
+  ' a second chunk, loaded and then called, and called again
+  g2 := 7
+  regload(@adder)
+  reg[acc] := 100
+  regexec(@adder)
+  regexec(@adder)
+  long[$40000][7] := reg[acc] + twice(g2)
+  long[$40FF4] := getct()
+  long[$40FF0] := $600D
+  repeat
+PRI twice(v) : r
+  return v * 2 + g2
+DAT
+chunk           word    start, finish - start - 1
+                org     $30
+start           mov     ijmp1, #isr             ' a timer interrupt every 3000 clocks
+                getct   tick
+                addct1  tick, period
+                setint1 #1
+                ret
+isr             add     ticks, #1
+                rol     seed, #3
+                add     seed, ticks
+                mov     ix, ticks
+                and     ix, #3
+                altd    ix, #hist
+                add     0-0, seed
+                cmp     ticks, limit wc
+        if_c    addct1  tick, period
+        if_nc   setint1 #0                      ' enough: the interrupt is off
+                reti1
+period          long    3000
+tick            long    0
+ticks           long    0
+ix              long    0
+hist            long    0[4]
+finish
+seed            res     1                       ' set before the chunk is loaded: not part of what is loaded
+limit           res     1
+adder           word    add_go, add_end - add_go - 1
+                org     $110
+add_go          add     acc, inc_
+                shl     inc_, #1
+        _ret_   add     acc, #1
+acc             long    0
+inc_            long    3
+add_end

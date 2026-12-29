@@ -1,0 +1,95 @@
+' P2 bench batch 104 (v116, item 6): two cogs' LOCKTRY close together (docs/verilog-vs-simulator.md part 1 row 48).
+' bench98 and bench102 tried it on lock 5 WITHOUT a LOCKNEW: a lock that is not allocated cannot be taken, by either
+' cog, on silicon as in the simulator - so they showed nothing. Here the lock comes from LOCKNEW.
+'   unalloc :: LOCKTRY of a lock no LOCKNEW gave out (C), then of the one LOCKNEW gave (C)
+'   locktry :: cog 0's LOCKTRY at T, cog 1's at T - 8 .. T + 23: a 1 where cog 1 got the lock (bit 0 = T - 8)
+' No jumpers.
+' BENCH-CLOCKS 20_000_000 200_000_000
+CON _clkfreq = 200_000_000
+
+PUB go()
+  coginit(0, @bench, @c1)
+
+DAT             org
+bench           mov     hb, ptra
+                debug("BENCH 104 START")
+                locktry #9              wc
+                wrc     ra
+                lockrel #9
+                locknew lk
+                locktry lk              wc
+                wrc     ra+1
+                lockrel lk
+                debug("BENCH104 unalloc :: ", udec_(ra), " ", udec_(ra+1), " ", udec_(lk))
+                wrlong  lk, p4f08
+                coginit #1, hb
+                waitx   ##3_000_000                         ' (cog 1's DEBUG start-up message comes first)
+                mov     i, #0
+                mov     m, #0
+.it             wrlong  #0, p4f0c
+                getct   tg
+                add     tg, ##20000
+                andn    tg, #7
+                wrlong  tg, p4f00
+                mov     x, i
+                add     x, #1
+                wrlong  x, p4f04
+                addct1  tg, #0
+                waitct1
+                locktry lk              wc
+                wrc     ra
+                waitx   ##5000
+                lockrel lk
+                rdlong  x, p4f0c                            ' cog 1's own C
+                cmp     x, #1           wz
+        if_z    bith    m, i
+                add     ra, x
+                cmp     ra, #1          wz                  ' (exactly one of them must have it)
+        if_nz   add     bad, #1
+                waitx   ##2000
+                incmod  i, #31          wc
+        if_nc   jmp     #.it
+                cogstop #1
+                debug("BENCH104 locktry :: ", ubin_long_(m), " ", udec_(bad))
+                debug("BENCH DONE")
+.l              jmp     #.l
+
+p4f00           long    $4F00
+p4f04           long    $4F04
+p4f08           long    $4F08
+p4f0c           long    $4F0C
+bad             long    0
+hb              res     1
+lk              res     1
+i               res     1
+m               res     1
+x               res     1
+tg              res     1
+ra              res     8
+
+                org
+c1              mov     nxt, #1
+                rdlong  clk, c4f08
+.w              rdlong  cx, c4f04
+                cmp     cx, nxt         wz
+        if_nz   jmp     #.w
+                rdlong  ctg, c4f00
+                add     ctg, nxt
+                sub     ctg, #9
+                addct1  ctg, #0
+                waitct1
+                locktry clk             wc
+                wrc     cx
+                wrlong  cx, c4f0c
+                waitx   ##4000
+                lockrel clk
+                add     nxt, #1
+                jmp     #.w
+c4f00           long    $4F00
+c4f04           long    $4F04
+c4f08           long    $4F08
+c4f0c           long    $4F0C
+nxt             res     1
+cx              res     1
+ctg             res     1
+clk             res     1

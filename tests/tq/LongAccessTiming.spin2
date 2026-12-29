@@ -1,0 +1,34 @@
+{Spin2_v45}
+CON
+  _clkfreq = 200_000_000
+  ITERATIONS = 256
+
+VAR
+  LONG sample[3], sink
+
+PUB Main() | offset, rdCycles, wrCycles, cpCycles
+  repeat offset from 0 to 3
+    rdCycles := ReadLoop(@sample+offset)
+    wrCycles := WriteLoop(@sample+offset)
+    cpCycles := CopyLoop(@sample+offset, @sample+4+offset)
+    debug(udec(offset, rdCycles, wrCycles, cpCycles))
+  debug("BENCH DONE PASS")
+
+PRI ReadLoop(p) : elapsed | i, t, v
+  t := getct()
+  repeat i from 1 to ITERATIONS
+    v := long[p]
+  elapsed := getct()-t
+  sink := v
+
+PRI WriteLoop(p) : elapsed | i, t
+  t := getct()
+  repeat i from 1 to ITERATIONS
+    long[p] := i
+  elapsed := getct()-t
+
+PRI CopyLoop(p, q) : elapsed | i, t
+  t := getct()
+  repeat i from 1 to ITERATIONS
+    long[q] := long[p]
+  elapsed := getct()-t

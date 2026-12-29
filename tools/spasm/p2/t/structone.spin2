@@ -1,0 +1,43 @@
+' (14 Dec 2026, Chip) STRUCTs that are one BYTE, WORD or LONG with no member: the whole value and its bit fields
+{Spin2_v51}
+CON
+  _clkfreq = 20_000_000
+  STRUCT sb(BYTE)
+  STRUCT sw(WORD)
+  STRUCT sl(LONG)
+VAR
+  sb g
+  sw h
+  sl k
+PUB go() | sb s, sw t, sl u, i, lo, hi
+  g := $A5
+  h := $1234
+  k := $8765_4321
+  long[$40000][0] := g.[7..4]
+  long[$40000][1] := g.[0]
+  long[$40000][2] := h.[11..4]
+  long[$40000][3] := k.[31..16]
+  g.[3..0] := $C
+  h.[15]~~
+  k.[7..0] := $AA
+  long[$40000][4] := g
+  long[$40000][5] := h
+  long[$40000][6] := k
+  s := $5A
+  t := $ABCD
+  u := $DEAD_BEEF
+  lo := 2
+  hi := 5
+  long[$40000][7] := s.[hi..lo]
+  s.[hi..lo] := %1001
+  t.[3..0] += 2
+  u.[31..28] := 0
+  long[$40000][8] := s
+  long[$40000][9] := t
+  long[$40000][10] := u
+  repeat i from 0 to 7
+    s.[i] := i & 1
+  long[$40000][11] := s
+  long[$40000][12] := s.[0]
+  long[$40FF0] := $600D
+  repeat

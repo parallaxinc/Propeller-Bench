@@ -1,0 +1,108 @@
+' P2 bench batch 18: streamer DDS / Goertzel. LUT[i] = sine / cosine bytes (QROTATE of 127 at i/256 of a turn:
+' byte 3 = sin, byte 2 = cos, byte 0 = sin). Input pins: P12 = NCO frequency output at 1/256 of the clock, P13 = NCO at
+' 1/64. P8..P15 must be free.
+' BENCH-CLOCKS 20_000_000 200_000_000
+' BENCH-FLOAT-HIGH 14-15
+'
+'   g NAME :: X0 Y0 X1 Y1 X2 Y2   GETXACC right after XINIT + 40 clocks, then after 2560 more, then 1000 more
+'          (each pair is X and Y; the first window includes the start-up)
+CON _clkfreq = 200_000_000
+
+PUB go()
+  coginit(0, @bench, 0)
+
+DAT             org
+bench           debug("BENCH 18 START")
+                mov     i, #0
+.l              mov     a, i
+                shl     a, #24
+                qrotate ##$7F, a
+                getqx   cx
+                getqy   sy
+                and     cx, #$FF
+                and     sy, #$FF
+                mov     v, sy
+                shl     v, #8
+                or      v, cx
+                shl     v, #16
+                or      v, sy
+                wrlut   v, i
+                wrlut   v, i2
+                add     i, #1
+                add     i2, #1
+                cmp     i, #256                      wc
+        if_c    jmp     #.l
+
+                mov     xf, ##$0080_0000
+                mov     xd, ##$F01F_FFFF            ' DDS, SINC1, input nibble P12..P15, no DACs
+                mov     xs, ##$0000_1200            ' P12 on, size 256, base 0
+                call    #run
+                debug("BENCH18 g p12 :: ", sdec_(r0), " ", sdec_(r1), " ", sdec_(r2), " ", sdec_(r3), " ", sdec_(r4), " ", sdec_(r5))
+                mov     xs, ##$0001_1200            ' P12 inverted
+                call    #run
+                debug("BENCH18 g p12inv :: ", sdec_(r0), " ", sdec_(r1), " ", sdec_(r2), " ", sdec_(r3), " ", sdec_(r4), " ", sdec_(r5))
+                mov     xs, ##$0000_3200            ' P12 + P13
+                call    #run
+                debug("BENCH18 g p12p13 :: ", sdec_(r0), " ", sdec_(r1), " ", sdec_(r2), " ", sdec_(r3), " ", sdec_(r4), " ", sdec_(r5))
+                mov     xs, ##$0000_7200            ' P12 + P13 + P14 (P14 low)
+                call    #run
+                debug("BENCH18 g three :: ", sdec_(r0), " ", sdec_(r1), " ", sdec_(r2), " ", sdec_(r3), " ", sdec_(r4), " ", sdec_(r5))
+                mov     xs, ##$0000_1080            ' size 512 (the whole LUT) at 128: 2 turns per NCO cycle
+                call    #run
+                debug("BENCH18 g s512 :: ", sdec_(r0), " ", sdec_(r1), " ", sdec_(r2), " ", sdec_(r3), " ", sdec_(r4), " ", sdec_(r5))
+                mov     xs, ##$0000_1600            ' size 64 at base 0
+                call    #run
+                debug("BENCH18 g s64 :: ", sdec_(r0), " ", sdec_(r1), " ", sdec_(r2), " ", sdec_(r3), " ", sdec_(r4), " ", sdec_(r5))
+                mov     xd, ##$F09F_FFFF            ' SINC2
+                mov     xs, ##$0000_1200
+                call    #run
+                debug("BENCH18 g sinc2 :: ", sdec_(r0), " ", sdec_(r1), " ", sdec_(r2), " ", sdec_(r3), " ", sdec_(r4), " ", sdec_(r5))
+                mov     xd, ##$F01F_FFFF
+                mov     xf, ##$0081_0000            ' slightly off frequency
+                call    #run
+                debug("BENCH18 g off :: ", sdec_(r0), " ", sdec_(r1), " ", sdec_(r2), " ", sdec_(r3), " ", sdec_(r4), " ", sdec_(r5))
+                debug("BENCH DONE")
+                jmp     #$
+
+run             xstop
+                fltl    #12 addpins 1
+                wrpin   ##$4C, #12
+                wrpin   ##$4C, #13
+                wxpin   #1, #12
+                wxpin   #1, #13
+                wypin   ##$0100_0000, #12
+                wypin   ##$0400_0000, #13
+                dirh    #12 addpins 1
+                waitx   #50
+                getxacc t                            ' clear the accumulators
+                mov     t, 0-0
+                setxfrq xf
+                xinit   xd, xs
+                waitx   #40
+                getxacc r0
+                mov     r1, 0-0
+                waitx   ##2560 - 4
+                getxacc r2
+                mov     r3, 0-0
+                waitx   ##1000 - 4
+                getxacc r4
+                mov     r5, 0-0
+                xstop
+        _ret_   fltl    #12 addpins 1
+
+i               long    0
+i2              long    256
+a               long    0
+cx              long    0
+sy              long    0
+v               long    0
+t               long    0
+xf              long    0
+xd              long    0
+xs              long    0
+r0              long    0
+r1              long    0
+r2              long    0
+r3              long    0
+r4              long    0
+r5              long    0

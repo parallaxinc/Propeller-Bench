@@ -1,0 +1,12 @@
+' included: a constant, a method, and what it sees of the file that includes it
+CON INCVAL = 99
+#ifdef FLAGQ
+CON INCSEES = 1          ' (a define that is not exported does not come in)
+#elseifdef FASTQ
+CON INCSEES = 2          ' (an exported one does)
+#else
+CON INCSEES = 3
+#endif
+#define HIDDENQ 5
+PRI twice(x) : r
+  r := x * 2

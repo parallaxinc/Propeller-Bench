@@ -1,0 +1,111 @@
+' P2 bench batch 92 (v110): bench57's capture cog with its first wait loop counted. After WAITX the cog does AKPIN #2
+' and, at once, TESTP #2 in a loop until IN is high. An ack reaches IN 3 clocks on (bench89), so that first TESTP
+' still reads the IN of windows long past and the loop falls straight through: 0 passes on silicon.
+' JUMPERS P0 - P2, P1 - P3 (as bench57).
+' BENCH-WIRES 0-2 1-3
+' BENCH-ADC-SPREAD chip
+' BENCH-CLOCKS 20_000_000 200_000_000
+'
+'   w0 NAME :: the passes of the wait loop that found IN low, the clocks from before the AKPIN to after the loop
+CON _clkfreq = 200_000_000
+    N = 128
+
+VAR long buf[2 * N + 2]
+
+PUB go()
+  debug("BENCH 57 START")
+  run(0, P_ADC | P_ADC_1X, $F0, 0, 0, string("dac-1x-f0"))
+  run(0, P_ADC | P_ADC_1X, $B5, 0, 0, string("dac-1x-b5"))
+  run(0, P_ADC | P_ADC_10X, $97, 0, 0, string("dac-10x-97"))
+  run(0, P_ADC | P_ADC_100X, $87, 0, 0, string("dac-100x-87"))
+  run(1, P_ADC | P_ADC_GIO, 0, P_ADC | P_ADC_GIO, P_ADC | P_ADC_VIO, string("ref-gio-vio"))
+  run(1, P_ADC | P_ADC_1X, 0, P_ADC | P_ADC_1X, P_ADC | P_ADC_VIO, string("ref-1x-vio"))
+  debug("BENCH DONE")
+  repeat
+
+PRI run(knd, mode, lvl, a0, a1, name) | i
+  pinclear(0 addpins 5)
+  pinl(5)
+  if knd == 0
+    wrpin(0, P_DAC_990R_3V | P_TT_10 | lvl << 8)
+    pinl(0)
+  wrpin(2, mode)
+  wxpin(2, %11_0101)
+  wypin(2, 32)
+  wrpin(4, P_ADC | P_PLUS1_A)
+  wxpin(4, %11_0101)
+  wypin(4, 32)
+  longfill(@buf, 0, 2 * N)
+  par[0] := knd
+  par[1] := a0
+  par[2] := a1
+  par[3] := @buf
+  coginit(COGEXEC_NEW, @cap, @par)
+  waitms(10)
+  debug("BENCH92 w0 ", zstr_(name), " :: ", udec_(buf[2 * N]), " ", udec_(buf[2 * N + 1]))
+  pinclear(0 addpins 5)
+
+DAT
+par     long    0[4]
+
+        org
+cap     rdlong  kind, ptra++
+        rdlong  w0, ptra++
+        rdlong  w1, ptra++
+        rdlong  hp, ptra
+        mov     ptrb, #0
+        dirh    #2 addpins 2                    ' start P2 and P4 (P3 a plain output, low) on one clock
+        waitx   ##20000                         ' (the ADC settles, ~100 us at 200 MHz)
+        getct   ta
+        akpin   #2
+.w0     testp   #2 wc
+  if_nc add     cnt, #1
+  if_nc jmp     #.w0
+        getct   tb
+        sub     tb, ta
+        akpin   #2
+        akpin   #4
+        mov     dn, #48
+        call    #grab
+        tjnz    kind, #.u1
+        drvh    #0 addpins 5
+        jmp     #.u2
+.u1     drvh    #5
+        wrpin   w1, #2
+.u2     mov     dn, #48
+        call    #grab
+        tjnz    kind, #.d1
+        drvl    #0 addpins 5
+        jmp     #.d2
+.d1     drvl    #5
+        wrpin   w0, #2
+.d2     mov     dn, #32
+        call    #grab
+        setq2   #2 * N - 1
+        wrlong  0, hp
+        add     hp, ##2 * N * 4
+        wrlong  cnt, hp
+        add     hp, #4
+        wrlong  tb, hp
+        cogid   dx
+        cogstop dx
+
+grab    testp   #2 wc
+  if_nc jmp     #grab
+        rdpin   dx, #2
+        rdpin   dy, #4
+        wrlut   dx, ptrb++
+        wrlut   dy, ptrb++
+        djnz    dn, #grab
+        ret
+
+cnt     long    0
+ta      long    0
+tb      long    0
+dx      long    0
+dy      long    0
+dn      long    0
+hp      long    0
+kind    long    0
+w0      long    0
+w1      long    0

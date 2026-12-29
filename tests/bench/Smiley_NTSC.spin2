@@ -1,0 +1,241 @@
+'' NTSC composite: big colourful rotating smiley face
+'' 256 x 192 pixels, 8 bits per pixel through a 256-colour palette, double buffered.
+'' Cog 0 (Spin2 + inline PASM) draws the frames, a second cog drives the NTSC signal.
+
+CON
+  _clkfreq  = 3_579_545 * 85            ' 304.26 MHz: 85 clocks per colour-burst cycle
+  VIDEO_PIN = 8                         ' composite out (75-ohm DAC pin)
+
+  W = 256, H = 192
+  SCALE = 1024 * 256 / 88               ' face radius = 88 pixels = 1024 face units (8 fraction bits)
+
+  C_OUTLINE = 1, C_WHITE = 2, C_PUPIL = 3, C_CHEEK = 4, C_MOUTH = 5
+  C_FACE = 32                           ' 32..63 yellow -> orange gradient
+  C_BG   = 64                           ' 64..127 rainbow rings
+
+VAR
+  long params[5]                        ' [0] bitmap shown, [1] frame count, [2] xfrq, [3] cfrq, [4] @palette
+  long pal[256]
+  byte bm0[W*H], bm1[W*H]
+
+PUB main() | ang, c, s, back, f, i
+  make_palette()
+  params[0] := @bm0
+  params[2] := ((3_579_545 * 160 / 91) frac clkfreq) >> 1    ' pixel clock: 400 pixels per line (227.5 colour cycles)
+  params[3] := 3_579_545 frac clkfreq                        ' colour subcarrier
+  params[4] := @pal
+  coginit(COGEXEC_NEW, @driver, @params)
+
+  back := @bm1
+  repeat
+    c := qcos(SCALE, ang, 360)
+    s := qsin(SCALE, ang, 360)
+    render(back, c, s, f++)
+    params[0] := back                   ' show it from the next field on
+    i := params[1]
+    repeat while params[1] == i         ' wait until the driver has picked it up
+    back := (back == @bm0) ? @bm1 : @bm0
+    ang := (ang + 3) // 360
+
+PRI make_palette() | i, hue, r, g, b, v, fr
+  pal[0]         := $00_00_00_00
+  pal[C_OUTLINE] := $20_10_00_00
+  pal[C_WHITE]   := $FF_FF_FF_00
+  pal[C_PUPIL]   := $10_20_70_00
+  pal[C_CHEEK]   := $FF_60_80_00
+  pal[C_MOUTH]   := $C0_10_20_00
+  repeat i from 0 to 31                 ' face: yellow in the middle, orange at the rim
+    pal[C_FACE + i] := $FF << 24 | (230 - i * 3) << 16 | (40 - i) << 8
+  repeat i from 0 to 63                 ' rainbow wheel
+    v := i * 24                         ' 0..1535
+    hue := v / 256
+    fr := v & 255
+    case hue
+      0: r, g, b := 255, fr, 0
+      1: r, g, b := 255 - fr, 255, 0
+      2: r, g, b := 0, 255, fr
+      3: r, g, b := 0, 255 - fr, 255
+      4: r, g, b := fr, 0, 255
+      5: r, g, b := 255, 0, 255 - fr
+    r := r * 3 / 4
+    g := g * 3 / 4
+    b := b * 3 / 4
+    pal[C_BG + i] := r << 24 | g << 16 | b << 8
+
+PRI render(dst, c, s, fr) | y, x, u, v, ru, rv, au, t, t2, r2, col
+'' u, v = screen offset from the centre rotated by the angle, in face units << 8
+  ru := -128 * c - 96 * s
+  rv := 128 * s - 96 * c
+  org
+                mov     y, #H
+.row            mov     u, ru
+                mov     v, rv
+                mov     x, #W
+.px             mov     pr0, u
+                sar     pr0, #8         ' pr0 = U (face radius = 1024)
+                mov     pr1, v
+                sar     pr1, #8         ' pr1 = V (down is +)
+                mov     r2, pr0
+                muls    r2, r2
+                mov     t, pr1
+                muls    t, t
+                add     r2, t           ' r2 = U*U + V*V
+                cmp     r2, ##1024*1024 wc
+        if_nc   jmp     #.bg
+                cmp     r2, ##950*950   wc
+        if_nc   jmp     #.outline
+                abs     au, pr0         ' the face is symmetric: |U|
+
+                mov     t, au           ' eyes: ellipses at (+-350, -300)
+                sub     t, #350
+                muls    t, t
+                shl     t, #2
+                mov     t2, pr1
+                add     t2, #300
+                muls    t2, t2
+                add     t, t2
+                cmp     t, ##250*250    wc
+        if_c    jmp     #.eye
+
+                cmps    pr1, #150       wc      ' mouth: ring 560..700 round (0,-100), below V = 150
+        if_c    jmp     #.cheek
+                mov     t, pr1
+                add     t, #100
+                muls    t, t
+                mov     t2, pr0
+                muls    t2, t2
+                add     t, t2
+                cmp     t, ##560*560    wc
+        if_c    jmp     #.cheek
+                cmp     t, ##700*700    wc
+        if_c    mov     col, #C_MOUTH
+        if_c    jmp     #.put
+
+.cheek          mov     t, au           ' cheeks: circles at (+-620, 230)
+                sub     t, ##620
+                muls    t, t
+                mov     t2, pr1
+                sub     t2, #230
+                muls    t2, t2
+                add     t, t2
+                cmp     t, ##140*140    wc
+        if_c    mov     col, #C_CHEEK
+        if_c    jmp     #.put
+
+                mov     col, r2         ' face fill, gradient by radius
+                shr     col, #15
+                add     col, #C_FACE
+                jmp     #.put
+
+.eye            mov     t, au           ' pupil: circle at (+-350, -240)
+                sub     t, #350
+                muls    t, t
+                mov     t2, pr1
+                add     t2, #240
+                muls    t2, t2
+                add     t, t2
+                cmp     t, ##85*85      wc
+                mov     col, #C_WHITE
+        if_c    mov     col, #C_PUPIL
+                jmp     #.put
+
+.outline        mov     col, #C_OUTLINE
+                jmp     #.put
+
+.bg             mov     col, r2         ' background: rainbow rings moving outwards
+                shr     col, #14
+                sub     col, fr
+                and     col, #63
+                add     col, #C_BG
+
+.put            wrbyte  col, dst
+                add     dst, #1
+                add     u, c
+                sub     v, s
+                djnz    x, #.px
+                add     ru, s
+                add     rv, c
+                djnz    y, #.row
+  end
+
+DAT '' ---------------- NTSC driver cog (PTRA = @params) ----------------
+                org
+driver          rdlong  xf, ptra[2]
+                rdlong  cf, ptra[3]
+                rdlong  t0, ptra[4]
+                setq2   #255
+                rdlong  0, t0           ' palette -> LUT 0..255
+                cogid   t0
+                shl     t0, #8
+                or      t0, ##P_DAC_75R_2V | P_CHANNEL
+                wrpin   t0, #VIDEO_PIN
+                dirh    #VIDEO_PIN
+                setcy   cy_
+                setci   ci_
+                setcq   cq_
+                setcfrq cf
+                setcmod #%11_1_0000     ' NTSC composite on all channels, signed matrix
+                setxfrq xf
+
+field_          mov     n, #6           ' 6 equalising half lines
+.eq1            xcont   m_eqs, #2
+                xcont   m_eqb, #1
+                djnz    n, #.eq1
+                mov     n, #6           ' 6 broad (vertical sync) half lines
+.vs             xcont   m_vss, #2
+                xcont   m_vsb, #1
+                djnz    n, #.vs
+                mov     n, #6           ' 6 equalising half lines
+.eq2            xcont   m_eqs, #2
+                xcont   m_eqb, #1
+                djnz    n, #.eq2
+
+                rdlong  bmp, ptra[0]    ' pick up the bitmap for this field
+                rdlong  t0, ptra[1]
+                add     t0, #1
+                wrlong  t0, ptra[1]
+
+                mov     n, #37          ' blank lines above the picture
+.top            call    #hsync
+                xcont   m_blank, #1
+                djnz    n, #.top
+
+                rdfast  #0, bmp
+                mov     n, #192         ' picture lines
+.pic            call    #hsync
+                xcont   m_bp, #1
+                xcont   m_rf, #0        ' 256 bytes through the LUT
+                xcont   m_fp, #1
+                djnz    n, #.pic
+
+                mov     n, #24          ' blank lines below
+.bot            call    #hsync
+                xcont   m_blank, #1
+                djnz    n, #.bot
+                jmp     #field_
+
+hsync           xcont   m_sync, #2
+                xcont   m_bw, #1
+        _ret_   xcont   m_burst, burst
+
+' line = 400 pixels = 227.5 colour cycles = 63.56 us
+m_sync          long    $7F01_0000 + 30         ' 4.7 us sync
+m_bw            long    $7F01_0000 + 4          ' breezeway
+m_burst         long    $7F01_0000 + 16         ' colour burst
+m_bp            long    $7F01_0000 + 46         ' back porch + left border
+m_rf            long    $7F08_0000 + 256        ' pixels
+m_fp            long    $7F01_0000 + 48         ' right border + front porch
+m_blank         long    $7F01_0000 + 350        ' rest of a blank line
+m_eqs           long    $7F01_0000 + 15         ' equalising pulse
+m_eqb           long    $7F01_0000 + 185
+m_vss           long    $7F01_0000 + 170        ' broad pulse
+m_vsb           long    $7F01_0000 + 30
+burst           long    $809000_01
+cy_             long    27 << 24 | 53 << 16 | 10 << 8 | 48                                  ' Y, black = 48
+ci_             long    33 << 24 | (-15 & $FF) << 16 | (-18 & $FF) << 8 | 40                ' I, blank = 40
+cq_             long    12 << 24 | (-29 & $FF) << 16 | 17 << 8 | 128                        ' Q
+xf              res     1
+cf              res     1
+bmp             res     1
+n               res     1
+t0              res     1

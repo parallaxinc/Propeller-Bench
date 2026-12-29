@@ -1,0 +1,86 @@
+' P2 bench batch 68: the ADC's input resistance in each gain mode (NEXT B, after v80's 1x-only ~540k).
+' Jumpers P0-P2 and P1-P3. P0 is a 16-bit PWM-dithered DAC (smart %00011, X = 256) through each of its DAC
+' resistances (990R / 600R / 124R / 75R); P2, in an ADC mode (smart pin off, DIR low: no drive), reads the node; P3
+' counts P2's bits (SINC2, A = P2, 8192 clocks), four whole conversions summed.
+' A finite input resistance Rin (to a bias near VIO / 2) attenuates the reading's slope against the DAC level by
+' Rin / (Rin + Rdac): the same gain through 990R and through 124R (both 3.3 V modes), or 600R and 75R (the 2 V modes),
+' gives Rin without needing P2's gain error. Levels: 7 per gain inside its range, the mid level (1.65 V) +- 0.2 / 0.4 /
+' 0.6 of the gain's half range (1.65 V / gain), clamped to the DAC's 0..65535.
+' (C) GIO / VIO / FLOAT (no pin): P0's DAC at its lowest and highest level must not move them.
+' BENCH-WIRES 0-2 1-3
+' BENCH-ADC-SPREAD chip
+' BENCH-CLOCKS 200_000_000
+'
+'   adc GAIN DAC LEVEL16 :: count (4 conversions)
+'   pin GAIN DAC LEVEL16 :: count
+CON _clkfreq = 200_000_000
+
+VAR long gm[8], gn[8], gf[8], dm[4], dn[4], dc[4], dh[4]
+
+PUB go() | g, d, k, l
+  debug("BENCH 68 START")
+  gm[0] := P_ADC_GIO
+  gm[1] := P_ADC_VIO
+  gm[2] := P_ADC_FLOAT
+  gm[3] := P_ADC_1X
+  gm[4] := P_ADC_3X
+  gm[5] := P_ADC_10X
+  gm[6] := P_ADC_30X
+  gm[7] := P_ADC_100X
+  gn[0] := string("gio")
+  gn[1] := string("vio")
+  gn[2] := string("float")
+  gn[3] := string("1x")
+  gn[4] := string("3x")
+  gn[5] := string("10x")
+  gn[6] := string("30x")
+  gn[7] := string("100x")
+  gf[3] := 1
+  gf[4] := 3
+  gf[5] := 10
+  gf[6] := 30
+  gf[7] := 100
+  dm[0] := P_DAC_990R_3V
+  dm[1] := P_DAC_600R_2V
+  dm[2] := P_DAC_124R_3V
+  dm[3] := P_DAC_75R_2V
+  dn[0] := string("990r")
+  dn[1] := string("600r")
+  dn[2] := string("124r")
+  dn[3] := string("75r")
+  dc[0] := 32768                                 ' (the 16-bit level for 1.65 V: 3.3 V or 2.0 V full scale)
+  dc[1] := 54067
+  dc[2] := 32768
+  dc[3] := 54067
+  repeat g from 3 to 7
+    repeat d from 0 to 3
+      repeat k from -3 to 3
+        l := dc[d] + k * dc[d] / 5 / gf[g]       ' (0.2 k of the half range 1.65 V / gain)
+        read(g, d, 0 #> l <# 65535, string("adc"))
+  repeat g from 0 to 2
+    repeat d from 0 to 3
+      read(g, d, 0, string("pin"))
+      read(g, d, 65535, string("pin"))
+  debug("BENCH DONE")
+  repeat
+
+' P0 the DAC (mode d) at 16-bit level l, P2 in ADC mode g, P3 counting P2's bits
+PRI read(g, d, l, tag) | r
+  pinclear(0 addpins 3)
+  pinstart(0, dm[d] | P_DAC_DITHER_PWM | P_OE, 256, l)
+  wrpin(2, gm[g])
+  pinstart(3, P_MINUS1_A | P_ADC, %00_1101, 0)
+  waitus(200)
+  r := conv(3)
+  debug("BENCH68 ", zstr_(tag), " ", zstr_(gn[g]), " ", zstr_(dn[d]), " ", udec_(l), " :: ", udec_(r))
+  pinclear(0 addpins 3)
+
+' four whole conversions, summed (the first after the start is partial)
+PRI conv(p) : r | i
+  akpin(p)
+  repeat until pinr(p)
+  akpin(p)
+  repeat 4
+    repeat until pinr(p)
+    r += rdpin(p)
+    akpin(p)

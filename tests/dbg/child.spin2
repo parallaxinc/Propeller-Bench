@@ -1,0 +1,16 @@
+VAR long total, byte flag
+
+PUB addv(v) : r
+  total += v
+  flag := 1
+  r := total
+
+PUB start() : cog
+  cog := coginit(newcog, @entry, 0)
+
+DAT       org
+entry     drvnot  #40
+          add     count, #1
+          waitx   ##1000
+          jmp     #entry
+count     long    0

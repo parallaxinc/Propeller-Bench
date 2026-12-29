@@ -1,0 +1,14 @@
+Cog0  INIT $0000_0000 $0000_0000 load
+Cog0  INIT $0000_0FA8 $0000_1AC0 jump
+Cog0  INIT $0000_1890 $0000_1AA4 load
+Cog0  BENCH 90 START
+Cog0  BENCH90 dac-check :: 1 0
+Cog0  BENCH90 setdacs-run :: 1 1 0
+Cog0  BENCH90 capture-dac :: 1 0 0
+Cog1  INIT $0000_1AA4 $0000_0000 load
+Cog0  BENCH90 cog-stop :: 1 0
+Cog0  BENCH90 altr :: $1_2345 $0 1 0
+Cog0  BENCH90 sca-next :: $BBBB_2000
+Cog0  BENCH90 skip-alt :: 0 0 2
+Cog0  BENCH90 skip-ret :: 0 0 1 1
+Cog0  BENCH DONE

@@ -1,0 +1,60 @@
+{Spin2_v45}
+CON
+  _clkfreq = 200_000_000
+OBJ
+  json : "JSON_Batch"
+VAR
+  LONG stk[64*8]
+  LONG sources[18], destinations[18], scratchAreas[22], outputAreas[132], tm[8]
+
+PUB Main()
+  cogspin(NEWCOG, Run(), @stk)
+  repeat
+
+PRI Idle()
+  repeat
+    waitms(1000)
+
+PRI Run() | src, dst, work, tx, i, n, err, expected, p, t, w
+  w := 0
+  src := @sources[w*9]
+  dst := @destinations[w*9]
+  work := @scratchAreas[w*11]
+  tx := @outputAreas[w*66]
+  repeat i from 1 to 8
+    expected := i + w*100000
+    t := getct()
+    bytefill(src, 0, json.STRUCT_BYTES)
+    word[src] := 1
+    long[src+3] := expected
+    byte[src+2] := i & 1
+    byte[src+7] := 65+w
+    byte[src+7][1] := 48+(i // 10)
+    byte[src+24] := i & 255
+    byte[src+28] := 1
+    bytefill(dst, 0, json.STRUCT_BYTES)
+    bytefill(work, $A5, 44)
+    bytefill(tx, $5A, 264)
+    tm[0] := getct()-t
+    p := tx+4
+    t := getct()
+    n := json.Encode(src, p, 256, json.F_ALL)
+    tm[1] := getct()-t
+    t := getct()
+    err := json.DecodeContext(p, n, dst, json.F_ALL, work+4, json.SCRATCH_BYTES)
+    tm[2] := getct()-t
+    t := getct()
+    err := EqualBytes(src, dst, json.STRUCT_BYTES)
+    tm[3] := getct()-t
+    long[dst+3] := expected+1
+    t := getct()
+    err := json.DecodeContext(p, n-1, dst, json.F_ALL, work+4, json.SCRATCH_BYTES)
+    tm[4] := getct()-t
+    debug("TQ 51 0 ", udec_(tm[0]), " ", udec_(tm[1]), " ", udec_(tm[2]), " ", udec_(tm[3]), " ", udec_(tm[4]))
+  debug("BENCH DONE")
+
+PRI EqualBytes(a,b,n) : ok | j
+  repeat j from 0 to n-1
+    if byte[a][j] <> byte[b][j]
+      return 0
+  return 1

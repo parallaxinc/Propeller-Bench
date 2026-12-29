@@ -1,0 +1,187 @@
+' P2 bench batch 35: instructions whose condition is false (C = 0, so IF_C fails), and their executed forms: SETQ,
+' AUGS, a hub RDLONG, MOV, and the debugger's closing IF_C SETQ / IF_C AUGS / IF_C RDLONG trio. CT before and after
+' (clocks + 2), after WAITX k (k = 0..3). "_x" marks the not-executed form.
+' BENCH-CLOCKS 20_000_000 200_000_000
+CON _clkfreq = 200_000_000
+
+PUB go()
+  coginit(0, @bench, 0)
+
+DAT             org
+bench           debug("BENCH 35 START")
+                mov     ptrb, ##$7_0000
+                mov     k, #0
+.setq_xk        waitx   ##1000
+                waitx   k
+                modc    _clr                wc
+                getct   a
+                if_c    setq    #7
+                getct   b
+                sub     b, a
+                altd    k, #res0
+                mov     0-0, b
+                add     k, #1
+                cmp     k, #4                       wc
+        if_c    jmp     #.setq_xk
+                debug("BENCH35 setq_x :: ", udec_(res0), " ", udec_(res1), " ", udec_(res2), " ", udec_(res3))
+                mov     k, #0
+.augs_xk        waitx   ##1000
+                waitx   k
+                modc    _clr                wc
+                getct   a
+                if_c    augs    #$000FFE00
+                nop
+                getct   b
+                sub     b, a
+                altd    k, #res0
+                mov     0-0, b
+                add     k, #1
+                cmp     k, #4                       wc
+        if_c    jmp     #.augs_xk
+                debug("BENCH35 augs_x :: ", udec_(res0), " ", udec_(res1), " ", udec_(res2), " ", udec_(res3))
+                mov     k, #0
+.rdlong_xk      waitx   ##1000
+                waitx   k
+                modc    _clr                wc
+                getct   a
+                if_c    rdlong  t, ptrb
+                getct   b
+                sub     b, a
+                altd    k, #res0
+                mov     0-0, b
+                add     k, #1
+                cmp     k, #4                       wc
+        if_c    jmp     #.rdlong_xk
+                debug("BENCH35 rdlong_x :: ", udec_(res0), " ", udec_(res1), " ", udec_(res2), " ", udec_(res3))
+                mov     k, #0
+.mov_xk         waitx   ##1000
+                waitx   k
+                modc    _clr                wc
+                getct   a
+                if_c    mov     t, #1
+                getct   b
+                sub     b, a
+                altd    k, #res0
+                mov     0-0, b
+                add     k, #1
+                cmp     k, #4                       wc
+        if_c    jmp     #.mov_xk
+                debug("BENCH35 mov_x :: ", udec_(res0), " ", udec_(res1), " ", udec_(res2), " ", udec_(res3))
+                mov     k, #0
+.trio_xk        waitx   ##1000
+                waitx   k
+                modc    _clr                wc
+                getct   a
+                if_c    setq    #7
+        if_c    augs    #$000FFE00
+        if_c    rdlong  buf, --ptrb[16]
+                getct   b
+                sub     b, a
+                altd    k, #res0
+                mov     0-0, b
+                add     k, #1
+                cmp     k, #4                       wc
+        if_c    jmp     #.trio_xk
+                debug("BENCH35 trio_x :: ", udec_(res0), " ", udec_(res1), " ", udec_(res2), " ", udec_(res3))
+                mov     k, #0
+.setq_aug_xk    waitx   ##1000
+                waitx   k
+                modc    _clr                wc
+                getct   a
+                if_c    setq    #7
+        if_c    augs    #$000FFE00
+                nop
+                getct   b
+                sub     b, a
+                altd    k, #res0
+                mov     0-0, b
+                add     k, #1
+                cmp     k, #4                       wc
+        if_c    jmp     #.setq_aug_xk
+                debug("BENCH35 setq_aug_x :: ", udec_(res0), " ", udec_(res1), " ", udec_(res2), " ", udec_(res3))
+                mov     k, #0
+.setqk          waitx   ##1000
+                waitx   k
+                modc    _clr                wc
+                getct   a
+                setq    #7
+                getct   b
+                sub     b, a
+                altd    k, #res0
+                mov     0-0, b
+                add     k, #1
+                cmp     k, #4                       wc
+        if_c    jmp     #.setqk
+                debug("BENCH35 setq :: ", udec_(res0), " ", udec_(res1), " ", udec_(res2), " ", udec_(res3))
+                mov     k, #0
+.augsk          waitx   ##1000
+                waitx   k
+                modc    _clr                wc
+                getct   a
+                augs    #$000FFE00
+                mov     t, #0
+                getct   b
+                sub     b, a
+                altd    k, #res0
+                mov     0-0, b
+                add     k, #1
+                cmp     k, #4                       wc
+        if_c    jmp     #.augsk
+                debug("BENCH35 augs :: ", udec_(res0), " ", udec_(res1), " ", udec_(res2), " ", udec_(res3))
+                mov     k, #0
+.setq_nopk      waitx   ##1000
+                waitx   k
+                modc    _clr                wc
+                getct   a
+                setq    #7
+                nop
+                getct   b
+                sub     b, a
+                altd    k, #res0
+                mov     0-0, b
+                add     k, #1
+                cmp     k, #4                       wc
+        if_c    jmp     #.setq_nopk
+                debug("BENCH35 setq_nop :: ", udec_(res0), " ", udec_(res1), " ", udec_(res2), " ", udec_(res3))
+                mov     k, #0
+.augs_x_movk    waitx   ##1000
+                waitx   k
+                modc    _clr                wc
+                getct   a
+                if_c    augs    #$000FFE00
+                mov     t, #1
+                getct   b
+                sub     b, a
+                altd    k, #res0
+                mov     0-0, b
+                add     k, #1
+                cmp     k, #4                       wc
+        if_c    jmp     #.augs_x_movk
+                debug("BENCH35 augs_x_mov :: ", udec_(res0), " ", udec_(res1), " ", udec_(res2), " ", udec_(res3))
+                mov     k, #0
+.setq_x_nopk    waitx   ##1000
+                waitx   k
+                modc    _clr                wc
+                getct   a
+                if_c    setq    #7
+                nop
+                getct   b
+                sub     b, a
+                altd    k, #res0
+                mov     0-0, b
+                add     k, #1
+                cmp     k, #4                       wc
+        if_c    jmp     #.setq_x_nopk
+                debug("BENCH35 setq_x_nop :: ", udec_(res0), " ", udec_(res1), " ", udec_(res2), " ", udec_(res3))
+                debug("BENCH DONE")
+                jmp     #$
+
+k               long    0
+a               long    0
+b               long    0
+t               long    0
+res0            long    0
+res1            long    0
+res2            long    0
+res3            long    0
+buf             long    0[8]

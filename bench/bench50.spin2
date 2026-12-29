@@ -1,0 +1,70 @@
+' P2 bench batch 50: bench49's raw bitstreams and conversions across clock frequencies. bench49 (200 MHz) showed the
+' modulator's bits in runs a first-order modulator would not make, as if its feedback lagged ~0.7 clock (3.5 ns):
+' if that lag is a fixed time, it is ~0.07 clock at 20 MHz and ~0.9 clock at 260 MHz. The conversions show whether
+' the noise goes with clocks or with time.
+' P0 is a 16-bit DAC (990 ohm, 3.3 V) wired to P2 (jumper P0-P2); its values are multiples of 256, so no dither.
+' BENCH-WIRES 0-2 1-3
+' BENCH-CLOCKS 20_000_000 80_000_000 140_000_000 200_000_000 260_000_000
+'
+'   s13 NAME I :: 16 SINC2 conversions of 8192 clocks (X = %00_1101), I = 0..15 (256 in all)
+'   raw NAME I :: 8 raw-bitstream longs (X = %11_0101: the last 32 bits, every 32 clocks), I = 0..31
+CON _clkfreq = 200_000_000
+    MID = 32768
+    N = 256
+
+VAR long buf[N]
+
+PUB go()
+  debug("BENCH 50 START")
+  pinstart(0, P_DAC_990R_3V | P_DAC_DITHER_PWM | P_OE, 256, MID)
+  raw(P_ADC_GIO, string("raw gio"))
+  raw(P_ADC_VIO, string("raw vio"))
+  raw(P_ADC_1X, string("raw mid-1x"))
+  raw(P_ADC_100X, string("raw mid-100x"))
+  wypin(0, MID / 2)
+  raw(P_ADC_1X, string("raw quarter-1x"))
+  wypin(0, MID)
+  sinc(P_ADC_GIO, %00_1101, string("s13 gio"))
+  sinc(P_ADC_1X, %00_1101, string("s13 mid-1x"))
+  sinc(P_ADC_10X, %00_1101, string("s13 mid-10x"))
+  sinc(P_ADC_100X, %00_1101, string("s13 mid-100x"))
+  debug("BENCH DONE")
+  repeat
+
+' 256 back-to-back SINC2 conversions on P2 (the first, partial one dropped)
+PRI sinc(mode, x, name) | i
+  pinstart(2, P_ADC | mode, x, 0)
+  waitus(200)
+  akpin(2)
+  repeat until pinr(2)
+  akpin(2)
+  repeat i from 0 to N - 1
+    repeat until pinr(2)
+    buf[i] := rdpin(2)
+  repeat i from 0 to N / 16 - 1
+    debug("BENCH50 ", zstr_(name), " ", udec_(i), " :: ", udec_long_array_(@buf[i * 16], 16))
+
+' 256 consecutive 32-clock raw-bitstream windows on P2, taken by a PASM cog (the loop is ~20 clocks)
+PRI raw(mode, name) | i
+  pinstart(2, P_ADC | mode, %11_0101, 0)
+  waitus(200)
+  coginit(COGEXEC_NEW, @cap, @buf)
+  waitms(2)
+  repeat i from 0 to N / 8 - 1
+    debug("BENCH50 ", zstr_(name), " ", udec_(i), " :: ", uhex_long_array_(@buf[i * 8], 8))
+
+DAT     org
+cap     akpin   #2
+.w0     testp   #2 wc
+  if_nc jmp     #.w0
+        akpin   #2                              ' (from a window's end)
+        mov     cn, #N
+.l      testp   #2 wc
+  if_nc jmp     #.l
+        rdpin   cx, #2
+        wrlong  cx, ptra++
+        djnz    cn, #.l
+        cogid   cx
+        cogstop cx
+cx      long    0
+cn      long    0

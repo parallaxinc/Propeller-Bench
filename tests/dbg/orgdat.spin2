@@ -1,0 +1,17 @@
+PUB go()
+  coginit(newcog, @entry, 0)
+  repeat
+
+DAT       org
+entry     add     cnt, #1
+          waitx   #100
+          jmp     #entry
+cnt       long    0
+flags     byte    1, 2, 3, 4
+words     word    $1111, $2222
+          long    7
+
+          org     $100
+far       long    5
+          orgh
+hubdat    long    9

@@ -1,0 +1,64 @@
+' tqx4: as tqx3, every instruction of the sequence a GETCT: where the clocks go. Row = pattern of X0 .. X4 (0 .. 31);
+' the eleven numbers: A, sbr's two, X0 .. X4, the last (_RET_), the GETCT after the return - each less the first GETCT
+' (0 = it did not run).
+CON _clkfreq = 200_000_000
+
+PUB go()
+  coginit(0, @bench, 0)
+
+DAT             org
+bench           mov     q, #0
+lp              mov     pat, q
+                shl     pat, #12                        ' bits 2 .. 6: X0 .. X4
+                or      pat, #s2
+                mov     n, #10
+clr             altd    n, #c0
+                mov     0-0, #0
+                djnf    n, #clr
+                getct   t0
+                call    #doit
+                getct   c9
+                mov     n, #0
+fix             alts    n, #c0
+                mov     t, 0-0                  wz
+        if_nz   sub     t, t0
+                altd    n, #c0
+                mov     0-0, t
+                incmod  n, #9                   wc
+        if_nc   jmp     #fix
+                debug("TQX4 ", udec_(q), " :: ", udec_reg_array_(#c0, #10))
+                add     q, #1
+                cmp     q, #32                  wc
+        if_c    jmp     #lp
+                debug("BENCH DONE")
+                jmp     #$
+
+doit            execf   pat
+
+s2              getct   c0
+                call    #sbr
+                getct   c3
+                getct   c4
+                getct   c5
+                getct   c6
+                getct   c7
+        _ret_   getct   c8
+
+sbr             getct   c1
+        _ret_   getct   c2
+
+pat             long    0
+q               long    0
+n               long    0
+t               long    0
+t0              long    0
+c0              long    0
+c1              long    0
+c2              long    0
+c3              long    0
+c4              long    0
+c5              long    0
+c6              long    0
+c7              long    0
+c8              long    0
+c9              long    0

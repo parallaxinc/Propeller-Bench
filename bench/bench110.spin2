@@ -1,0 +1,252 @@
+' P2 bench batch 110 (v129): cog-core rows of docs/verilog-vs-simulator.md still without a bench.
+'   ret-xb :: (part 2 row 33, cog.sv xbytex) XBYTE running; a bytecode's routine does TRGINT1 and then RET at once,
+'             one instruction on, two on; and with _RET_ at once and one on. INT1's routine notes where it came from
+'             (IRET1's address), the FIFO's place (bytes from the bytecodes' start) and how many "0" bytecodes had run
+'   rfvar / rfvars :: (part 1 row 19) ten encodings: the values, C and Z as bits (bit 0 the first), GETPTR after each
+'   rep-skipf :: (part 2 row 27) REP #4, #3 over SKIPF #%1100 and three ADDs, three more ADDs behind: how often
+'                each of the six ran. rep-skipf2 the same with SKIPF #%0100; rep-skip with SKIP #%1100
+'   span N / spanw N :: (part 1 row 13) bench79's "after N" with the long at $5001 + 4 q: RDLONG / WRLONG over two
+'                hub longs, N + 2 clocks after a RDFAST of $4000 (the FIFO filling), q = 0 .. 7: GETCT to GETCT
+'   hub-rfbyte / hub-rfword :: (part 1 row 26) RFBYTE / RFWORD in hub code, an OR #1, the data, then OR #2, OR #4 and
+'                RET a byte / a word on: what it got and which ORs ran (LAST: it may not come back)
+' No jumpers.
+' BENCH-CLOCKS 20_000_000 200_000_000
+CON _clkfreq = 200_000_000
+
+PUB go()
+  coginit(0, @bench, @hub)
+
+DAT             org
+bench           mov     hb, ptra
+                debug("BENCH 110 START")
+                mov     x, #$100
+                wrlut   e0, x
+                add     x, #1
+                wrlut   e0+1, x
+                add     x, #1
+                wrlut   e0+2, x
+                add     x, #1
+                wrlut   e0+3, x
+                add     x, #1
+                wrlut   e0+4, x
+                add     x, #1
+                wrlut   e0+5, x
+                add     x, #1
+                wrlut   e0+6, x
+                mov     bcb, hb
+                add     bcb, ##(@bc - @hub)
+                mov     ijmp1, #isr
+                mov     idx, #0
+                mov     n, #0
+                rdfast  #0, bcb
+                push    #$1FF
+        _ret_   setq    #$100
+h0      _ret_   add     n, #1
+h1              trgint1
+                ret
+h2              trgint1
+                nop
+                ret
+h3              trgint1
+                nop
+                nop
+                ret
+h4              trgint1
+        _ret_   add     m, #0
+h5              trgint1
+                nop
+        _ret_   add     m, #0
+h6              pop     x
+                jmp     #xdone
+isr             mov     x, iret1
+                zerox   x, #19
+                altd    idx, #ra
+                mov     0-0, x
+                getptr  x
+                sub     x, bcb
+                altd    idx, #rb
+                mov     0-0, x
+                altd    idx, #rc
+                mov     0-0, n
+                add     idx, #1
+                reti1
+xdone           debug("BENCH110 ret-xb :: ", udec_reg_array_(#ra, #5), " :: ", udec_reg_array_(#rb, #5), " :: ", udec_reg_array_(#rc, #5), " ", udec_(idx), " ", udec_(n))
+                debug("BENCH110 ret-xb at :: ", udec_(#h0), " ", udec_(#h1), " ", udec_(#h2), " ", udec_(#h3), " ", udec_(#h4), " ", udec_(#h5), " ", udec_(#h6))
+
+                mov     vbb, hb
+                add     vbb, ##(@vb - @hub)
+                rdfast  #0, vbb
+                mov     k, #0
+                mov     cm, #0
+                mov     zm, #0
+v1              rfvar   x                       wcz
+        if_c    bith    cm, k
+        if_z    bith    zm, k
+                altd    k, #ra
+                mov     0-0, x
+                getptr  x
+                sub     x, vbb
+                altd    k, #rb
+                mov     0-0, x
+                incmod  k, #9                   wc
+        if_nc   jmp     #v1
+                debug("BENCH110 rfvar :: ", uhex_reg_array_(#ra, #10), " ", ubin_word_(cm), " ", ubin_word_(zm), " :: ", udec_reg_array_(#rb, #10))
+                rdfast  #0, vbb
+                mov     k, #0
+                mov     cm, #0
+                mov     zm, #0
+v2              rfvars  x                       wcz
+        if_c    bith    cm, k
+        if_z    bith    zm, k
+                altd    k, #ra
+                mov     0-0, x
+                getptr  x
+                sub     x, vbb
+                altd    k, #rb
+                mov     0-0, x
+                incmod  k, #9                   wc
+        if_nc   jmp     #v2
+                debug("BENCH110 rfvars :: ", uhex_reg_array_(#ra, #10), " ", ubin_word_(cm), " ", ubin_word_(zm), " :: ", udec_reg_array_(#rb, #10))
+
+                call    #clr6
+                rep     #4, #3
+                skipf   #%1100
+                add     ra, #1
+                add     ra+1, #1
+                add     ra+2, #1
+                add     ra+3, #1
+                add     ra+4, #1
+                add     ra+5, #1
+                debug("BENCH110 rep-skipf :: ", udec_reg_array_(#ra, #6))
+                call    #clr6
+                rep     #4, #3
+                skipf   #%0100
+                add     ra, #1
+                add     ra+1, #1
+                add     ra+2, #1
+                add     ra+3, #1
+                add     ra+4, #1
+                add     ra+5, #1
+                debug("BENCH110 rep-skipf2 :: ", udec_reg_array_(#ra, #6))
+                call    #clr6
+                rep     #4, #3
+                skip    #%1100
+                add     ra, #1
+                add     ra+1, #1
+                add     ra+2, #1
+                add     ra+3, #1
+                add     ra+4, #1
+                add     ra+5, #1
+                debug("BENCH110 rep-skip :: ", udec_reg_array_(#ra, #6))
+
+                mov     u, #0
+s0              mov     q, #0
+s1              mov     pa, q
+                shl     pa, #2
+                add     pa, d5001
+                rdfast  #0, d4000
+                waitx   u
+                getct   t0
+                rdlong  x, pa
+                getct   t1
+                sub     t1, t0
+                altd    q, #ra
+                mov     0-0, t1
+                incmod  q, #7                   wc
+        if_nc   jmp     #s1
+                debug("BENCH110 span ", udec_(u), " :: ", udec_reg_array_(#ra, #8))
+                add     u, #2
+                cmp     u, #28                  wc
+        if_c    jmp     #s0
+                mov     u, #0
+w0              mov     q, #0
+w1              mov     pa, q
+                shl     pa, #2
+                add     pa, d5001
+                rdfast  #0, d4000
+                waitx   u
+                getct   t0
+                wrlong  x, pa
+                getct   t1
+                sub     t1, t0
+                altd    q, #ra
+                mov     0-0, t1
+                incmod  q, #7                   wc
+        if_nc   jmp     #w1
+                debug("BENCH110 spanw ", udec_(u), " :: ", udec_reg_array_(#ra, #8))
+                add     u, #2
+                cmp     u, #28                  wc
+        if_c    jmp     #w0
+
+                mov     pb, hb
+                add     pb, ##(@hrb - @hub)
+                mov     r, #0
+                mov     x, #0
+                call    pb
+                debug("BENCH110 hub-rfbyte :: ", uhex_(x), " ", uhex_(r))
+                mov     pb, hb
+                add     pb, ##(@hrw - @hub)
+                mov     r, #0
+                mov     x, #0
+                call    pb
+                debug("BENCH110 hub-rfword :: ", uhex_(x), " ", uhex_(r))
+                debug("BENCH DONE")
+done            jmp     #done
+
+clr6            mov     ra, #0
+                mov     ra+1, #0
+                mov     ra+2, #0
+                mov     ra+3, #0
+                mov     ra+4, #0
+        _ret_   mov     ra+5, #0
+
+e0              long    h0, h1, h2, h3, h4, h5, h6
+d4000           long    $4000
+d5001           long    $5001
+hb              res     1
+bcb             res     1
+vbb             res     1
+idx             res     1
+n               res     1
+m               res     1
+k               res     1
+cm              res     1
+zm              res     1
+u               res     1
+q               res     1
+r               res     1
+x               res     1
+t0              res     1
+t1              res     1
+ra              res     10
+rb              res     10
+rc              res     10
+
+                orgh
+hub
+bc              byte    1, 0, 2, 0, 3, 0, 4, 0, 5, 0, 6, 0, 0, 0, 0, 0
+vb              byte    $05
+                byte    $85, $01
+                byte    $FF, $FF, $03
+                byte    $80, $80, $80, $FF
+                byte    $7F
+                byte    $40
+                byte    $C0, $7F
+                byte    $FF, $FF, $FF, $FF
+                byte    $00
+                byte    $80, $00
+                byte    0[11]
+                alignl
+hrb             rfbyte  x
+                or      r, #1
+                byte    $A5
+                or      r, #2
+                or      r, #4
+                ret
+                alignl
+hrw             rfword  x
+                or      r, #1
+                word    $B6A5
+                or      r, #2
+                or      r, #4
+                ret

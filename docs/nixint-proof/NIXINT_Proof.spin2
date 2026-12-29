@@ -1,0 +1,163 @@
+'' =================================================================================================
+''  NIXINT_Proof.spin2 - Propeller 2 silicon: NIXINT1 in the cycle before a pending interrupt's CALLD
+''  does not cancel the interrupt. The routine is entered anyway, UNPROTECTED (INT1's state is idle
+''  while it runs), and if the source is still asserted the routine is re-entered without end.
+''
+''  Run it on any P2 board with DEBUG enabled (PNut / Propeller Tool: Ctrl+F10; PNut-TS / pnut-term-ts;
+''  FlexProp with -gbrk; Propeller Bench: tick DEBUG, Load RAM). It needs nothing connected.
+''  It takes about a second and ends with "PROOF DONE". Everything it prints is counted by the
+''  interrupt routine itself; nothing is assumed.
+''
+''  WHAT THE ROUTINES MEASURE
+''    ent    how many times the interrupt routine was ENTERED (its first instruction counts)
+''    state  INT1's state as the routine itself reads it with GETBRK D WCZ (bits 3:2 of D):
+''           %11 = "in its routine" (normal)   %10 = pending   %00 = idle
+''    iret1  IRET1 as the routine found it (the address it would return to)
+''
+''  PART 1  TRGINT1, then NOP      (control)  expected and seen: ent 1, state %11
+''  PART 2  TRGINT1, then NIXINT1             expected by the documentation: the interrupt is
+''          cancelled, ent 0.      SEEN ON SILICON: ent 1, state %00 - entered, and not protected.
+''  PART 3  CT1 passed (a source that STAYS asserted), the event moved one clock at a time across
+''          the code under test, 24 positions, three ways:
+''            A  NOP    / NOP     / NOP        control: ent 1 at every position
+''            B  NOP    / NIXINT1 / NOP        SEEN ON SILICON: at two adjacent positions the routine
+''                                             is entered 20,000 times (it would be for ever - this
+''                                             routine gets itself out after 20,000 passes) and IRET1
+''                                             is the routine's OWN first address
+''            C  STALLI / NIXINT1 / ALLOWI     the way round: never more than one entry
+''
+''  The mechanism (cog.sv): the interrupt's CALLD is fetched during the instruction that follows the
+''  one in which the event was taken up. If that instruction is NIXINTx, the state goes 10 -> 00 at
+''  its last clock, but the CALLD already fetched is not taken back, and executes.
+''
+''  Chip Gracey / Propeller Bench, December 2026. Measured on a P2 Edge (P2X8C4M64P) at 200 MHz.
+'' =================================================================================================
+CON _clkfreq = 200_000_000
+
+PUB go()
+  coginit(0, @proof, 0)
+
+DAT             org
+'-------------------------------------------------------------------------------------------------
+' PART 1 and PART 2: a one-shot source (TRGINT1). Is the routine entered, and in what state?
+'-------------------------------------------------------------------------------------------------
+proof           mov     ijmp1, #isrT
+                mov     ent, #0
+                mov     st, #0
+                trgint1                         ' INT1 becomes pending at this instruction's last clock
+                nop                             ' CONTROL: the CALLD is fetched during this instruction
+                nop
+                nop
+                nop
+                shr     st, #2
+                and     st, #3
+                debug("PART 1  TRGINT1 / NOP      (control) : routine entered ", udec_(ent), " time(s), INT1 state inside ", ubin_(st), "  <- expected: 1 time, %11 (in its routine)")
+
+                mov     ent, #0
+                mov     st, #0
+                trgint1                         ' INT1 becomes pending at this instruction's last clock
+                nixint1                         ' ... and NIXINT1 is the next instruction: it should cancel it
+                nop
+                nop
+                nop
+                shr     st, #2
+                and     st, #3
+                debug("PART 2  TRGINT1 / NIXINT1            : routine entered ", udec_(ent), " time(s), INT1 state inside ", ubin_(st), "  <- documented: 0 times (cancelled)")
+                cmp     ent, #0                 wz
+        if_nz   debug("        >>> NIXINT1 DID NOT CANCEL THE INTERRUPT. Its routine ran with INT1 marked idle (%0): unprotected.")
+        if_z    debug("        (NIXINT1 cancelled the interrupt here: this chip or simulator does not show the fault.)")
+
+'-------------------------------------------------------------------------------------------------
+' PART 3: a source that stays asserted (CT1 passed), moved one clock at a time across the three
+' instructions under test: way 0 = control, way 1 = NIXINT1 alone, way 2 = STALLI / NIXINT1 / ALLOWI
+'-------------------------------------------------------------------------------------------------
+                mov     way, #0
+waylp           mov     q, #0
+                mov     stuck, #0
+                cmp     way, #0                 wz
+        if_z    debug("PART 3A NOP / NOP / NOP            (control), CT1 event moved across it:")
+                cmp     way, #1                 wz
+        if_z    debug("PART 3B NOP / NIXINT1 / NOP        , CT1 event moved across it:")
+                cmp     way, #2                 wz
+        if_z    debug("PART 3C STALLI / NIXINT1 / ALLOWI  (the way round), CT1 event moved across it:")
+qlp             mov     ijmp1, #isrN
+                mov     ent, #0
+                mov     st, #0
+                mov     ir, #0
+                mov     s1, inop                ' build the three instructions under test
+                mov     s2, inop
+                mov     s3, inop
+                cmp     way, #1                 wz
+        if_z    mov     s2, inix
+                cmp     way, #2                 wz
+        if_z    mov     s1, istalli
+        if_z    mov     s2, inix
+        if_z    mov     s3, iallowi
+                nop                             ' (the patched instructions must not be the next two: pipeline)
+                nop
+                getct   tt
+                add     tt, #6                  ' the CT1 event: q clocks further on each time round
+                add     tt, q
+                addct1  tt, #0
+                setint1 #1                      ' INT1 := "CT1 passed"
+                getct   pad
+                getct   pad
+s1              nop                             ' <- the three instructions under test
+s2              nop
+s3              nop
+                getct   pad
+                getct   pad
+                getct   pad
+                getct   pad
+                waitx   #40
+resume          setint1 #0                      ' (the source off, anything still pending cancelled, for the next round)
+                nop
+                nixint1
+                shr     st, #2
+                and     st, #3
+                and     ir, ##$FFFFF
+                cmp     ent, #2                 wc
+        if_nc   add     stuck, #1
+        if_nc   debug("        position ", udec_(q), ": ROUTINE ENTERED ", udec_(ent), " TIMES - stuck in it. IRET1 at the first pass = ", uhex_(ir), " (the routine itself is at ", uhex_(aisr), "), state at the first pass ", ubin_(st))
+                add     q, #1
+                cmp     q, #24                  wc
+        if_c    jmp     #qlp
+                cmp     stuck, #0               wz
+        if_z    debug("        24 positions: the routine was entered at most once at every one. Clean.")
+        if_nz   debug("        24 positions: stuck in the routine at ", udec_(stuck), " of them.")
+                add     way, #1
+                cmp     way, #3                 wc
+        if_c    jmp     #waylp
+                debug("PROOF DONE")
+done            jmp     #done
+
+'-------------------------------------------------------------------------------------------------
+' The interrupt routines. They measure, and nothing else.
+'-------------------------------------------------------------------------------------------------
+isrT            getbrk  st                      wcz     ' the interrupt states as the routine sees them
+                add     ent, #1
+                reti1
+
+isrN            add     ent, #1                         ' its FIRST instruction: one count an entry
+                setint1 #0                              ' (turning the source off here does not help: see ent)
+                cmp     ent, #1                 wz
+        if_z    mov     ir, iret1                       ' at the first pass: where it would return to ...
+        if_z    getbrk  st                      wcz     ' ... and INT1's state, as the routine sees it
+                cmp     ent, lim                wz
+        if_z    mov     iret1, #resume                  ' after 20,000 entries: out by force, so the proof ends
+                reti1
+
+inop            nop
+inix            nixint1
+istalli         stalli
+iallowi         allowi
+aisr            long    isrN
+lim             long    20_000
+way             long    0
+q               long    0
+stuck           long    0
+ent             long    0
+st              long    0
+ir              long    0
+tt              long    0
+pad             long    0

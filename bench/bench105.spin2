@@ -1,0 +1,55 @@
+' P2 bench batch 105 (v117, item 6): two cog-core rows of docs/verilog-vs-simulator.md part 2 still open.
+'   aug-alt :: (row 16) AUGS #$1234_5600, then ALTS ix,#$10 (ix = 3), then MOV x,#5: x - is the AUGS spent on the
+'              ALTS's #S or kept for the MOV's? ($13 = spent on ALTS; $1234_5613 = kept for the MOV)
+'   hub400 :: (a control for the line below) OR r,#4 and a jump back written to hub $00400, and a JMP there: r
+'   (lut-end, taken out: OR r,#1 at $3FE, OR r,#2 at $3FF and on into that code at $400. On silicon it neither wrapped
+'   to $000 cleanly nor ran the hub code: one run restarted the program midway, the next hung. Not a defined thing.)
+'   old text: at hub $00400 OR r,#4 and a jump
+'              back - r ($7: execution went on into hub $400; if it wraps to cog $000 the program starts again, which
+'              the second start reports as "wrapped")
+' No jumpers.
+' BENCH-CLOCKS 20_000_000 200_000_000
+CON _clkfreq = 200_000_000
+
+PUB go()
+  coginit(0, @bench, 0)
+
+DAT             org
+bench           rdlong  x, mark
+                cmp     x, magic        wz
+        if_z    jmp     #wrapped
+                debug("BENCH 105 START")
+                mov     ix, #3
+                augs    #$1234_5600
+                alts    ix, #$10
+                mov     x, #5
+                debug("BENCH105 aug-alt :: ", uhex_(x), " ", uhex_(ix))
+
+                mov     r, #0
+                wrlong  t4, h400
+                wrlong  tj2, h404
+                jmp     #\$400
+back2           debug("BENCH105 hub400 :: ", uhex_(r))
+
+back            nop
+                debug("BENCH DONE")
+.l              jmp     #.l
+wrapped         wrlong  #0, mark
+                debug("BENCH105 lut-end :: wrapped")
+                debug("BENCH DONE")
+.l              jmp     #.l
+
+t1              or      r, #1
+t2              or      r, #2
+t4              or      r, #4
+tj              jmp     #\back
+tj2             jmp     #\back2
+a3fe            long    $1FE
+a3ff            long    $1FF
+h400            long    $400
+h404            long    $404
+mark            long    $3F00
+magic           long    $C0DE_105A
+ix              res     1
+x               res     1
+r               res     1

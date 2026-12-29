@@ -1,0 +1,110 @@
+' P2 bench batch 26: the async serial transmitter (%11110) on its own: when RDPIN's busy flag (C) clears and when IN
+' rises, clock by clock. No jumpers needed: P8 sends (8 bits, X = period << 16 | 7), nothing listens.
+' BENCH-CLOCKS 20_000_000 200_000_000
+'
+' For bit periods P = 10, 13, 40 and 100 clocks:
+'   busy P :: six numbers - CT, WAITX d (d = 0..5), WYPIN, WAITX 40 - d, then RDPIN WC until C = 0 (a 6-clock loop
+'                           that starts at the same time whatever d is): clocks from the CT to the first RDPIN that
+'                           saw C = 0
+'   in P   :: six numbers - CT, WAITX d, WYPIN, WAITX 6 - d, then TESTP WC until IN is high (likewise): clocks to the
+'                           first TESTP that saw it
+'   run P  :: one number  - ten bytes the way the DEBUG code sends them (wait while busy, WXPIN, WYPIN, repeat),
+'                           CT before the first WYPIN to CT after the tenth byte's busy clears
+' Batch 9 found DEBUG statements a few clocks longer or shorter in the simulator; they wait on this pin type.
+CON _clkfreq = 200_000_000
+
+PUB go()
+  coginit(0, @bench, 0)
+
+DAT             org
+bench           debug("BENCH 26 START")
+                mov     pidx, #0
+.p              alts    pidx, #ptab
+                mov     per, 0-0
+                mov     xv, per
+                shl     xv, #16
+                or      xv, #7
+                fltl    #8
+                wrpin   #%01_11110_0, #8           ' async TX, output enabled
+                wxpin   xv, #8
+                drvl    #8                          ' (DIR high: out of reset)
+                waitx   ##2000
+                ' busy
+                mov     d, #0
+.b              call    #quiet
+                getct   t0
+                waitx   d
+                wypin   #$55, #8
+                mov     w, #40                      ' (the polling starts at a fixed time from the CT, whatever d is)
+                sub     w, d
+                waitx   w
+.bw             rdpin   x, #8                       wc
+        if_c    jmp     #.bw
+                getct   t
+                sub     t, t0
+                altd    d, #r0
+                mov     0-0, t
+                incmod  d, #5                       wc
+        if_nc   jmp     #.b
+                debug("BENCH26 busy ", udec_(per), " :: ", udec_(r0), " ", udec_(r1), " ", udec_(r2), " ", udec_(r3), " ", udec_(r4), " ", udec_(r5))
+                ' IN
+                mov     d, #0
+.i              call    #quiet
+                getct   t0
+                waitx   d
+                wypin   #$55, #8
+                mov     w, #6
+                sub     w, d
+                waitx   w
+.iw             testp   #8                          wc
+        if_nc   jmp     #.iw
+                getct   t
+                sub     t, t0
+                altd    d, #r0
+                mov     0-0, t
+                incmod  d, #5                       wc
+        if_nc   jmp     #.i
+                debug("BENCH26 in ", udec_(per), " :: ", udec_(r0), " ", udec_(r1), " ", udec_(r2), " ", udec_(r3), " ", udec_(r4), " ", udec_(r5))
+                ' a run of ten bytes, DEBUG style
+                call    #quiet
+                mov     k, #10
+                getct   t0
+.r              rdpin   x, #8                       wc
+        if_c    jmp     #.r
+                wxpin   xv, #8
+                wypin   k, #8
+                djnz    k, #.r
+                waitx   #30
+.rw             rdpin   x, #8                       wc
+        if_c    jmp     #.rw
+                getct   t
+                sub     t, t0
+                debug("BENCH26 run ", udec_(per), " :: ", udec_(t))
+                incmod  pidx, #3                      wc
+        if_nc   jmp     #.p
+                fltl    #8
+                wrpin   #0, #8
+                debug("BENCH DONE")
+                jmp     #$
+
+' wait until the pin has been idle a while (the last frame out, IN high)
+quiet           rdpin   x, #8                       wc
+        if_c    jmp     #quiet
+        _ret_   waitx   ##3000
+
+ptab            long    10, 13, 40, 100
+pidx              long    0
+per             long    0
+xv              long    0
+d               long    0
+k               long    0
+x               long    0
+w               long    0
+t0              long    0
+t               long    0
+r0              long    0
+r1              long    0
+r2              long    0
+r3              long    0
+r4              long    0
+r5              long    0

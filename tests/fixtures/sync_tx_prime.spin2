@@ -1,0 +1,84 @@
+' Reproduces a Propeller Bench P_SYNC_TX bug that breaks Catalina's SD2 driver.
+' This is a copy of xmit_mmc from target\p2\cogsd2.t, with the same pins and modes.
+' It sends the CMD0 frame 40 00 00 00 00 95 with the SPI clock on P61 and MOSI on P59.
+'
+' Expected on P59 (SPI mode 3): 40 00 00 00 00 95
+' Bench sends:                  A5 A5 A5 A5 00 95
+' The Bench sends the Y from the first PINSTART (init_y) instead of the word
+' primed with WYPIN during the later reset. With init_y = -1 (as cogsd2.t uses)
+' the output is FF FF FF FF 00 95.
+
+CON
+  _clkfreq = 180_000_000
+  SD_DO = 58
+  SD_DI = 59
+  SD_CS = 60
+  SD_CK = 61
+
+DAT
+        org
+entry
+        wrpin   #0, #SD_CS
+        drvh    #SD_CS
+        ' clock pin: P_PULSE|P_OE|P_INVERT_OUTPUT|P_SYNC_IO, X=$00800100, Y=0
+        dirl    #SD_CK
+        wrpin   ckmode, #SD_CK
+        wxpin   ckx, #SD_CK
+        wypin   #0, #SD_CK
+        dirh    #SD_CK
+        ' tx pin: P_SYNC_TX|P_OE|(2<<24)|P_SYNC_IO, X=31 (32-bit continuous), Y=init_y
+        dirl    #SD_DI
+        wrpin   txmode, #SD_DI
+        wxpin   #31, #SD_DI
+        wypin   init_y, #SD_DI
+        dirh    #SD_DI
+        waitx   ##10000
+        drvl    #SD_CS
+        ' ---- xmit_mmc, 6 bytes from frame ----
+        mov     r3, ##@frame
+        mov     r2, #6
+        dirl    #SD_DI                  ' reset tx smartpin
+        setq    #1
+        rdlong  r0, r3                  ' first 2 longs into r0, r1
+        rev     r0
+        movbyts r0, #%00011011
+        wypin   r0, #SD_DI              ' first word primed during reset
+        dirh    #SD_DI
+        mov     r0, r2
+        shr     r2, #2 wz
+        shl     r0, #3                  ' bit count
+        wypin   r0, #SD_CK              ' begin SPI clocks
+        add     r3, #8
+        rev     r1
+        movbyts r1, #%00011011
+.tx_loop
+ if_nz  wypin   r1, #SD_DI
+ if_nz  rdlong  r1, r3
+ if_nz  add     r3, #4
+ if_nz  rev     r1
+ if_nz  movbyts r1, #%00011011
+.tx_wait
+ if_nz  testp   #SD_DI wc
+ if_nc_and_nz jmp #.tx_wait
+ if_nz  djnz    r2, #.tx_loop
+.tx_wait2
+        testp   #SD_CK wc
+ if_nc  jmp     #.tx_wait2
+        dirl    #SD_DI
+        wypin   init_y, #SD_DI
+        dirh    #SD_DI
+        drvh    #SD_CS
+        jmp     #$
+
+ckmode  long    P_PULSE|P_OE|P_INVERT_OUTPUT|P_SYNC_IO
+ckx     long    $00800100
+txmode  long    P_SYNC_TX|P_OE|(2<<24)|P_SYNC_IO
+init_y  long    $A5A5A5A5               ' cogsd2.t uses -1
+r0      res     1
+r1      res     1
+r2      res     1
+r3      res     1
+
+        orgh
+        alignl
+frame   byte    $40, $00, $00, $00, $00, $95, $AA, $55, $11, $22, $33, $44

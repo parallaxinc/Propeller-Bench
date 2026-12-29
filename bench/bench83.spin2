@@ -1,0 +1,116 @@
+' P2 bench batch 83 (v109): CT1 at the start of cog 0. bench81 found POLLCT1 = 0 there and a WAITCT1 that waited out
+' a 100_000-clock timeout, where cog.sv from reset (ct1_value = 0, the event the level !(CT - ct1_value)[31]) gives 1.
+' ct1_value is only reset with the chip: the boot ROM's last ADDCT1 target is still there. On silicon the event
+' comes 1.88 .. 2.00 M clocks after this code starts (CT = $9F_2E8A .. $A3_A4C7 over five runs, 20 and 200 MHz
+' programs alike); DEBUG does not touch it.
+'   ct1 :: POLLCT1's C at the start; is the wait for the event over 1 M clocks; is it under 3 M
+'   after-debug :: POLLCT1 after a DEBUG message (the level: still 1), the clocks a WAITCT1 takes then
+'   level :: POLLCT1 twice with nothing between but a wait (the flag is set again each clock while CT is past the
+'            target), and twice after a new ADDCT1 has passed
+'   fresh :: POLLSE1..4, POLLPAT, POLLFBW, POLLATN, POLLINT at the very start: what the boot ROM left set
+'   timeout :: WAITSE1 WCZ with a 100-clock timeout after a POLLSE1: C Z and the clocks past the timeout; then with
+'              CT1 10 M clocks away, WAITCT1 + timeout WCZ: C Z; WC only: C; WZ only: Z
+' No jumpers.
+' BENCH-CLOCKS 20_000_000 200_000_000
+CON _clkfreq = 200_000_000
+
+PUB go()
+  coginit(0, @bench, 0)
+
+DAT             org
+bench           pollct1                         wc
+                wrc     r0
+                pollse1                         wc
+                wrc     s0
+                pollse2                         wc
+                wrc     s1
+                pollse3                         wc
+                wrc     s2
+                pollse4                         wc
+                wrc     s3
+                pollpat                         wc
+                wrc     s4
+                pollfbw                         wc
+                wrc     s5
+                pollatn                         wc
+                wrc     s6
+                pollint                         wc
+                wrc     s7
+                getct   a
+                waitct1
+                getct   b
+                sub     b, a
+                cmp     b, ##1_000_000                  wc
+                wrnc    r1
+                cmp     b, ##3_000_000                  wc
+                wrc     r2
+                debug("BENCH83 ct1 :: ", udec_(r0), " ", udec_(r1), " ", udec_(r2))
+                pollct1                         wc
+                wrc     r0
+                getct   a
+                waitct1
+                getct   b
+                sub     b, a
+                debug("BENCH83 after-debug :: ", udec_(r0), " ", udec_(b))
+                pollct1                         wc
+                wrc     r0
+                waitx   ##1000
+                pollct1                         wc
+                wrc     r1
+                getct   a
+                addct1  a, #200
+                waitct1
+                pollct1                         wc
+                wrc     r2
+                waitx   #100
+                pollct1                         wc
+                wrc     r3
+                debug("BENCH83 level :: ", udec_(r0), " ", udec_(r1), " ", udec_(r2), " ", udec_(r3))
+                debug("BENCH83 fresh :: ", udec_(s0), " ", udec_(s1), " ", udec_(s2), " ", udec_(s3), " ", udec_(s4), " ", udec_(s5), " ", udec_(s6), " ", udec_(s7))
+                pollse1
+                getct   a
+                add     a, #100
+                setq    a
+                waitse1                         wcz
+                getct   b
+                wrc     r0
+                wrz     r1
+                sub     b, a
+                getct   a
+                addct1  a, ##10_000_000
+                getct   a
+                add     a, #100
+                setq    a
+                waitct1                         wcz
+                wrc     r2
+                wrz     r3
+                modcz   _clr, _clr              wcz
+                getct   a
+                add     a, #100
+                setq    a
+                waitct1                         wc
+                wrc     s0
+                modcz   _clr, _clr              wcz
+                getct   a
+                add     a, #100
+                setq    a
+                waitct1                         wz
+                wrz     s1
+                debug("BENCH83 timeout :: ", udec_(r0), " ", udec_(r1), " ", sdec_(b), " ", udec_(r2), " ", udec_(r3), " ", udec_(s0), " ", udec_(s1))
+                debug("BENCH DONE")
+.l              jmp     #.l
+
+r0              res     1
+s0              res     1
+s1              res     1
+s2              res     1
+s3              res     1
+s4              res     1
+s5              res     1
+s6              res     1
+s7              res     1
+r1              res     1
+r2              res     1
+r3              res     1
+a               res     1
+b               res     1

@@ -1,0 +1,22 @@
+{ addon 74HC595
+  SER=P8 SRCLK=P9 RCLK=P10 OE=P11 QHS=P12
+  Q0..Q7=P16..P23
+}
+CON _clkfreq = 20_000_000
+  SER = 8
+  SRCLK = 9
+  RCLK = 10
+  OE = 11
+PUB go() | i, v
+  pinl(SER addpins 3)
+  v := $A5
+  repeat i from 7 to 0
+    pinw(SER, (v >> i) & 1)
+    pinh(SRCLK)
+    pinl(SRCLK)
+  pinh(RCLK)
+  pinl(RCLK)
+  waitms(1)
+  debug(uhex_byte(pinr(16 addpins 7)))        ' reads $A5 back from the add-on's outputs
+  repeat
+    waitms(100)

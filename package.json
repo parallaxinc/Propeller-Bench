@@ -1,0 +1,51 @@
+{
+  "name": "p2-bench",
+  "productName": "Propeller Bench",
+  "version": "0.1.0",
+  "description": "A complete development environment for the Parallax Propeller 1 and 2 in a single HTML file: editor, Spin / Spin2 compilers, simulators, debugger and AI helper.",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "build:web": "node tools/gen-demo.js && node tools/gen-addon-guide.js && node tools/build-web.js",
+    "dist": "electron-builder",
+    "test": "npm run build:web && node tests/run.js && node tests/silicon.js",
+    "test:fast": "node tests/fast.js",
+    "test:changed": "node tests/fast.js --changed",
+    "build:helper": "node tools/build-helper.js",
+    "audit:space": "npm run build:web && node tests/space-audit.js"
+  },
+  "devDependencies": {
+    "electron": "^38.0.0",
+    "electron-builder": "^26.0.0",
+    "playwright": "^1.47.0"
+  },
+  "build": {
+    "appId": "com.example.spin2editor",
+    "files": [
+      "main.js",
+      "preload.js",
+      "index.html",
+      "src/**",
+      "fonts/**"
+    ],
+    "fileAssociations": [
+      {
+        "ext": "spin2",
+        "name": "Spin2 Source",
+        "role": "Editor"
+      }
+    ],
+    "win": {
+      "target": "nsis"
+    },
+    "mac": {
+      "target": "dmg",
+      "category": "public.app-category.developer-tools"
+    },
+    "linux": {
+      "target": "AppImage",
+      "category": "Development"
+    }
+  },
+  "license": "MIT"
+}

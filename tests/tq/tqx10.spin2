@@ -1,0 +1,136 @@
+' tqx10 (gen-x10.js): a CT1 interrupt landing at every clock of a run of mixed instructions, in cog RAM and in hub code.
+' A row: section, the interrupt's offset, c0 .. c8 less the first GETCT, the ISR's GETCT.
+CON _clkfreq = 200_000_000
+
+PUB go()
+  coginit(0, @bench, @hubbase)
+
+DAT             org
+bench           mov     ijmp1, #isr
+                mov     hp, ##(@hseq - @hubbase)
+                add     hp, ptra
+                mov     ptrb, ##(@hdata - @hubbase)
+                add     ptrb, ptra
+                mov     q, #0
+s0lp            call    #clear
+                getct   t0
+                mov     tt, t0
+                add     tt, #6
+                add     tt, q
+                addct1  tt, #0
+                setint1 #1
+                getct   c0
+                rdlong  x, ptrb
+                getct   c1
+                jmp     #A0
+                nop
+A0              getct   c2
+                call    #\sbr
+                getct   c4
+                qmul    x, x
+                getqx   y
+                getct   c5
+                wrlong  y, ptrb
+                waitx   #5
+                getct   c6
+                mov     n2, #2
+B0              nop
+                djnz    n2, #B0
+                getct   c7
+                rep     #2, #2
+                nop
+                nop
+                mov     x, ##$1234_5678
+                getct   c8
+                waitx   #30
+                setint1 #0
+                call    #fixup
+                debug("TQX10 cog ", udec_(q), " :: ", udec_reg_array_(#c0, #10))
+                add     q, #1
+                cmp     q, #190                wc
+        if_c    jmp     #s0lp
+                mov     q, #0
+s1lp            call    #clear
+                getct   t0
+                mov     tt, t0
+                add     tt, #6
+                add     tt, q
+                addct1  tt, #0
+                setint1 #1
+                call    hp
+                waitx   #30
+                setint1 #0
+                call    #fixup
+                debug("TQX10 hub ", udec_(q), " :: ", udec_reg_array_(#c0, #10))
+                add     q, #1
+                cmp     q, #190                wc
+        if_c    jmp     #s1lp
+                mov     q, #0
+                debug("BENCH DONE")
+done            jmp     #done
+isr             setint1 #0
+                getct   c9
+                reti1
+sbr             getct   c3
+                ret
+clear           mov     n, #9
+clr             altd    n, #c0
+                mov     0-0, #0
+                djnf    n, #clr
+                ret
+fixup           mov     n, #0
+fix             alts    n, #c0
+                mov     t, 0-0                  wz
+        if_nz   sub     t, t0
+                altd    n, #c0
+                mov     0-0, t
+                incmod  n, #9                   wc
+        if_nc   jmp     #fix
+                ret
+q               long    0
+n               long    0
+n2              long    0
+t               long    0
+t0              long    0
+tt              long    0
+x               long    0
+y               long    0
+hp              long    0
+c0              long    0
+c1              long    0
+c2              long    0
+c3              long    0
+c4              long    0
+c5              long    0
+c6              long    0
+c7              long    0
+c8              long    0
+c9              long    0
+                orgh
+hubbase
+hdata           long    $0123_4567, 0
+hseq
+                getct   c0
+                rdlong  x, ptrb
+                getct   c1
+                jmp     #A1
+                nop
+A1              getct   c2
+                call    #\sbr
+                getct   c4
+                qmul    x, x
+                getqx   y
+                getct   c5
+                wrlong  y, ptrb
+                waitx   #5
+                getct   c6
+                mov     n2, #2
+B1              nop
+                djnz    n2, #B1
+                getct   c7
+                rep     #2, #2
+                nop
+                nop
+                mov     x, ##$1234_5678
+                getct   c8
+                ret

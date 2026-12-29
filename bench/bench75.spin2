@@ -1,0 +1,73 @@
+' P2 bench batch 75: POLLXMT against an XMT arriving the clock after it. A cog keeps the streamer's buffer full the
+' way bench/streamer-modes.spin2 does (XCONT, then POLLXMT in a loop until the buffer empties, then XCONT again); at
+' rates that drift against the poll loop, an XMT sooner or later lands on the clock after a POLLXMT. If POLLXMT's
+' clear threw it away the loop would wait forever (the simulator did: the Streamer window went idle). No jumpers;
+' the mode drives nothing.
+' BENCH-CLOCKS 200_000_000
+'
+'   K F P :: n left   K 0 = POLLXMT WC, 1 = JXMT; F = SETXFRQ, P = WAITX in the poll loop (its period 10 + P
+'                     clocks): commands of 4 samples queued, up to 300 (n), and the polls left of 200_000 (0 = stalled)
+CON _clkfreq = 200_000_000
+  XMODE = %0000_0000 << 24                   ' immediate 32 x 1-bit to DAC, no pin output
+  NF = 8
+
+PUB go()
+  coginit(0, @bench, 0)
+
+DAT             org
+bench           debug("BENCH 75 START")
+                mov     fi, #0
+.lf             alts    fi, #ftab
+                mov     f, 0-0
+                mov     pad, #0
+.lp             mov     kind, #0
+                call    #run
+                mov     kind, #1
+                call    #run
+                add     pad, #1
+                cmp     pad, #4                     wz
+        if_nz   jmp     #.lp
+                add     fi, #1
+                cmp     fi, #NF                     wz
+        if_nz   jmp     #.lf
+                debug("BENCH DONE")
+                jmp     #$
+
+run             setxfrq f
+                mov     d, ##XMODE | 4
+                mov     n, #0
+                mov     left, ##200_000
+                xinit   d, #0
+                pollxmt
+                tjnz    kind, #.jloop
+.loop           xcont   d, #0
+.w              waitx   pad
+                pollxmt                             wc
+        if_c    jmp     #.got
+                djnz    left, #.w
+                jmp     #.out
+.jloop          xcont   d, #0
+.jw             waitx   pad
+                jxmt    #.jgot
+                djnz    left, #.jw
+                jmp     #.out
+.jgot           add     n, #1
+                cmp     n, ##300                    wz
+        if_nz   jmp     #.jloop
+                jmp     #.out
+.got            add     n, #1
+                cmp     n, ##300                    wz
+        if_nz   jmp     #.loop
+.out            xstop
+                debug("BENCH75 ", udec_(kind), " ", uhex_long_(f), " ", udec_(pad), " :: ", udec_(n), " ", udec_(left))
+                ret
+
+ftab            long    $0745_D174, $0800_0000, $0123_4567, $1234_5678, $0333_3333, $0AAA_AAAB, $2000_0001, $0FFF_FFFF
+
+f               long    0
+fi              long    0
+pad             long    0
+kind            long    0
+d               long    0
+n               long    0
+left            long    0

@@ -1,0 +1,11 @@
+P2 ROM reply [Prop_Ver G], COM12, 2000000 baud, RAM
+.Cog0  INIT $0000_0000 $0000_0000 load
+Cog0  INIT $0000_0FA8 $0000_33D4 jump
+Cog1  INIT $0000_0FA8 $0000_2864 jump
+Cog2  INIT $0000_0FA8 $0000_2C64 jump
+Cog0  Worker A: completed[0] = 32, errors[0] = 0, firstBad[0] = 0, firstStage[0] = 0
+Cog0  Worker B: completed[1] = 32, errors[1] = 0, firstBad[1] = 0, firstStage[1] = 0
+Cog0  Worker cycles: workerElapsed[0] = 25_080_320, workerElapsed[1] = 25_999_224
+Cog0  Elapsed cycles: elapsed = 26_000_064
+Cog0  CONCURRENT PASS
+

@@ -1,0 +1,33 @@
+' A DAC pin's own ADC (OUT high) reads its own node (bench60): P0 a 990R DAC at 128 (1.65 V) jumpered to P2, P1
+' counting P0's bitstream (SINC2, A = P0); P2 then pulls the node with its 1k5 drive high and low. Also the 600R/2V
+' mode's measured full scale (1.884 V) read by P2. Results to hub $7000..
+CON _clkfreq = 200_000_000
+PUB go()
+  wrpin(0, P_DAC_990R_3V | 128 << 8)
+  pinh(0)                                        ' OUT high: the DAC pin's own ADC runs
+  pinstart(1, P_MINUS1_A | P_ADC, %00_1101, 0)
+  long[$7000] := conv(1)
+  pinstart(2, P_ADC | P_ADC_1X | P_OE | P_HIGH_1K5 | P_LOW_1K5, %00_1101, 0)
+  pinwrite(2, 1)
+  long[$7004] := conv(1)
+  long[$7008] := conv(2)
+  pinwrite(2, 0)
+  long[$700C] := conv(1)
+  pinl(0)                                        ' OUT low: its ADC off (IN 0)
+  long[$7010] := conv(1)
+  pinclear(2)
+  wrpin(0, P_DAC_600R_2V | 255 << 8)
+  pinstart(2, P_ADC | P_ADC_1X, %00_1101, 0)
+  long[$7014] := conv(2)
+  long[$7018] := 1
+  repeat
+
+PRI conv(p) : r
+  waitus(100)
+  akpin(p)
+  repeat until pinr(p)
+  akpin(p)
+  repeat until pinr(p)
+  akpin(p)
+  repeat until pinr(p)
+  r := rdpin(p)

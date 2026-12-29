@@ -1,0 +1,21 @@
+Cog0  INIT $0000_0000 $0000_0000 load
+Cog0  INIT $0000_0FA8 $0000_1E40 jump
+Cog0  INIT $0000_1890 $0000_0000 load
+Cog0  BENCH 93 START
+Cog0  BENCH93 wrpin-run :: 10_008 5 8
+Cog0  BENCH93 stale-y :: 4 4 3 3
+Cog0  BENCH93 wx-pwm :: 5_008 5_000 660_368 5_000
+Cog0  BENCH93 wx-nco :: 1_400 800
+Cog0  BENCH93 pwm-edge :: 3 132_069
+Cog0  BENCH93 wy0 :: 2 1
+Cog0  BENCH93 timer 10011-4 :: 0 0
+Cog0  BENCH93 timer 10011-0 :: 0 0
+Cog0  BENCH93 timer 10101-0 :: 0 0
+Cog0  BENCH93 timer 10111-0 :: 0 0
+Cog0  BENCH93 timer 10100-4 :: 0 0
+Cog0  BENCH93 timer 10100-4 y2 :: 0 0
+Cog0  BENCH93 timer 10110-500 :: 0 0
+Cog0  BENCH93 timer 10010-0 :: 0 1
+Cog0  BENCH93 sync-io :: 16 17 59 55
+Cog0  BENCH93 filt-smart :: 5 10 0 5 112 96
+Cog0  BENCH DONE

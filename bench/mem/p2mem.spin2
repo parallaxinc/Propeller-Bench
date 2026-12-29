@@ -1,0 +1,577 @@
+'' p2mem - the host's hands on a P2 board's boot flash and SD card (Propeller Bench, v186; the card: v188).
+'' Loaded into RAM by the ROM's loader (nothing is installed), it takes commands on P63 and answers on P62, 8N1, at
+'' the rate in the long at offset 4 of the image - the host writes the rate it loaded at into it (2,000,000 as
+'' compiled). All numbers are little-endian. The flash is the board's own: P58 DO, P59 DI, P60 CLK, P61 CS.
+'' The clock is 200 MHz from a 20 MHz crystal (the P2 Edge and Eval boards).
+''
+''   "V"                           -> "PM2", version (1 byte), the clock frequency (4 bytes)
+''   "I"                           -> the flash's JEDEC ID (3 bytes: maker, kind, size as a power of 2), status register 1
+''   "B" baud (4)                  -> "b" at the old rate, then both sides use the new one (the host then asks "V")
+''   "R" address (4) count (4)     -> count bytes, then (4) their sum + the address + the count
+''   "W" address (4) 256 bytes sum (1) -> "K" programmed, "E" the sum did not match (nothing done), "N" the flash stayed
+''                                    busy. One page (the address a multiple of 256; bits may only go from 1 to 0:
+''                                    erase first). The sum is the low byte of the 256 bytes' and the address's four
+''                                    bytes' total. With the address's bit 31 set nothing is programmed ("K" or "E").
+''   "E" address (4) opcode (1) sum (1) -> "K" erased, "E", "N". The opcode is the flash's: $20 erases the 4 KB sector
+''                                    the address is in, $D8 the 64 KB block. The sum: of the five bytes before it.
+''   "S"                           -> the SD card (the socket's: CS P60, CLK P61, DI P59, DO P58) is started: "K", its
+''                                    kind (1: addressed by byte, 2: by block - SDHC / SDXC), its CSD register (16 bytes:
+''                                    the host works the size out); or "N", the step that failed (1 CMD0, 2 CMD8,
+''                                    3 ACMD41 - it never became ready, 4 CMD58, 5 CMD9), the card's last answer
+''   "D" sector (4) count (4)      -> count * 512 bytes, then (4) their sum + the sector + the count. If the card
+''                                    fails, zeros are sent for what is missing and the sum is inverted.
+''   "U" sector (4) 512 bytes sum (1) -> "K" written, "E" the sum did not match (nothing done), "N" the card refused
+''                                    (or was not started). The sum: the low byte of the 512 bytes' and the sector's
+''                                    four bytes' total.
+''   "X"                           -> "x", then the chip resets
+'' The flash and the card share their pins (each one's clock is the other's select), so whichever was used last is
+'' let go before the other is spoken to.
+CON
+  _clkfreq = 200_000_000
+  VERSION  = 2
+  RXP = 63, TXP = 62
+  F_DO = 58, F_DI = 59, F_CLK = 60, F_CS = 61
+  BUF = $4000                                   ' a page waits here (hub)
+
+DAT           org     0
+entry         jmp     #start
+baud          long    2_000_000                 ' the host's rate (found in the image by this value)
+start         call    #setbaud                  ' (the compiler's own start-up code has set the clock: _clkfreq)
+              drvl    #F_DI
+              fltl    #F_DO
+              call    #useflash
+              mov     d, #$66                   ' the flash out of whatever a program left it in: reset ...
+              call    #cmd1
+              mov     d, #$99
+              call    #cmd1
+              waitx   ##clkfreq_ / 1000
+              mov     d, #$AB                   ' ... and out of power-down
+              call    #cmd1
+              waitx   ##clkfreq_ / 1000
+
+main          call    #rx
+              cmp     d, #"R"         wz
+        if_z  jmp     #c_read
+              cmp     d, #"W"         wz
+        if_z  jmp     #c_write
+              cmp     d, #"U"         wz
+        if_z  jmp     #c_sdwrite
+              cmp     d, #"D"         wz
+        if_z  jmp     #c_sdread
+              cmp     d, #"E"         wz
+        if_z  jmp     #c_erase
+              cmp     d, #"S"         wz
+        if_z  jmp     #c_sdinit
+              cmp     d, #"V"         wz
+        if_z  jmp     #c_ver
+              cmp     d, #"I"         wz
+        if_z  jmp     #c_id
+              cmp     d, #"B"         wz
+        if_z  jmp     #c_baud
+              cmp     d, #"X"         wz
+        if_z  jmp     #c_exit
+              jmp     #main                     ' anything else: not for us
+
+c_ver         mov     d, #"P"
+              call    #tx
+              mov     d, #"M"
+              call    #tx
+              mov     d, #"2"
+              call    #tx
+              mov     d, #VERSION
+              call    #tx
+              mov     a, ##clkfreq_
+              call    #txlong
+              jmp     #main
+
+c_id          call    #useflash
+              drvl    #F_CS
+              mov     d, #$9F
+              call    #spi_out
+              mov     n2, #3
+.l            call    #spi_in
+              call    #tx
+              djnz    n2, #.l
+              drvh    #F_CS
+              call    #status
+              call    #tx
+              jmp     #main
+
+c_baud        call    #rxlong
+              mov     d, #"b"
+              call    #tx
+              call    #txdone
+              mov     baud, a
+              call    #setbaud
+              jmp     #main
+
+c_exit        mov     d, #"x"
+              call    #tx
+              call    #txdone
+              waitx   ##clkfreq_ / 50
+              call    #useflash
+              fltl    #F_CS
+              fltl    #F_CLK
+              fltl    #F_DI
+              hubset  ##$1000_0000              ' reset
+
+' ---- read: address, count -> the bytes, then their sum + address + count
+c_read        call    #rxlong
+              mov     adr, a
+              call    #rxlong
+              mov     cnt, a          wz
+              mov     sum, adr
+              add     sum, cnt
+        if_z  jmp     #.done
+              call    #useflash
+              drvl    #F_CS
+              mov     d, #$03
+              call    #spi_out
+              call    #out_adr
+.l            call    #spi_in
+              add     sum, d
+              call    #tx
+              djnz    cnt, #.l
+              drvh    #F_CS
+.done         mov     a, sum
+              call    #txlong
+              jmp     #main
+
+' ---- program a page: address, 256 bytes, sum
+c_write       call    #rxlong
+              mov     adr, a
+              mov     sum, #0
+              call    #adrsum
+              mov     ptra, ##BUF
+              mov     cnt, #256
+.l            call    #rx
+              wrbyte  d, ptra++
+              add     sum, d
+              djnz    cnt, #.l
+              call    #rx                       ' the sum
+              and     sum, #$FF
+              cmp     sum, d          wz
+              mov     d, #"E"
+        if_nz jmp     #answer
+              testb   adr, #31        wc        ' only a rehearsal?
+              mov     d, #"K"
+        if_c  jmp     #answer
+              call    #useflash
+              call    #wren
+              drvl    #F_CS
+              mov     d, #$02
+              call    #spi_out
+              call    #out_adr
+              mov     ptra, ##BUF
+              mov     cnt, #256
+.p            rdbyte  d, ptra++
+              call    #spi_out
+              djnz    cnt, #.p
+              drvh    #F_CS
+finish        call    #waitbusy                 ' C: it stayed busy
+              mov     d, #"K"
+        if_c  mov     d, #"N"
+answer        call    #tx
+              jmp     #main
+
+' ---- erase: address, the flash's opcode, sum
+c_erase       call    #rxlong
+              mov     adr, a
+              call    #rx
+              mov     opc, d
+              call    #rx                       ' the sum
+              mov     sum, opc
+              call    #adrsum
+              and     sum, #$FF
+              cmp     sum, d          wz
+              mov     d, #"E"
+        if_nz jmp     #answer
+              call    #useflash
+              call    #wren
+              drvl    #F_CS
+              mov     d, opc
+              call    #spi_out
+              call    #out_adr
+              drvh    #F_CS
+              jmp     #finish
+
+' ---- the flash
+cmd1          drvl    #F_CS                     ' a command of one byte (d)
+              call    #spi_out
+              drvh    #F_CS
+              ret
+wren          mov     d, #$06
+              jmp     #cmd1
+status        drvl    #F_CS                     ' status register 1 -> d
+              mov     d, #$05
+              call    #spi_out
+              call    #spi_in
+              drvh    #F_CS
+              ret
+waitbusy      mov     n2, ##2_500_000           ' until BUSY clears (about 4 s at most) -> C: it did not
+.l            call    #status
+              testb   d, #0           wc
+        if_nc ret
+              djnz    n2, #.l
+              ret
+out_adr       mov     t2, adr                   ' the address's low 24 bits, the highest byte first
+              shl     t2, #8
+              mov     n2, #3
+.l            rol     t2, #8
+              mov     d, t2
+              call    #spi_out
+              djnz    n2, #.l
+              ret
+adrsum        mov     t2, adr                   ' the address's four bytes into the sum
+              mov     n2, #4
+.l            mov     t, t2
+              and     t, #$FF
+              add     sum, t
+              shr     t2, #8
+              djnz    n2, #.l
+              ret
+spi_out       shl     d, #24                    ' d's low byte, the highest bit first (mode 0), on the clock pin in ck
+              rep     @.e, #8
+              shl     d, #1           wc
+              drvc    #F_DI
+              waitx   thalf
+              drvh    ck
+              waitx   thalf
+              drvl    ck
+.e            ret
+spi_in        drvh    #F_DI                     ' a byte -> d (DI high meanwhile: the card wants it so)
+              mov     d, #0
+              rep     @.e, #8
+              waitx   tin                     ' the falling edge goes out through the pin's stages, the chip answers
+              testp   #F_DO           wc        ' (6 ns the flash, 14 the card), and its bit comes in: about 9 clocks
+              rcl     d, #1
+              drvh    ck
+              waitx   thalf
+              drvl    ck
+.e            ret
+useflash      cmp     mode, #1        wz        ' the flash's turn: the card, if it was spoken to, lets go of DO
+        if_z  call    #sd_off
+              mov     mode, #0
+              mov     ck, #F_CLK
+              mov     thalf, #2
+              mov     tin, #10
+              drvh    #F_CS
+              drvl    #F_CLK
+              ret
+
+' ---- the SD card: its CS is the flash's CLK, its CLK the flash's CS
+usesd         mov     mode, #1
+              mov     ck, #F_CS
+              drvh    #F_CLK                    ' the card's CS high ...
+              drvl    #F_CS                     ' ... and its clock low
+              mov     thalf, #2
+              mov     tin, #10
+              ret
+sd_off        drvh    #F_CLK                    ' CS high and eight clocks: the card lets go of DO
+              mov     d, #$FF
+              jmp     #spi_out
+sd_cmd        mov     d, #$FF                   ' the command in opc, its argument in a, its CRC in crc -> r1 ($FF: no answer)
+              call    #spi_out
+              mov     d, opc
+              call    #spi_out
+              mov     t2, a
+              mov     n2, #4
+.a            rol     t2, #8
+              mov     d, t2
+              call    #spi_out
+              djnz    n2, #.a
+              mov     d, crc
+              call    #spi_out
+              mov     n2, #16
+.r            call    #spi_in
+              testb   d, #7           wc
+        if_c  djnz    n2, #.r
+              mov     r1, d
+              ret
+sd_go         drvl    #F_CLK                    ' a whole command that has only its R1: select, send, let go
+              call    #sd_cmd
+              jmp     #sd_off
+sd_adr        mov     a, adr                    ' the sector as the card wants it (kind 1: the byte's address)
+              cmp     sdtype, #1      wz
+        if_z  shl     a, #9
+              ret
+sd_token      mov     n2, ##3_000_000           ' until the data's start token $FE (about 0.4 s at most) -> Z: it came
+.l            call    #spi_in
+              cmp     d, #$FE         wz
+        if_z  ret
+              djnz    n2, #.l
+              modz    _clr            wz
+              ret
+
+' ---- serial: the smart pins
+setbaud       mov     t, ##clkfreq_             ' the bit period, 16.6 bits: clkfreq * $1_0000 / baud
+              shl     t, #16
+              setq    ##clkfreq_ >> 16
+              qdiv    t, baud
+              getqx   t
+              and     t, ##$FFFF_FC00
+              or      t, #7                     ' 8 bits
+              fltl    #RXP
+              fltl    #TXP
+              wrpin   ##P_ASYNC_RX, #RXP
+              wxpin   t, #RXP
+              wrpin   ##P_ASYNC_TX | P_OE, #TXP
+              wxpin   t, #TXP
+              dirh    #RXP
+              dirh    #TXP
+              ret
+rx            testp   #RXP             wc        ' a byte -> d
+        if_nc jmp     #rx
+              rdpin   d, #RXP
+              shr     d, #24
+              ret
+rxlong        mov     n, #4                     ' four bytes -> a
+.b            call    #rx
+              shr     a, #8
+              shl     d, #24
+              or      a, d
+              djnz    n, #.b
+              ret
+tx            wypin   d, #TXP                    ' d's low byte out; back when the pin can take another
+              waitx   #6                        ' (IN falls a few clocks after the WYPIN)
+.w            testp   #TXP             wc
+        if_nc jmp     #.w
+              ret
+txlong        mov     n, #4                     ' a, the low byte first
+.b            mov     d, a
+              call    #tx
+              shr     a, #8
+              djnz    n, #.b
+              ret
+txdone        rdpin   t, #TXP          wc        ' until the last byte has left the pin, and a little
+        if_c  jmp     #txdone
+              waitx   ##clkfreq_ / 5000
+              ret
+
+mode          long    0                         ' 0: the flash was spoken to last, 1: the card
+sdtype        long    0                         ' 0: the card is not started; 1: addressed by byte; 2: by block
+d             res     1
+ck            res     1
+thalf           res     1
+tin         res     1
+r1            res     1
+crc           res     1
+hcs           res     1
+stage         res     1
+bad           res     1
+t             res     1
+t2            res     1
+a             res     1
+n             res     1
+n2            res     1
+adr           res     1
+cnt           res     1
+sum           res     1
+opc            res     1
+
+' ---- the card's commands run from the hub (the cog is full): the bit loops and the serial stay in the cog
+              orgh
+c_sdinit      call    #usesd
+              mov     sdtype, #0
+              mov     thalf, #250                 ' under 400 kHz until it is ready
+              mov     tin, #258
+              mov     n, #10                    ' 80 clocks with CS high
+.p            mov     d, #$FF
+              call    #spi_out
+              djnz    n, #.p
+              mov     stage, #1                 ' CMD0: into SPI mode, idle. Asked up to 20 times: a card that was
+              mov     cnt, #20                  ' left in the middle of something answers the first with rubbish
+.z            mov     opc, #$40
+              mov     a, #0
+              mov     crc, #$95
+              call    #sd_go
+              cmp     r1, #1          wz
+        if_z  jmp     #.idle
+              mov     n, #64                    ' (clocks for whatever it was doing to run out)
+.f            mov     d, #$FF
+              call    #spi_out
+              djnz    n, #.f
+              djnz    cnt, #.z
+              jmp     #.fail
+.idle
+              mov     stage, #2                 ' CMD8: a version 2 card answers 1 and echoes $1AA
+              mov     opc, #$48
+              mov     a, #$1AA
+              mov     crc, #$87
+              drvl    #F_CLK
+              call    #sd_cmd
+              mov     n, #4
+.e            call    #spi_in
+              djnz    n, #.e
+              call    #sd_off
+              mov     hcs, #0
+              cmp     r1, #1          wz
+        if_z  bith    hcs, #30                  ' (an old card refuses CMD8: no HCS for it)
+              mov     stage, #3                 ' ACMD41 until it leaves idle (2 s at most)
+              mov     cnt, ##2000
+.l            mov     opc, #$77
+              mov     a, #0
+              mov     crc, #$65
+              call    #sd_go
+              mov     opc, #$69
+              mov     a, hcs
+              mov     crc, #$77
+              call    #sd_go
+              cmp     r1, #0          wz
+        if_z  jmp     #.ready
+              waitx   ##clkfreq_ / 1000
+              djnz    cnt, #.l
+              jmp     #.fail
+.ready        mov     stage, #4                 ' CMD58: the OCR - CCS says how it is addressed
+              mov     opc, #$7A
+              mov     a, #0
+              mov     crc, #$FD
+              drvl    #F_CLK
+              call    #sd_cmd
+              call    #spi_in
+              mov     t, d
+              mov     n, #3
+.o            call    #spi_in
+              djnz    n, #.o
+              call    #sd_off
+              cmp     r1, #0          wz
+        if_nz jmp     #.fail
+              mov     sdtype, #1
+              testb   t, #6           wc
+        if_c  mov     sdtype, #2
+              mov     thalf, #2                   ' ready: full speed
+              mov     tin, #10
+              mov     stage, #5                 ' CMD9: the CSD register
+              mov     opc, #$49
+              mov     a, #0
+              mov     crc, #$AF
+              drvl    #F_CLK
+              call    #sd_cmd
+              cmp     r1, #0          wz
+        if_z  call    #sd_token
+        if_nz jmp     #.fail0
+              mov     ptra, ##BUF
+              mov     n, #18                    ' 16 bytes and their CRC
+.c            call    #spi_in
+              wrbyte  d, ptra++
+              djnz    n, #.c
+              call    #sd_off
+              mov     d, #"K"
+              call    #tx
+              mov     d, sdtype
+              call    #tx
+              mov     ptra, ##BUF
+              mov     n, #16
+.s            rdbyte  d, ptra++
+              call    #tx
+              djnz    n, #.s
+              jmp     #main
+.fail0        mov     sdtype, #0
+.fail         call    #sd_off
+              mov     d, #"N"
+              call    #tx
+              mov     d, stage
+              call    #tx
+              mov     d, r1
+              call    #tx
+              jmp     #main
+
+' ---- read sectors: sector, count -> count * 512 bytes, then their sum + sector + count
+c_sdread      call    #rxlong
+              mov     adr, a
+              call    #rxlong
+              mov     cnt, a          wz
+              mov     sum, adr
+              add     sum, cnt
+              mov     bad, #0
+        if_z  jmp     #.done
+              cmp     sdtype, #0      wz
+        if_z  mov     bad, #1
+        if_nz call    #usesd
+.s            mov     ptra, ##BUF
+              tjnz    bad, #.send
+              call    #sd_adr
+              mov     opc, #$51                 ' CMD17
+              mov     crc, #$FF
+              drvl    #F_CLK
+              call    #sd_cmd
+              cmp     r1, #0          wz
+        if_z  call    #sd_token
+        if_nz mov     bad, #1
+        if_nz jmp     #.off
+              mov     n, ##514                  ' the block and its CRC
+.r            call    #spi_in
+              wrbyte  d, ptra++
+              djnz    n, #.r
+.off          call    #sd_off
+              mov     ptra, ##BUF
+.send         mov     n, ##512
+.t            rdbyte  d, ptra++
+              cmp     bad, #0         wz
+        if_nz mov     d, #0
+              add     sum, d
+              call    #tx
+              djnz    n, #.t
+              add     adr, #1
+              djnz    cnt, #.s
+.done         cmp     bad, #0         wz
+        if_nz not     sum
+              mov     a, sum
+              call    #txlong
+              jmp     #main
+
+' ---- write a sector: sector, 512 bytes, sum
+c_sdwrite     call    #rxlong
+              mov     adr, a
+              mov     sum, #0
+              call    #adrsum
+              mov     ptra, ##BUF
+              mov     cnt, ##512
+.l            call    #rx
+              wrbyte  d, ptra++
+              add     sum, d
+              djnz    cnt, #.l
+              call    #rx                       ' the sum
+              and     sum, #$FF
+              cmp     sum, d          wz
+              mov     d, #"E"
+        if_nz jmp     #answer
+              cmp     sdtype, #0      wz
+              mov     d, #"N"
+        if_z  jmp     #answer
+              call    #usesd
+              call    #sd_adr
+              mov     opc, #$58                 ' CMD24
+              mov     crc, #$FF
+              drvl    #F_CLK
+              call    #sd_cmd
+              cmp     r1, #0          wz
+        if_nz jmp     #.no
+              mov     d, #$FF
+              call    #spi_out
+              mov     d, #$FE                   ' the data's start token
+              call    #spi_out
+              mov     ptra, ##BUF
+              mov     cnt, ##512
+.w            rdbyte  d, ptra++
+              call    #spi_out
+              djnz    cnt, #.w
+              mov     d, #$FF                   ' a CRC (not checked in SPI mode)
+              call    #spi_out
+              mov     d, #$FF
+              call    #spi_out
+              call    #spi_in                   ' the data response: xxx0_0101 accepted
+              and     d, #$1F
+              cmp     d, #5           wz
+        if_nz jmp     #.no
+              mov     n2, ##6_000_000           ' DO low while it programs (about 0.7 s at most)
+.b            call    #spi_in
+              cmp     d, #0           wz
+        if_nz jmp     #.ok
+              djnz    n2, #.b
+.no           call    #sd_off
+              mov     d, #"N"
+              jmp     #answer
+.ok           call    #sd_off
+              mov     d, #"K"
+              jmp     #answer

@@ -1,0 +1,48 @@
+' The pins' OTHER output (TT = %1x): odd pins = NOT the even neighbour's OUT / output, even pins = noise from the
+' hub's generator; BIT_DAC with OTHER. Results to hub $7000..:
+'   $7000..$700C : INA after: P10 DIR high OUT high; OUT low; P10 DIR low, OUT high (no cog drives it: out_loc 0); P10 inverted, OUT high
+'   $7010 + 4 * i: 64 INA samples while P12 (noise) and P13 (OTHER = !P12) run
+'   $7204 / $7208 : 1 after P4 went high / low (P5's DAC level follows NOT P4)
+'   $7200 : 1 when done
+CON _clkfreq = 200_000_000
+
+PUB go() | i
+  wrpin(11, P_TT_10)
+  pinl(11)
+  pinh(10)
+  waitus(1)
+  long[$7000] := ina
+  pinl(10)
+  waitus(1)
+  long[$7004] := ina
+  pinf(10)
+  outa.[10] := 1
+  waitus(1)
+  long[$7008] := ina
+  wrpin(10, P_INVERT_OUTPUT)
+  pinh(10)
+  waitus(1)
+  long[$700C] := ina
+  wrpin(12 addpins 1, P_TT_10)
+  pinl(12 addpins 1)
+  waitus(1)
+  org
+        mov     pr1, ##$7010
+        rep     #3, #64
+        mov     pr0, ina
+        wrlong  pr0, pr1
+        add     pr1, #4
+  end
+  ' BIT_DAC with OTHER: P4 a plain output, P5 a DAC (TT = %11) following it; P6 a DAC putting out noise
+  wrpin(5, P_DAC_990R_3V | P_TT_11 | $F8 << 8)
+  wrpin(6, P_DAC_990R_3V | P_TT_11 | $F8 << 8)
+  pinh(4)
+  pinh(5 addpins 1)
+  waitus(1)
+  long[$7204] := 1
+  waitms(1)
+  pinl(4)
+  waitus(1)
+  long[$7208] := 1
+  long[$7200] := 1
+  repeat

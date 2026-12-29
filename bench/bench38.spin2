@@ -1,0 +1,202 @@
+' P2 bench batch 38: what follows a DEBUG statement. After debug("x"), j NOPs (j = 0..7), WAITX ##1000, then COGID or
+' a RDLONG is timed (CT before and after): its hub/sys wait shows where the debugger handed back in the cycle.
+' BENCH-CLOCKS 20_000_000 200_000_000
+'
+'   cogid / rdlong :: eight costs, j = 0..7
+CON _clkfreq = 200_000_000
+
+VAR long v
+
+PUB go()
+  coginit(0, @bench, @v)
+
+DAT             org
+bench           debug("BENCH 38 START")
+                mov     bp, ptra
+                debug("x")
+
+                waitx   ##1000
+                getct   a
+                cogid   r
+                getct   b
+                sub     b, a
+                mov     res0, b
+                debug("x")
+                nop
+                waitx   ##1000
+                getct   a
+                cogid   r
+                getct   b
+                sub     b, a
+                mov     res1, b
+                debug("x")
+                nop
+                nop
+                waitx   ##1000
+                getct   a
+                cogid   r
+                getct   b
+                sub     b, a
+                mov     res2, b
+                debug("x")
+                nop
+                nop
+                nop
+                waitx   ##1000
+                getct   a
+                cogid   r
+                getct   b
+                sub     b, a
+                mov     res3, b
+                debug("x")
+                nop
+                nop
+                nop
+                nop
+                waitx   ##1000
+                getct   a
+                cogid   r
+                getct   b
+                sub     b, a
+                mov     res4, b
+                debug("x")
+                nop
+                nop
+                nop
+                nop
+                nop
+                waitx   ##1000
+                getct   a
+                cogid   r
+                getct   b
+                sub     b, a
+                mov     res5, b
+                debug("x")
+                nop
+                nop
+                nop
+                nop
+                nop
+                nop
+                waitx   ##1000
+                getct   a
+                cogid   r
+                getct   b
+                sub     b, a
+                mov     res6, b
+                debug("x")
+                nop
+                nop
+                nop
+                nop
+                nop
+                nop
+                nop
+                waitx   ##1000
+                getct   a
+                cogid   r
+                getct   b
+                sub     b, a
+                mov     res7, b
+                debug("BENCH38 cogid :: ", udec_(res0), " ", udec_(res1), " ", udec_(res2), " ", udec_(res3), " ", udec_(res4), " ", udec_(res5), " ", udec_(res6), " ", udec_(res7))
+                debug("x")
+
+                waitx   ##1000
+                getct   a
+                rdlong  r, bp
+                getct   b
+                sub     b, a
+                mov     res0, b
+                debug("x")
+                nop
+                waitx   ##1000
+                getct   a
+                rdlong  r, bp
+                getct   b
+                sub     b, a
+                mov     res1, b
+                debug("x")
+                nop
+                nop
+                waitx   ##1000
+                getct   a
+                rdlong  r, bp
+                getct   b
+                sub     b, a
+                mov     res2, b
+                debug("x")
+                nop
+                nop
+                nop
+                waitx   ##1000
+                getct   a
+                rdlong  r, bp
+                getct   b
+                sub     b, a
+                mov     res3, b
+                debug("x")
+                nop
+                nop
+                nop
+                nop
+                waitx   ##1000
+                getct   a
+                rdlong  r, bp
+                getct   b
+                sub     b, a
+                mov     res4, b
+                debug("x")
+                nop
+                nop
+                nop
+                nop
+                nop
+                waitx   ##1000
+                getct   a
+                rdlong  r, bp
+                getct   b
+                sub     b, a
+                mov     res5, b
+                debug("x")
+                nop
+                nop
+                nop
+                nop
+                nop
+                nop
+                waitx   ##1000
+                getct   a
+                rdlong  r, bp
+                getct   b
+                sub     b, a
+                mov     res6, b
+                debug("x")
+                nop
+                nop
+                nop
+                nop
+                nop
+                nop
+                nop
+                waitx   ##1000
+                getct   a
+                rdlong  r, bp
+                getct   b
+                sub     b, a
+                mov     res7, b
+                debug("BENCH38 rdlong :: ", udec_(res0), " ", udec_(res1), " ", udec_(res2), " ", udec_(res3), " ", udec_(res4), " ", udec_(res5), " ", udec_(res6), " ", udec_(res7))
+                debug("BENCH DONE")
+                jmp     #$
+
+bp              long    0
+a               long    0
+b               long    0
+r               long    0
+res0            long    0
+res1            long    0
+res2            long    0
+res3            long    0
+res4            long    0
+res5            long    0
+res6            long    0
+res7            long    0

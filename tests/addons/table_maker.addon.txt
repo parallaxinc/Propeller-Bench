@@ -1,0 +1,270 @@
+// TABLE MAKER - a lookup table from a formula: as an object, into this file's DAT section, or onto the clipboard.
+// An add-on that works with the editor (it has no pins and nothing the simulator calls): its editor part reads the
+// project and answers what it wants done - a file made, a file changed, the clipboard filled - and the app does it.
+
+// == BEHAVIOUR: the formula, read and worked out (no eval: an add-on has none) ==
+// y = an expression in x (0 up to, not reaching, 1 across the table), i (the entry's number) and n (how many).
+//   + - * / % ^   ( )   pi tau e   sin cos tan asin acos atan atan2 sqrt abs exp ln log log2 floor ceil round
+//   min max pow sign   tri saw sq (a triangle, a ramp and a square wave of period 1, each -1..1)
+var FN = {
+  sin: Math.sin, cos: Math.cos, tan: Math.tan, asin: Math.asin, acos: Math.acos, atan: Math.atan, atan2: Math.atan2,
+  sqrt: Math.sqrt, abs: Math.abs, exp: Math.exp, ln: Math.log, log: Math.log10, log2: Math.log2,
+  floor: Math.floor, ceil: Math.ceil, round: Math.round, min: Math.min, max: Math.max, pow: Math.pow, sign: Math.sign,
+  tri: function (x) { x = x - Math.floor(x); return x < 0.25 ? 4 * x : x < 0.75 ? 2 - 4 * x : 4 * x - 4; },
+  saw: function (x) { x = x - Math.floor(x); return 2 * x - 1; },
+  sq: function (x) { x = x - Math.floor(x); return x < 0.5 ? 1 : -1; },
+};
+var K = { pi: Math.PI, tau: 2 * Math.PI, e: Math.E };
+function formula(src) {
+  var s = String(src || '').replace(/^\s*y\s*=/i, '').replace(/\s+/g, '').toLowerCase(), p = 0;
+  if (!s) throw new Error('the formula is empty');
+  function fail(what) { throw new Error(what + ' at "' + (s.slice(p, p + 8) || 'the end') + '"'); }
+  function expr() { var a = term(); for (;;) { var o = s[p]; if (o !== '+' && o !== '-') return a; p++; a = two(o, a, term()); } }
+  function term() { var a = unary(); for (;;) { var o = s[p]; if (o !== '*' && o !== '/' && o !== '%') return a; if (o === '*' && s[p + 1] === '*') return a; p++; a = two(o, a, unary()); } }
+  function unary() { if (s[p] === '-') { p++; var a = unary(); return function (v) { return -a(v); }; } if (s[p] === '+') { p++; return unary(); } return power(); }
+  function power() { var a = atom(); if (s[p] === '^') { p++; return two('^', a, unary()); } if (s[p] === '*' && s[p + 1] === '*') { p += 2; return two('^', a, unary()); } return a; }
+  function two(o, a, b) {
+    return o === '+' ? function (v) { return a(v) + b(v); } : o === '-' ? function (v) { return a(v) - b(v); } : o === '*' ? function (v) { return a(v) * b(v); }
+      : o === '/' ? function (v) { return a(v) / b(v); } : o === '%' ? function (v) { return a(v) % b(v); } : function (v) { return Math.pow(a(v), b(v)); };
+  }
+  function atom() {
+    var m = /^(?:\d+\.?\d*(?:e[+-]?\d+)?|\.\d+(?:e[+-]?\d+)?)/.exec(s.slice(p));
+    if (m) { p += m[0].length; var k = +m[0]; return function () { return k; }; }
+    if (s[p] === '(') { p++; var a = expr(); if (s[p] !== ')') fail('a ) is missing'); p++; return a; }
+    m = /^[a-z_][a-z0-9_]*/.exec(s.slice(p)); if (!m) fail('a number, a name or ( is expected');
+    var name = m[0]; p += name.length;
+    if (s[p] === '(') {
+      var f = FN[name]; if (!f) { p -= name.length; fail('no function called ' + name); }
+      p++; var args = []; if (s[p] !== ')') for (;;) { args.push(expr()); if (s[p] === ',') { p++; continue; } break; }
+      if (s[p] !== ')') fail('a ) is missing'); p++;
+      return function (v) { var q = []; for (var j = 0; j < args.length; j++) q.push(args[j](v)); return f.apply(null, q); };
+    }
+    if (name === 'x' || name === 'i' || name === 'n') return function (v) { return v[name]; };
+    if (K[name] !== undefined) { var c = K[name]; return function () { return c; }; }
+    p -= name.length; fail('no value called ' + name + ' (there are x, i, n, pi, tau, e)');
+  }
+  var f = expr(); if (p < s.length) fail('this is not understood');
+  return f;
+}
+
+// == BEHAVIOUR: the table from the settings ==
+var SIZES = { byte: 8, word: 16, long: 32 };
+function tableOf(set) {
+  var name = String(set.name || 'table').trim(), size = String(set.size || 'word').toLowerCase(), n = Math.round(+set.count), signed = !(set.signed === 0 || set.signed === '0' || set.signed === false || set.signed === 'no');
+  var f0 = String(set.text || '').split('\n').map(function (l) { return l.trim(); }).filter(function (l) { return l; })[0] || set.y || 'sin(2*pi*x)';
+  var out = { name: name, size: size, signed: signed, n: n, formula: String(f0).replace(/^\s*y\s*=\s*/i, ''), scale: +set.scale, offset: +set.offset, values: [], clipped: 0, error: '' };
+  if (!/^[A-Za-z_][A-Za-z0-9_]{0,29}$/.test(name)) { out.error = 'The name must be letters, digits and _ (it becomes a label in your program)'; return out; }
+  if (!SIZES[size]) { out.error = 'The size is byte, word or long'; return out; }
+  if (!(n >= 2 && n <= 4096)) { out.error = 'The table has 2 to 4096 entries'; return out; }
+  if (!isFinite(out.scale) || !isFinite(out.offset)) { out.error = 'Scale and offset are numbers'; return out; }
+  var f; try { f = formula(out.formula); } catch (e) { out.error = 'The formula: ' + e.message; return out; }
+  var bits = SIZES[size], lo = signed ? -Math.pow(2, bits - 1) : 0, hi = signed ? Math.pow(2, bits - 1) - 1 : Math.pow(2, bits) - 1;
+  out.lo = lo; out.hi = hi;
+  for (var i = 0; i < n; i++) {
+    var y = f({ x: i / n, i: i, n: n }), v = Math.round(out.offset + out.scale * y);
+    if (!isFinite(v)) { out.error = 'The formula has no value at entry ' + i + ' (x = ' + (i / n) + ')'; out.values = []; return out; }
+    if (v < lo) { v = lo; out.clipped++; } else if (v > hi) { v = hi; out.clipped++; }
+    out.values.push(v);
+  }
+  return out;
+}
+function what(t) { return 'y = ' + t.formula + ', x = i / ' + t.n + ', value = ' + (t.offset ? t.offset + ' + ' : '') + t.scale + ' * y; ' + t.n + ' entries, ' + (t.size === 'long' ? '' : t.signed ? 'signed ' : 'unsigned ') + t.size; }
+// the DAT lines: the label on the first, `per` values a line, in columns
+function datLines(t, label, per) {
+  var w = 1; for (var i = 0; i < t.values.length; i++) w = Math.max(w, String(t.values[i]).length);
+  var lines = [], pad = function (s, k) { s = String(s); while (s.length < k) s = ' ' + s; return s; }, head = function (s) { while (s.length < 8) s += ' '; return s + ' '; };
+  for (var a = 0; a < t.values.length; a += per) { var row = []; for (var j = a; j < Math.min(a + per, t.values.length); j++) row.push(pad(t.values[j], w)); lines.push(head(a ? '' : label) + t.size + '    ' + row.join(', ')); }
+  return lines;
+}
+function perLine(t, set) { var p = Math.round(+set.per_line); return p >= 1 && p <= 64 ? p : t.size === 'long' ? 6 : 8; }
+
+// == BEHAVIOUR: the object that holds the table (a .spin2 for a P2 program, a .spin for a P1 one) ==
+function objectText(t, chip, file, per) {
+  var bits = SIZES[t.size], sx = '';
+  var read = t.size + '[@table][i]';
+  if (t.signed && bits < 32) read = chip === 'p1' ? '(' + read + ' << ' + (32 - bits) + ') ~> ' + (32 - bits) : read + ' signx ' + (bits - 1);
+  var L = [];
+  L.push("'' " + file + ' - a lookup table, made by the table_maker add-on of Propeller Bench');
+  L.push("''   " + what(t));
+  L.push("''   use:  v := " + t.name + '.at(i)      i wraps round the table');
+  L.push('');
+  L.push('CON');
+  L.push('  ENTRIES = ' + t.n);
+  L.push('');
+  L.push(chip === 'p1' ? 'PUB at(i) : v' : 'PUB at(i) : v');
+  L.push("'' entry i of the table; i wraps round (0.." + (t.n - 1) + ')');
+  L.push('  i := (i // ENTRIES + ENTRIES) // ENTRIES');
+  L.push('  v := ' + read);
+  L.push('');
+  L.push(chip === 'p1' ? 'PUB ptr : p' : 'PUB ptr() : p');
+  L.push("'' the address of the table's first entry");
+  L.push('  p := @table');
+  L.push('');
+  L.push('DAT');
+  return L.concat(datLines(t, 'table', per)).join('\n') + '\n';
+}
+
+// == BEHAVIOUR: the table into a file's DAT section, between two marker lines (made anew in place the next time) ==
+function intoDat(text, t, per) {
+  var nl = /\r\n/.test(text) ? '\r\n' : '\n', lines = text.split(/\r?\n/);
+  var open = "' {table_maker " + t.name + '}  ' + what(t), close = "' {end " + t.name + '}';
+  var block = [open].concat(datLines(t, t.name, per), [close]);
+  var a = -1, b = -1, re = new RegExp("^\\s*'\\s*\\{table_maker\\s+" + t.name + '\\}', 'i'), re2 = new RegExp("^\\s*'\\s*\\{end\\s+" + t.name + '\\}', 'i');
+  for (var i = 0; i < lines.length; i++) { if (a < 0 && re.test(lines[i])) a = i; else if (a >= 0 && re2.test(lines[i])) { b = i; break; } }
+  if (a >= 0 && b > a) { lines.splice.apply(lines, [a, b - a + 1].concat(block)); return { text: lines.join(nl), again: true }; }
+  // the last DAT section: the table goes at its end; a file with none gets one at its end
+  var dat = -1, end = lines.length, depth = 0;
+  for (var k = 0; k < lines.length; k++) {
+    var code = '', Lk = lines[k];
+    for (var c = 0; c < Lk.length; c++) { var ch = Lk[c]; if (depth) { if (ch === '{') depth++; else if (ch === '}') depth--; continue; } if (ch === '{') { depth++; continue; } if (ch === "'") break; code += ch; }
+    var m = /^(CON|VAR|OBJ|PUB|PRI|DAT)\b/i.exec(code); if (!m) continue;
+    if (m[1].toUpperCase() === 'DAT') { dat = k; end = lines.length; } else if (dat >= 0 && end === lines.length) end = k;
+  }
+  if (dat >= 0) { var at = end; while (at > dat + 1 && !lines[at - 1].trim()) at--; lines.splice.apply(lines, [at, 0].concat([''], block)); if (at + block.length + 1 < lines.length && lines[at + block.length + 1].trim()) lines.splice(at + block.length + 1, 0, ''); }
+  else { while (lines.length && !lines[lines.length - 1].trim()) lines.pop(); lines = lines.concat(['', 'DAT'], block, ['']); }
+  return { text: lines.join(nl), again: false };
+}
+
+addon({
+  // == WHAT IT IS ==
+  about: { name: 'table_maker', describes: 'Makes a lookup table from a formula (a sine, a gamma curve, anything): as an object, into DAT, or onto the clipboard',
+    from: 'written for Propeller Bench as the first add-on that works with the editor. Whole-number tables only; one formula in x.',
+    use: `HOW IT IS USED. It works with the editor, not the simulator: it has no pins and does nothing during a run.
+Open it from Tools, Add-ons (Open) - or put a block in the program, which keeps its settings with the program:
+  { addon table_maker  name=sine count=256 size=word signed=1 scale=32767 offset=0
+    y = sin(2*pi*x)
+  }
+The formula is the block's own line: y = an expression in x (0 up to, not reaching, 1 across the table), i (the entry's
+number) and n (the count), with + - * / % ^ ( ), pi tau e, sin cos tan asin acos atan atan2 sqrt abs exp ln log log2
+floor ceil round min max pow sign, and tri saw sq (waves of period 1, -1..1). Each entry is round(offset + scale * y),
+held to what the size can hold (byte, word, long; signed or not).
+ITS EDITOR COMMANDS (addon run, do: ...; apply: true does it in the person's editor):
+  object   makes NAME_table.spin2 (.spin for a P1 program) with PUB at(i) : v and PUB ptr, puts  NAME : "NAME_table"
+           into the OBJ section of the file in front, and copies  v := NAME.at(i)
+  dat      puts the table into the DAT section of the file in front, under the label NAME, between two marker
+           lines ' {table_maker NAME} ... ' {end NAME} - done again, it replaces what is between them
+  copy     the DAT lines onto the clipboard
+  preview  changes nothing: its view is { values, lo, hi, clipped, error, lines }
+args (any of the settings, to use instead of the block's): name, count, size, signed, scale, offset, per_line, y.` },
+  // == SETTINGS ==
+  settings: [
+    { name: 'name', default: 'sine', says: 'the table\'s name: the DAT label, and the object\'s name' },
+    { name: 'count', default: 256, min: 2, max: 4096, says: 'how many entries' },
+    { name: 'size', default: 'word', says: 'byte, word or long' },
+    { name: 'signed', default: 1, min: 0, max: 1, says: '1: entries may be negative; 0: from 0 up' },
+    { name: 'scale', default: 32767, says: 'each entry is round(offset + scale * y)' },
+    { name: 'offset', default: 0, says: 'added to every entry' },
+    { name: 'per_line', default: 8, min: 1, max: 64, says: 'values on a line of the table' },
+    { name: 'y', default: '', says: 'the formula, when it is not the block\'s own line' },
+    { name: 'text', default: '', says: 'the block\'s own line: y = the formula' },
+  ],
+  // == EDITOR ==
+  // what the app gives: project = { file (the one in front), top, chip, files: { name: text }, cursor, selection, settings }
+  // what is answered:   { open: [{ name, text }], edit: [{ file, text }], copy, view, say } - the app does it
+  editor: {
+    commands: [
+      { name: 'preview', says: 'Work the table out and show it (changes nothing)' },
+      { name: 'object', says: 'Make the table as an object and add it to OBJ', menu: true },
+      { name: 'dat', says: 'Put the table into this file\'s DAT section', menu: true },
+      { name: 'copy', says: 'Copy the table\'s DAT lines', menu: true },
+    ],
+    run(command, args, project, tools) {
+      var set = {}, k; for (k in project.settings) set[k] = project.settings[k];
+      for (k in args) if (args[k] !== undefined && args[k] !== null && args[k] !== '') { set[k] = args[k]; if (k === 'y') set.text = ''; }
+      var t = tableOf(set), per = perLine(t, set), p1 = project.chip === 'p1';
+      var view = { name: t.name, size: t.size, signed: t.signed, n: t.n, formula: t.formula, lo: t.lo, hi: t.hi, clipped: t.clipped, error: t.error, values: t.values,
+        file: project.file, lines: t.error ? [] : datLines(t, t.name, per).slice(0, 3) };
+      if (command === 'preview' || t.error) return { view: view, say: t.error || undefined };
+      var clip = t.clipped ? ' (' + t.clipped + ' of its values did not fit a ' + (t.signed ? 'signed ' : '') + t.size + ' and are held at its limit)' : '';
+      if (command === 'copy') return { view: view, copy: datLines(t, t.name, per).join('\n') + '\n', say: 'The table ' + t.name + ': ' + t.n + ' ' + t.size + 's' + clip };
+      var src = project.files[project.file];
+      if (src === undefined) return { view: view, say: 'There is no file in front to put it into' };
+      if (command === 'dat') { var r = intoDat(src, t, per); return { view: view, edit: [{ file: project.file, text: r.text }], copy: t.size + '[@' + t.name + '][i]', say: (r.again ? 'The table ' + t.name + ' is made anew in ' : 'The table ' + t.name + ' is in the DAT section of ') + project.file + clip }; }
+      if (command === 'object') {
+        var file = t.name + '_table' + (p1 ? '.spin' : '.spin2');
+        return { view: view, open: [{ name: file, text: objectText(t, project.chip, file, per) }], edit: [{ file: project.file, text: tools.addObj(src, t.name, t.name + '_table') }],
+          copy: 'v := ' + t.name + '.at(i)', say: 'The table ' + t.name + ' is the object ' + file + clip };
+      }
+      return { view: view };
+    },
+  },
+  // == WINDOW ==
+  window: `<style>
+  /* A FORM: Bench.look('form') below - it follows the app's light or dark theme, so the colours are the app's variables; its fields, drop-down, check box
+     and buttons are the app's own. */
+  body{padding:10px;width:440px;box-sizing:border-box}
+  .r{display:flex;gap:8px;align-items:center;margin:0 0 6px}
+  .r label{display:flex;gap:5px;align-items:center;white-space:nowrap;color:var(--dim)}
+  .r label.g{flex:1;min-width:0}
+  input.f{flex:1;min-width:0} input.n{width:62px} input.s{width:76px}
+  canvas{display:block;width:420px;height:170px;box-sizing:border-box;background:var(--field);border:1px solid var(--edge);border-radius:4px;margin:2px 0 6px}
+  .m{font:11px var(--mono);color:var(--dim);height:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .m.bad{color:var(--bad)} .m.ok{color:var(--ok)}
+  #msg{margin-top:8px}
+  pre{margin:0 0 8px;font:11px var(--mono);color:var(--fg);height:44px;overflow:hidden;white-space:pre}
+  .b{display:flex;gap:8px} .b button{flex:1;padding:5px 4px;font-size:12px}
+  textarea{display:none;width:100%;box-sizing:border-box;height:60px;margin-top:6px;font-size:11px;resize:none}
+</style>
+<div class="r"><label class="g" title="The table's name: the DAT label, and the object's name">name <input id="name" class="f" spellcheck="false"></label>
+  <label title="How many entries (2 to 4096)">entries <input id="count" class="n" type="number" min="2" max="4096"></label>
+  <label title="What each entry is held in">size <select id="size"><option>byte</option><option>word</option><option>long</option></select></label>
+  <label title="Ticked: entries may be negative"><input id="signed" type="checkbox"> signed</label></div>
+<div class="r"><label style="flex:1" title="An expression in x (0 up to 1 across the table), i (the entry's number) and n (the count): + - * / % ^ ( ), pi tau e, sin cos tan asin acos atan sqrt abs exp ln log log2 floor ceil round min max pow sign, tri saw sq">y = <input id="y" class="f" spellcheck="false"></label></div>
+<div class="r"><label title="Each entry is round(offset + scale * y)">scale <input id="scale" class="s" spellcheck="false"></label>
+  <label title="Added to every entry">offset <input id="offset" class="s" spellcheck="false"></label>
+  <span class="m" id="rng" style="flex:1;text-align:right"></span></div>
+<canvas id="cv" width="840" height="340"></canvas>
+<pre id="pre"></pre>
+<div class="b"><button id="object" title="Make NAME_table as an object in a new tab, add it to this file's OBJ section, and copy an example call">Make an object</button>
+  <button id="dat" title="Put the table into the DAT section of the file in front, under its name (made anew in place the next time)">Insert into DAT</button>
+  <button id="copy" title="Copy the table's DAT lines">Copy</button></div>
+<div class="m" id="msg"></div>
+<textarea id="ta" readonly title="The clipboard could not be filled from here: copy it from this box"></textarea>
+<script>
+  // == WINDOW: DRAWING ==
+  var $ = function (id) { return document.getElementById(id); }, view = null, sets = null, busy = 0, sized = false;
+  function draw() {
+    var cv = $('cv'), g = cv.getContext('2d'), W = cv.width, H = cv.height; g.clearRect(0, 0, W, H);
+    var v = view; $('object').disabled = $('dat').disabled = $('copy').disabled = !v || !!v.error;
+    if (!v) return;
+    if (v.error) { $('rng').textContent = ''; $('pre').textContent = ''; $('msg').textContent = v.error; $('msg').className = 'm bad'; return; }
+    var a = v.values, lo = Math.min.apply(null, a), hi = Math.max.apply(null, a), y0 = Math.min(lo, 0), y1 = Math.max(hi, 0); if (y1 === y0) y1 = y0 + 1;
+    var X = function (i) { return 12 + (W - 24) * (a.length > 1 ? i / (a.length - 1) : 0.5); }, Y = function (q) { return H - 14 - (H - 28) * (q - y0) / (y1 - y0); };
+    var day = Bench.theme === 'light';      // (the plot is drawn in the theme's own colours)
+    g.strokeStyle = day ? '#c3cad5' : '#2f3947'; g.lineWidth = 2; g.beginPath(); g.moveTo(12, Y(0)); g.lineTo(W - 12, Y(0)); g.stroke();
+    g.strokeStyle = day ? '#1f7fc4' : '#6fd0ff'; g.lineWidth = 3; g.lineJoin = 'round'; g.beginPath();
+    for (var i = 0; i < a.length; i++) { if (i) g.lineTo(X(i), Y(a[i])); else g.moveTo(X(i), Y(a[i])); } g.stroke();
+    if (a.length <= 64) { g.fillStyle = day ? '#155a8c' : '#d7f1ff'; for (i = 0; i < a.length; i++) { g.beginPath(); g.arc(X(i), Y(a[i]), 4, 0, 7); g.fill(); } }
+    $('rng').textContent = lo + ' .. ' + hi + (v.clipped ? '   ' + v.clipped + ' held at the limit' : ''); $('rng').className = v.clipped ? 'm bad' : 'm';
+    // the first three DAT lines as they will be written; one too long for the window ends at a whole number, with dots
+    var cols = Math.floor($('pre').clientWidth / chW());
+    $('pre').textContent = v.lines.map(function (l) { if (l.length <= cols) return l; var c = l.lastIndexOf(',', cols - 3); return (c > 0 ? l.slice(0, c + 1) : l.slice(0, cols - 2)) + ' \u2026'; }).join('\\n');
+  }
+  var chw = 0; function chW() { if (!chw) { var sp = document.createElement('span'); sp.textContent = '0000000000'; $('pre').appendChild(sp); chw = sp.getBoundingClientRect().width / 10 || 6.6; $('pre').removeChild(sp); } return chw; }
+  function preview() { var k = ++busy; Bench.run('preview', {}).then(function (r) { if (k !== busy) return; view = r && r.view ? r.view : { error: (r && r.error) || 'no answer' }; if (!view.error && $('msg').className === 'm bad') { $('msg').textContent = ''; $('msg').className = 'm'; } draw(); }); }
+  // == WINDOW: SETUP FACE ==
+  Bench.on(function (d) {
+    if (!sized) { sized = true; Bench.look('form'); Bench.fit(440); }
+    sets = d.settings || {};
+    var f = String(sets.text || '').split('\\n')[0] || sets.y || 'sin(2*pi*x)'; f = f.replace(/^\\s*y\\s*=\\s*/i, '');
+    var put = function (id, val) { var e = $(id); if (document.activeElement !== e && e.value !== String(val)) e.value = val; };
+    put('name', sets.name); put('count', sets.count); put('size', String(sets.size).toLowerCase()); put('scale', sets.scale); put('offset', sets.offset); put('y', f);
+    $('signed').checked = !(sets.signed === 0 || sets.signed === '0');
+    preview();
+  });
+  function num(v) { return v.trim() !== '' && isFinite(+v) ? +v : v; }
+  ['name', 'count', 'scale', 'offset'].forEach(function (id) { $(id).addEventListener('change', function () { Bench.set(id, id === 'name' ? $(id).value.trim() : num($(id).value)); }); });
+  $('size').addEventListener('change', function () { Bench.set('size', $('size').value); });
+  $('signed').addEventListener('change', function () { Bench.set('signed', $('signed').checked ? 1 : 0); });
+  $('y').addEventListener('change', function () { Bench.text('y = ' + $('y').value.trim()); });
+  ['object', 'dat', 'copy'].forEach(function (id) { $(id).addEventListener('click', function () {
+    Bench.run(id, {}).then(function (r) {
+      var m = $('msg'), ta = $('ta');
+      if (!r || r.error) { m.textContent = (r && r.error) || 'no answer'; m.className = 'm bad'; return; }
+      m.textContent = (r.say || 'Done') + (r.copied ? ' - the clipboard has ' + (id === 'copy' ? 'it' : 'an example') : ''); m.className = 'm ok';
+      var had = ta.style.display === 'block'; if (r.copy) { ta.style.display = 'block'; ta.value = r.copy; ta.select(); } else ta.style.display = 'none'; if (had !== !!r.copy) Bench.fit(440);
+      if (r.view) { view = r.view; draw(); }
+    });
+  }); });
+</script>`,
+});

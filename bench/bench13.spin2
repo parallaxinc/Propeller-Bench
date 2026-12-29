@@ -1,0 +1,310 @@
+' P2 bench batch 13: events and interrupts with the program running from hub RAM (hub execution). No jumpers
+' needed (only P8 is driven). Same tests as batch 10 where they apply; handlers in hub, and one in cog RAM.
+' BENCH-CLOCKS 20_000_000 200_000_000
+'
+'   ct-wait k   ADDCT1 k clocks ahead, WAITCT1: clocks between the GETCTs around it
+'   ct-level    POLLCT1 right after WAITCT1 and 20 clocks later, then WAITCT1 with a timeout (C = timed out)
+'   se-rise     SETSE1 P8 rising, DRVH, WAITSE1: clocks between the GETCTs
+'   se-fall k   SETSE1 P8 falling, DRVL, WAITX k, POLLSE1
+'   int-trg     TRGINT1 then NOPs: clocks to the handler's GETCT (handler in hub / in cog RAM)
+'   int-stall   STALLI, TRGINT1, ALLOWI then NOPs: clocks from the GETCT before ALLOWI to the handler's GETCT
+'   int-ct k    INT1 on CT1 k clocks ahead while a DJNZ loop runs in hub: clocks to the handler's GETCT
+'   int-nop k   the same while straight-line NOPs run
+'   int-se      INT1 on SE1 (P8 rising) during NOPs: clocks from the GETCT before DRVH
+'   int-ret     clocks from the handler's GETCT to the GETCT after the interrupted NOP sequence resumes (RETI1 cost)
+'   int-prio / int-nest / pollint   as in batch 10
+CON _clkfreq = 200_000_000
+
+PUB go()
+  coginit(HUBEXEC | 0, @start, 0)
+
+' cog-RAM variables (the program runs from hub, so these are just register addresses)
+DAT             org     $100
+k               res     1
+a               res     1
+b               res     1
+c               res     1
+t               res     1
+f1              res     1
+f2              res     1
+f3              res     1
+hit             res     1
+hct             res     1
+hct2            res     1
+order           res     1
+far             res     1
+tq              res     1
+r1              res     1
+isrcog          res     8                           ' a handler copied into cog RAM
+
+DAT             orgh
+start           debug("BENCH 13 START")
+                fltl    #8
+                wrpin   #0, #8
+                ' ── CT1 ──
+                mov     k, #4
+.ctw            getct   a
+                mov     b, a
+                add     b, k
+                addct1  b, #0
+                waitct1
+                getct   c
+                sub     c, a
+                debug("BENCH13 ct-wait ", udec_(k), " :: ", udec_(c))
+                add     k, #13
+                cmp     k, #60                      wc
+        if_c    jmp     #.ctw
+
+                getct   a
+                addct1  a, #50
+                waitct1
+                pollct1                             wc
+                wrc     f1
+                waitx   #20
+                pollct1                             wc
+                wrc     f2
+                getct   a
+                add     a, #200
+                setq    a
+                waitct1                             wc
+                wrc     f3
+                debug("BENCH13 ct-level :: ", udec_(f1), " ", udec_(f2), " ", udec_(f3))
+
+                ' ── SE1 on a pin ──
+                drvl    #8
+                waitx   #50
+                setse1  #%001_001000                ' P8 rise
+                waitx   #10
+                getct   a
+                drvh    #8
+                waitse1
+                getct   c
+                sub     c, a
+                debug("BENCH13 se-rise :: ", udec_(c))
+
+                mov     k, #4
+.sef            drvh    #8
+                setse1  #%010_001000                ' P8 fall
+                waitx   #20
+                pollse1                             wc
+                drvl    #8
+                waitx   k
+                pollse1                             wc
+                wrc     f1
+                debug("BENCH13 se-fall ", udec_(k), " :: ", udec_(f1))
+                add     k, #1
+                cmp     k, #13                      wc
+        if_c    jmp     #.sef
+
+                ' ── interrupts, handlers in hub ──
+                loc     pa, #isr1
+                mov     ijmp1, pa
+                loc     pa, #isr2
+                mov     ijmp2, pa
+                mov     hit, #0
+                getct   a
+                trgint1
+                nop
+                nop
+                nop
+                nop
+                nop
+                nop
+                nop
+                nop
+                getct   r1
+                mov     c, hct
+                sub     c, a
+                sub     r1, hct
+                debug("BENCH13 int-trg hub :: ", udec_(c), " ", udec_(hit))
+                debug("BENCH13 int-ret hub :: ", udec_(r1))
+
+                ' the same handler in cog RAM
+                loc     pb, #isrc
+                setq    #4
+                rdlong  isrcog, pb
+                mov     ijmp1, #isrcog
+                mov     hit, #0
+                getct   a
+                trgint1
+                nop
+                nop
+                nop
+                nop
+                nop
+                nop
+                nop
+                nop
+                getct   r1
+                mov     c, hct
+                sub     c, a
+                sub     r1, hct
+                debug("BENCH13 int-trg cog :: ", udec_(c), " ", udec_(hit))
+                debug("BENCH13 int-ret cog :: ", udec_(r1))
+                loc     pa, #isr1
+                mov     ijmp1, pa
+
+                mov     hit, #0
+                stalli
+                trgint1
+                nop
+                nop
+                getct   a
+                allowi
+                nop
+                nop
+                nop
+                nop
+                nop
+                nop
+                mov     c, hct
+                sub     c, a
+                debug("BENCH13 int-stall :: ", udec_(c), " ", udec_(hit))
+
+                ' INT1 on CT1 while a hub DJNZ loop runs, then while NOPs run
+                loc     pa, #isrct
+                mov     ijmp1, pa
+                mov     k, #6
+.ict            setint1 #0
+                getct   far
+                addct1  far, ##$4000_0000
+                setint1 #1
+                mov     hit, #0
+                getct   a
+                mov     b, a
+                add     b, k
+                addct1  b, #0
+                mov     t, #40
+.icw            djnz    t, #.icw
+                mov     c, hct
+                sub     c, a
+                debug("BENCH13 int-ct ", udec_(k), " :: ", udec_(c), " ", udec_(hit))
+                add     k, #9
+                cmp     k, #60                      wc
+        if_c    jmp     #.ict
+
+                mov     k, #6
+.icn            setint1 #0
+                getct   far
+                addct1  far, ##$4000_0000
+                setint1 #1
+                mov     hit, #0
+                getct   a
+                mov     b, a
+                add     b, k
+                addct1  b, #0
+                nop
+                nop
+                nop
+                nop
+                nop
+                nop
+                nop
+                nop
+                nop
+                nop
+                nop
+                nop
+                nop
+                nop
+                nop
+                nop
+                nop
+                nop
+                nop
+                nop
+                mov     c, hct
+                sub     c, a
+                debug("BENCH13 int-nop ", udec_(k), " :: ", udec_(c), " ", udec_(hit))
+                add     k, #5
+                cmp     k, #40                      wc
+        if_c    jmp     #.icn
+                setint1 #0
+                loc     pa, #isr1
+                mov     ijmp1, pa
+
+                ' INT1 on a pin edge
+                drvl    #8
+                setse1  #%001_001000
+                setint1 #4
+                waitx   #20
+                mov     hit, #0
+                getct   a
+                drvh    #8
+                nop
+                nop
+                nop
+                nop
+                nop
+                nop
+                nop
+                nop
+                nop
+                nop
+                nop
+                nop
+                mov     c, hct
+                sub     c, a
+                setint1 #0
+                debug("BENCH13 int-se :: ", udec_(c), " ", udec_(hit))
+
+                mov     order, #0
+                stalli
+                trgint2
+                trgint1
+                allowi
+                waitx   #80
+                debug("BENCH13 int-prio :: ", uhex_(order))
+
+                loc     pa, #isrn2
+                mov     ijmp2, pa
+                mov     order, #0
+                trgint2
+                waitx   #120
+                loc     pa, #isr2
+                mov     ijmp2, pa
+                debug("BENCH13 int-nest :: ", uhex_(order))
+
+                pollint                             wc
+                trgint1
+                waitx   #60
+                pollint                             wc
+                wrc     f1
+                pollint                             wc
+                wrc     f2
+                debug("BENCH13 pollint :: ", udec_(f1), " ", udec_(f2))
+
+                dirl    #8
+                debug("BENCH DONE")
+                jmp     #$
+
+isr1            getct   hct
+                add     hit, #1
+                shl     order, #4
+                or      order, #1
+                reti1
+isr2            getct   hct2
+                shl     order, #4
+                or      order, #2
+                reti2
+isrct           getct   hct                         ' CT1: count it, push CT1 far ahead (ends the event)
+                add     hit, #1
+                getct   far
+                addct1  far, ##$4000_0000
+                reti1
+isrn2           shl     order, #4                   ' INT2 handler that raises INT1 and runs on
+                or      order, #2
+                trgint1
+                nop
+                nop
+                nop
+                nop
+                shl     order, #4
+                or      order, #$A
+                reti2
+' copied into cog RAM at isrcog (5 longs)
+isrc            getct   hct
+                add     hit, #1
+                shl     order, #4
+                or      order, #1
+                reti1

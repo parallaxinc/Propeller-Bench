@@ -1,0 +1,35 @@
+' Breadboard tests (tests/run.js): RC time on P1 (Spin2 polling) and P3 (PASM WAITSE1), a pot on P0 into the ADC,
+' a button on P9 with the pin's own 15k pull-up, 25% PWM on P8 into an LED
+CON _clkfreq = 200_000_000
+  RSLT = $7F000
+PUB go() | i, t0
+  coginit(1, @pasm, 0)
+  pinstart(0, P_ADC | P_ADC_1X, %00_1101, 0)         ' SINC2 conversions of 8192 clocks
+  wrpin(9, P_HIGH_15K)                                ' a pull-up
+  pinhigh(9)
+  pinstart(8, P_PWM_SAWTOOTH | P_OE, 1 | 1000 << 16, 250)   ' 25% duty
+  repeat i from 0 to 2
+    pinhigh(1)
+    waitms(2)
+    t0 := getct()
+    pinfloat(1)
+    repeat while pinread(1)
+    long[RSLT][i] := getct() - t0
+  repeat
+    long[RSLT][4] := rdpin(0)
+    long[RSLT][5] := pinread(9)
+    long[RSLT][7]++
+DAT     org
+pasm    waitx   ##200_000*10
+        drvh    #3
+        waitx   ##200_000*2
+        setse1  #%010_000000 | 3          ' P3 falls
+        getct   ta
+        fltl    #3
+        waitse1
+        getct   tb
+        sub     tb, ta
+        wrlong  tb, ##RSLT + 12
+        jmp     #$
+ta      long    0
+tb      long    0

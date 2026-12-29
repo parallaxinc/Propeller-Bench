@@ -1,0 +1,23 @@
+OBJ c : "child"
+
+VAR long sum
+
+PUB go() | i, k
+  c.start()
+  repeat i from 1 to 3
+    k := f(i, 10)
+    sum += c.addv(k)
+  org
+          mov     pr0, #5
+          add     pr0, #7
+  end
+  repeat
+
+PRI f(a, b) : r | t, byte bb[2]
+  t := a * b
+  bb[0] := 7
+  r := t + 1
+
+DAT
+table     long    10, 20, 30
+msg       byte    "hi", 0

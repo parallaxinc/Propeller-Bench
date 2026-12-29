@@ -1,0 +1,29 @@
+--- a/PropellerCompiler/preprocess.cpp
++++ b/PropellerCompiler/preprocess.cpp
+@@ -638,7 +638,8 @@
+             }
+             def = word;
+         }
+-        else if (isalpha((unsigned char)*word))
++        // Propeller Bench: the names a system gives a chip (_CHIP_ID, _CHIP_<name>) begin with an underscore
++        else if (isalpha((unsigned char)*word) || !strncmp(word, "_CHIP_", 6))
+         {
+             def = pp_getdef(pp, word);
+             if (!def)
+--- a/SpinSource/openspin.cpp
++++ b/SpinSource/openspin.cpp
+@@ -413,6 +413,14 @@
+                     // add any predefined symbols here - note that when using the 
+                     // "alternate" rules, these symbols have a null value - i.e.
+                     // they are just "defined", but are not used in macro substitution
++                    // Propeller Bench: -D NAME=value gives the symbol that value
++                    if (strchr(p, '='))
++                    {
++                        char* pEq = strchr(p, '=');
++                        *pEq = 0;
++                        SetDefine(p, pEq + 1);
++                    }
++                    else
+                     SetDefine(p, (compilerConfig.bAlternatePreprocessorMode ? "" : "1"));
+                 }
+             }

@@ -1,0 +1,39 @@
+' a board's master (tests/board-checks.js): it asks each node in turn - "?" and the node's letter - on a bus every
+' chip shares, and takes the three bytes of the answer. Bit-banged, open drain: the pin is pulled low or let go.
+CON _clkfreq = 20_000_000
+  BUS = 0
+  BAUD = 9600
+  BT = 20_000_000 / BAUD
+  NODES = 2
+VAR byte got[64]
+    long done
+PUB go() | n, k
+  pinf(BUS)
+  waitms(3)
+  repeat n from 0 to NODES - 1
+    tx("?")
+    tx("A" + n)
+    repeat 3
+      got[k++] := rx()
+  done := k
+  repeat
+PRI tx(c) | i, t
+  t := getct()
+  pinl(BUS)
+  waitct(t += BT)
+  repeat i from 0 to 7
+    if (c >> i) & 1
+      pinf(BUS)
+    else
+      pinl(BUS)
+    waitct(t += BT)
+  pinf(BUS)
+  waitct(t += BT)
+PRI rx() : c | i, t
+  repeat while pinr(BUS)
+  t := getct() + BT + BT / 2
+  repeat i from 0 to 7
+    waitct(t)
+    c |= pinr(BUS) << i
+    t += BT
+  waitct(t)

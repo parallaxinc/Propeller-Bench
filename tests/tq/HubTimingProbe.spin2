@@ -1,0 +1,36 @@
+{Spin2_v45}
+CON
+  _clkfreq = 200_000_000
+  ITERATIONS = 256
+VAR
+  LONG sourceData[80], destData[80]
+
+PUB Main() | i, t, fillCycles, moveCycles, accessCycles, baselineCycles
+  t := getct()
+  repeat i from 1 to ITERATIONS
+    long[@sourceData] := i
+  baselineCycles := getct()-t
+
+  t := getct()
+  repeat i from 1 to ITERATIONS
+    bytefill(@sourceData, i, 44)
+    bytefill(@destData, i, 264)
+  fillCycles := getct()-t
+
+  t := getct()
+  repeat i from 1 to ITERATIONS
+    bytemove(@destData+4, @sourceData, 33)
+    bytemove(@sourceData, @destData+4, 33)
+  moveCycles := getct()-t
+
+  t := getct()
+  repeat i from 1 to ITERATIONS
+    long[@sourceData+3] := i
+    long[@destData+3] := long[@sourceData+3]
+  accessCycles := getct()-t
+
+  debug(udec(baselineCycles, fillCycles, moveCycles, accessCycles))
+  if long[@destData+3] == ITERATIONS
+    debug("BENCH DONE PASS")
+  else
+    debug("BENCH DONE FAIL")

@@ -1,0 +1,168 @@
+' P2 bench batch 56: where the ADC step's delay comes from, and whether a pin's ADC offset is before or after the gain.
+' (A) Raw-bitstream captures (Y = 32, 256 consecutive windows, a step right after window 64's flag and back after
+'     window 160's), the step made three ways:
+'       dig    : P4's raw smart pin reads P5 (P_PLUS1_A, P4 a plain logic pad); P5 is a plain output, DRVH / DRVL.
+'                No analog at all: the digital path and the flag / window alignment.
+'       ref    : P2's ADC (raw) switched GIO -> VIO -> GIO by WRPIN: the pad's own references, no outside RC.
+'       dac    : P0 an 8-bit DAC (990 ohm) in TT = %10 mode ($F0: OUT picks 15 * 17 or 0), jumpered to P2's ADC 1x.
+' (B) Null search: for each jumpered direction (DAC pin -> ADC pin: 0->2, 2->0, 1->3, 3->1) and gain 1x / 3x / 10x /
+'     30x / 100x, the 16-bit DAC value (PWM dither, X = 256) where the ADC's SINC2 (8192 clocks) reads 8192,
+'     by bisection (16 steps; each a settling conversion dropped, then one read).
+' BENCH-WIRES 0-2 1-3
+' BENCH-ADC-SPREAD chip
+' BENCH-CLOCKS 20_000_000 200_000_000
+'
+'   step NAME tup tdn :: clocks from window 0's flag to the step, and back
+'   step NAME I :: 8 raw-bitstream longs, I = 0..31 (MSB = newest bit)
+'   null D A GAIN :: DAC16 at the null, and the reading there
+CON _clkfreq = 200_000_000
+    N = 256
+
+VAR long buf[N + 8]
+
+PUB go()
+  debug("BENCH 56 START")
+  ' (A) digital: P5 plain output, P4 raw snc on A = P5
+  pinclear(4 addpins 1)
+  pinl(5)
+  stepr(4, 5, 0, 0, 0, P_ADC | P_PLUS1_A, string("dig"))
+  pinclear(4 addpins 1)
+  ' (A) the pad's references switched by WRPIN
+  stepr(2, 2, 1, P_ADC | P_ADC_GIO, P_ADC | P_ADC_VIO, P_ADC | P_ADC_GIO, string("ref"))
+  pinclear(2)
+  ' (A) DAC step through the jumper
+  wrpin(0, P_DAC_990R_3V | P_TT_10 | $F0 << 8)
+  pinl(0)
+  stepr(2, 0, 0, 0, 0, P_ADC | P_ADC_1X, string("dac"))
+  pinclear(0 addpins 3)
+  ' (B) nulls
+  nulls(0, 2)
+  nulls(2, 0)
+  nulls(1, 3)
+  nulls(3, 1)
+  debug("BENCH DONE")
+  repeat
+
+' raw capture on pin rp; the step on pin ap: kind 0 = DRVH / DRVL, kind 1 = WRPIN w1 / w0 (the smart pin keeps running)
+PRI stepr(rpin, apin, knd, v0, v1, mode, name) | i
+  if knd
+    mode := v0
+  pinstart(rpin, mode, %11_0101, 32)
+  waitus(300)
+  longfill(@buf, 0, N + 8)
+  buf[N + 4] := rpin
+  buf[N + 5] := apin
+  buf[N + 6] := knd
+  buf[N + 7] := v1
+  buf[N + 3] := v0
+  coginit(COGEXEC_NEW, @cap, @buf)
+  waitms(5)
+  debug("BENCH56 step ", zstr_(name), " tup tdn :: ", udec_(buf[N + 1] - buf[N]), " ", udec_(buf[N + 2] - buf[N]))
+  repeat i from 0 to N / 8 - 1
+    debug("BENCH56 step ", zstr_(name), " ", udec_(i), " :: ", uhex_long_array_(@buf[i * 8], 8))
+
+PRI nulls(d, a) | g
+  repeat g from 0 to 4
+    null1(d, a, lookupz(g : P_ADC_1X, P_ADC_3X, P_ADC_10X, P_ADC_30X, P_ADC_100X), lookupz(g : string("1x"), string("3x"), string("10x"), string("30x"), string("100x")))
+  pinclear(d)
+  pinclear(a)
+
+PRI null1(d, a, mode, gname) | lo, hi, mid, r, i
+  pinclear(d)
+  pinclear(a)
+  pinstart(d, P_DAC_990R_3V | P_DAC_DITHER_PWM | P_OE, 256, 32768)
+  pinstart(a, P_ADC | mode, %00_1101, 0)
+  lo := 0
+  hi := 65535
+  repeat 16
+    mid := (lo + hi) / 2
+    r := conv(d, a, mid)
+    if r < 8192
+      lo := mid
+    else
+      hi := mid
+  r := conv(d, a, lo)
+  i := conv(d, a, hi)
+  debug("BENCH56 null ", udec_(d), " ", udec_(a), " ", zstr_(gname), " :: ", udec_(lo), " ", udec_(hi), " ", udec_(r), " ", udec_(i))
+
+' set the DAC, drop the conversion in progress and the next one, return the one after (8192 clocks each)
+PRI conv(d, a, v) : r
+  wypin(d, v)
+  akpin(a)
+  repeat until pinr(a)
+  akpin(a)
+  repeat until pinr(a)
+  akpin(a)
+  repeat until pinr(a)
+  r := rdpin(a)
+
+DAT     org
+cap     mov     bp, ptra
+        add     bp, ##N * 4
+        mov     t0, bp
+        add     t0, #3 * 4
+        rdlong  w0, t0
+        add     t0, #4
+        rdlong  rp, t0
+        add     t0, #4
+        rdlong  ap, t0
+        add     t0, #4
+        rdlong  kind, t0
+        add     t0, #4
+        rdlong  w1, t0
+        akpin   rp
+.w0     testp   rp wc
+  if_nc jmp     #.w0
+        akpin   rp                              ' (from a window's end)
+.w1     testp   rp wc
+  if_nc jmp     #.w1
+        getct   t0
+        rdpin   dx, rp
+        wrlong  dx, ptra++
+        mov     dn, #63
+        call    #grab
+        call    #up
+        getct   tu
+        mov     dn, #96
+        call    #grab
+        call    #down
+        getct   td
+        mov     dn, #96
+        call    #grab
+        wrlong  t0, bp
+        add     bp, #4
+        wrlong  tu, bp
+        add     bp, #4
+        wrlong  td, bp
+        cogid   dx
+        cogstop dx
+
+up      tjnz    kind, #.w
+        drvh    ap
+        ret
+.w      wrpin   w1, ap
+        ret
+down    tjnz    kind, #.w
+        drvl    ap
+        ret
+.w      wrpin   w0, ap
+        ret
+
+grab    testp   rp wc
+  if_nc jmp     #grab
+        rdpin   dx, rp
+        wrlong  dx, ptra++
+        djnz    dn, #grab
+        ret
+
+dx      long    0
+dn      long    0
+bp      long    0
+t0      long    0
+tu      long    0
+td      long    0
+rp      long    0
+ap      long    0
+kind    long    0
+w0      long    0
+w1      long    0

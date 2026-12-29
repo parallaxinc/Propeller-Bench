@@ -1,0 +1,40 @@
+[p2run 2026-12-04 21:27:37 port COM5]
+Cog0  INIT $0000_0000 $0000_0000 load
+Cog0  INIT $0000_0FA8 $0000_1A28 jump
+Cog0  INIT $0000_1890 $0000_0000 load
+Cog0  TQX14 trg ctl :: ent 1 brk $0000_000C
+Cog0  TQX14 trg nix :: ent 1 brk $0000_0000
+Cog0  TQX14 ctl 0 :: ent 1 cnt 1 iret1 $0000_0026 brk $0000_000C, $0000_0000
+Cog0  TQX14 ctl 1 :: ent 1 cnt 1 iret1 $0000_0026 brk $0000_000C, $0000_0000
+Cog0  TQX14 ctl 2 :: ent 1 cnt 1 iret1 $0000_0026 brk $0000_000C, $0000_0000
+Cog0  TQX14 ctl 3 :: ent 1 cnt 1 iret1 $0000_0026 brk $0000_000C, $0000_0000
+Cog0  TQX14 ctl 4 :: ent 1 cnt 1 iret1 $0000_0026 brk $0000_000C, $0000_0000
+Cog0  TQX14 ctl 5 :: ent 1 cnt 1 iret1 $0000_0026 brk $0000_000C, $0000_0000
+Cog0  TQX14 ctl 6 :: ent 1 cnt 1 iret1 $0000_0026 brk $0000_000C, $0000_0000
+Cog0  TQX14 ctl 7 :: ent 1 cnt 1 iret1 $0000_0027 brk $0000_000C, $0000_0000
+Cog0  TQX14 ctl 8 :: ent 1 cnt 1 iret1 $0000_0027 brk $0000_000C, $0000_0000
+Cog0  TQX14 ctl 9 :: ent 1 cnt 1 iret1 $0000_0028 brk $0000_000C, $0000_0000
+Cog0  TQX14 ctl 10 :: ent 1 cnt 1 iret1 $0000_0028 brk $0000_000C, $0000_0000
+Cog0  TQX14 ctl 11 :: ent 1 cnt 1 iret1 $0000_0029 brk $0000_000C, $0000_0000
+Cog0  TQX14 ctl 12 :: ent 1 cnt 1 iret1 $0000_0029 brk $0000_000C, $0000_0000
+Cog0  TQX14 ctl 13 :: ent 1 cnt 1 iret1 $0000_002A brk $0000_000C, $0000_0000
+Cog0  TQX14 ctl 14 :: ent 1 cnt 1 iret1 $0000_002A brk $0000_000C, $0000_0000
+Cog0  TQX14 ctl 15 :: ent 1 cnt 1 iret1 $0000_002B brk $0000_000C, $0000_0000
+Cog0  TQX14 nix 0 :: ent 1 cnt 1 iret1 $0000_0026 brk $0000_000C, $0000_0000
+Cog0  TQX14 nix 1 :: ent 1 cnt 1 iret1 $0000_0026 brk $0000_000C, $0000_0000
+Cog0  TQX14 nix 2 :: ent 1 cnt 1 iret1 $0000_0026 brk $0000_000C, $0000_0000
+Cog0  TQX14 nix 3 :: ent 1 cnt 1 iret1 $0000_0026 brk $0000_000C, $0000_0000
+Cog0  TQX14 nix 4 :: ent 1 cnt 1 iret1 $0000_0026 brk $0000_000C, $0000_0000
+Cog0  TQX14 nix 5 :: ent 1 cnt 1 iret1 $0000_0026 brk $0000_000C, $0000_0000
+Cog0  TQX14 nix 6 :: ent 1 cnt 1 iret1 $0000_0026 brk $0000_000C, $0000_0000
+Cog0  TQX14 nix 7 :: ent 100_000 cnt 100_000 iret1 $0000_0041 brk $0000_000C, $0000_0000
+Cog0  TQX14 nix 8 :: ent 100_000 cnt 100_000 iret1 $0000_0041 brk $0000_000C, $0000_0000
+Cog0  TQX14 nix 9 :: ent 1 cnt 1 iret1 $0000_0029 brk $0000_000C, $0000_0000
+Cog0  TQX14 nix 10 :: ent 1 cnt 1 iret1 $0000_0029 brk $0000_000C, $0000_0000
+Cog0  TQX14 nix 11 :: ent 1 cnt 1 iret1 $0000_0029 brk $0000_000C, $0000_0000
+Cog0  TQX14 nix 12 :: ent 1 cnt 1 iret1 $0000_0029 brk $0000_000C, $0000_0000
+Cog0  TQX14 nix 13 :: ent 1 cnt 1 iret1 $0000_002A brk $0000_000C, $0000_0000
+Cog0  TQX14 nix 14 :: ent 1 cnt 1 iret1 $0000_002A brk $0000_000C, $0000_0000
+Cog0  TQX14 nix 15 :: ent 1 cnt 1 iret1 $0000_002B brk $0000_000C, $0000_0000
+Cog0  TQX14 isrN is at $0000_0041
+Cog0  BENCH DONE

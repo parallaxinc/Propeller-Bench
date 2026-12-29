@@ -1,0 +1,9 @@
+node_modules/
+dist/
+.claude/
+tests/space-audit/
+tests/space-audit.json
+tests/last-run.json
+*.log
+.DS_Store
+Thumbs.db

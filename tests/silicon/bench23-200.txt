@@ -1,0 +1,46 @@
+[p2run 2026-11-09 03:14:21 port COM5]
+Cog0  INIT $0000_0000 $0000_0000 load
+Cog0  INIT $0000_0FA8 $0000_19F0 jump
+Cog0  INIT $0000_1890 $0000_1A08 load
+Cog0  BENCH 23 START
+Cog0  BENCH23 sop :: 1 0 0 162
+Cog0  BENCH23 sop :: 1 0 1 163
+Cog0  BENCH23 sop :: 1 0 2 164
+Cog0  BENCH23 sop :: 1 0 3 155
+Cog0  BENCH23 sop :: 1 0 4 156
+Cog0  BENCH23 sop :: 1 0 5 157
+Cog0  BENCH23 sop :: 1 0 6 158
+Cog0  BENCH23 sop :: 1 0 7 159
+Cog0  BENCH23 sop :: 1 0 8 160
+Cog0  BENCH23 sop :: 1 0 9 161
+Cog0  BENCH23 sop :: 1 2 0 162
+Cog0  BENCH23 sop :: 1 2 1 163
+Cog0  BENCH23 sop :: 1 2 2 164
+Cog0  BENCH23 sop :: 1 2 3 155
+Cog0  BENCH23 sop :: 1 2 4 156
+Cog0  BENCH23 sop :: 1 2 5 157
+Cog0  BENCH23 sop :: 1 2 6 158
+Cog0  BENCH23 sop :: 1 2 7 159
+Cog0  BENCH23 sop :: 1 2 8 160
+Cog0  BENCH23 sop :: 1 2 9 161
+Cog0  BENCH23 sop :: 0 0 0 1_102
+Cog0  BENCH23 sop :: 0 0 1 1_093
+Cog0  BENCH23 sop :: 0 0 2 1_094
+Cog0  BENCH23 sop :: 0 0 3 1_095
+Cog0  BENCH23 sop :: 0 0 4 1_096
+Cog0  BENCH23 sop :: 0 0 5 1_097
+Cog0  BENCH23 sop :: 0 0 6 1_098
+Cog0  BENCH23 sop :: 0 0 7 1_099
+Cog0  BENCH23 sop :: 0 0 8 1_100
+Cog0  BENCH23 sop :: 0 0 9 1_101
+Cog0  BENCH23 sop :: 0 2 0 1_102
+Cog0  BENCH23 sop :: 0 2 1 1_103
+Cog0  BENCH23 sop :: 0 2 2 1_104
+Cog0  BENCH23 sop :: 0 2 3 1_095
+Cog0  BENCH23 sop :: 0 2 4 1_096
+Cog0  BENCH23 sop :: 0 2 5 1_097
+Cog0  BENCH23 sop :: 0 2 6 1_098
+Cog0  BENCH23 sop :: 0 2 7 1_099
+Cog0  BENCH23 sop :: 0 2 8 1_100
+Cog0  BENCH23 sop :: 0 2 9 1_101
+Cog0  BENCH DONE

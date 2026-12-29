@@ -1,0 +1,35 @@
+' P2 bench batch 22: a pin in DAC mode reads its own ADC when OUT is high. P8 (free) is a 990-ohm DAC; its IN is
+' sampled 4096 times with OUT low and with OUT high, and the ones counted. Then the same in BIT_DAC (TT = %10).
+' BENCH-CLOCKS 200_000_000
+'
+'   dac LEVEL :: ones with OUT low, ones with OUT high (of 4096)
+'   bitdac :: ones with OUT high in BIT_DAC (the ADC is off there)
+CON _clkfreq = 200_000_000
+
+PUB go() | lv
+  debug("BENCH 22 START")
+  repeat lv from 0 to 255 step 51
+    wrpin(8, P_DAC_990R_3V | lv << 8)
+    pinl(8)
+    waitus(50)
+    debug("BENCH22 dac ", udec_(lv), " :: ", udec_(cnt1()), " ", udec_(cnt1h()))
+  wrpin(8, P_DAC_990R_3V | P_BITDAC | $F0 << 8)
+  pinh(8)
+  waitus(50)
+  debug("BENCH22 bitdac :: ", udec_(cnt1()))
+  debug("BENCH DONE")
+  repeat
+
+PRI cnt1h() : n
+  pinh(8)
+  waitus(50)
+  n := cnt1()
+  pinl(8)
+
+PRI cnt1() : n | i
+  org
+                mov     i, ##4096
+.l              testp   #8      wc
+        if_c    add     n, #1
+                djnz    i, #.l
+  end

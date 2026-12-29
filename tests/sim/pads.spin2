@@ -1,0 +1,22 @@
+' The pad's input modes (tests/run.js "pads"): analog sources on P10-P17 set by the test, an oscillator on P20.
+CON _clkfreq = 200_000_000
+
+PUB go() | t, a
+  wrpin(10, P_SCHMITT_A)                                ' Schmitt on a triangle wave
+  wrpin(12, P_LEVEL_A | 64 << 8)                        ' above 64/256 x 3.3 V
+  wrpin(14, P_LOGIC_A | P_INVERT_IN)                    ' plain logic, IN inverted
+  wrpin(16, P_COMPARE_AB)                               ' P16 > P17
+  wrpin(24, P_INVERT_OUTPUT)                            ' OUT high drives the pin low
+  pinhigh(24)
+  wrpin(26, P_LOGIC_A_FB | P_HIGH_150K | P_LOW_150K)    ' a keeper: holds what it has
+  pinhigh(26)
+  pinstart(22, P_MINUS2_A | P_COUNT_RISES, 0, 0)        ' counts P20's rises
+  wrpin(20, P_SCHMITT_A_FB | P_INVERT_OUTPUT | P_HIGH_150K | P_LOW_150K)   ' a relaxation oscillator
+  pinhigh(20)
+  waitus(100)
+  repeat
+    t := getct()
+    a := rdpin(22)
+    waitct(t + 2_000_000)                               ' 10 ms
+    long[$7F000] := rdpin(22) - a
+    long[$7F004]++

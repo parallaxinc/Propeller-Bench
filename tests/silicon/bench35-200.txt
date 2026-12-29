@@ -1,0 +1,17 @@
+[p2run 2026-11-09 10:07:26 port COM5]
+Cog0  INIT $0000_0000 $0000_0000 load
+Cog0  INIT $0000_0FA8 $0000_1BA8 jump
+Cog0  INIT $0000_1890 $0000_0000 load
+Cog0  BENCH 35 START
+Cog0  BENCH35 setq_x :: 4 4 4 4
+Cog0  BENCH35 augs_x :: 6 6 6 6
+Cog0  BENCH35 rdlong_x :: 4 4 4 4
+Cog0  BENCH35 mov_x :: 4 4 4 4
+Cog0  BENCH35 trio_x :: 8 8 8 8
+Cog0  BENCH35 setq_aug_x :: 8 8 8 8
+Cog0  BENCH35 setq :: 4 4 4 4
+Cog0  BENCH35 augs :: 6 6 6 6
+Cog0  BENCH35 setq_nop :: 6 6 6 6
+Cog0  BENCH35 augs_x_mov :: 6 6 6 6
+Cog0  BENCH35 setq_x_nop :: 6 6 6 6
+Cog0  BENCH DONE

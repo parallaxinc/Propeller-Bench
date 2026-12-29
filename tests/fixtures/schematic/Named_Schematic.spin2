@@ -1,0 +1,40 @@
+{{ schematic button_led        a push button toggles an LED
+
+           3.3V
+            
+            │
+        R2   10k
+            │
+    P9 ────┫
+            │
+      BTN1 
+            │
+            
+              R1        LED1
+    P8 ───────────────────┐
+             220Ω      green   │
+                               
+
+}}
+
+{ schematic led_only           the LED by itself, with a bigger resistor
+
+    P8 ───────────┐
+            1k      red│
+                       
+
+}
+
+{ breadboard from button_led
+}
+
+CON _clkfreq = 200_000_000
+    BTN = 9, LED = 8
+
+PUB go()
+  repeat
+    repeat while pinread(BTN)           ' R2 holds the pin high until the button is pressed
+    pintoggle(LED)
+    waitms(20)                          ' (let a real button's contacts settle)
+    repeat until pinread(BTN)           ' and wait for it to be let go
+    waitms(20)

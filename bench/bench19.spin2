@@ -1,0 +1,93 @@
+' P2 bench batch 19: exact results of SEUSSF / SEUSSR / XORO32 and the CORDIC (QROTATE, QVECTOR, QLOG, QEXP, QSQRT,
+' QFRAC, QDIV, QMUL) for a table of inputs. Timing doesn't matter here, only values.
+' BENCH-CLOCKS 200_000_000
+'
+'   seuss V :: F R   SEUSSF and SEUSSR of V
+'   xoro S :: D S'   XORO32 on state S: the new state and the result (next S), four times in a row from the first
+'   rot X Y A :: X' Y'     QROTATE X, A with SETQ Y
+'   vec X Y :: R A         QVECTOR X, Y
+'   log V :: L / exp V :: E / sqrt H L :: Q / frac N D :: Q R / div N D :: Q R / mul A B :: L H
+CON _clkfreq = 200_000_000
+  NV = 12
+
+PUB go()
+  coginit(0, @bench, 0)
+
+DAT             org
+bench           debug("BENCH 19 START")
+                mov     i, #0
+.s              alts    i, #vals
+                mov     v, 0-0
+                mov     a, v
+                seussf  a
+                mov     b, v
+                seussr  b
+                debug("BENCH19 seuss ", uhex_long_(v), " :: ", uhex_long_(a), " ", uhex_long_(b))
+                incmod  i, #NV-1                     wc
+        if_nc   jmp     #.s
+
+                mov     st, #1
+                mov     k, #4
+.x              mov     v, st
+                xoro32  st
+                mov     a, 0-0
+                debug("BENCH19 xoro ", uhex_long_(v), " :: ", uhex_long_(st), " ", uhex_long_(a))
+                djnz    k, #.x
+                mov     st, ##$DEAD_BEEF
+                xoro32  st
+                mov     a, 0-0
+                debug("BENCH19 xoro $DEADBEEF :: ", uhex_long_(st), " ", uhex_long_(a))
+
+                mov     i, #0
+.r              alts    i, #vals
+                mov     v, 0-0
+                alts    i, #vals2
+                mov     w, 0-0
+                mov     x, ##1_000_000_000
+                mov     y, ##-300_000_000
+                setq    y
+                qrotate x, v
+                getqx   a
+                getqy   b
+                debug("BENCH19 rot ", sdec_(x), " ", sdec_(y), " ", uhex_long_(v), " :: ", sdec_(a), " ", sdec_(b))
+                sar     w, #1
+                qvector v, w
+                getqx   a
+                getqy   b
+                debug("BENCH19 vec ", sdec_(v), " ", sdec_(w), " :: ", sdec_(a), " ", uhex_long_(b))
+                qlog    v
+                getqx   a
+                debug("BENCH19 log ", uhex_long_(v), " :: ", uhex_long_(a))
+                qexp    v
+                getqx   a
+                debug("BENCH19 exp ", uhex_long_(v), " :: ", uhex_long_(a))
+                setq    w
+                qsqrt   v, w
+                getqx   a
+                debug("BENCH19 sqrt ", uhex_long_(w), " ", uhex_long_(v), " :: ", uhex_long_(a))
+                mov     b, w
+                shr     b, #1
+                add     b, #3
+                setq    #0
+                qfrac   b, v
+                getqx   a
+                getqy   b
+                debug("BENCH19 frac ", uhex_long_(v), " :: ", uhex_long_(a), " ", uhex_long_(b))
+                incmod  i, #NV-1                     wc
+        if_nc   jmp     #.r
+                debug("BENCH DONE")
+                jmp     #$
+
+vals            long    $0000_0000, $0000_0001, $1234_5678, $8000_0000, $7FFF_FFFF, $FFFF_FFFF
+                long    $2000_0000, $4000_0000, $C000_0000, $0ABC_DEF0, $55AA_33CC, $A5A5_5A5A
+vals2           long    $0000_0001, $3333_3333, $7FFF_FFFF, $1000_0000, $8000_0001, $0000_FFFF
+                long    $DEAD_BEEF, $0123_4567, $F0F0_0F0F, $0000_0100, $6000_0000, $9876_5432
+i               long    0
+k               long    0
+v               long    0
+w               long    0
+a               long    0
+b               long    0
+x               long    0
+y               long    0
+st              long    0

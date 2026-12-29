@@ -1,0 +1,18 @@
+[p2run 2026-12-05 19:15:18 port COM5]
+Cog0  INIT $0000_0000 $0000_0000 load
+Cog0  INIT $0000_0FA8 $0000_1A70 jump
+Cog0  INIT $0000_1890 $0000_0000 load
+Cog0  PART 1  TRGINT1 / NOP      (control) : routine entered 1 time(s), INT1 state inside %11  <- expected: 1 time, %11 (in its routine)
+Cog0  PART 2  TRGINT1 / NIXINT1            : routine entered 1 time(s), INT1 state inside %0  <- documented: 0 times (cancelled)
+Cog0          >>> NIXINT1 DID NOT CANCEL THE INTERRUPT. Its routine ran with INT1 marked idle (%0): unprotected.
+Cog0  PART 3A NOP / NOP / NOP            (control), CT1 event moved across it:
+Cog0          24 positions: the routine was entered at most once at every one. Clean.
+Cog0  PART 3B NOP / NIXINT1 / NOP        , CT1 event moved across it:
+Cog0          position 7: ROUTINE ENTERED 20_000 TIMES - stuck in it. IRET1 at the first pass = $5F (the routine itself is at $5F), state at the first pass %11
+Cog0          position 8: ROUTINE ENTERED 20_000 TIMES - stuck in it. IRET1 at the first pass = $5F (the routine itself is at $5F), state at the first pass %11
+Cog0          24 positions: stuck in the routine at 2 of them.
+Cog0  PART 3C STALLI / NIXINT1 / ALLOWI  (the way round), CT1 event moved across it:
+Cog0          24 positions: the routine was entered at most once at every one. Clean.
+Cog0  PROOF DONE
+
+[p2run: timed out after 60 s]

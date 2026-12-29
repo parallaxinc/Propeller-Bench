@@ -1,0 +1,92 @@
+{ addon motor M
+  IN_A=P0 IN_B=P1 IN_C=P2
+  SCL=P4 SDA=P5
+}
+' The motor add-on (Tools, Add-ons...: motor.addon.txt): open-loop sine commutation of a 7-pole-pair motor through a DRV8313-like
+' driver - three smart pins in P_PWM_SAWTOOTH at 25 kHz on P0..P2 - and the AS5600 read over I2C (P4 SCL, P5 SDA,
+' bit-banged against the breakout's pull-ups). The angle goes out on P32..P43 for whoever watches.
+CON
+  _clkfreq = 200_000_000
+  PHA = 0
+  SCL = 4
+  SDA = 5
+  PER = 8000                                  ' 200 MHz / 8000 = 25 kHz
+  AMP = 2000                                  ' a quarter of VM, peak
+VAR
+  long raw, reads
+PUB main() | e, k, t
+  repeat k from 0 to 2
+    pinstart(PHA + k, P_PWM_SAWTOOTH | P_OE, PER << 16 | 1, PER / 2)
+  pinfloat(SCL)
+  pinfloat(SDA)
+  e := 0
+  t := getct()
+  repeat
+    repeat k from 0 to 2
+      wypin(PHA + k, PER / 2 + qsin(AMP, e + k * 120, 360))
+    e := (e + 3) // 360                       ' 3 electrical degrees a millisecond: 8.33 Hz electrical
+    raw := angle()
+    reads++
+    pinwrite(32 addpins 11, raw)
+    waitct(t += clkfreq / 1000)
+
+PRI angle() : v
+  i2c_start()
+  i2c_wr($6C)
+  i2c_wr($0C)
+  i2c_start()
+  i2c_wr($6D)
+  v := i2c_rd(true) << 8
+  v |= i2c_rd(false)
+  i2c_stop()
+
+PRI i2c_start()
+  pinfloat(SDA)
+  pinfloat(SCL)
+  waitus(3)
+  pinlow(SDA)
+  waitus(3)
+  pinlow(SCL)
+
+PRI i2c_stop()
+  pinlow(SDA)
+  waitus(3)
+  pinfloat(SCL)
+  waitus(3)
+  pinfloat(SDA)
+  waitus(3)
+
+PRI i2c_wr(b) : ack | i
+  repeat i from 7 to 0
+    if (b >> i) & 1
+      pinfloat(SDA)
+    else
+      pinlow(SDA)
+    waitus(1)
+    pinfloat(SCL)
+    waitus(3)
+    pinlow(SCL)
+  pinfloat(SDA)
+  waitus(1)
+  pinfloat(SCL)
+  waitus(2)
+  ack := pinread(SDA) == 0
+  pinlow(SCL)
+
+PRI i2c_rd(more) : b
+  pinfloat(SDA)
+  repeat 8
+    waitus(2)
+    pinfloat(SCL)
+    waitus(2)
+    b := (b << 1) | pinread(SDA)
+    pinlow(SCL)
+  if more
+    pinlow(SDA)
+  else
+    pinfloat(SDA)
+  waitus(1)
+  pinfloat(SCL)
+  waitus(3)
+  pinlow(SCL)
+  pinfloat(SDA)
