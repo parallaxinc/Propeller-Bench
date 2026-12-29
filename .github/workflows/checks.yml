@@ -21,14 +21,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
         with:
           node-version: 20
       - run: npm install --no-save --ignore-scripts --no-audit --no-fund $DEPS
       - run: npm run build:web
       - run: npm run build:helper
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: dist
           path: dist/
@@ -43,20 +43,28 @@ jobs:
       matrix:
         share: [1, 2, 3, 4, 5, 6]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
         with:
           node-version: 20
       - run: npm install --no-save --ignore-scripts --no-audit --no-fund $DEPS
       - run: npx playwright install --with-deps chromium
-      - uses: actions/download-artifact@v4
+      - name: the fonts the checks were written with
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq fonts-inter fonts-dejavu fonts-liberation
+          sudo cp tests/ci/56-prefer-inter.conf /etc/fonts/conf.d/56-prefer-inter.conf
+          fc-cache -f
+          fc-match system-ui
+          fc-match monospace
+      - uses: actions/download-artifact@v8
         with:
           name: dist
           path: dist/
       - name: share ${{ matrix.share }} of 6
         run: node tests/fast.js --no-build --shard ${{ matrix.share }}/6
       - if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: last-run-${{ matrix.share }}
           path: tests/last-run.json
