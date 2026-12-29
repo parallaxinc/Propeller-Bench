@@ -14,9 +14,12 @@ on:
       channel:
         description: 'Playwright channel (empty: the headless shell; chromium: the whole browser)'
         default: ''
+      debug:
+        description: 'DEBUG for Playwright (pw:browser* shows the browser''s own words)'
+        default: ''
 
 concurrency:
-  group: checks-${{ github.ref }}
+  group: checks-${{ github.ref }}-${{ inputs.only }}
   cancel-in-progress: true
 
 env:
@@ -51,6 +54,7 @@ jobs:
         share: ${{ fromJSON(inputs.only && '[1]' || '[1, 2, 3, 4, 5, 6]') }}
     env:
       PW_CHANNEL: ${{ inputs.channel }}
+      DEBUG: ${{ inputs.debug }}
       ONLY: ${{ inputs.only }}
     steps:
       - uses: actions/checkout@v6
@@ -77,6 +81,7 @@ jobs:
       - name: what brought a part down
         if: failure()
         run: |
+          if [ -n "$ONLY" ]; then for f in /tmp/bench-fast-*/part2.log; do echo "== the whole of $f"; grep -v "pw:browser \[pid=[0-9]*\]\[out\]" "$f" | cut -c1-600 | tail -250; done; fi
           for f in /tmp/bench-fast-*/*.log; do
             if grep -q "triggerUncaughtException\|Unhandled\|^Error\|    at " "$f"; then echo "== $f"; grep -n -B25 -A12 "triggerUncaughtException" "$f" | tail -80; fi
           done
