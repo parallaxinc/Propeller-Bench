@@ -129,6 +129,12 @@ const PIPES = {
   // PW_CHANNEL=msedge / chrome: use an installed, signed browser (Windows Application Control can block
   // Playwright's own downloaded Chromium).
   const browser = await chromium.launch(process.env.PW_CHANNEL ? { channel: process.env.PW_CHANNEL } : {});
+  // PW_OPFS_CHANNEL=chrome: the units that use the browser's private file system get an installed browser of their own. On GitHub's
+  // machines Playwright's Chromium dies (SIGTRAP) at navigator.storage.getDirectory(); the installed Chrome does not, but is too slow there
+  // for the rest of the suite.
+  const opfsUnit = async (run) => { const ch = process.env.PW_OPFS_CHANNEL; if (!ch || ch === process.env.PW_CHANNEL) return run(ctx, DIST, check);
+    const b = await chromium.launch({ channel: ch }); try { const c = await b.newContext({ viewport: { width: 1200, height: 800 }, permissions: ['clipboard-read', 'clipboard-write'], acceptDownloads: true });
+      await c.addInitScript(() => { window.__noDock = true; try { sessionStorage.setItem('spin2.dbgmore', '1'); } catch {} }); await run(c, DIST, check); } finally { await b.close().catch(() => {}); } };
   makeCtx = async () => { const c = await browser.newContext({ viewport: { width: 1200, height: 800 }, permissions: ['clipboard-read', 'clipboard-write'], acceptDownloads: true }); await c.addInitScript(() => { window.__noDock = true; try { sessionStorage.setItem('spin2.dbgmore', '1'); } catch {} }); return c; };      // (v264: the suite's checks of the debug view were written for the WHOLE view - More is on for them; tests/dbgcol-checks.js checks the short view and the column)
   const ctx = await makeCtx();   // (v211: these checks place and drag FLOATING windows; the dock's own checks turn the automatic docking back on)
   stall.ctx = ctx;
@@ -510,8 +516,8 @@ const PIPES = {
     await unit('./p1-sreg-checks.js')(ctx, DIST, check);       // (v231) the real P1: a stopped Spin cog's own registers read and written, reg[a..b] as bits, the pane and writing through the debugger
     await unit('./p1-watchpool-checks.js')(ctx, DIST, check);  // (v232) the real P1: four cogs running one PASM program are all watched
     await unit('./p1-cogfail-checks.js')(ctx, DIST, check);    // (v232) the real P1: a COGNEW that finds no cog free (the debugger has cog 7) is said
-    await unit('./place-checks.js')(ctx, DIST, check);         // (v232) the file windows open where the last one was, kept between visits
-    await unit('./folder-keep-checks.js')(ctx, DIST, check);   // (v255-pre7) the compiler's folder is remembered: asked for again at a Compile on the next visit
+    await opfsUnit(unit('./place-checks.js'));         // (v232) the file windows open where the last one was, kept between visits
+    await opfsUnit(unit('./folder-keep-checks.js'));   // (v255-pre7) the compiler's folder is remembered: asked for again at a Compile on the next visit
     await unit('./pan-checks.js')(ctx, DIST, check);           // (v255-pre8) a drag with the right button pans the editor
     await unit('./tabicon-checks.js')(ctx, DIST, check);       // (v256-pre4) the tab's icon told to the browser again
     await unit('./live-schematic-checks.js')(ctx, DIST, check); // (v256-pre12) the block's schematic shown as the run has it: levels, volts, LEDs lit, buttons worked by a click
@@ -524,7 +530,7 @@ const PIPES = {
     await unit('./valtags-checks.js')(ctx, DIST, check);       // (v228) how a name is shown, said in the source: {hex} {sdec} {bin} {chr} {str N} {zstr} {lstr} after a name
     await unit('./structptr-checks.js')(ctx, DIST, check);     // (v228) Spin2 structures and typed pointers: the layout, members, what a pointer points at, [p] its address, tags, hovers, a condition
     await unit('./outside-checks.js')(ctx, DIST, check);      // (v224) what an assistant driving the page from outside found
-    await unit('./helper-checks.js')(ctx, DIST, check);       // (v235) the Bench for any AI: the helper (MCP, the command line), the Bench with no page, Connect to AI
+    await opfsUnit(unit('./helper-checks.js'));       // (v235) the Bench for any AI: the helper (MCP, the command line), the Bench with no page, Connect to AI
     await unit('./topbar-checks.js')(ctx, DIST, check); // (v238) the top bar's frames VIRTUAL and REAL: a Board menu each, the port button, the captions as switches, the chip under the title, AI Access lit; no Assistant pane
     await unit('./aibar-checks.js')(ctx, DIST, check);  // (v239-pre2) the AI's change bar: a button for each place, Run it; bench_edit marked; the captions and whose window is whose
     await unit('./lut-share-checks.js')(ctx, DIST, check);   // (v259-pre6) the paired cog's LUT writes against the streamer

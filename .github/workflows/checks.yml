@@ -12,7 +12,7 @@ on:
         description: 'Units to run, comma separated (empty: everything, in six shares)'
         default: ''
       channel:
-        description: 'Playwright channel (empty: chrome, the runner''s own; chromium: Playwright''s)'
+        description: 'Playwright channel (empty: the headless shell; chromium: the whole browser; chrome: the runner''s own)'
         default: ''
       debug:
         description: 'DEBUG for Playwright (pw:browser* shows the browser''s own words)'
@@ -53,9 +53,10 @@ jobs:
       matrix:
         share: ${{ fromJSON(inputs.only && '[1]' || '[1, 2, 3, 4, 5, 6]') }}
     env:
-      # The runner's own Chrome. Playwright's Chromium build dies there (SIGTRAP) at navigator.storage.getDirectory(), which three
-      # units use (place-checks, folder-keep-checks, helper-checks); the installed Chrome does not.
-      PW_CHANNEL: ${{ inputs.channel || 'chrome' }}
+      PW_CHANNEL: ${{ inputs.channel }}
+      # Playwright's Chromium dies on these machines (SIGTRAP) at navigator.storage.getDirectory(), which three units use (place-checks,
+      # folder-keep-checks, helper-checks): those get the runner's own Chrome. (Chrome for the whole suite is too slow here.)
+      PW_OPFS_CHANNEL: chrome
       DEBUG: ${{ inputs.debug }}
       ONLY: ${{ inputs.only }}
     steps:
