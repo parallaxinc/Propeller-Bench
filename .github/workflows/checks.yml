@@ -7,6 +7,13 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+    inputs:
+      only:
+        description: 'Units to run, comma separated (empty: everything, in six shares)'
+        default: ''
+      channel:
+        description: 'Playwright channel (empty: the headless shell; chromium: the whole browser)'
+        default: ''
 
 concurrency:
   group: checks-${{ github.ref }}
@@ -41,7 +48,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        share: [1, 2, 3, 4, 5, 6]
+        share: ${{ fromJSON(inputs.only && '[1]' || '[1, 2, 3, 4, 5, 6]') }}
+    env:
+      PW_CHANNEL: ${{ inputs.channel }}
+      ONLY: ${{ inputs.only }}
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-node@v6
@@ -62,7 +72,8 @@ jobs:
           name: dist
           path: dist/
       - name: share ${{ matrix.share }} of 6
-        run: node tests/fast.js --no-build --shard ${{ matrix.share }}/6
+        run: |
+          if [ -n "$ONLY" ]; then node tests/fast.js --no-build --only "$ONLY"; else node tests/fast.js --no-build --shard ${{ matrix.share }}/6; fi
       - name: what brought a part down
         if: failure()
         run: |
