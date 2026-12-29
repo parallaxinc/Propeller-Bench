@@ -30,7 +30,10 @@ jobs:
           node-version: 20
       - run: npm install --no-save --ignore-scripts --no-audit --no-fund esbuild@0.28.2
       - run: npm run build:web
-      - run: mkdir site && cp dist/p2-bench.min.html site/index.html
+      # The READABLE page, not the packed one: the packed page is bytes that are text only as windows-1252 (its own meta says so),
+      # and GitHub Pages sends "charset=utf-8" in the header, which wins - the packed page came up as garbage there.
+      # The readable page fetches the knowledge base from p2kb.txt beside it.
+      - run: mkdir site && cp dist/p2-bench.html site/index.html && cp dist/p2kb.txt site/p2kb.txt && touch site/.nojekyll
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
