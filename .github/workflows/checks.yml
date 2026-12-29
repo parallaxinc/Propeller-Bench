@@ -67,6 +67,8 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: last-run-${{ matrix.share }}
-          path: tests/last-run.json
+          path: |
+            tests/last-run.json
+            /tmp/bench-fast-*/*.log
           if-no-files-found: ignore
           retention-days: 7

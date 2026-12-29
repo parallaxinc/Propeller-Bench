@@ -27,7 +27,7 @@ addon({
 const SRC = 'CON _clkfreq = 20_000_000\nVAR long count\nPUB go()\n  debug("hello")\n  repeat\n    count++\n    pinwrite(0, count & 1)\n    bump()\n    waitms(1)\nPRI bump()\n  count += 2\n';
 module.exports = async function addonUseChecks(ctx, DIST, check) {
   let srv = null; if (/^file:/.test(DIST)) { const fs = require('fs'), http = require('http'), file = require('url').fileURLToPath(DIST); srv = http.createServer((q, r) => { r.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); fs.createReadStream(file).pipe(r); });
-    await new Promise(res => srv.listen(0, '127.0.0.1', res)); DIST = 'http://localhost:' + srv.address().port + '/bench.html'; }
+    await new Promise(res => srv.listen(0, res)); DIST = 'http://localhost:' + srv.address().port + '/bench.html'; }
   const pg = await ctx.newPage(); const errs = []; pg.on('pageerror', e => errs.push(String(e.message || e)));
   await pg.setViewportSize({ width: 1500, height: 950 });
   await pg.goto(DIST); await pg.waitForFunction(() => window.PropellerBench && window.spin2vp2 && window.editor && window.AddonUse && window.spin2assistant, null, { timeout: 30000 });

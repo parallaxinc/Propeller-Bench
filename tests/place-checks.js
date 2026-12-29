@@ -6,7 +6,7 @@ const path = require('path');
 module.exports = async function placeChecks(ctx, DIST, check) {
   // (the browser's private file system is not given to a page opened as a file: the build is served from this machine for the check)
   let srv = null; if (/^file:/.test(DIST)) { const fs = require('fs'), http = require('http'), file = require('url').fileURLToPath(DIST); srv = http.createServer((q, r) => { r.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); fs.createReadStream(file).pipe(r); });
-    await new Promise(res => srv.listen(0, '127.0.0.1', res)); DIST = 'http://localhost:' + srv.address().port + '/bench.html'; }
+    await new Promise(res => srv.listen(0, res)); DIST = 'http://localhost:' + srv.address().port + '/bench.html'; }
   const pg = await ctx.newPage(); const errs = []; pg.on('pageerror', e => errs.push(e.message));
   const stub = () => pg.evaluate(async () => {
     window.__picks = []; let root = null; try { root = await navigator.storage.getDirectory(); } catch (e) { return { opfs: false, why: String(e) }; }

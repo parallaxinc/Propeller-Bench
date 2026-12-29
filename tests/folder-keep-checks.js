@@ -6,8 +6,9 @@
 // thing. Called from run.js; also alone: node tests/folder-keep-checks.js
 const path = require('path');
 module.exports = async function folderKeepChecks(ctx, DIST, check) {
+  // (v267: on every address - it listened on 127.0.0.1 and the page was asked of "localhost", which on GitHub's machines is ::1 first: no page, an uncaught error, and the whole part went down with it)
   let srv = null; if (/^file:/.test(DIST)) { const fs = require('fs'), http = require('http'), file = require('url').fileURLToPath(DIST); srv = http.createServer((q, r) => { r.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); fs.createReadStream(file).pipe(r); });
-    await new Promise(res => srv.listen(0, '127.0.0.1', res)); DIST = 'http://localhost:' + srv.address().port + '/bench.html'; }
+    await new Promise(res => srv.listen(0, res)); DIST = 'http://localhost:' + srv.address().port + '/bench.html'; }
   const pg = await ctx.newPage(); const errs = []; pg.on('pageerror', e => errs.push(e.message));
   // Chrome's side of it, from the first script of every load: what it says when asked whether the folder may be used (window.name lives
   // through a reload: "perm|answer"), and its question - which it only puts when a press is behind it
