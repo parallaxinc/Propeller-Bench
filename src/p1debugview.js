@@ -73,21 +73,10 @@ const P1DebugView = (() => {
           h += '</table>'; }
         h += `<h4>Bytecodes</h4><div class="mono" title="hub RAM from PCURR: the next bytecodes">${sp.code.slice(0, 12).map(b => b.toString(16).toUpperCase().padStart(2, '0')).join(' ')}</div>`;
       } else h += Q.line(cog.file && cog.lines && cog.lines[pc] !== undefined && opts.source ? ((opts.source(cog.file) || '').split(/\r?\n/)[cog.lines[pc] - 1] || '').trim() || ' ' : '', cog.file && cog.lines && cog.lines[pc] !== undefined ? `${cog.file} line ${cog.lines[pc]}` : '');
-      if (!sp || opts.interp) h += `<h4>${sp ? 'The interpreter in cog RAM' : 'Code in cog RAM'}</h4><table class="dbg-code">`;
-      // a register whose source line is data (long / word / byte / res after an optional label): shown as a long
-      const srcLines = cog.file && cog.lines && opts.source ? (opts.source(cog.file) || '').split(/\r?\n/) : null;
-      const isData = a => !!(srcLines && cog.lines[a] !== undefined && /^\s*(?::?\w+\s+)?(long|word|byte|res)\b/i.test(srcLines[cog.lines[a] - 1] || ''));
-      let k0 = -3; if (pc + k0 < 0) k0 = -pc; if (pc + k0 + 11 > 0x1EF) k0 = 0x1EF - 11 - pc;
-      for (let k = k0; k <= k0 + 11 && !(sp && !opts.interp); k++) {
-        const a = pc + k; if (a < 0 || a > 0x1FF) continue;
-        const w = cog.regs[a] >>> 0, r = P1Disasm.disasm(w, { names: cog.names });
-        const tip = [`cog register ${hex(a, 3)}${cog.names && cog.names[a] !== undefined ? ' (' + cog.names[a] + ')' : ''}: ${hex(w)}`, r.text];
-        if (cog.lines && cog.lines[a] !== undefined) tip.push(`${cog.file} line ${cog.lines[a]}`);
-        const shown = (isData(a) || (r.cond === 0 && w && k !== 0)) ? 'long    ' + hex(w) + (w < 0x10000 ? '  (' + w.toLocaleString('en-US') + ')' : '') : P1Disasm.columns(r);      // (never runs: most likely data; else in the P2 view's columns)
-        if (k === 0) tip.push('the next instruction to run' + (r.cond !== 15 ? ` - it runs if ${['never', 'C=0 and Z=0', 'C=0 and Z=1', 'C=0', 'C=1 and Z=0', 'Z=0', 'C≠Z', 'C=0 or Z=0', 'C=1 and Z=1', 'C=Z', 'Z=1', 'C=0 or Z=1', 'C=1', 'C=1 or Z=0', 'C=1 or Z=1'][r.cond]}: ${COND_OK(r.cond, cog.c, cog.z) ? 'so now it runs' : 'so now it does nothing (4 clocks)'} (C=${cog.c} Z=${cog.z})` : ''));
-        h += `<tr class="${k === 0 ? 'cur' : ''}" title="${esc(tip.join('\n'))}"><td class="h">${k === 0 ? '▶' : ''}</td><td class="h">${hex(a, 3)}</td><td class="h">${Q.packed(w)}</td><td class="dis">${esc(shown)}</td></tr>`;
-      }
-      if (!(sp && !opts.interp)) h += '</table>';
+      // (v267: the listing is codeTable(), which the real P1's debugger draws too - src/p1debug-ui.js renderPasm)
+      if (!sp || opts.interp) { const srcLines = cog.file && cog.lines && opts.source ? (opts.source(cog.file) || '').split(/\r?\n/) : null;
+        h += codeTable({ head: sp ? 'The interpreter in cog RAM' : 'Code in cog RAM', pc, c: cog.c, z: cog.z, names: cog.names, file: cog.file, reg: a => cog.regs[a],
+          lineOf: a => cog.lines && cog.lines[a] !== undefined ? { line: cog.lines[a], data: !!(srcLines && /^\s*(?::?\w+\s+)?(long|word|byte|res)\b/i.test(srcLines[cog.lines[a] - 1] || '')) } : null }); }
     }
     if (cog.on) {
       const reg = (name, v, note) => { const s = hex(v), k = cog.id + ':' + name, was = prev[k]; next[k] = s; return Q.regRow(name, s, v, { changed: was !== undefined && was !== s, note }); };      // (v261: a register is a value of the panel - src/debugview.js regRow)
@@ -282,6 +271,30 @@ const P1DebugView = (() => {
       if (!seen.has(f.vbase)) { seen.add(f.vbase); for (const v of sy.vars || []) out.push({ addr: f.vbase + v.at, size: v.size, count: v.count || 1, name: cased(o.file, v.name), kind: 'VAR', of: obj, depth }); } });
     return out;
   }
-  return { render, hover, ctrName, names };
+  // THE CODE AS THE COG HOLDS IT, twelve registers about the one that runs next: the address, the long, the instruction with the source's names (P1Disasm),
+  // the arrow on the next to run. ONE FUNCTION FOR THE VIRTUAL P1 AND THE REAL ONE (v267; Chip, 29 Dec 2026: "A PASM cog stopped at a breakpoint under the real
+  // P1's debugger should be shown as labelled instructions, the way the Virtual P1's stopped-cog view shows a PASM cog ... give it to the real P1 the same way
+  // the Virtual P1 has it."). o: { head, pc, c, z, names: { addr: name }, file, reg(a) -> the long or undefined, lineOf(a) -> { line, data } or null,
+  //   planted: { addr: { raw, watch } } (a real P1's breakpoint / watch place: reg() gives the PROGRAM'S instruction, raw is the jump the debugger keeps in the
+  //   cog there), own: [lo, hi] (the debugger's own registers in a real cog) }.
+  // A data line - LONG / WORD / BYTE / RES in the source, or a long that could never run - stands in the instruction's columns ("long" where a mnemonic would
+  // be, its value where the operands would be; Chip, of the mock-up: "The \"long\" lines should be tabbed just like the instruction lines.").
+  function codeTable(o) {
+    const pc = o.pc; let h = `<h4>${esc(o.head || 'Code in cog RAM')}</h4><table class="dbg-code">`;
+    let k0 = -3; if (pc + k0 < 0) k0 = -pc; if (pc + k0 + 11 > 0x1EF) k0 = 0x1EF - 11 - pc;
+    for (let k = k0; k <= k0 + 11; k++) {
+      const a = pc + k; if (a < 0 || a > 0x1FF) continue; const wv = o.reg(a); if (wv === undefined || wv === null) continue;
+      const w = wv >>> 0, r = P1Disasm.disasm(w, { names: o.names }), L = o.lineOf ? o.lineOf(a) : null, pl = o.planted ? o.planted[a] : null, own = !!(o.own && a >= o.own[0] && a <= o.own[1]);
+      const tip = [`cog register ${hex(a, 3)}${o.names && o.names[a] !== undefined ? ' (' + o.names[a] + ')' : ''}: ${hex(w)}`, r.text];
+      if (L) tip.push(`${o.file} line ${L.line}`);
+      const shown = ((L && L.data) || (r.cond === 0 && w && k !== 0)) ? ' '.repeat(13) + 'long'.padEnd(8) + hex(w) + (w < 0x10000 ? '  (' + w.toLocaleString('en-US') + ')' : '') : P1Disasm.columns(r);      // (never runs: most likely data)
+      if (k === 0) tip.push('the next instruction to run' + (r.cond !== 15 ? ` - it runs if ${['never', 'C=0 and Z=0', 'C=0 and Z=1', 'C=0', 'C=1 and Z=0', 'Z=0', 'C≠Z', 'C=0 or Z=0', 'C=1 and Z=1', 'C=Z', 'Z=1', 'C=0 or Z=1', 'C=1', 'C=1 or Z=0', 'C=1 or Z=1'][r.cond]}: ${COND_OK(r.cond, o.c, o.z) ? 'so now it runs' : 'so now it does nothing (4 clocks)'} (C=${o.c} Z=${o.z})` : ''));
+      if (pl) tip.push(`A ${pl.watch ? 'watch' : 'breakpoint'} is here. Shown is your program's instruction; the cog holds ${hex(pl.raw)}, the debugger's jump, until the ${pl.watch ? 'watch' : 'breakpoint'} is taken away.`);
+      if (own) tip.push('The debugger\'s own: its monitor' + (o.own[0] < 0x1E1 ? ' and the watch\'s stub' : '') + ', in registers your program does not use.');
+      h += `<tr class="${[k === 0 ? 'cur' : '', own ? 'dbgown' : ''].filter(Boolean).join(' ')}" title="${esc(tip.join('\n'))}"><td class="h">${k === 0 ? '▶' : ''}</td><td class="h${pl ? ' planted' : ''}">${hex(a, 3)}</td><td class="h">${window.spinPanel.packed(w)}</td><td class="dis">${esc(shown)}</td></tr>`;
+    }
+    return h + '</table>';
+  }
+  return { render, hover, ctrName, names, codeTable };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = P1DebugView;

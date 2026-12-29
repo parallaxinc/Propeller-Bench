@@ -2386,6 +2386,10 @@ const PIPES = {
     await ev(() => { document.querySelector('#ps-win .x').click(); document.getElementById('vp2-clock-n').value = '3'; document.getElementById('vp2-clock').click(); });
     const w3 = await both((a, b) => !a && b && b.clk === w2.b.clk + 3 && b.st === 'exact');
     const wat = await ev(() => spin2pinstate.watching());
+    // (v267) THE PAGE'S OWN STATE MUST BE AT THIS CLOCK BEFORE THE BUTTON IS PRESSED: the button gives the window "the next smart pin not shown" from the page's
+    // last state message (st.smart), which comes by itself, after the pin window's own view. Beside other units it had not come yet: the list was the running
+    // program's, with P62 (DEBUG's serial pin, its DIR high while it sends) in it, and the window opened on P62, not P0 - red in every whole run since v264.
+    if (w3.b) await page.waitForFunction(c => document.getElementById('vp2-status').textContent.replace(/,/g, '').includes('clock ' + c), w3.b.clk, { timeout: 8000 }).catch(() => {});
     await ev(() => document.getElementById('vp2-pinstate').click());   // (another window: the smart pin not shown yet, P0, in the hidden first window)
     const w4 = await both((a, b) => a && b && a.st === 'exact');
     check('Smart pin windows: two at once (an NCO on P0, a PWM on P2), each its own pin / mode / registers, both exact when paused; Clock steps both; closing one keeps the other live; the bar\'s button opens another on the smart pin not shown',

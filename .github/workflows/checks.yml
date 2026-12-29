@@ -63,6 +63,12 @@ jobs:
           path: dist/
       - name: share ${{ matrix.share }} of 6
         run: node tests/fast.js --no-build --shard ${{ matrix.share }}/6
+      - name: what brought a part down
+        if: failure()
+        run: |
+          for f in /tmp/bench-fast-*/*.log; do
+            if grep -q "triggerUncaughtException\|Unhandled\|^Error\|    at " "$f"; then echo "== $f"; grep -n -B25 -A12 "triggerUncaughtException" "$f" | tail -80; fi
+          done
       - if: always()
         uses: actions/upload-artifact@v7
         with:

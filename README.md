@@ -4,6 +4,10 @@ A complete development environment for the Parallax Propeller 1 and Propeller 2 
 Open it in a browser and you have an editor, both compilers, a simulator of each chip, a debugger,
 a loader for real boards and a searchable knowledge base. Nothing is installed, and it runs offline.
 
+## Try it
+
+It runs straight from the web: **https://developer.parallax.com/Propeller-Bench/**
+
 ## Get it
 
 Download `Propeller_Bench.html` from the [Releases](../../releases) page and open it in Chrome or Edge.

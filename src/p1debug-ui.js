@@ -303,9 +303,21 @@
       let v = null;
       try { v = await s.pview(ps.cog); } catch (e) { if (S !== s) return; if (e.message === 'BUSY' && !s.pstopped.has(ps.cog)) return;      /* (it was sent on while this was reading: the next drawing has it) */
         if (e.message === 'BUSY') { say(`Cog ${ps.cog} (PASM) is not answering: it is inside an instruction that waits (WAITCNT, WAITPEQ…), or it has been stopped.`); pane.innerHTML = chips(s, 'waiting inside an instruction, or stopped'); chipsWire(); pane.hidden = false; return; } fail(e); return; }
+      // (v267; Chip, 29 Dec 2026: "a debug disassembly for the real P1 ... the way the Virtual P1's stopped-cog view shows a PASM cog") THE CODE AS THE COG
+      // HOLDS IT: twelve registers about the stop, read from the chip in one request, drawn by the Virtual P1's own function (P1DebugView.codeTable). A place
+      // where a breakpoint or a watch is planted shows the PROGRAM'S instruction (ps.planted keeps it; the cog holds the debugger's jump there - v266), and
+      // the debugger's own registers at the top of the cog are marked as its own. If the cog does not answer, the view is drawn without the listing.
+      let code = '';
+      try { const pc = v.pc, im = ps.image; let k0 = -3; if (pc + k0 < 0) k0 = -pc; if (pc + k0 + 11 > 0x1EF) k0 = 0x1EF - 11 - pc; const a0 = pc + k0, longs = await s.pregs(ps.cog, a0, 12);
+        if (S !== s || mine !== render.n) return;
+        const planted = {}; for (const [a, q] of ps.planted || []) if (a >= a0 && a < a0 + 12) { planted[a] = { raw: longs[a - a0] >>> 0, watch: !!(ps.probe && ps.probe.at === a) }; longs[a - a0] = q.w; }
+        const names = {}, rows = im ? im.lines : []; for (const L of rows) if (L.label && L.label[0] !== ':' && names[L.cog] === undefined) names[L.cog] = L.label;
+        code = P1DebugView.codeTable({ pc, c: v.c ? 1 : 0, z: v.z ? 1 : 0, names, file: ps.file || '', reg: a => (a >= a0 && a < a0 + 12 ? longs[a - a0] >>> 0 : undefined), planted, own: [ps.probe ? Math.min(ps.probe.base, 0x1E1) : 0x1E1, 0x1EF],
+          lineOf: a => { const L = rows.find(x => a >= x.cog && a < x.cog + x.longs); return L ? { line: L.line, data: L.kind !== 'ins' } : null; } });
+      } catch (e) { if (S !== s) return; code = ''; }
       if (S !== s || mine !== render.n || !v) return;
       const Q = window.spinPanel, next = {}, chg = (k, t) => { const was = marksOf()[k]; next[k] = t; return was !== undefined && was !== t; };
-      let h = chips(s, '') + Q.line(ps.line ? srcLine(ps.file, ps.line) || ' ' : '', ps.line ? `${ps.file} line ${ps.line}` : '') + '<h4>PASM</h4><table>'
+      let h = chips(s, '') + Q.line(ps.line ? srcLine(ps.file, ps.line) || ' ' : '', ps.line ? `${ps.file} line ${ps.line}` : '') + code + '<h4>PASM</h4><table>'
         + `<tr><td class="n">at</td><td class="v">${hex(v.pc, 3)}</td><td class="h">${esc(v.label)}</td><td class="h"></td></tr>` + Q.row({ name: 'flags', text: 'C=' + (v.c ? 1 : 0) + '  Z=' + (v.z ? 1 : 0), wide: false, changed: chg('pf' + ps.cog, (v.c ? 2 : 0) + (v.z ? 1 : 0)) }) + '</table>';
       // (lane 3, EVERYWHERE ALIKE) A PASM PROGRAM'S NAMED LONG IS THE SAME ROW ON THE THREE CHIPS: the name, its long in hex, the same in decimal, and ITS PLACE in a column of its
       // own (spinPanel.labelRow, as the Virtual P2's and the Virtual P1's DAT labels) under the same head, "DAT labels". It read "acc  1  $00000001" here and

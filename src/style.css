@@ -354,12 +354,15 @@ body[data-chip="p1"] #vp2-serial::before { content: 'Serial (P30)'; }
 #vp2-debug table.dbg-recent tr[title] { cursor: help; }
 .vp2-side:has(#vp2-serial[hidden]) #vp2-debug { max-height: none; flex: 1; border-bottom: none; }
 #vp2-debug td.dis { color: #c6d0f5; }
-#vp2-debug table.dbg-code td.dis { white-space: pre; }   /* the code table's columns (v143); the label lists stay compact */
+.dbg-panel table.dbg-code td.dis { white-space: pre; }   /* the code table's columns (v143); the label lists stay compact */
 /* rows the SKIP pattern will skip (v143) */
-#vp2-debug table.dbg-code tr.skip td { opacity: .45; }
-#vp2-debug table.dbg-code tr[title] { cursor: help; }
-#vp2-debug table.dbg-code tr.skip td.dis { text-decoration: line-through; text-decoration-color: #8a93a6; }
-#vp2-debug table.dbg-code tr.cur td { color: #ffd65c; }
+.dbg-panel table.dbg-code tr.skip td { opacity: .45; }
+.dbg-panel table.dbg-code tr[title] { cursor: help; }
+.dbg-panel table.dbg-code tr.skip td.dis { text-decoration: line-through; text-decoration-color: #8a93a6; }
+.dbg-panel table.dbg-code tr.cur td { color: #ffd65c; }
+/* (v267) the real P1's listing: a breakpoint's / watch's place (the program's instruction is shown), and the debugger's own registers */
+.dbg-panel table.dbg-code td.planted { box-shadow: inset 0 -2px 0 #c2410c; }
+.dbg-panel table.dbg-code tr.dbgown td { opacity: .5; }
 #vp2-debug .mod { color: #ff8f6b; font: 600 10px system-ui, sans-serif; border: 1px solid #7a3b2a; border-radius: 3px; padding: 0 3px; margin-left: 4px; cursor: help; }
 .dbgwin canvas.dbg-debugger { display: block; outline: none; cursor: default; }
 #toolbar .tb-binchip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 4px 2px 8px; border: 1px solid #b08a2e; border-radius: 12px; background: #3a2f12; color: #ffe1a0; font-size: 12px; white-space: nowrap; }
