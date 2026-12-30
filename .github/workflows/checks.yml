@@ -101,3 +101,49 @@ jobs:
             /tmp/bench-fast-*/*.log
           if-no-files-found: ignore
           retention-days: 7
+
+  # A RELEASE MAKES ITSELF. When every share has passed on a push to main, tools/release-what.js says whether the commit is a release:
+  # the version in index.html is vNNN (not a test build's vNNN-preK), the commit's first line is exactly "Propeller Bench vNNN", the tag
+  # vNNN is not there yet, and docs/release-notes/vNNN.md is. Then the tag and the release page are made here - the page's words are that
+  # file, its three files are THE BUILD THE CHECKS RAN ON - and the web page is rebuilt from the new tag. Any other push: nothing.
+  # (A tag made by a workflow does not start pages.yml by itself, so it is started here.)
+  release:
+    needs: [build, checks]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write     # the tag and the release page
+      actions: write      # to start pages.yml on the new tag
+    env:
+      GH_TOKEN: ${{ github.token }}
+      SUBJECT: ${{ github.event.head_commit.message }}
+    steps:
+      - uses: actions/checkout@v6
+      - id: what
+        name: is this commit a release?
+        run: |
+          tags=$(gh api "repos/$GITHUB_REPOSITORY/tags" --paginate --jq '.[].name' | tr '\n' ' ')
+          node tools/release-what.js --subject "$(printf '%s\n' "$SUBJECT" | head -1)" --tags "$tags" > what.txt
+          cat what.txt
+          cat what.txt >> "$GITHUB_OUTPUT"
+      - if: steps.what.outputs.release == 'true'
+        uses: actions/download-artifact@v8
+        with:
+          name: dist
+          path: dist/
+      - if: steps.what.outputs.release == 'true'
+        name: the tag and the release page, with its three files
+        env:
+          V: ${{ steps.what.outputs.version }}
+        run: |
+          mkdir rel
+          cp dist/p2-bench.min.html rel/Propeller_Bench.html
+          cp dist/Propeller_Bench.mcpb rel/Propeller_Bench.mcpb
+          cp dist/bench-mcp.js rel/bench-mcp.js
+          gh release create "$V" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Propeller Bench $V" --notes-file "docs/release-notes/$V.md" rel/Propeller_Bench.html rel/Propeller_Bench.mcpb rel/bench-mcp.js
+      - if: steps.what.outputs.release == 'true'
+        name: the web page, from the new tag
+        env:
+          V: ${{ steps.what.outputs.version }}
+        run: gh workflow run pages.yml --repo "$GITHUB_REPOSITORY" --ref "$V"

@@ -490,6 +490,7 @@ const PIPES = {
     await unit('./stall-notice-checks.js')(ctx, DIST, check);     // (v263-pre4) a P2 on a WCH adapter that asked steadily and fell silent: one line, once a load, no byte
     await unit('./write-watch-checks.js')(ctx, DIST, check);      // (v263-pre5) the write-watch on both Virtual chips: stop or log at a write to hub, a cog register, the P2's LUT - which cog wrote; value and mask; several at once
     await unit('./lane-11-xbyte-guide-checks.js')(ctx, DIST, check);      // (v263-pre6) lane 11 - the XBYTE guide and its thirteen programs in the Knowledge Base: the pages are the files, each program runs, every figure given as measured is measured again
+    await unit('./release-what-checks.js')(ctx, DIST, check);      // (v267+) a release makes itself on GitHub: what tools/release-what.js answers, and the job that asks it
     await unit('./never-wait-guide-checks.js')(ctx, DIST, check);      // (v264-pre6) lane 1 - the "never wait" guide and its two programs in the Knowledge Base: both run at 200 MHz with DEBUG on and end with the page's lines
     await unit('./kb-home-checks.js')(ctx, DIST, check);      // (v264-pre7) the Knowledge Base's opening page: Guides worth reading, as cards
     await unit('./p1-scope-reach-checks.js')(ctx, DIST, check);      // (v263-pre8) the Virtual P1's circuit record reaches back as far as the Scope looks: the duty-mode DAC example's Scope triggers and fills the screen

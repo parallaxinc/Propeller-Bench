@@ -75,9 +75,19 @@ node tests/fast.js --only zzz              # prints the list of units
 
 ## Release
 
-1. Run the whole suite on the build to be released.
-2. Set the version in `index.html` (near the top), add the release's entry at the head of `BENCH_NEWS`
-   in `src/assistant.js`, and raise `HELPER_VERSION` in `tools/bench-mcp.js` if the helper changed.
-3. Build the page and the helper.
-4. Tag the commit, and publish `dist/p2-bench.min.html` as `Propeller_Bench.html` together with
-   `Propeller_Bench.mcpb`, `bench-mcp.js` and `docs/AI-HELPER.md`.
+A release makes itself on GitHub once the whole suite has passed on a commit that says it is one.
+
+1. Set the version in `index.html` (near the top) to `vNNN`, add the release's entry at the head of
+   `BENCH_NEWS` in `src/assistant.js`, and raise `HELPER_VERSION` in `tools/bench-mcp.js` if the helper changed.
+2. Write the release page's words as `docs/release-notes/vNNN.md` (the earlier ones show the shape).
+3. Commit with the first line exactly `Propeller Bench vNNN` and push to `main`.
+
+The `checks` workflow then runs the suite in six shares. When all have passed, its `release` job asks
+`tools/release-what.js` whether the commit is a release: the version is `vNNN` and not a test build's
+`vNNN-preK`, the commit's first line names the same version, the tag is not there yet, and the notes file is.
+If so it makes the tag and the release page - the notes file as its words, and `Propeller_Bench.html`
+(`dist/p2-bench.min.html`), `Propeller_Bench.mcpb` and `bench-mcp.js` from the build the checks ran on - and
+starts the `pages` workflow on the tag, which puts the app on the web. Any other push releases nothing.
+
+A new push to `main` cancels a run in progress, so nothing else is pushed until a release's run has ended.
+A release commit without its notes file turns the run red and releases nothing.
