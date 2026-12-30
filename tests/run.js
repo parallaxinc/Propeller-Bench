@@ -395,6 +395,7 @@ const PIPES = {
     await unit('./pc-input-checks.js')(ctx, DIST, check);
     await unit('./p1-compile-checks.js')(ctx, DIST, check);
     await unit('./p1-load-checks.js')(ctx, DIST, check);
+    await unit('./stop-idle-checks.js')(ctx, DIST, check);   // (v267-pre7) the REAL side's Stop puts the chip to rest: the idle program into RAM (RCSLOW, every cog stopped), the port let go; both chips
     await unit('./p1-virtual-checks.js')(ctx, DIST, check);
     await unit('./p1-debug-checks.js')(ctx, DIST, check);
     await unit('./p1-spin-checks.js')(ctx, DIST, check);

@@ -41,7 +41,7 @@ module.exports = async function p1LoadChecks(ctx, DIST, check) {
   check('P1 load: what the program prints shows in the terminal, under "top.spin → P1 RAM"', /top\.spin → P1 RAM/.test(t) && /Hello from the P1/.test(t), t);
   await ev(() => spin2download.stop());
   d = await ev(() => ({ st: document.getElementById('bp-status').textContent, resets: __fakeP2.resets, open: spin2download.serial.isOpen, term: document.getElementById('term-out').textContent }));
-  check('P1 load: Stop resets the P1 and lets the port go ("P1 stopped", "stopped (P1 reset)")', /P1 stopped/.test(d.st) && d.resets === 2 && !d.open && /stopped \(P1 reset\)/.test(d.term), d);
+  check('P1 load: Stop resets the P1, puts it to rest (v267-pre7: the idle program into its RAM) and lets the port go ("P1 stopped: idling", "stopped (P1 idle)")', /P1 stopped: idling in RCSLOW/.test(d.st) && d.resets === 2 && !d.open && /stopped \(P1 idle\)/.test(d.term), d);
 
   await ev(() => spin2download.loadFlash());
   d = await ev(() => ({ st: document.getElementById('bp-status').textContent, cmd: __fakeP2.p1.command, same: __fakeP2.p1.eeprom && __fakeP2.p1.eeprom.every((b, i) => b === __fakeP2.p1.ram[i]), n: __fakeP2.p1.eeprom && __fakeP2.p1.eeprom.length }));

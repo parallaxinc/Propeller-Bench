@@ -122,7 +122,7 @@ Load binary file... (the same thing as in the other menu: one file in place of t
   REAL group's port button (Web Serial: Chrome or Edge; reset by DTR+RTS). After Load RAM or Load Flash the port
   stays open: the Terminal pane shows what the program sends at once, at the baud chosen. THE PORT BUTTON IS A MENU ONCE A PORT IS CHOSEN (v264): Choose port...,
   Disconnect (it frees the port; Connect opens it again), Baud, Reset line, Reset P2, AI may use the board; Clear is in the Terminal pane's heading. Stop, at the end of
-  the REAL group (always there, dimmed while nothing runs on the real board), resets the board and frees the port.
+  the REAL group (always there, dimmed while nothing runs on the real board), resets the board, loads a tiny idle program into its RAM (the slow clock RCSLOW, every cog stopped, no pin driven - so what is stored in the EEPROM or flash does not start again and nothing moves; the stored program is not touched and runs at the next reset or power-up) and frees the port.
   A WCH ADAPTER (CH340, CH343, CH9102) ON WINDOWS (v263): a P2 program that asks PC_KEY / PC_MOUSE in a tight loop can stop for good - the adapter's Windows
   driver sometimes does not hand a request to the browser, and the P2 waits for its answer with no timeout. An FTDI Prop Plug does not do this. The app
   sends the board nothing on its own; the Terminal says once a load that the P2 may be waiting. Typing into the Terminal (8 keys end a PC_MOUSE wait) or
@@ -1998,7 +1998,7 @@ choices are kept), and TWO Board menus (v238), one in each frame - VIRTUAL's Boa
   a Prop Plug chosen with the REAL group's port button (Web Serial: Chrome or Edge). The Terminal pane then shows what the
   program sends on P30 (115200 unless set): the port stays open. THE PORT BUTTON IS A MENU ONCE A PORT IS CHOSEN (v264): Choose port..., Disconnect, Baud,
   Reset line, Reset P1, AI may use the board; Clear is in the Terminal pane's heading. Stop, at the end of the REAL group (always there,
-  dimmed while nothing runs on the real board), resets the board and frees the port.
+  dimmed while nothing runs on the real board), resets the board, loads a tiny idle program into its RAM (the slow clock RCSLOW, every cog stopped, no pin driven - so what is stored in the EEPROM or flash does not start again and nothing moves; the stored program is not touched and runs at the next reset or power-up) and frees the port.
   A WCH ADAPTER (CH340, CH343, CH9102) ON WINDOWS (v263): a P2 program that asks PC_KEY / PC_MOUSE in a tight loop can stop for good - the adapter's Windows
   driver sometimes does not hand a request to the browser, and the P2 waits for its answer with no timeout. An FTDI Prop Plug does not do this. The app
   sends the board nothing on its own; the Terminal says once a load that the P2 may be waiting. Typing into the Terminal (8 keys end a PC_MOUSE wait) or

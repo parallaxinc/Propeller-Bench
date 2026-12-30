@@ -29,6 +29,16 @@ const readLong = (b, o) => (b[o] | (b[o + 1] << 8) | (b[o + 2] << 16) | (b[o + 3
 const writeLong = (b, o, v) => { b[o] = v & 255; b[o + 1] = (v >>> 8) & 255; b[o + 2] = (v >>> 16) & 255; b[o + 3] = (v >>> 24) & 255; };
 
 // RAM image: pad to whole longs, append the long that makes every long add up to "Prop"
+// (v267-pre7) THE IDLE PROGRAMS the REAL side's Stop loads into RAM - Chip's own two, 30 Dec 2026, as the app's compilers make them (tests/stop-idle-checks.js
+// compiles these sources and compares the bytes):
+//   P1 (28 bytes):   CON  _clkmode = rcslow          P2 (68 bytes):   CON  _rcslow
+//                    PUB idle                                         DAT  org
+//                                                                           cogstop #0
+// P1: RCSLOW, and its one method returns at once - the interpreter stops cog 0. P2: the compiler's clock setter goes to RCSLOW, then cog 0 stops itself.
+// Every cog stopped, every pin an input as the reset left it, about 20 kHz. RAM only.
+const IDLE_IMAGE = { src: { P1: "CON\n  _clkmode = rcslow\n\nPUB idle\n", P2: "CON\n  _rcslow\n\nDAT   org\n      cogstop #0\n" },
+  P1: () => Uint8Array.from(atob('IE4AAAHNEAAcACQAGAAoAAwAAgAIAAAAMgAAAA=='), c => c.charCodeAt(0)),
+  P2: () => Uint8Array.from(atob('AAAAAAAAAAAAAAAAQPAH9gDyB/YPCNj8Kf5n/WEBBPsp/mf94QFk/AACZP0AAOz8QA0DAAAAAAABAAAAAQAAAAMAZP0='), c => c.charCodeAt(0)) };
 function ramImage(binary) {
   const n = (binary.length + 3) & ~3, out = new Uint8Array(n + 4);
   out.set(binary);
@@ -571,19 +581,31 @@ function setupDownload({ ed, build, host, $, displays }) {
     if (link) link.reset();
     paused = true;
     let err = null;                               // (a reset that failed is said, not swallowed: the P2 is still running)
+    // (v267-pre7; Chip, 27 Dec 2026: "we should augment the Stop button to not just end debugging, but to download a program which runs the propeller in a
+    // loop in RCSLOW mode. It would be nice to be able to stop the chips, rather than keep some code running that might be moving motors, making noise, etc.")
+    // STOP PUTS THE CHIP TO REST: the reset is the loader's own, and after it the IDLE PROGRAM goes into RAM (IDLE_IMAGE above: his two programs of 30 Dec -
+    // the slow clock, every cog stopped, every pin an input). What is stored in the EEPROM / flash does NOT start again; it is not touched, and runs at the
+    // next reset or power-up. Then the port is let go (30 Dec: "Why keep the port open? It can reconnect for a download, right?"). If the chip does not take
+    // the idle program (no answer: another chip than the program's kind, no power), it has still been reset - said so, with what it then does.
+    let idle = false, why = '';
     try {
       if (!serial.isOpen && serial.port) await serial.open(await terminalBaud(build.last));   // (the port let go by Disconnect while the program ran)
-      if (serial.isOpen) await serial.reset($('term-reset-line').value);
-      if (serial.isOpen) await serial.drain();     // what the old program sent is still on its way: discarded
+      if (serial.isOpen) {
+        try { if (chip === 'P1') await loadP1(serial, IDLE_IMAGE.P1(), { resetLine: $('term-reset-line').value }); else await loadP2(serial, ramImage(IDLE_IMAGE.P2()), { resetLine: $('term-reset-line').value }); idle = true; }
+        catch (e) { why = String((e && e.message) || e); await serial.reset($('term-reset-line').value); }      // (not idled: at least reset, as Stop always did)
+        await serial.drain();     // what the old program sent is still on its way: discarded
+      }
     } catch (e) { err = e; }
     if (link) link.reset();
     paused = false;
-    text += (text && !text.endsWith('\n') ? '\n' : '') + (err ? '── not stopped: the reset failed ──\n' : `── stopped (${chip} reset) ──\n`);
+    text += (text && !text.endsWith('\n') ? '\n' : '') + (err ? '── not stopped: the reset failed ──\n' : idle ? `── stopped (${chip} idle) ──\n` : `── stopped (${chip} reset) ──\n`);
     draw();
     try { await serial.close(); } catch {}
     showPort();
+    const stored = chip === 'P1' ? 'EEPROM' : 'flash';
     if (err) build.setStatus(blocked(err) ? 'Serial ports are blocked here.' : err.message, 'err');
-    else build.setStatus(chip === 'P1' ? 'P1 stopped: reset (it boots from its EEPROM again) and the serial port released' : 'P2 stopped: reset, the DEBUG windows closed and the serial port released', 'ok');
+    else if (idle) build.setStatus(`${chip} stopped: idling in RCSLOW, every cog stopped (RAM only)${chip === 'P1' ? '' : ', the DEBUG windows closed'}, the serial port released`, 'ok');
+    else build.setStatus(`${chip} stopped: reset${chip === 'P1' ? '' : ', the DEBUG windows closed'} and the serial port released - it did not take the idle program (${why.slice(0, 90)}), so it boots from its ${stored} again`, 'ok');
   }
   if (stopBtn) stopBtn.addEventListener('click', stop);
 
@@ -642,7 +664,7 @@ function setupDownload({ ed, build, host, $, displays }) {
   }
 
   // a P1 program: into RAM, or (Load Flash) into its EEPROM, and run. The port stays open at the terminal's rate
-  // (115200 unless the bar says otherwise) for what the program prints; Stop resets the P1 and lets the port go.
+  // (115200 unless the bar says otherwise) for what the program prints; Stop resets the P1, puts it to rest (the idle program) and lets the port go.
   async function loadToP1(r, eeprom) {
     loading = true; stall.said = false; ioFx(true); if (garble) garble.reset(); paused = true; chip = 'P1';
     if (displays) displays.closeAll();
@@ -922,6 +944,6 @@ function setupDownload({ ed, build, host, $, displays }) {
   // (v226-pre11) for the real_board tool (src/board-ai.js): the terminal's text as it stands, and keys typed to the program
   // as the terminal's own keys go (through the real-P1 debugger's kernel while a session is on)
   async function type(s) { if (!serial.isOpen || loading) return 0; s = String(s); if (dbgKey) { for (const ch of s) dbgKey(ch.charCodeAt(0) & 255); return s.length; } await serial.write(s); return s.length; }
-  return { get displays() { return displays; }, loadRam: () => load(false), loadFlash: () => load(true), stop, capture, dbgLink, showPort, get running() { return running; }, serial, get chip() { return chip; }, mem,
+  return { get displays() { return displays; }, idle: IDLE_IMAGE, loadRam: () => load(false), loadFlash: () => load(true), stop, capture, dbgLink, showPort, get running() { return running; }, serial, get chip() { return chip; }, mem,
     get text() { const t = text + pending.replace(/[\uE000-\uE1FF]/g, ''); return t.includes('\x08') ? backspaces(t) : t; }, get textStart() { return gone; }, type, get loading() { return loading; } };
 }
