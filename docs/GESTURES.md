@@ -103,7 +103,7 @@ These take the place of the rows above for the same things. Lanes 3 and 4 have n
 |---|---|---|---|---|---|---|
 | a value's box over the code | flips hex / decimal (after 260 ms) | opens the field | the name's menu | scrolls the code | target 20 px high (drawn 15) | 2 |
 | an array's box: its [N] | opens / shuts its pane | opens it | the name's menu | scrolls the code | 20 px high | 2 |
-| an array pane's cell or row | a press opens the field (a grid) | - | THE BROWSER'S MENU | a page (Shift: two rows) | 20 px rows | 2 |
+| an array pane's cell or row | a press opens the field (a grid) | - | THE BROWSER'S MENU | a page (Shift: one row) | 20 px rows | 2 |
 | an array pane's head | (drag moves it); a press brings it to the front | nothing | THE BROWSER'S MENU | - | | 2 |
 | the name menu's entry | does it | - | nothing | - | 25 px rows | 2 |
 | a cog's chip by Values | hides / shows that cog's values | (twice) | THE BROWSER'S MENU | - | target 19 x 21 | 2 |
