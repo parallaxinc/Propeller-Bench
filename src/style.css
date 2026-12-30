@@ -14,6 +14,10 @@
 /* (v232-pre2) THE BROWSER'S OWN PARTS FOLLOW THE THEME - scroll bars, the lists of a select, a plain input: they were the light ones in the dark app (a white bar down the array pane, white lists in Chips and Styles). Chip, 2 Dec 15:25, of a picture of both: "The dark is better." The Light themes say light. */
 html { color-scheme: dark; } html.app-light, html.app-light-contrast { color-scheme: light; }
 html, body { height: 100%; margin: 0; }
+/* (v267-pre3) EVERY MACHINE MEASURES THE WORDS ALIKE. A font carried in the page is laid out with WHOLE-PIXEL letter widths by Chrome on a Linux
+   whose fonts are hinted (measured on GitHub's machines: a line 578.7 px long here was 592 px there - the top bar took a second row at 1280 px);
+   geometricPrecision asks for the font's own widths everywhere. Windows and macOS lay text out that way already. */
+html { text-rendering: geometricPrecision; }
 body {
   display: flex; flex-direction: column;
   background: #121419; color: #c8cdd8;
