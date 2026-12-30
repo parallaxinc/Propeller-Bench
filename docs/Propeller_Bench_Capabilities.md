@@ -1,6 +1,6 @@
 # Propeller Bench: what it can do, and how to get at it
 
-*As of v262 (26 December 2026). Propeller Bench is one HTML file that runs in a browser: an editor, both Propeller compilers, clock-exact simulators of the Propeller 2 and Propeller 1, a loader for real boards, and a door for your own AI program. Nothing to install for the basics.*
+*As of v267 (30 December 2026). Propeller Bench is one HTML file that runs in a browser: an editor, both Propeller compilers, clock-exact simulators of the Propeller 2 and Propeller 1, a loader for real boards, and a door for your own AI program. Nothing to install for the basics.*
 
 ---
 

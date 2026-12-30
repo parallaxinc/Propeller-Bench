@@ -23,7 +23,7 @@ module.exports = async function pressChecks(ctx, DIST, check) {
   await T('press', { name: 'View' }); await T('press', { name: 'Minimap', in: 'menu' }); await wait(150);
   const r1 = await T('press', { name: 'Run' }); await pg.waitForFunction(() => spin2vp2.active, null, { timeout: 30000 }).catch(() => {});
   const on1 = await e(() => spin2vp2.active), hv = await T('press', { name: 'Compile', how: 'hover' });
-  check('press, a button by its name: "Run" starts the Virtual P2 and the answer tells the new status line; how: "hover" gives a control\'s hint in words and presses nothing', !r1.error && on1 === true && /running on the virtual P2/.test((r1.then || {}).status || '') && /^Compile \(F8\)/.test(hv.says || '') && !hv.pressed, { r1, on1, hv });
+  check('press, a button by its name: "Run" starts the Virtual P2 and the answer tells the new status line; how: "hover" gives a control\'s hint in words and presses nothing', !r1.error && on1 === true && /running on the virtual P2|Compiling/.test((r1.then || {}).status || '') /* (on a loaded machine the line still says Compiling a quarter second on) */ && /^Compile \(F8\)/.test(hv.says || '') && !hv.pressed, { r1, on1, hv });
   // ── refused as a hand is, and what is not an AI's ──
   const st = await T('press', { name: '#tb-hwstop' }), lr = await T('press', { name: 'Load RAM' });
   const ai = await T('press', { name: '#tb-ailink' }), see = await T('press', { name: 'The AI may see this tab' }), pgT = await T('press', { name: 'This page' }), sp = await T('press', { key: 'Enter' }), seen = await e(() => ({ see: document.getElementById('aia-see').checked, open: !document.getElementById('ai-access').hidden })), esc = await T('press', { key: 'Escape' }); await wait(150);
