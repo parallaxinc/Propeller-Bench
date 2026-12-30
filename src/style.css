@@ -4,12 +4,14 @@
    took the system's font (Segoe UI on Windows, San Francisco on a Mac, whatever a Linux has) and each missing symbol from wherever the machine found
    one, so every measure of the layout differed from machine to machine. A NEW SYMBOL: add it there and here (tests/memstill-checks.js names any
    character of the interface that no face has). EVERY FACE SAYS font-weight: 400 800: faces of one family make ONE font by
-   unicode-range only when their weight ranges are the same - a face with another range is passed over. */
+   unicode-range only when their weight ranges are the same - a face with another range is passed over. THE SYMBOL FACES TAKE INTER'S
+   ASCENT AND DESCENT (ascent-override ...): with their own, a line holding a symbol was a pixel taller than one without (a pause sign in the
+   status moved everything under it by 1 px). */
 @font-face { font-family: "Bench UI"; src: url("../fonts/Inter-Bench.woff2") format("woff2"); font-weight: 400 800; font-style: normal; font-display: block; }
-@font-face { font-family: "Bench UI"; src: url("../fonts/BenchSym-DejaVu.woff2") format("woff2"); font-weight: 400 800; font-display: block; unicode-range: U+21C4-21C5, U+2500-257F, U+25B4, U+25B8, U+25BE, U+25C2, U+2715; }
-@font-face { font-family: "Bench UI"; src: url("../fonts/BenchSym-NotoMath.woff2") format("woff2"); font-weight: 400 800; font-display: block; unicode-range: U+2922, U+29C9; }
-@font-face { font-family: "Bench UI"; src: url("../fonts/BenchSym-NotoSymbols.woff2") format("woff2"); font-weight: 400 800; font-display: block; unicode-range: U+2398; }
-@font-face { font-family: "Bench UI"; src: url("../fonts/BenchSym-NotoSymbols2.woff2") format("woff2"); font-weight: 400 800; font-display: block; unicode-range: U+23F8, U+23FB; }
+@font-face { font-family: "Bench UI"; src: url("../fonts/BenchSym-DejaVu.woff2") format("woff2"); font-weight: 400 800; font-display: block; ascent-override: 96.8750%; descent-override: 24.1211%; line-gap-override: 0.0000%; unicode-range: U+21C4-21C5, U+2500-257F, U+25B4, U+25B8, U+25BE, U+25C2, U+2715; }
+@font-face { font-family: "Bench UI"; src: url("../fonts/BenchSym-NotoMath.woff2") format("woff2"); font-weight: 400 800; font-display: block; ascent-override: 96.8750%; descent-override: 24.1211%; line-gap-override: 0.0000%; unicode-range: U+2922, U+29C9; }
+@font-face { font-family: "Bench UI"; src: url("../fonts/BenchSym-NotoSymbols.woff2") format("woff2"); font-weight: 400 800; font-display: block; ascent-override: 96.8750%; descent-override: 24.1211%; line-gap-override: 0.0000%; unicode-range: U+2398; }
+@font-face { font-family: "Bench UI"; src: url("../fonts/BenchSym-NotoSymbols2.woff2") format("woff2"); font-weight: 400 800; font-display: block; ascent-override: 96.8750%; descent-override: 24.1211%; line-gap-override: 0.0000%; unicode-range: U+23F8, U+23FB; }
 * { box-sizing: border-box; }
 /* (v232-pre2) THE BROWSER'S OWN PARTS FOLLOW THE THEME - scroll bars, the lists of a select, a plain input: they were the light ones in the dark app (a white bar down the array pane, white lists in Chips and Styles). Chip, 2 Dec 15:25, of a picture of both: "The dark is better." The Light themes say light. */
 html { color-scheme: dark; } html.app-light, html.app-light-contrast { color-scheme: light; }
