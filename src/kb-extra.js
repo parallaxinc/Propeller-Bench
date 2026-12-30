@@ -531,7 +531,7 @@ NOT in your private runs: the DEBUG windows' PC_KEY / PC_MOUSE replies, and the 
   key or Shift+F10 opens it at the cursor; the arrows, Enter and Esc work it. If the browser does not let the
   page read the clipboard, Paste says so: Ctrl+V always pastes.
 - An array's pane: Enter or F2 in its table opens an element (Tab writes it and opens the next, Shift+Tab the one
-  before), the wheel moves a page (Shift: two rows), its hex button shows every element in hex or in decimal and
+  before), the wheel moves a page (Shift: one row), its hex button shows every element in hex or in decimal and
   the box over the name with it, a new pane opens clear of the open ones and a press brings one to the front.
 - A press on a line's number is always its breakpoint; Ctrl+B does the same for the cursor's line. A right click:
   its cogs and its rule, where the space bar works a cog's chip. (Shift+click, the P1's watch mark, sets nothing in a
@@ -2345,7 +2345,7 @@ and real_board { action: step, kind: solve } - count: 0 works the whole line and
   key or Shift+F10 opens it at the cursor; the arrows, Enter and Esc work it. If the browser does not let the
   page read the clipboard, Paste says so: Ctrl+V always pastes.
 - An array's pane: Enter or F2 in its table opens an element (Tab writes it and opens the next, Shift+Tab the one
-  before), the wheel moves a page (Shift: two rows), its hex button shows every element in hex or in decimal and
+  before), the wheel moves a page (Shift: one row), its hex button shows every element in hex or in decimal and
   the box over the name with it, a new pane opens clear of the open ones and a press brings one to the front.
 - A press on a line's number is always its breakpoint; Ctrl+B does the same for the cursor's line. A right click:
   its cogs and its rule, where the space bar works a cog's chip. Shift+click on a line of PASM: a watch mark. Resting there says what the line has.

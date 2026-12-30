@@ -7577,6 +7577,7 @@ P2.prototype.xFlush = function (upto) {
     for (let hi = c.xh0; hi < h.length; hi++) {
       const s = h[hi];
       if (!s.kind || s.done) { if (first) c.xh0 = hi + 1; continue; }
+      if (s.kind === 'dds' && s.start === Infinity) { first = false; continue; }      // (v267-pre9: a DDS command buffered behind one that never ends - an XCONT after a count of $FFFF - never starts: it stopped the run with "Infinity cannot be converted to a BigInt")
       if (s.kind === 'dds') { first = false; this.ddsRun(c, s, upto - XOUT - lag, ev || (ev = []), lag); if (s.ddsT <= (s.cut !== undefined ? Math.min(s.end, s.cut - 1) : s.end) && s.ddsT + XOUT < cd) cd = s.ddsT + XOUT; continue; }
       let pend = Infinity;                             // (this command's next event, as a cog clock)
       while (s.k < s.count) {

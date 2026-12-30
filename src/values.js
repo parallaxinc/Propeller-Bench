@@ -868,9 +868,9 @@ function setupValues({ ed, $, vp2 }) {
       paneEdit(P, i); });
     // (lane 2, rule J: THE KEYBOARD WORKS ALONE) Enter (or F2) in the table opens an element - the one last written, or the first in view; Tab goes on from there
     body.addEventListener('keydown', e => { if (e.target !== body || (e.key !== 'Enter' && e.key !== 'F2')) return; e.preventDefault(); const [r0, r1] = paneSpan(P), a = r0 * P.cols, b = Math.min(P.count, (r1 - 1) * P.cols); paneEdit(P, P.last >= a && P.last < b ? P.last : a); });
-    // (the style guide, 4: THE WHEEL over a table of memory moves A PAGE a notch, with Shift two rows - as the Memory windows)
+    // (the style guide, 4: THE WHEEL over a table of memory moves A PAGE a notch, with Shift one row - as the Memory windows)
     body.addEventListener('wheel', e => { const d = e.deltaY || e.deltaX; if (!d) return; e.preventDefault();
-      body.scrollTop = Math.round(body.scrollTop / ROWH) * ROWH + Math.sign(d) * (e.shiftKey ? 2 : Math.max(1, Math.floor(body.clientHeight / ROWH))) * ROWH; }, { passive: false });
+      body.scrollTop = Math.round(body.scrollTop / ROWH) * ROWH + Math.sign(d) * (e.shiftKey ? 1 : Math.max(1, Math.floor(body.clientHeight / ROWH))) * ROWH; }, { passive: false });      // (v267-pre9; Chip, 30 Dec 2026: "For the array pane Shift-wheel, one row." - it was two; a Memory window is one)
     panes.set(k, P); front(k); paneDraw(P); if (!on) paneLoop();
   }
   // the pane pressed (or just opened) is over the others

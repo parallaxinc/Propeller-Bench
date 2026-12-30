@@ -103,7 +103,7 @@ Chip's rule, and the one most often broken: FIELDS THAT MOVE ARE WRONG.
   put() and mend()). Never set innerHTML on a timer without that: Chip, 24 Dec, of the real P1's Memory: "This
   window constantly flickers as it redraws." Measure it: a MutationObserver on the window must count nothing while
   the data stands still.
-- THE WHEEL over a table of memory moves A PAGE a notch (Shift: the fine step, two rows), as the arrows do.
+- THE WHEEL over a table of memory moves A PAGE a notch (Shift: the fine step, one row), as the arrows do.
 - Controls do not appear and disappear. Show what cannot be used now as dimmed, in its place.
 - Setup and live, running and stopped: the same size where it can be. Nothing jumps at Run.
 - NO DEAD SPACE: no empty band in a window. If a place is empty until something happens, put one quiet line there
