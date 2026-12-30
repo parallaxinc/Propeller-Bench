@@ -1183,13 +1183,27 @@ function setupValues({ ed, $, vp2 }) {
   // cannot be changed) }. x, y: the pointer on the page. keys: asked for with the keyboard (the first entry is chosen). Change its value... puts the field at the
   // pointer - $FF, 0xFF, 255, %1111_1111; Enter writes, Esc or a press elsewhere leaves - and says in the status line what was written.
   // (v263) what.watch: where a write to it can be watched - { space: 'hub' | 'reg' | 'lut', addr, len, unit, cog, name } - null: nowhere (its rows dimmed); not given: no rows.
+  // (v267-pre4; Chip, 29 Dec 2026, of a cog register's field in the Memory window, which stood at the pointer, half over its neighbour: "Can you make all these
+  // kinds of editing boxes aligned over the data they affect?") THE FIELD STANDS OVER THE VALUE IT WRITES: what.over is the value's element - the field takes its
+  // font and its height, and is placed so that ITS DIGITS LIE ON THE VALUE'S DIGITS (the field's own edge and padding are stepped back, and the "$" the field
+  // shows where the cell shows bare hex stands to the left of the cell's first digit). It grows to the right as more is typed. No element given: at the pointer.
+  function overOf(el, was) {
+    if (!el || !el.getBoundingClientRect || !el.isConnected) return null;
+    const cs = getComputedStyle(el), r = el.getBoundingClientRect(); if (!r.width || !r.height) return null;
+    let tr = null; try { const tw = document.createTreeWalker(el, NodeFilter.SHOW_TEXT); let first = null, last = null, n; while ((n = tw.nextNode())) { if (!n.nodeValue.trim()) continue; first = first || n; last = n; }
+      if (first) { const rg = document.createRange(), a = first.nodeValue.length - first.nodeValue.trimStart().length; rg.setStart(first, a); rg.setEnd(last, last.nodeValue.trimEnd().length); const q = rg.getBoundingClientRect(); if (q.width) tr = q; } } catch (e) {}
+    const shown = el.textContent.trim(), font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`, g = document.createElement('canvas').getContext('2d'); g.font = font;
+    const pre = was && shown && was !== shown && was.endsWith(shown) ? g.measureText(was.slice(0, was.length - shown.length)).width : 0, wide = g.measureText(was || shown).width;
+    const PAD = 3, EDGE = 1, left = (tr ? tr.left : r.left) - PAD - EDGE - pre, h = Math.max(15, Math.round(r.height));
+    return { host: `left:${Math.round(left * 100) / 100}px;top:${Math.round(r.top + (r.height - h) / 2)}px;--w:${Math.ceil(wide + 2 * (PAD + EDGE))}px;--h:${h}px`, css: `font:${font};letter-spacing:${cs.letterSpacing};padding:0 ${PAD}px` };
+  }
   function menu(what, x, y, keys) {
     const W = what || {}, name = String(W.name || 'value'), addr = Number.isInteger(W.addr) && W.addr >= 0 ? W.addr : null, size = W.size === 1 || W.size === 2 || W.size === 4 ? W.size : 0, own = typeof W.write === 'function', can = own || (addr !== null && !!size);
     const cog = Number.isInteger(W.cog) ? W.cog : null, text = W.text === undefined || W.text === null ? null : String(W.text);
     showMenu({ name, addr, memCog: cog, can, watch: W.watch, head: `<b>${escH(name)}</b>${cog !== null ? ' \u00b7 cog ' + cog : ''}${text !== null ? ' = ' + escH(text) : ''}${addr !== null ? ' \u00b7 hub ' + hexA(addr) : ''}`,
       why: can ? 'Type a new value: ' + FORMS : String(W.why || 'It cannot be written from here'),
-      set: async () => { const host = document.createElement('div'); host.className = 'val-edit over-all'; host.style.cssText = `left:${Math.round(x) - 1}px;top:${Math.round(y) - 9}px;--w:${Math.max(70, String(text || '').length * 8 + 16)}px;--h:17px`; document.body.appendChild(host);      // (v267-pre3, over-all: above every window - it lay UNDER a window that had been brought to the front, so "Change its value..." in a Memory window seemed to do nothing)
-        field(host, String(text || '').replace(/^.*\u2192/, ''), '', async v => { let ok = false; if (v !== null) { if (own) { try { ok = !!(await W.write(v)); } catch (e) { say(name + ' was not written: ' + escH(e && e.message || e), 'err'); } if (ok) say(name + ' = ' + v + ' - written.', 'ok'); } else ok = await write(addr, size, v, name); } host.remove(); }); } }, x, y, keys);
+      set: async () => { const host = document.createElement('div'); host.className = 'val-edit over-all'; const was = String(text || '').replace(/^.*\u2192/, ''), O = overOf(W.over, was); host.style.cssText = O ? O.host : `left:${Math.round(x) - 1}px;top:${Math.round(y) - 9}px;--w:${Math.max(70, String(text || '').length * 8 + 16)}px;--h:17px`; document.body.appendChild(host);      // (v267-pre3, over-all: above every window - it lay UNDER a window that had been brought to the front, so "Change its value..." in a Memory window seemed to do nothing)
+        field(host, was, O ? O.css : '', async v => { let ok = false; if (v !== null) { if (own) { try { ok = !!(await W.write(v)); } catch (e) { say(name + ' was not written: ' + escH(e && e.message || e), 'err'); } if (ok) say(name + ' = ' + v + ' - written.', 'ok'); } else ok = await write(addr, size, v, name); } host.remove(); }); } }, x, y, keys);
     return true;
   }
   // (lane 2, rule D) A BOX'S TIP (src/editor.js _showBoxTip): the name and its whole value - of the cog the pointer is on, in a box of several - as the name's menu

@@ -113,6 +113,8 @@ Chip's rule, and the one most often broken: FIELDS THAT MOVE ARE WRONG.
 
 ## 5. Type
 
+- An editing field stands OVER the value it writes, in that value's font and height, its digits on the value's digits (a "$" the field
+  adds stands to their left); it grows to the right as more is typed. Never at the pointer. (`spin2values.menu({ over: element })`.)
 - The app's text is the app's own interface font, "Bench UI" (Inter, carried in the file; written in CSS as `"Bench UI", system-ui` so a
   character Inter has not is the system's): 12px in windows, 11px for buttons, drop-downs, feet and hints, 13px for a menu. Never name
   system-ui alone, in a stylesheet or on a canvas.

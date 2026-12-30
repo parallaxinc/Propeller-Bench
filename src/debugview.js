@@ -198,7 +198,7 @@ if (typeof document !== 'undefined') { let pend = null;
     const n = tr.querySelector('td.n'), vc = tr.querySelector('td.v'), mg = tr.dataset.memgo !== undefined ? tr : tr.querySelector('[data-memgo]'); if (!n || !vc || (!tr.dataset.flip && tr.dataset.setrow === undefined && tr.dataset.why === undefined && !mg)) return;
     const p = tr.closest('.dbg-panel'), V = p._val, td = tr.querySelector('td.val[data-set]'), name = n.textContent.trim(), key = td && td.dataset.set, ptr = !!tr.querySelector('.sy-ptr-go');
     e.preventDefault(); clearTimeout(pend); pend = null;
-    window.spin2values.menu({ name, text: vc.textContent, addr: mg ? +mg.dataset.memgo : null, cog: mg && mg.dataset.cog !== undefined ? +mg.dataset.cog : undefined,
+    window.spin2values.menu({ name, text: vc.textContent, over: vc.querySelector('.val, [data-set]') || vc, addr: mg ? +mg.dataset.memgo : null, cog: mg && mg.dataset.cog !== undefined ? +mg.dataset.cog : undefined,
       write: td && V && V.write ? v => Promise.resolve(V.write(key, v, name.replace(/\[\d*\]$/, ''))).then(() => true) : undefined,
       why: td ? undefined : ptr ? 'One of the interpreter\'s own pointers: it is not changed from here.' : tr.dataset.why || 'An array or a structure is changed in the Memory window: Show in Memory.' }, e.clientX, e.clientY); }); }
 // ─────────────────────────────────────────────────────────────────────────────

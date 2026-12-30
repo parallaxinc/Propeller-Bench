@@ -870,7 +870,7 @@ const SysWin = (() => {
     // its write). The field is the app's one: the value's menu's "Change its value...", opened at the value ($FF, 0xFF, 255, %1111_1111; Enter writes, Esc or a
     // press elsewhere leaves). The two clicks before it flipped the value and flipped it back.
     const openField = td => { const M = window.spin2values && window.spin2values.menu, more = M && can(td); if (!more) return false; const r = td.getBoundingClientRect(), cog = opt.cog ? opt.cog() : null;
-      M(Object.assign({ name: nameOf(td), text: td.textContent.trim().slice(0, 40), cog: Number.isInteger(cog) ? cog : undefined }, more), Math.round(r.left + 6), Math.round(r.top + r.height / 2));
+      M(Object.assign({ name: nameOf(td), text: td.textContent.trim().slice(0, 40), cog: Number.isInteger(cog) ? cog : undefined, over: td }, more), Math.round(r.left + 6), Math.round(r.top + r.height / 2));
       const b = document.querySelector('.name-menu button[data-k="set"]'); if (b) b.click(); return true; };
     el.addEventListener('dblclick', e => { const td = e.target.closest && e.target.closest('td.ps-v'); if (!td || !el.contains(td) || !can(td)) return;
       e.preventDefault(); try { getSelection().removeAllRanges(); } catch {} openField(td); });
@@ -880,7 +880,7 @@ const SysWin = (() => {
       if (openField(td)) e.preventDefault(); });
     el.addEventListener('contextmenu', e => { const td = e.target.closest && e.target.closest('td.ps-v'); if (!td || !el.contains(td) || !window.spin2values || !window.spin2values.menu) return; e.preventDefault();
       const more = opt.what ? opt.what(td) || {} : {}, cog = opt.cog ? opt.cog() : null;
-      window.spin2values.menu(Object.assign({ name: nameOf(td), text: td.textContent.trim().slice(0, 40), cog: Number.isInteger(cog) ? cog : undefined, why: 'A register is shown here for reading: it is written in the Memory window, or by the program' }, more), e.clientX, e.clientY); });
+      window.spin2values.menu(Object.assign({ name: nameOf(td), text: td.textContent.trim().slice(0, 40), cog: Number.isInteger(cog) ? cog : undefined, over: td, why: 'A register is shown here for reading: it is written in the Memory window, or by the program' }, more), e.clientX, e.clientY); });
     return fix; };
   // (lane 4, the words) AFTER STOP NO WINDOW SAYS "live". The chip windows keep the run's last moment, which is right - but their state word stayed as the
   // last report had left it: 15 of the Virtual P2's windows and 6 of the P1's said "live" (green) under a stopped chip, others "paused" or "exact".
@@ -957,7 +957,7 @@ const SysWin = (() => {
           const a = (view.addr || 0) + (+first.dataset.i), at$ = '$' + a.toString(16).toUpperCase().padStart(hub ? 5 : 3, '0'), where = hub && mem ? (cell ? 'byte' : 'address') : (sp === 'cog' || sp === 'lut' ? (cell ? (sp === 'lut' ? 'LUT ' : 'register ') : sp + ' address ') : sp + ' ') + at$, w = cell && memMenu ? memMenu(sp, a) : null;      // (a hub address is said by the menu itself)
           // (v263) a cell is a place a write can be watched at (src/writes.js): a hub byte, a cog's register, a LUT long
           const ww = !cell ? undefined : hub && mem ? { space: 'hub', addr: a, unit: 1, len: 1, name: '' } : (sp === 'cog' || sp === 'lut') && Number.isInteger(cog) ? { space: sp === 'lut' ? 'lut' : 'reg', addr: a & 0x1FF, unit: 4, len: 1, cog, name: '' } : undefined;
-          M({ name: where, text: cell ? '$' + td.textContent.trim() : undefined, addr: hub && mem ? a : null, size: 0, cog: hub || !K.cog ? undefined : cog, write: w && w.write, watch: ww,
+          M({ name: where, text: cell ? '$' + td.textContent.trim() : undefined, addr: hub && mem ? a : null, size: 0, cog: hub || !K.cog ? undefined : cog, write: w && w.write, watch: ww, over: cell ? td : undefined,
             why: cell ? (w && w.why) || 'It is shown here for reading: the program writes it' : 'An address: the cells beside it hold the values' }, e.clientX, e.clientY); });
       const q = s => el.querySelector(s);
       q('.x').onclick = () => { el.hidden = true; watch(); };
