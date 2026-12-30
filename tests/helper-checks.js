@@ -174,7 +174,8 @@ module.exports = async function helperChecks(ctx, DIST, check) {
   // ── WebMCP: where the browser has document.modelContext (Chrome with "Experimental Web Platform features"), an agent
   // IN the browser finds the same catalog; a browser of its own here, with the flag on ──
   { let b2 = null; const w = {};
-    try { const { chromium } = require('playwright'); b2 = await chromium.launch({ ...(process.env.PW_CHANNEL ? { channel: process.env.PW_CHANNEL } : {}), args: ['--enable-experimental-web-platform-features'] });
+    try { const { chromium } = require('playwright'); const ch2 = process.env.PW_CHANNEL || process.env.PW_OPFS_CHANNEL;   // (PW_OPFS_CHANNEL: see run.js opfsUnit - this page too is served, and Playwright's Chromium dies at it on GitHub's machines)
+      b2 = await chromium.launch({ ...(ch2 ? { channel: ch2 } : {}), args: ['--enable-experimental-web-platform-features'] });
       const p2 = await (await b2.newContext()).newPage(); const e2 = []; p2.on('pageerror', e => e2.push(e.message)); await p2.goto(DIST);
       await p2.waitForFunction(() => window.PropellerBench && window.spin2ailink);
       w.has = await p2.evaluate(() => !!(document.modelContext && typeof document.modelContext.registerTool === 'function'));
