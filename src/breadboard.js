@@ -756,7 +756,7 @@ const Breadboard = (() => {
         const W0 = fill(Math.min(460, Math.max(300, Wn().innerWidth - 72)));
         sized(ctx, W0, 120, dpr);
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W0, 120);
-        ctx.fillStyle = '#969eae'; ctx.font = '12px system-ui, sans-serif';      // (lane 5: the picture's ground is dark in every theme - style.css, LANE 5 - so its quiet words are the dark scheme's; v260-pre22 had them follow the theme, on a ground that did)
+        ctx.fillStyle = '#969eae'; ctx.font = '12px Bench UI, system-ui, sans-serif';      // (lane 5: the picture's ground is dark in every theme - style.css, LANE 5 - so its quiet words are the dark scheme's; v260-pre22 had them follow the theme, on a ground that did)
         ['No breadboard in this program yet.', 'Add parts with “Add part”, or open one of the Examples.', 'The parts go in a { breadboard … } comment block, one per line,', 'e.g.  pot P0 10k 50%   or   r P8 a 220 / led a GND red'].forEach((s, i) => ctx.fillText(s, 14, 26 + i * 22));
         hits = []; return;
       }
@@ -772,15 +772,15 @@ const Breadboard = (() => {
       const gapMid = (y1, y2, near) => { let best = (y1 + y2) / 2, d = Infinity; for (let y = y1; y + RH <= y2 + 0.5; y += RH) { const m = y + RH / 2; if (Math.abs(m - near) < d) { d = Math.abs(m - near); best = m; } } return best; };
       const nodes = view ? view.nodes : {};
       // rows
-      ctx.font = '12px system-ui, sans-serif'; ctx.textBaseline = 'middle';
+      ctx.font = '12px Bench UI, system-ui, sans-serif'; ctx.textBaseline = 'middle';
       const railOf = n => n === '3V3' ? '#d9534f' : n === 'GND' ? '#5b8bd6' : /^P/.test(n) ? '#3fb6a8' : '#7d8596';
       // a row's name, its volts and a pin's level, dx to the right of their place (0: where they stand; scrolled, they are drawn again over the picture's left edge)
       const rowNames = dx => rows.forEach(n => { const y = yOf(n);
-        ctx.textBaseline = 'middle'; ctx.fillStyle = railOf(n); ctx.font = '600 12px system-ui, sans-serif'; ctx.fillText(n, dx + 8, y - 7);
+        ctx.textBaseline = 'middle'; ctx.fillStyle = railOf(n); ctx.font = '600 12px Bench UI, system-ui, sans-serif'; ctx.fillText(n, dx + 8, y - 7);
         const v = nodes[n];
         if (v !== undefined) {
           ctx.font = '11px "Spin2Mono", monospace'; ctx.fillStyle = '#c8cdd8'; ctx.fillText(v.toFixed(3) + ' V', dx + 8, y + 8);
-          if (/^P\d+$/.test(n)) { const hi = v > 1.65; ctx.fillStyle = hi ? '#e6c14a' : '#4a5160'; ctx.beginPath(); ctx.arc(dx + GUT - 22, y + 8, 4, 0, 7); ctx.fill(); ctx.fillStyle = '#7d8596'; ctx.font = '10px system-ui, sans-serif'; ctx.fillText(hi ? 'H' : 'L', dx + GUT - 14, y + 8); }
+          if (/^P\d+$/.test(n)) { const hi = v > 1.65; ctx.fillStyle = hi ? '#e6c14a' : '#4a5160'; ctx.beginPath(); ctx.arc(dx + GUT - 22, y + 8, 4, 0, 7); ctx.fill(); ctx.fillStyle = '#7d8596'; ctx.font = '10px Bench UI, system-ui, sans-serif'; ctx.fillText(hi ? 'H' : 'L', dx + GUT - 14, y + 8); }
         } });
       rows.forEach(n => {
         const y = yOf(n), rail = railOf(n);
@@ -797,11 +797,11 @@ const Breadboard = (() => {
         if (it.box) {
           const u = it.box, S = subN[u.of.toLowerCase()] || { nodes: [] }, uy = u.nets.map(yOf), y1 = Math.min(...uy), y2 = Math.max(...uy), bx = x - 36, bw = 72, by = y1 - 15, bh = boxH(it, y1, y2), ctl = ctlOf(it), on = u.id === selId;
           ctx.fillStyle = on ? '#222c44' : '#1b2130'; ctx.strokeStyle = on ? '#9db8ff' : '#8fa3c8'; ctx.lineWidth = on ? 2 : 1.4; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(bx, by, bw, bh, 5) : ctx.rect(bx, by, bw, bh); ctx.fill(); ctx.stroke();
-          ctx.textBaseline = 'middle'; ctx.font = '10px system-ui, sans-serif';
+          ctx.textBaseline = 'middle'; ctx.font = '10px Bench UI, system-ui, sans-serif';
           [...new Set(u.nets)].forEach(n => { const y = yOf(n), nm = S.nodes.filter((_, k) => u.nets[k] === n).join(' ');
             ctx.fillStyle = '#c8cdd8'; ctx.beginPath(); ctx.arc(bx, y, 3, 0, 7); ctx.fill(); ctx.fillText(fit(nm, ctl.length ? 30 : bw - 12), bx + 7, y); });
-          if (y2 > y1 && !ctl.length) { ctx.fillStyle = '#8fa3c8'; ctx.font = '600 10px system-ui, sans-serif'; const t = fit(u.of, bw - 8); ctx.fillText(t, x - ctx.measureText(t).width / 2, gapMid(y1, y2, (y1 + y2) / 2)); }
-          ctx.fillStyle = '#8fa3c8'; ctx.font = '600 10px system-ui, sans-serif'; ctx.textBaseline = 'alphabetic'; { const t = fit('▸ ' + local({ id: u.id, sub: u.id.includes('.') ? u.id.slice(0, u.id.lastIndexOf('.')) : '' }) + (y2 > y1 && !ctl.length ? '' : ' ' + u.of), CW - 6); ctx.fillText(t, x - 38, H - 10); }
+          if (y2 > y1 && !ctl.length) { ctx.fillStyle = '#8fa3c8'; ctx.font = '600 10px Bench UI, system-ui, sans-serif'; const t = fit(u.of, bw - 8); ctx.fillText(t, x - ctx.measureText(t).width / 2, gapMid(y1, y2, (y1 + y2) / 2)); }
+          ctx.fillStyle = '#8fa3c8'; ctx.font = '600 10px Bench UI, system-ui, sans-serif'; ctx.textBaseline = 'alphabetic'; { const t = fit('▸ ' + local({ id: u.id, sub: u.id.includes('.') ? u.id.slice(0, u.id.lastIndexOf('.')) : '' }) + (y2 > y1 && !ctl.length ? '' : ' ' + u.of), CW - 6); ctx.fillText(t, x - 38, H - 10); }
           hits.push({ kind: 'sub', id: u.id, open: false, x: x - 44, y: 0, w: CW, h: H, tip: `${u.id}: a ${u.of} sub-circuit - ${S.nodes.map((n, k) => n + ' on ' + u.nets[k] + (nodes[u.nets[k]] !== undefined ? ' (' + nodes[u.nets[k]].toFixed(2) + ' V)' : '')).join(', ')}${(S.params || []).length ? '; ' + S.params.map(q => q.name + '=' + ((u.vals || {})[q.name.toLowerCase()] ?? q.def)).join(' ') : ''}. Inside: ${it.inside.map(q => q.id.slice(u.id.length + 1)).join(' ')}. Click to open it${topUse(u.id) ? ', right-click for its name and nodes' : extUse(u.id) ? ', right-click for its nodes and values (its { addon } block)' : u.ext ? ' (of an add-on)' : ''}.` });
           // (pre6) what is in it to work, on its face: each button, switch, knob and light of its parts, by the same hits
           ctl.forEach((q, j) => { const cx = x + 18, cy = by + 21 + j * 30, nm = q.id.slice(u.id.length + 1);
@@ -825,7 +825,7 @@ const Breadboard = (() => {
         if (p.id === selId || selMore.has(p.id)) { ctx.fillStyle = 'rgba(90,140,255,0.10)'; ctx.strokeStyle = 'rgba(120,165,255,0.75)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.rect(x - 42.5, 4.5, CW - 3, H - 9); ctx.fill(); ctx.stroke(); }
         ctx.strokeStyle = '#c8cdd8'; ctx.fillStyle = '#c8cdd8'; ctx.lineWidth = 1.6;
         const dot = y => { ctx.fillStyle = '#e6e9ef'; ctx.beginPath(); ctx.arc(x, y, 3.2, 0, 7); ctx.fill(); };
-        const label = (s, y, col = '#aab3c2') => { ctx.fillStyle = col; ctx.font = '11px system-ui, sans-serif'; ctx.textBaseline = 'middle'; ctx.fillText(s, x + 10, y); };
+        const label = (s, y, col = '#aab3c2') => { ctx.fillStyle = col; ctx.font = '11px Bench UI, system-ui, sans-serif'; ctx.textBaseline = 'middle'; ctx.fillText(s, x + 10, y); };
         if (p.kind === 'pot') {
           const [ya, yw, yb] = ys, y1 = Math.min(ya, yb), y2 = Math.max(ya, yb), mid = gapMid(y1, y2, yw), L = Math.max(18, Math.min(34, y2 - y1 - 12));
           lead(ctx, x, y1, y2, mid - L / 2, mid + L / 2); zig(ctx, x, mid - L / 2, mid + L / 2); dot(ya); dot(yb);
@@ -835,7 +835,7 @@ const Breadboard = (() => {
           ctx.beginPath(); ctx.moveTo(x + 5, wy); ctx.lineTo(x + 9, wy - 3); ctx.lineTo(x + 9, wy + 3); ctx.fillStyle = '#e6c14a'; ctx.fill();
           ctx.beginPath(); ctx.moveTo(x + 14, wy); ctx.lineTo(x + 14, yw); ctx.stroke(); ctx.fillStyle = '#e6c14a'; ctx.beginPath(); ctx.arc(x + 14, yw, 3.2, 0, 7); ctx.fill();
           knob(ctx, x - 30, mid, pos, '#e6c14a'); hits.push({ kind: 'knob', id: p.id, x: x - 44, y: mid - 14, w: 28, h: 28 });
-          label(fmt(p.r, 'Ω'), mid - 6, '#aab3c2'); ctx.fillStyle = '#e6c14a'; ctx.font = '11px system-ui, sans-serif'; ctx.fillText(Math.round(pos * 100) + '%', x + 18, mid + 8);
+          label(fmt(p.r, 'Ω'), mid - 6, '#aab3c2'); ctx.fillStyle = '#e6c14a'; ctx.font = '11px Bench UI, system-ui, sans-serif'; ctx.fillText(Math.round(pos * 100) + '%', x + 18, mid + 8);
         } else if (p.kind === 'asw') {
           // an analog switch: its contact between the A and B rows, a control line from the CTL row to it
           const [ya, yb, yc] = ys, y1 = Math.min(ya, yb), y2 = Math.max(ya, yb), mid = gapMid(y1, y2, yc);
@@ -853,7 +853,7 @@ const Breadboard = (() => {
           // (v258-pre2) an op-amp or a comparator: a triangle between its rows, in+ and in- into its left side, its output from its point
           const [yp, yn, yo] = ys, mid = gapMid(Math.min(yp, yn, yo), Math.max(yp, yn, yo), yo), col = view ? (p.st === 'high' ? '#7fd17a' : p.st === 'low' ? '#8fb4ff' : '#e6c14a') : '#c8cdd8';
           ctx.strokeStyle = '#c8cdd8'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(x - 14, mid - 14); ctx.lineTo(x - 14, mid + 14); ctx.lineTo(x + 12, mid); ctx.closePath(); ctx.stroke();
-          ctx.font = '10px system-ui, sans-serif'; ctx.fillStyle = '#c8cdd8'; ctx.fillText('+', x - 12, mid - 6); ctx.fillText('\u2212', x - 12, mid + 8);
+          ctx.font = '10px Bench UI, system-ui, sans-serif'; ctx.fillStyle = '#c8cdd8'; ctx.fillText('+', x - 12, mid - 6); ctx.fillText('\u2212', x - 12, mid + 8);
           ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(x - 30, yp); ctx.lineTo(x - 30, mid - 7); ctx.lineTo(x - 14, mid - 7); ctx.moveTo(x - 24, yn); ctx.lineTo(x - 24, mid + 7); ctx.lineTo(x - 14, mid + 7); ctx.moveTo(x + 12, mid); ctx.lineTo(x + 14, mid); ctx.lineTo(x + 14, yo); ctx.stroke();
           ctx.fillStyle = '#e6e9ef'; for (const [xx, yy] of [[x - 30, yp], [x - 24, yn], [x + 14, yo]]) { ctx.beginPath(); ctx.arc(xx, yy, 3.2, 0, 7); ctx.fill(); }
           label(p.model || p.kind, mid - 20, '#aab3c2'); if (view) label(p.st || '', mid + 20, col);
@@ -864,7 +864,7 @@ const Breadboard = (() => {
           ctx.strokeStyle = '#c8cdd8'; ctx.lineWidth = 1.6; ctx.strokeRect(x - 14, mid - 12, 28, 24);
           ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(x - 6, yi); ctx.lineTo(x - 6, yi < mid ? mid - 12 : mid + 12); ctx.moveTo(x + 6, yo); ctx.lineTo(x + 6, yo < mid ? mid - 12 : mid + 12); ctx.moveTo(x + 18, yg); ctx.lineTo(x + 18, mid); ctx.lineTo(x + 14, mid); ctx.stroke();
           ctx.fillStyle = '#e6e9ef'; for (const [xx, yy] of [[x - 6, yi], [x + 6, yo], [x + 18, yg]]) { ctx.beginPath(); ctx.arc(xx, yy, 3.2, 0, 7); ctx.fill(); }
-          ctx.font = '9px system-ui, sans-serif'; ctx.fillStyle = '#c8cdd8'; ctx.fillText((p.vout ?? (p.def && p.def.v) ?? 3.3) + 'V', x - 11, mid + 3);
+          ctx.font = '9px Bench UI, system-ui, sans-serif'; ctx.fillStyle = '#c8cdd8'; ctx.fillText((p.vout ?? (p.def && p.def.v) ?? 3.3) + 'V', x - 11, mid + 3);
           label(p.model || 'regulator', mid - 20, '#aab3c2'); if (view) label((p.st || '') + ' ' + fmt(Math.abs(p.i || 0), 'A'), mid + 22, col);
           hits.push({ kind: 'vreg', id: p.id, x: x - 20, y: mid - 16, w: 44, h: 32, tip: `${p.model || 'Regulator'} ${p.id}: in ${p.nets[0]}, out ${p.nets[1]}, ground ${p.nets[2]}.` + (view ? `\nNow: ${p.st}, ${fmt(Math.abs(p.i || 0), 'A')}.` : '') });
         } else if (p.kind === 'switch' && p.nets.length === 3) {
@@ -964,14 +964,14 @@ const Breadboard = (() => {
             else { label(`${s.kind || 'sine'} ${fmt(s.f, 'Hz')}`, mid - 6); label(`${(s.v ?? 1.65).toFixed(2)} ± ${(s.amp ?? 1).toFixed(2)} V`, mid + 8, '#7d8596'); }
           }
         }
-        ctx.fillStyle = '#7d8596'; ctx.font = '10px system-ui, sans-serif'; ctx.textBaseline = 'alphabetic'; ctx.fillText(local(p), x - 12, H - 10);
+        ctx.fillStyle = '#7d8596'; ctx.font = '10px Bench UI, system-ui, sans-serif'; ctx.textBaseline = 'alphabetic'; ctx.fillText(local(p), x - 12, H - 10);
       });
       // the opened uses: a frame round each one's columns; its header says what it is and closes it
       for (const f of Object.values(frames).sort((a, b) => a.d - b.d)) {
         const u = uses[f.id], x0 = GUT + f.a * CW + 2 + f.d * 3, x1 = GUT + (f.b + 1) * CW - 2 - f.d * 3, hy = 2 + f.d * 14;
         ctx.save(); ctx.strokeStyle = '#5d6f96'; ctx.lineWidth = 1; ctx.setLineDash([4, 3]); ctx.strokeRect(x0 + 0.5, hy + 0.5, x1 - x0, H - 4 - f.d * 3 - hy); ctx.restore();
         ctx.fillStyle = 'rgba(143,163,200,0.18)'; ctx.fillRect(x0 + 1, hy + 1, x1 - x0 - 1, 13);
-        ctx.fillStyle = '#aebbd6'; ctx.font = '600 10px system-ui, sans-serif'; ctx.textBaseline = 'middle'; ctx.fillText(fit('▾ ' + f.id + ' · ' + u.of, x1 - x0 - 10), x0 + 5, hy + 8);
+        ctx.fillStyle = '#aebbd6'; ctx.font = '600 10px Bench UI, system-ui, sans-serif'; ctx.textBaseline = 'middle'; ctx.fillText(fit('▾ ' + f.id + ' · ' + u.of, x1 - x0 - 10), x0 + 5, hy + 8);
         hits.push({ kind: 'sub', id: f.id, open: true, x: x0, y: hy, w: x1 - x0, h: 20, tip: `${f.id}: a ${u.of} sub-circuit, opened. Click here to close it to one box${topUse(f.id) ? ', right-click for its name and nodes' : ''}.` });
       }
       // (lane 5, comfort M) MANY PARTS: scrolled sideways, the rows' names, volts and levels are drawn again at the picture's left edge, on the window's own ground

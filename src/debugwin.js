@@ -449,7 +449,7 @@ DebugDisplays.Placeholder = class extends DebugDisplays.Window {
   configure(r) { while (!r.done) { const k = r.key(); if (k === null) break; this.common(k, r); } this.setSize(260, 60); }
   draw() {
     const c = this.ctx; c.fillStyle = '#000'; c.fillRect(0, 0, this.w, this.h);
-    c.fillStyle = '#8b93a3'; c.font = '12px system-ui'; c.fillText(`${this.type} windows aren't supported yet.`, 12, 34);
+    c.fillStyle = '#8b93a3'; c.font = '12px Bench UI, system-ui'; c.fillText(`${this.type} windows aren't supported yet.`, 12, 34);
   }
 };
 

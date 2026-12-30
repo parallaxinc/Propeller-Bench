@@ -569,7 +569,7 @@
       cap.still = pins.length < 32; if (!pins.length) pins.push(...[31, 30]);
       const W = cv.clientWidth || 320, row = 16, H = pins.length * row + 4, dpr = window.devicePixelRatio || 1;
       cv.width = W * dpr; cv.height = H * dpr; cv.style.height = H + 'px';
-      const g = cv.getContext('2d'); g.scale(dpr, dpr); g.font = '10px system-ui'; g.textBaseline = 'middle';
+      const g = cv.getContext('2d'); g.scale(dpr, dpr); g.font = '10px Bench UI, system-ui'; g.textBaseline = 'middle';
       const x0 = 30, dx = (W - x0 - 2) / s.length;
       pins.forEach((p, k) => { const y = 2 + k * row; g.fillStyle = '#8b93a3'; g.fillText('P' + p, 2, y + row / 2); g.strokeStyle = '#7fd4a0'; g.beginPath();
         for (let i = 0; i < s.length; i++) { const v = s[i] >>> p & 1, yy = y + (v ? 3 : row - 3); if (!i) g.moveTo(x0, yy); else g.lineTo(x0 + i * dx, yy); g.lineTo(x0 + (i + 1) * dx, yy); } g.stroke(); });

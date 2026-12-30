@@ -377,7 +377,7 @@ const Scope = (() => {
         // its 0 V at the left edge
         const y0 = Math.max(6, Math.min(H - 6, yOf(c, 0)));
         ctx.fillStyle = COLORS[i]; ctx.beginPath(); ctx.moveTo(0, y0 - 6); ctx.lineTo(9, y0); ctx.lineTo(0, y0 + 6); ctx.fill();
-        ctx.fillStyle = '#0b0e12'; ctx.font = 'bold 8px system-ui, sans-serif'; ctx.textAlign = 'left'; ctx.fillText(String(i + 1), 1, y0 + 3);
+        ctx.fillStyle = '#0b0e12'; ctx.font = 'bold 8px Bench UI, system-ui, sans-serif'; ctx.textAlign = 'left'; ctx.fillText(String(i + 1), 1, y0 + 3);
         const d = cap && cap.ch[i];
         if (!d || d.pin !== c.pin) { T.text(mEl, ''); T.attr(mEl, 'title', ''); return; }
         const n = d.mn.length, xOf = j => (j + 0.5) / n * W;
@@ -398,7 +398,7 @@ const Scope = (() => {
       ctx.font = '10px "Spin2Mono", monospace'; ctx.textAlign = 'left';
       let x = 14; for (const [col, t] of info) { const tw = ctx.measureText(t).width; if (x + tw > W - 96) break; ctx.fillStyle = col; ctx.fillText(t, x, H - 6); x += tw + 14; }   // (v243: as many as fit before the time / div)
       ctx.fillStyle = '#aab3c2'; ctx.textAlign = 'right'; ctx.fillText(fmtT(cfg.tdiv) + '/div', W - 12, H - 6);
-      if (!cap) { ctx.fillStyle = '#6b7280'; ctx.textAlign = 'center'; ctx.font = '12px system-ui'; ctx.fillText(send ? `Run a program on the virtual ${document.body.dataset.chip === 'p1' ? 'P1' : 'P2'} to capture its pins.` : '', W / 2, mid - 12); }
+      if (!cap) { ctx.fillStyle = '#6b7280'; ctx.textAlign = 'center'; ctx.font = '12px Bench UI, system-ui'; ctx.fillText(send ? `Run a program on the virtual ${document.body.dataset.chip === 'p1' ? 'P1' : 'P2'} to capture its pins.` : '', W / 2, mid - 12); }
       // the cursor: time from the trigger and each channel's voltage there
       if (cap && hoverX >= 0) {
         ctx.strokeStyle = '#ffffff40'; ctx.beginPath(); ctx.moveTo(hoverX + 0.5, 0); ctx.lineTo(hoverX + 0.5, H); ctx.stroke();

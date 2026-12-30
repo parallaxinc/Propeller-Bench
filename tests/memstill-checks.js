@@ -31,4 +31,31 @@ module.exports = async function memStillChecks(ctx, DIST, check) {
     check(`a Memory window stands still (${chip}) - SHIFT AND THE WHEEL MOVE ONE ROW ($10 bytes - it was $20; Chip: "Let's make it move by $10"), and the help at the foot says what the wheel, Shift and the bar do`, /^\$0*110$/.test(w5.first) && /^\$0*100$/.test(w6.first) && /wheel moves a page; with Shift held, one row \(\$10 bytes\)/.test(foot) && /bar at the right/.test(foot), { a: w5.first, b: w6.first, foot: foot.slice(-140) });
     await pg.close();
   }
+  // (v267-pre3) THE MEMORY CHIPS' WINDOWS HAVE THE SAME BAR - flash, PSRAM, HyperRAM / HyperFlash, the SD card - beside their BYTES ALONE (they hold commands,
+  // notes and buttons too), and several open at once each move their own window only
+  { const pg = await ctx.newPage(); const errs = []; pg.on('pageerror', e => errs.push(e.message)); await pg.setViewportSize({ width: 1366, height: 900 });
+    await pg.goto(DIST); await pg.waitForFunction(() => window.editor && window.spin2vp2 && window.spin2sys);
+    await pg.waitForFunction(() => window.PropellerBench);
+    // (a Spin2 file of its own: the tabs kept from the loop above end on the P1's)
+    await pg.evaluate(async () => { PropellerBench.open('bars.spin2', 'CON _clkfreq = 20_000_000\n\nPUB main()\n  repeat\n    pintoggle(56)\n    waitms(1)\n', { top: true, replace: true }); await new Promise(r => setTimeout(r, 300)); const d = document.getElementById('bp-debug'); if (d.checked) d.click();
+      for (const id of ['vp2-psn', 'vp2-fln', 'vp2-sdn', 'vp2-hyn']) { const s = document.getElementById(id); s.value = s.options[s.options.length - 1].value; s.dispatchEvent(new Event('change')); } });
+    await pg.evaluate(() => document.getElementById('vp2-step').click()); await pg.waitForFunction(() => spin2vp2.paused, null, { timeout: 60000 }).catch(() => {});
+    const K = ['flash', 'psram', 'hyper', 'sd']; for (const k of K) await pg.evaluate(k => spin2sys.open(k, 0), k);
+    await pg.waitForFunction(K => K.every(k => { const b = document.querySelector('#sy-' + k + ' .sy-vbar'); return b && b.clientHeight > 50; }), K, { timeout: 120000 }).catch(() => {});
+    const look = () => pg.evaluate(K => K.map(k => { const e = document.getElementById('sy-' + k), b = e.querySelector('.sy-vbar'), t = e.querySelector('.sy-body > table.sy-mem'), br = b.getBoundingClientRect(), tr = t ? t.getBoundingClientRect() : { top: -1, height: -1, right: 0 };
+      return { k, at: e.querySelector('.sy-maddr').value, beside: Math.abs(br.top - tr.top) <= 2 && Math.abs(br.height - tr.height) <= 2 && br.left >= tr.right - 1, max: b.scrollHeight - b.clientHeight, top: Math.round(b.scrollTop), sx: e.querySelector('.sy-body').scrollWidth > e.querySelector('.sy-body').clientWidth + 1 }; }), K);
+    await pg.waitForTimeout(500);      // (a bar just laid out takes no drag for 150 ms: what it says then is its own doing)
+    const a0 = await look();
+    await pg.evaluate(() => { const b = document.querySelector('#sy-flash .sy-vbar'); b.scrollTop = (b.scrollHeight - b.clientHeight) / 2; }); await pg.waitForFunction(() => /^\$7FFF/.test(document.querySelector('#sy-flash .sy-maddr').value), null, { timeout: 8000 }).catch(() => {}); await pg.waitForTimeout(400);
+    const a1 = await look();
+    await pg.evaluate(() => document.querySelector('#sy-psram .sy-mnext').click()); await pg.waitForTimeout(500); const a2 = await look();
+    check('the memory chips\' windows (flash, PSRAM, HyperRAM / HyperFlash, SD card), all four open at once: each has the scroll bar beside its bytes alone, at the top; the flash\'s dragged to the middle puts the flash at $7FFFC0 and leaves the other three where they were; the PSRAM\'s next-page button moves its own thumb and no other; nothing scrolls sideways',
+      a0.every(x => x.beside && x.max > 1000 && x.top === 0 && !x.sx) && a1[0].at === '$7FFFC0' && a1.slice(1).every((x, i) => x.at === a0[i + 1].at && x.top === 0) && a1.every(x => x.beside) && a2[1].top > 0 && a2[1].at !== a0[1].at && a2[2].top === 0 && a2[3].top === 0 && Math.abs(a2[0].top - a1[0].top) <= 2 && !errs.length, { a0, a1, a2, errs });
+    // (v267-pre3) THE INTERFACE FONT IS THE APP'S OWN (Chip, 29 Dec 2026: "we should include the interface font"): loaded from the file itself, first in the
+    // page's font, and no source names system-ui without it
+    { const f = await pg.evaluate(async () => { await document.fonts.ready; const F = [...document.fonts].find(x => /Bench UI/.test(x.family)); return { st: F && F.status, w: F && F.weight, body: getComputedStyle(document.body).fontFamily, btn: getComputedStyle(document.querySelector('button')).fontFamily, data: !!(window.spin2uifont && /^(data:font\/woff2|file:|http)/.test(spin2uifont.url)) }; });
+      const fs = require('fs'), path = require('path'), src = path.join(__dirname, '..', 'src'), bare = fs.readdirSync(src).filter(n => /\.(js|css)$/.test(n)).flatMap(n => fs.readFileSync(path.join(src, n), 'utf8').split('\n').map((l, i) => /system-ui/.test(l.replace(/Bench UI"?, system-ui/g, '')) && !/^\s*(\/\/|\/\*|\*)/.test(l) && !/\(v267-pre3\)/.test(l) ? n + ':' + (i + 1) : null).filter(Boolean));
+      check('the interface font is the app\'s own: "Bench UI" (Inter, weights 400 to 800) is loaded from the page itself and stands first in the page\'s and a button\'s font; no stylesheet or script names system-ui without it',
+        f.st === 'loaded' && /400 800/.test(f.w) && /^"?Bench UI"?,/.test(f.body) && /^"?Bench UI"?,/.test(f.btn) && f.data && !bare.length, { f, bare: bare.slice(0, 8) }); }
+    await pg.close(); }
 };

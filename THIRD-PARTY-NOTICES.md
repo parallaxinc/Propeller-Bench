@@ -8,7 +8,8 @@ each under its own terms.
 | PNut-TS, the Spin2 compiler (Iron Sheep Productions, LLC and Parallax Inc.) | `vendor/pnut-ts.browser.js`, `vendor/pnut-worker.js` | MIT: `vendor/PNut-TS-LICENSE.txt` |
 | OpenSpin, the Spin compiler (Parallax Inc. and contributors) | `vendor/openspin.browser.js` | MIT: `vendor/OpenSpin-LICENSE.txt` |
 | Keyword lists from the P2 VS Code language-server extension | `src/keywords.js` | MIT |
-| Fonts | `fonts/` | SIL Open Font License: `fonts/OFL.txt` |
+| JetBrains Mono, the code font (with the Parallax font's diagram characters added) | `fonts/JetBrainsMono-*.woff2` | SIL Open Font License: `fonts/OFL.txt` |
+| Inter, the interface font (The Inter Project Authors) | `fonts/Inter-Bench.woff2`, a subset made by `tools/subset-ui-font.sh` | SIL Open Font License: `fonts/OFL-Inter.txt` |
 | Propeller 1 Design, the P8X32A's Verilog (Parallax Inc.) | `tests/p1rtl/rtl/`, used by the tests only | GPL v3: `tests/p1rtl/rtl/gpl.txt` |
 | HyperRAM / HyperFlash driver (Roger Loh) | `tests/hyper/rogloh/`, used by the tests only | MIT, in the files |
 | Propeller library objects used as test inputs | `tools/spasm/t/` | MIT, in the files |

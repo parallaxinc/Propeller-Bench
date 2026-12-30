@@ -1001,6 +1001,7 @@ const SysWin = (() => {
         // registers' end goes on into the LUT and ◀ at the LUT's start goes back. how: 'typed' | 'step' | undefined (as given)
         const cogRun = () => kind === 'mem' && !p1m && (mem.space === 'cog' || mem.space === 'lut');
         let barSync = null, barBusy = false, goT = 0; el._bar = () => { if (barSync && !barBusy) barSync(); };
+        const topOf = () => sdk ? 62333951 : hy ? (mem.space === 'flash' ? 0x2000000 : 0x1000000) - 128 : ps ? 0x1000000 - 128 : mem.space === 'hub' ? (p1m ? 0x10000 : 0x80000) - 256 : 0x200 - 128;
         const go = (a, how) => {
           if (how && cogRun()) {
             if (how === 'step' && mem.space === 'lut' && a < 0 && mem.addr > 0) a = 0;
@@ -1009,7 +1010,7 @@ const SysWin = (() => {
             if (how === 'step' && mem.space === 'cog' && abs > 0x180 && abs < 0x200 && mem.addr < 0x180) abs = 0x180;      // (the registers' last page before the LUT)
             mem.space = abs >= 0x200 ? 'lut' : 'cog'; a = abs & 0x1FF;
           }
-          const top = sdk ? 62333951 : hy ? (mem.space === 'flash' ? 0x2000000 : 0x1000000) - 128 : ps ? 0x1000000 - 128 : mem.space === 'hub' ? (p1m ? 0x10000 : 0x80000) - 256 : 0x200 - 128; mem.addr = Math.max(0, Math.min(top, a)); if (mem.space === 'hub') mem.addr &= ~15; if (ps) mem.addr &= ~15; memCtl(); save(); if (!barBusy && barSync) barSync();
+          const top = topOf(); mem.addr = Math.max(0, Math.min(top, a)); if (mem.space === 'hub') mem.addr &= ~15; if (ps) mem.addr &= ~15; memCtl(); save(); if (!barBusy && barSync) barSync();
           // (v265-pre4; Chip, 29 Dec 2026, of the real P1's Memory window: "Whenever it redraws, it seems to redraw the entire window, frame included. This window
           // needs to be very stable and only the interior contents should be changing. It needs to be much more responsive to the scroll wheel than it is.")
           // A move THREW THE VIEW AWAY and drew the window with none - the caption's "Reading ... from the real P1", no table, no foot: the window shrank to its
@@ -1021,12 +1022,15 @@ const SysWin = (() => {
         // THE SCROLL BAR at the table's right ("... and then a scroll bar"): its length is the whole space - the hub's 64 KB (512 KB on the P2), a cog's
         // registers (and the LUT after them on the P2) - and its thumb is where the window is. Dragged, the window goes there; the wheel, the arrows and a typed
         // address move the thumb. A scroller of the app's own slim kind with a tall empty inside, read and set by its scrollTop.
-        if (memQ) { const bar = document.createElement('div'); bar.className = 'sy-vbar'; bar.innerHTML = '<div></div>'; bar.title = 'Where this page is in the whole space - drag to move through it'; q('.xs-scene').appendChild(bar); el.classList.add('has-vbar'); let mute = 0;      // (mute: what the bar says for a moment after IT was set is its own doing - a shorter inside moves its thumb by itself - and no drag)
-          const range = () => cogRun() ? 0x380 : mem.space === 'hub' ? (p1m ? 0x10000 : 0x80000) - 256 : 0x200 - 128, pos = () => cogRun() ? (mem.space === 'lut' ? 0x200 : 0) + mem.addr : mem.addr;
-          barSync = () => { const h = bar.clientHeight; if (!h) return; const R = range(), total = Math.min(1500000, Math.max(h * 2, Math.round(h * (R + stp()) / stp()))); if (bar.firstChild.style.height !== total + 'px') bar.firstChild.style.height = total + 'px';
-            const t = Math.round((total - h) * pos() / R); if (Math.abs(bar.scrollTop - t) > 1) bar.scrollTop = t; mute = performance.now() + 150; };
+        // (v267-pre3) the memory chips' windows have the same bar - flash, PSRAM, HyperRAM / HyperFlash and the SD card (there its length is the card's sectors)
+        { const bar = document.createElement('div'); bar.className = 'sy-vbar'; bar.innerHTML = '<div></div>'; bar.title = 'Where this page is in the whole space - drag to move through it'; q('.xs-scene').appendChild(bar); el.classList.add(memQ ? 'has-vbar' : 'has-vbar-in'); let mute = 0;      // (mute: what the bar says for a moment after IT was set is its own doing - a shorter inside moves its thumb by itself - and no drag)
+          const range = () => cogRun() ? 0x380 : topOf(), pos = () => cogRun() ? (mem.space === 'lut' ? 0x200 : 0) + mem.addr : mem.addr;
+          // (a memory chip's window has more than its bytes - commands, notes, buttons: there the bar stands beside the BYTES ALONE, placed at every drawing)
+          const barPlace = () => { if (memQ) return; const t = q('.sy-body > table.sy-mem'), sc = q('.xs-scene'); if (!t || !t.offsetHeight) { bar.style.display = 'none'; return; } const a = t.getBoundingClientRect(), b = sc.getBoundingClientRect(), top = Math.round(a.top - b.top) + 'px', hh = Math.round(a.height) + 'px'; bar.style.display = ''; if (bar.style.top !== top) bar.style.top = top; if (bar.style.height !== hh) bar.style.height = hh; };
+          barSync = () => { barPlace(); const h = bar.clientHeight; if (!h) return; const R = range(), total = Math.min(1500000, Math.max(h * 2, Math.round(h * (R + stp()) / stp()))); let set = false; if (bar.firstChild.style.height !== total + 'px') { bar.firstChild.style.height = total + 'px'; set = true; }
+            const t = Math.round((total - h) * pos() / R); if (Math.abs(bar.scrollTop - t) > 1) { bar.scrollTop = t; set = true; } if (set) mute = performance.now() + 150; };      // (v267-pre3: the mute only when the bar WAS set - a drawing that left it alone, and a running chip draws many times a second, used to mute the user's own drag)
           bar.addEventListener('scroll', () => { if (performance.now() < mute) { clearTimeout(bar._t); bar._t = setTimeout(() => { if (!barBusy) barSync(); }, 160); return; } const max = bar.scrollHeight - bar.clientHeight; if (max <= 0) return;
-            let a = Math.round(range() * bar.scrollTop / max); if (cogRun()) { if (a > 0x180 && a < 0x200) a = 0x180; mem.space = a >= 0x200 ? 'lut' : 'cog'; a &= 0x1FF; } else if (mem.space === 'hub') a &= ~15;
+            let a = Math.round(range() * bar.scrollTop / max); if (cogRun()) { if (a > 0x180 && a < 0x200) a = 0x180; mem.space = a >= 0x200 ? 'lut' : 'cog'; a &= 0x1FF; } else if (mem.space === 'hub' || ps) a &= ~15;
             if (a === mem.addr) return; barBusy = true; try { go(a); } finally { barBusy = false; } }); }
         
         if ((!ps || hy) && !sdk) q('.sy-mspace').onchange = e => { mem.space = e.target.value; go(mem.addr); };

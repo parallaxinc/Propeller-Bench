@@ -31,12 +31,16 @@ html = html.replace(/<link([^>]*?) href="(assets\/[^"]+)"([^>]*)>/g, (m, a, f, b
 // shapes; weights 100-800 kept; no ligature tables): see tools/subset-font.sh
 const fontFile = fs.existsSync(path.join(root, 'fonts/JetBrainsMono-Variable-subset.woff2')) ? 'fonts/JetBrainsMono-Variable-subset.woff2' : 'fonts/JetBrainsMono-Variable.woff2';
 const font = fs.readFileSync(path.join(root, fontFile)).toString('base64');
+const uiFont = fs.readFileSync(path.join(root, 'fonts/Inter-Bench.woff2')).toString('base64');      // (v267-pre3: the interface font, Inter - src/style.css's "Bench UI")
+{ const b0 = html; html = html.replace(/url\((['"]?)\.\.\/fonts\/Inter-Bench\.woff2\1\)/, () => 'url(data:font/woff2;base64,' + uiFont + ')'); if (html === b0) throw new Error('build-web: could not embed the interface font in the stylesheet (src/style.css @font-face "Bench UI")'); }
 html = html.replace(/<script src="([^"]+)"><\/script>/g, (_, f) => {
   let js = fs.readFileSync(path.join(root, f), 'utf8');
   if (f.endsWith('app.js')) {
     const before = js;
     js = js.replace("'fonts/JetBrainsMono-Variable.woff2'", "'data:font/woff2;base64," + font + "'");
     if (js === before) throw new Error('build-web: could not embed the font (FONT_URL changed in src/app.js?)');
+    const b2 = js; js = js.replace("'fonts/Inter-Bench.woff2'", "'data:font/woff2;base64," + uiFont + "'");
+    if (js === b2) throw new Error('build-web: could not embed the interface font (UI_FONT_URL changed in src/app.js?)');
   }
   if (!f.startsWith('vendor/')) js = min(js, { type: 'js' });
   return '<script>\n' + js.replace(/<\/script/gi, '<\\/script') + '\n</script>';
@@ -73,13 +77,23 @@ if (lzma) {
   let data = '';
   for (const b of lzma) data += esc.has(b) ? '\x7F' + String.fromCharCode(b ^ 0x40) : String.fromCharCode(b);
   const decoder = min(fs.readFileSync(path.join(__dirname, 'lzma-decode.js'), 'utf8').replace(/^if \(typeof module.*$/m, ''), { type: 'js' });
+  // (v267-pre3) A web server that sends this file as "charset=utf-8" (GitHub Pages does) overrides the page's own windows-1252: the bytes above 127
+  // then reach the script as U+FFFD and are lost. The loader sees it (document.characterSet) and reads its own file again as BYTES instead.
   const unpack = min(`(function () {
+  function show(bytes, n) { var page = new TextDecoder().decode(lzmaDecode(bytes.subarray(0, n), ${pageBytes.length})); document.open(); document.write(page); document.close(); }
+  if (!/^windows-1252$/i.test(document.characterSet) && /^https?:/.test(location.protocol)) {
+    fetch(location.href, { cache: 'force-cache' }).then(function (r) { return r.arrayBuffer(); }).then(function (ab) {
+      var u = new Uint8Array(ab), m = 'id="packed">', s = -1;
+      for (var i = 0; i < u.length && s < 0; i++) { for (var k = 0; k < m.length && u[i + k] === m.charCodeAt(k); k++); if (k === m.length) s = i + m.length; }
+      var out = new Uint8Array(u.length), j = 0;
+      for (var i = s; i < u.length && u[i] !== 60; i++) { var c = u[i]; if (c === 127) c = u[++i] ^ 64; out[j++] = c; }
+      show(out, j); }).catch(function (e) { document.body.textContent = 'Propeller Bench could not unpack itself: this server sends the file as ' + document.characterSet + '. ' + e; });
+    return; }
   var t = document.getElementById('packed').textContent, w = new TextDecoder('windows-1252'), hi = {};
   for (var b = 128; b < 160; b++) hi[w.decode(new Uint8Array([b])).charCodeAt(0)] = b;
   var bytes = new Uint8Array(t.length), j = 0;
   for (var i = 0; i < t.length; i++) { var c = t.charCodeAt(i); if (c === 127) c = t.charCodeAt(++i) ^ 64; else if (c > 255) c = hi[c]; bytes[j++] = c; }
-  var page = new TextDecoder().decode(lzmaDecode(bytes.subarray(0, j), ${pageBytes.length}));
-  document.open(); document.write(page); document.close();
+  show(bytes, j);
 })();`, { type: 'js' });
   loader = `<!DOCTYPE html><html lang="en"><head><meta charset="windows-1252"><title>Propeller Bench</title>${ICONS}
 <meta name="viewport" content="width=device-width, initial-scale=1"></head>

@@ -1882,7 +1882,7 @@ function setupVirtualP2({ ed, build, $, displays }) {
     const ctx = fitCanvas(trCv, h), W = trCv.clientWidth, x0 = 46;
     ctx.clearRect(0, 0, W, h);
     // (lane 4; the newcomer: "its pins." - the sentence was drawn with the alignment the last trace's figures left behind, ending at x0: two words of it showed)
-    if (!st || !pins.length) { ctx.fillStyle = '#6b7280'; ctx.font = '12px system-ui'; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'; ctx.fillText(st ? 'No pins have been driven yet.' : `Run a program on the Virtual ${build.chip() === 'p1' ? 'P1' : 'P2'} to see its pins.`, 10, 26); return; }
+    if (!st || !pins.length) { ctx.fillStyle = '#6b7280'; ctx.font = '12px Bench UI, system-ui'; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'; ctx.fillText(st ? 'No pins have been driven yet.' : `Run a program on the Virtual ${build.chip() === 'p1' ? 'P1' : 'P2'} to see its pins.`, 10, 26); return; }
     const now = st.seconds;
     let span = windowSec;
     if (!span) {                                    // automatic: wide enough for the last few dozen edges, never more than has run

@@ -3,6 +3,10 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 const FONT_URL = 'fonts/JetBrainsMono-Variable.woff2';
+// (v267-pre3) the interface font, the app's own (src/style.css's @font-face "Bench UI"): its address for the documents the app makes (an add-on's frame); loaded before the first canvas is drawn with it
+const UI_FONT_URL = 'fonts/Inter-Bench.woff2';
+window.spin2uifont = { family: 'Bench UI', get url() { return new URL(UI_FONT_URL, document.baseURI).href; } };
+try { for (const w of ['400', '600', '700']) document.fonts.load(w + ' 13px "Bench UI"'); } catch (e) {}
 
 // ── text encodings: keep whatever the file came in ──────────────────────────
 const Codec = {

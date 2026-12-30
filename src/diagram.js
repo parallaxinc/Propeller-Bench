@@ -113,7 +113,7 @@
     const pointer = '<svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><path fill="currentColor" d="M5 2 L5 18.5 L9.2 14.6 L12.2 21 L15 19.7 L12.1 13.4 L17.8 13.2 Z"/></svg>';
     return { 'Select': pointer, 'Gen': svg('0 -0.5 44 34', box + gnd + `<path ${S} d="M34 10h8"/><path ${S} stroke-width="1.5" d="M15.6 10Q18.8 2.6 22 10T28.4 10"/>`, 34),
       'Op-amp': svg('0 0 44 30', tri + pm), 'Comp': comp, 'Comp OC': comp,
-      'Vreg': svg('0 -0.5 44 34', `<rect ${S} x="10" y="1.5" width="24" height="17" rx="1.5"/><path ${S} d="M2 10h8M34 10h8M22 18.5v8M16.5 26.5h11M19 29.2h6M21.2 31.9h1.6"/><text x="22" y="13" text-anchor="middle" font-family="system-ui,sans-serif" font-size="8.2" font-weight="700" fill="currentColor">REG</text>`, 34) };
+      'Vreg': svg('0 -0.5 44 34', `<rect ${S} x="10" y="1.5" width="24" height="17" rx="1.5"/><path ${S} d="M2 10h8M34 10h8M22 18.5v8M16.5 26.5h11M19 29.2h6M21.2 31.9h1.6"/><text x="22" y="13" text-anchor="middle" font-family="Bench UI, system-ui,sans-serif" font-size="8.2" font-weight="700" fill="currentColor">REG</text>`, 34) };
   })();
   function BOX(name, glyph, idp, inner, lp, rp, hint, gnd) {
     const top = ' \u250C' + H.repeat(13) + '\u2510', bot = ' \u2514' + (gnd ? H.repeat(6) + '\u252C' + H.repeat(6) : H.repeat(13)) + '\u2518';

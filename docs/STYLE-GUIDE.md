@@ -24,13 +24,13 @@ A NEW KIND OF CONTAINER IS ADDED TO THAT LIST. It is never given button or field
 
 | control        | look                                                                                           |
 |----------------|------------------------------------------------------------------------------------------------|
-| button         | ground #1d2430, edge 1px #2f3746, words #c8cdd8, corners 4px, 11px system-ui, padding 2px 8px  |
+| button         | ground #1d2430, edge 1px #2f3746, words #c8cdd8, corners 4px, 11px Bench UI, padding 2px 8px   |
 | button, hover  | words #fff, edge #4b6286. No change of ground, no movement, no shadow                          |
 | button, off    | opacity .45, the default pointer. A button that does nothing now is DIMMED IN ITS PLACE (class |
 |                | na), never hidden: controls do not move                                                        |
 | main button    | ground #243a5c, edge #4d78b8, words #e8f1ff; hover ground #2f4c78. ONE in a window at most: the|
 |                | thing the window is for (Send, Convert, Compile, Open)                                         |
-| drop-down      | ground #0f1217, edge #2d3440, words #e6e9ef, corners 4px, 11px system-ui, 20px high            |
+| drop-down      | ground #0f1217, edge #2d3440, words #e6e9ef, corners 4px, 11px Bench UI, 20px high             |
 | field          | the drop-down's colours; 12px Spin2Mono; 20px high; padding 1px 4px                            |
 | focus          | outline 1px #4b78b8, offset 0. Nothing else marks focus                                        |
 | focus on a     | ON THE TOP BAR AND THE TABS (coloured grounds, where the 1px mark cannot be seen): outline 2px |
@@ -113,7 +113,9 @@ Chip's rule, and the one most often broken: FIELDS THAT MOVE ARE WRONG.
 
 ## 5. Type
 
-- The app's text is system-ui: 12px in windows, 11px for buttons, drop-downs, feet and hints, 13px for a menu.
+- The app's text is the app's own interface font, "Bench UI" (Inter, carried in the file; written in CSS as `"Bench UI", system-ui` so a
+  character Inter has not is the system's): 12px in windows, 11px for buttons, drop-downs, feet and hints, 13px for a menu. Never name
+  system-ui alone, in a stylesheet or on a canvas.
 - FIGURES ARE IN THE APP'S FONT, Spin2Mono (a FontFace made in src/app.js): addresses, hex, values, code, pins.
   Never ui-monospace, Consolas or plain monospace. A detached window is given the face by src/popout.js.
 - USE ONLY THESE SIZES: 10, 11, 12, 13, 15 (a dialog's or a big readout's). No half pixels (no 10.5, 11.5, 12.5).

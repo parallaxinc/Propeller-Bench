@@ -32,11 +32,11 @@ const AddonWin = (() => {
   //  - Bench.fit(width): the frame as tall as what the page shows now.
   const LOOK = `:root{color-scheme:dark;--bg:#101318;--fg:#d6dbe5;--dim:#8a93a3;--edge:#2f3746;--panel:#161a21;--btn:#1d2430;--btn-fg:#c8cdd8;--btn-hot:#4b6286;--field:#0f1217;--field-fg:#e6e9ef;--field-edge:#2d3440;--main:#243a5c;--main-hot:#2f4c78;--main-edge:#4d78b8;--main-fg:#e8f1ff;--accent:#5a8cff;--ok:#9ff0b8;--warn:#f5d98a;--bad:#ffb3bb;--head:#9fb4d8;--lit:#3a5a2a;--sb:#454e5e;--sb-hot:#6a768b;--mono:"Spin2Mono",ui-monospace,Consolas,monospace}` +
     `:root.form.light{color-scheme:light;--bg:#f4f5f7;--fg:#1c2230;--dim:#5d6676;--edge:#c3cad5;--panel:#e9ecf1;--btn:#ffffff;--btn-fg:#273041;--btn-hot:#7d93b8;--field:#ffffff;--field-fg:#141a26;--field-edge:#b9c1ce;--main:#2f62b0;--main-hot:#27539a;--main-edge:#27539a;--main-fg:#ffffff;--accent:#2f62b0;--ok:#16733a;--warn:#7a5600;--bad:#b3261e;--head:#3d5a8a;--lit:#c4ecae;--sb:#b4bcc8;--sb-hot:#8d98a8}` +
-    `html,body{margin:0;background:var(--bg);color:var(--fg);font:13px system-ui,sans-serif}` +
-    `:where(button){background:var(--btn);border:1px solid var(--edge);color:var(--btn-fg);border-radius:4px;font:11px system-ui,sans-serif;padding:2px 8px;cursor:pointer}` +
+    `html,body{margin:0;background:var(--bg);color:var(--fg);font:13px Bench UI, system-ui,sans-serif}` +
+    `:where(button){background:var(--btn);border:1px solid var(--edge);color:var(--btn-fg);border-radius:4px;font:11px Bench UI, system-ui,sans-serif;padding:2px 8px;cursor:pointer}` +
     `:where(button):hover{color:var(--fg);border-color:var(--btn-hot)}:where(button):disabled{opacity:.45;cursor:default}` +
     `:where(button.main){background:var(--main);border-color:var(--main-edge);color:var(--main-fg);font-size:12px;padding:5px 10px}:where(button.main):hover{background:var(--main);filter:brightness(1.15);color:var(--main-fg);border-color:var(--main-edge)}` +
-    `:where(select){background:var(--field);color:var(--field-fg);border:1px solid var(--field-edge);border-radius:4px;padding:1px 3px;font:11px system-ui,sans-serif}` +
+    `:where(select){background:var(--field);color:var(--field-fg);border:1px solid var(--field-edge);border-radius:4px;padding:1px 3px;font:11px Bench UI, system-ui,sans-serif}` +
     `:where(input:not([type=checkbox],[type=radio],[type=range],[type=file],[type=color],[type=button]),textarea){background:var(--field);color:var(--field-fg);border:1px solid var(--field-edge);border-radius:4px;padding:1px 4px;font:12px var(--mono)}` +
     `:where(select,input,textarea):focus-visible{outline:1px solid var(--accent);outline-offset:0}:where(select,input,textarea):disabled{opacity:.5}` +
     `:where(input[type=checkbox],input[type=radio],input[type=range]){accent-color:var(--accent)}:where(input[type=checkbox],input[type=radio]){margin:0;width:13px;height:13px;vertical-align:-2px}` +
@@ -44,7 +44,7 @@ const AddonWin = (() => {
     `:where(code,pre,kbd,samp){font-family:var(--mono)}` +
     `::-webkit-scrollbar{width:12px;height:12px}::-webkit-scrollbar-track,::-webkit-scrollbar-corner{background:transparent}::-webkit-scrollbar-thumb{background:var(--sb);border-radius:6px;border:3px solid transparent;background-clip:content-box}::-webkit-scrollbar-thumb:hover{background-color:var(--sb-hot)}` +
     `@supports not selector(::-webkit-scrollbar){*{scrollbar-width:thin;scrollbar-color:var(--sb) transparent}}`;
-  const fontCss = () => { const u = window.spin2font && String(spin2font.url || ''); return /^data:/.test(u) ? `@font-face{font-family:"Spin2Mono";src:url(${u}) format("woff2");font-weight:100 800}` : ''; };      // (the built page carries its font as data: the frame's policy lets nothing else in)
+  const fontCss = () => { const u = window.spin2font && String(spin2font.url || ''); const ui = window.spin2uifont && String(spin2uifont.url || ''); return (/^data:/.test(u) ? `@font-face{font-family:"Spin2Mono";src:url(${u}) format("woff2");font-weight:100 800}` : '') + (/^data:/.test(ui) ? `@font-face{font-family:"Bench UI";src:url(${ui}) format("woff2");font-weight:400 800}` : ''); };      // (the built page carries its font as data: the frame's policy lets nothing else in)
   const lightNow = () => /\bapp-light/.test(document.documentElement.className);
   // A FORM HAS THE APP'S OWN COLOURS, whichever of the four themes is on: they are read off a window of the app's (a hidden one, once a theme) and given to the
   // page as its variables, so a form's ground, words, buttons and fields are the window's around it. A screen keeps LOOK's dark ones.
