@@ -17,7 +17,7 @@ html, body { height: 100%; margin: 0; }
 /* (v267-pre3) EVERY MACHINE MEASURES THE WORDS ALIKE. A font carried in the page is laid out with WHOLE-PIXEL letter widths by Chrome on a Linux
    whose fonts are hinted (measured on GitHub's machines: a line 578.7 px long here was 592 px there - the top bar took a second row at 1280 px);
    geometricPrecision asks for the font's own widths everywhere. Windows and macOS lay text out that way already. */
-html { text-rendering: geometricPrecision; }
+html, button, input, select, textarea, optgroup, option { text-rendering: geometricPrecision; }      /* (the browser's own sheet sets a button's, a field's and a list's back to auto: they are named) */
 body {
   display: flex; flex-direction: column;
   background: #121419; color: #c8cdd8;

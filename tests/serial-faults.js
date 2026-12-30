@@ -29,12 +29,17 @@ module.exports = async function serialFaults(ctx, DIST, check) {
   await loadRam();               // (the first load starts the flood: the program "runs")
   await ev(() => new Promise(r => setTimeout(r, 100)));
   let c0 = await ev(() => __fakeP2.cancels);
+  // (the NEW program does not stream: with flood left on, the program just loaded started the same text again 5 ms after its load, and on a loaded
+  // machine that reached the terminal before it was read below - the new program's own text, taken for the old stream's. The old one streams on
+  // until the reset, and its backlog after it, as before.)
+  await fake({ flood: false });
   await loadRam();
   let d = await ev(() => ({ st: document.getElementById('bp-status').textContent, ver: null, cancels: __fakeP2.cancels, chk: __fakeP2.chkAt.slice(-1)[0] }));
   check('serial: a load right after a program streamed DEBUG data succeeds (its tail drained, then purged)', /loaded into RAM/.test(d.st) && d.cancels > c0, d);
   check('serial: the Prop_Chk goes out 15 .. 60 ms after the reset - inside the ROM\'s 100 ms window with a flash chip, however long the old stream goes on', d.chk >= 15 && d.chk < 60, d.chk);
   check('serial: the old stream\'s text never reaches the terminal of the new load', !/Prop_Ver Z|DEBUG x/.test((await term()).split('──').slice(-1)[0]), (await term()).slice(-200));
   // the version the loader took is the P2's reply, not the decoy in the stale stream
+  await fake({ flood: true });
   await loadRam(); await ev(() => new Promise(r => setTimeout(r, 100)));   // (the program streams again)
   const ver = await ev(async () => { try { const r = await loadP2(spin2download.serial, ramImage(new Uint8Array(64)), {}); return r.version; } catch (e) { return e.message; } finally { await spin2download.serial.close(); } });
   check('serial: the version taken is the P2\'s own reply, not a "Prop_Ver Z" left in the old stream', ver === 'G', ver);
