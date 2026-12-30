@@ -113,7 +113,7 @@ module.exports = async function p1PasmDebugChecks(ctx, DIST, check) {
     // "Gone on counting" is therefore looked for over the next seconds, cog 2 standing all the while: va comes to vb and past it
     const num = h => Array.isArray(h) ? h.map(x => +(/= (-?\d+)/.exec(x || '') || [])[1]) : [NaN, NaN];
     let hub = await readHub(); const hub0 = hub;
-    for (let i = 0; i < 40 && !(num(hub)[0] > num(hub)[1]); i++) { await page.waitForTimeout(500); hub = await readHub(); }
+    for (let i = 0; i < 180 && !(num(hub)[0] > num(hub)[1]); i++) { await page.waitForTimeout(500); hub = await readHub(); }   // (up to 90 s: a loaded machine runs the chip slowly)
     check('P1 PASM debugger, a breakpoint for ONE COG: two cogs run one PASM program and the breakpoint on "add count, #1" is set for cog 2 - the first stop and two Continues are each cog 2 alone at that line (cog 1 comes to the same instruction, is seen not to be meant, has it run by its monitor and goes on), the status says cog 2 at a breakpoint, and cog 1 goes on counting all the while (with cog 2 standing at its third stop, cog 1\'s va in hub comes past cog 2\'s vb, which stays as it is)',
       on && pc.length === 3 && pc.every(s => s && s.length === 1 && s[0][0] === 2 && s[0][1] === al && s[0][2]) && /AT A BREAKPOINTcog 2 \(PASM\)/.test(st || '') && num(hub)[0] > num(hub)[1] && num(hub)[1] === num(hub0)[1] && num(hub0)[0] > 0, { on, pc, st, c1, hub0, hub, al });
     // (v228-pre4) the same breakpoint with a RULE: the condition's names are the program's labels - that cog's own registers

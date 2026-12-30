@@ -84,7 +84,9 @@ jobs:
       - name: what brought a part down
         if: failure()
         run: |
-          if [ -n "$ONLY" ]; then for f in /tmp/bench-fast-*/part2.log; do echo "== the whole of $f"; grep -v "pw:browser \[pid=[0-9]*\]\[out\]" "$f" | cut -c1-600 | tail -250; done; fi
+          for f in /tmp/bench-fast-*/*.log; do
+            if grep -q "✗" "$f"; then echo "== the checks that failed in $f"; grep -A1 "✗" "$f" | cut -c1-3000; fi
+          done
           for f in /tmp/bench-fast-*/*.log; do
             if grep -q "triggerUncaughtException\|Unhandled\|^Error\|    at " "$f"; then echo "== $f"; grep -n -B25 -A12 "triggerUncaughtException" "$f" | tail -80; fi
           done
