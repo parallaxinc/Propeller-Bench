@@ -533,6 +533,7 @@ function setupDownload({ ed, build, host, $, displays }) {
   });
 
   function showPort() {
+    try { stopLook(); } catch (e) {}      // (Stop is ready while a port is chosen; before its button is known - the first call at the page's start - nothing)
     portEl.textContent = serial.port ? `${serial.describe()}${serial.stuck ? ' · not responding' : serial.isOpen ? ` · ${serial.baud.toLocaleString()} baud` : ''}` : 'no port chosen';
     portEl.classList.toggle('live', serial.isOpen);
     const b = $('term-disconnect');
@@ -569,12 +570,18 @@ function setupDownload({ ed, build, host, $, displays }) {
   // (v262-pre1; Chip, 25 Dec 2026 19:28: "Ha!!!! That is what we need to do.") THE REAL SIDE'S Stop IS ALWAYS SHOWN, in its place and size: with no run or
   // debug session on the real board it is DIMMED (disabled: no press, no Tab stop) and its hover says why; with one alive it is as it was. Nothing in the bar
   // moves when a real run starts or ends. (v261 kept its room empty while it was hidden: an empty stretch in a frame reads as something missing.)
-  const IDLE = 'Nothing is running on the real board';
-  function showRunning(on) { running = on; const b = stopBtn; if (!b) return; b.hidden = false; b.disabled = !on;
-    if (b._run === undefined) b._run = { p2: b.dataset.p2Title !== undefined ? b.dataset.p2Title : b.title, p1: b.dataset.p1Title };      // (its two hovers while something runs: the P2's and the P1's)
+  // (v267-pre8; Chip, 30 Dec 2026: "Can the Stop button always be ready? ... Maybe the only thing we'd need is a valid port and then we would Stop based on P1
+  // or P2 mode.") Stop IS READY WHENEVER A SERIAL PORT IS CHOSEN - a chip running what its EEPROM or flash holds, started by nobody here, can be put to rest
+  // too; with no port chosen it is dimmed and says so. Which chip's idle program it loads: the one that was loaded here, else the page's (the top file's kind).
+  const IDLE = 'No serial port is chosen: choose one with the port button, then Stop can put the chip to rest';
+  function stopLook() { const b = stopBtn; if (!b) return; const on = running || !!serial.port; b.hidden = false; b.disabled = !on;
+    if (b._run === undefined) b._run = { p2: b.dataset.p2Title !== undefined ? b.dataset.p2Title : b.title, p1: b.dataset.p1Title };      // (its two hovers while it is ready: the P2's and the P1's)
     b.dataset.p2Title = on ? b._run.p2 : IDLE; b.dataset.p1Title = on ? b._run.p1 : IDLE; b.title = on ? (document.body.dataset.chip === 'p1' ? b._run.p1 : b._run.p2) : IDLE; }
+  function showRunning(on) { running = on; stopLook(); }
   showRunning(false);
   async function stop() {
+    if (loading) return;
+    if (!running) chip = document.body.dataset.chip === 'p1' ? 'P1' : 'P2';      // (nothing loaded from here: the page's chip - the top file's kind)
     showRunning(false);
     dbgEnd();
     if (displays) displays.closeAll();

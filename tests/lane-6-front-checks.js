@@ -32,8 +32,8 @@ module.exports = async function lane6FrontChecks(ctx, DIST, check) {
     return { seen: c.display !== 'none' && c.visibility !== 'hidden' && r.width > 30, disabled: s.disabled, dim: +c.opacity, title: s.title, at: [Math.round(r.left), Math.round(r.width), Math.round(r.height)], real: Math.round(g.right), right, took, bar: Math.round(document.getElementById('toolbar').getBoundingClientRect().height) }; });
   await ev(p => spin2project.openFile({ name: 'front.spin' }, new TextEncoder().encode(p), { asTop: true }), PROG); await wait(300);
   const s0 = await stopIs();
-  check('lane 6, his word of 19:28: with nothing running on the real board the REAL side\'s Stop is SHOWN in its place and size, DIMMED (the one set\'s disabled look), its hover says "Nothing is running on the real board", and it is no Tab stop',
-    s0.seen && s0.disabled && s0.dim < 0.6 && s0.title === 'Nothing is running on the real board' && !s0.took && s0.at[1] > 40, s0);
+  check('lane 6, his word of 19:28: with no serial port chosen (v267-pre8: it was "nothing running") the REAL side\'s Stop is SHOWN in its place and size, DIMMED (the one set\'s disabled look), its hover says "Nothing is running on the real board", and it is no Tab stop',
+    s0.seen && s0.disabled && s0.dim < 0.6 && s0.title === 'No serial port is chosen: choose one with the port button, then Stop can put the chip to rest' && !s0.took && s0.at[1] > 40, s0);
   // ── a real debug session, running free; the Terminal's tab (its debugger) in front ──
   await ev(() => { for (const b of [...editor.breakpoints]) editor.toggleBreakpoint(b); spin2p1dbg.start(); });
   await page.waitForFunction(() => { const s = spin2p1dbg.state(); return s && s.running && !s.stops.length; }, null, { timeout: 120000 }).catch(() => {}); await wait(500);
@@ -68,8 +68,8 @@ module.exports = async function lane6FrontChecks(ctx, DIST, check) {
   check('lane 6, the words are one source: lane 3\'s spinPanel.keyWords gave the words the status line said (the real P1 paused now: Step will act, so its words are empty; the clock step\'s are the ones just said), and spin2dbgFront() is spinPanel.front()', one.kw === '' && one.run === '' && !!one.clock && w7[0].indexOf(one.clock) === 0 && one.front === 'real' && one.mine === 'real', { one, w7 });
   // ── the REAL side's Stop ends the real session and is dimmed again; the Virtual chip is not touched ──
   await page.click('#tb-hwstop'); await page.waitForFunction(() => !spin2p1dbg.active, null, { timeout: 60000 }).catch(() => {}); await wait(500); const s2 = await stopIs(), k8 = await both();
-  check('lane 6, his word of 19:28: a press on Stop ends the real session and Stop is dimmed again, in the same place, its hover "Nothing is running on the real board"; the Virtual chip runs on, and the keys are its now',
-    s2.seen && s2.disabled && s2.title === 'Nothing is running on the real board' && JSON.stringify(s2.at) === JSON.stringify(s0.at) && JSON.stringify(s2.right) === JSON.stringify(s0.right) && !k8.real && k8.virt.active && k8.front === 'virtual', { s2, k8 });
+  check('lane 6, his word of 19:28: a press on Stop ends the real session; Stop stays READY, in the same place (v267-pre8, his word of 30 Dec: ready whenever a port is chosen), its hover the same; the Virtual chip runs on, and the keys are its now',
+    s2.seen && !s2.disabled && /put it to rest/.test(s2.title) && JSON.stringify(s2.at) === JSON.stringify(s0.at) && JSON.stringify(s2.right) === JSON.stringify(s0.right) && !k8.real && k8.virt.active && k8.front === 'virtual', { s2, k8 });
   await ev(() => { try { spin2vp2.stop(); } catch (x) {} });
   check('lane 6, the debugger in front: no page error', errs.length === 0, errs);
   await page.close();
