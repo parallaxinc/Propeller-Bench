@@ -38,13 +38,15 @@
     : e.classList.contains('tab') ? 'tab' : e.getAttribute('aria-haspopup') || e.classList.contains('tb-menu-btn') ? 'menu' : e.getAttribute('role') === 'menuitem' || e.closest('.bench-menu, .name-menu, .tb-menu-list, .tb-menu-pop') ? 'menu entry' : t === 'BUTTON' || e.getAttribute('role') === 'button' ? 'button' : 'words'; };
   const hint = e => clean((e.getAttribute('title') || '').split(/[:.(\n]/)[0]).slice(0, 48);
   function nameOf(e) {
-    const al = e.getAttribute('aria-label'); if (al) return clean(al);
+    const al = e.getAttribute('aria-label'); if (al) { const c = clean(al); return c.length > 40 && /[:(]/.test(c) ? clean(c.split(/[:(]/)[0]) : c; }      // (v268-pre1: "Detach: a browser window of its own, ..." is "Detach")
     if (/^(INPUT|SELECT|TEXTAREA)$/.test(e.tagName)) { const lab = (e.labels && e.labels[0]) || e.closest('label'); let t = '';
       if (lab) { const c = lab.cloneNode(true); for (const x of c.querySelectorAll('input, select, textarea, small')) x.remove(); t = clean(c.textContent); }
       return t || clean(e.getAttribute('placeholder')) || hint(e) || e.id || e.name || e.tagName.toLowerCase(); }
     if (e.classList.contains('tab')) { const n = e.querySelector('.tab-name'); if (n) return clean(n.textContent); }
     if (e.classList.contains('tab-x')) { const tb = e.closest('.tab'), n = tb && tb.querySelector('.tab-name'); return 'Close ' + (n ? clean(n.textContent) : 'tab'); }
-    return clean(e.textContent).slice(0, 80) || hint(e) || e.id || '';
+    const t = clean(e.textContent).slice(0, 80);
+    if (t && t.length <= 2 && !/[0-9A-Za-z]/.test(t) && hint(e)) return hint(e);      // (v268-pre1, seen on his page: four buttons of one window read "◀" "▶" "◀" "▶" - an icon's name is its hint's first words; the sign itself still finds it)
+    return t || hint(e) || e.id || '';
   }
   const stateOf = e => { const k = kindOf(e); if (e.disabled || e.getAttribute('aria-disabled') === 'true') return 'dimmed'; if (k === 'tick' || k === 'choice') return e.checked ? 'on' : 'off'; if (k === 'field' || k === 'slider') return String(e.value).slice(0, 40); if (k === 'list') return clean((e.selectedOptions[0] || {}).textContent);
     if (e.getAttribute('aria-pressed')) return e.getAttribute('aria-pressed') === 'true' ? 'on' : 'off'; if (e.getAttribute('aria-expanded') === 'true') return 'open'; if (e.classList.contains('on') || e.classList.contains('lit') || e.classList.contains('active')) return 'on'; return undefined; };
@@ -90,6 +92,7 @@
   function scopeOf(a) { if (a.in === undefined || a.in === null || a.in === '') return { el: document.body };
     const q = low(a.in); if (/^(a |the )?menu$/.test(q)) { const m = [...document.querySelectorAll('.bench-menu, .name-menu, .tb-menu-list, .tb-menu-pop')].filter(shown); return m.length ? { els: m } : { error: 'no menu is open' }; }
     if (/^(a |the )?box$/.test(q)) { const m = [...document.querySelectorAll('.ui-ask-back')].filter(shown); return m.length ? { els: m } : { error: 'no box is open' }; }
+    if (/^((a |the )?part'?s )?fields$/.test(q)) { const m = [...document.querySelectorAll('.bb-props, .dg-partform')].filter(shown); return m.length ? { els: m } : { error: 'no part\'s fields are open' }; }
     if (/^(the )?tabs$/.test(q)) return { el: document.getElementById('tabs') || document.body };
     const e = L() && L().find ? L().find(a.in) : null; return e ? { el: e } : { error: 'nothing shown is called "' + a.in + '": look (no arguments) lists the windows and the parts of the page' }; }
   function controls(a = {}) { const sc = scopeOf(a); if (sc.error) return sc; const roots = sc.els || [sc.el], out = [], seen = new Set();
@@ -101,6 +104,7 @@
     if (/^#[\w-]+$/.test(String(a.name).trim())) { const e = document.getElementById(String(a.name).trim().slice(1)); return e && shown(e) ? { list: [e] } : { error: 'nothing shown has the id ' + a.name }; }
     for (const root of roots) for (const e of root.querySelectorAll(CTRL)) if (shown(e)) all.push(e);
     const named = all.map(e => [e, low(nameOf(e))]); let hit = named.filter(([, n]) => n === want).map(x => x[0]);
+    if (!hit.length) hit = all.filter(e => low(e.textContent) === want);      // (the sign an icon button shows: "✕", "?")
     if (!hit.length) hit = named.filter(([e]) => low(e.id) === want).map(x => x[0]);
     if (!hit.length) { const any = []; for (const root of roots) { const tw = document.createTreeWalker(root, NodeFilter.SHOW_TEXT); let n; while ((n = tw.nextNode())) { if (low(n.nodeValue) !== want) continue; const p = n.parentElement; if (p && shown(p) && !p.closest('script, style, .s2e-scroller')) any.push(p); } } hit = any; }      // (any words on the page: a tab's name, a cog's chip, a value)
     if (!hit.length) hit = named.filter(([, n]) => n.startsWith(want)).map(x => x[0]);
@@ -119,10 +123,10 @@
     return { error: 'no part "' + a.part + '" is shown: the Breadboard window must be open (live_p2 open breadboard), or the live drawing on in the file shown (View > Live schematic) with the program running' }; }
 
   // what a press changed, in words: the status line, what opened or shut, where the keyboard went
-  function snap() { const lk = L(), m = lk ? lk.map() : { windows: [], open: [] }; return { status: m.status || '', wins: (m.windows || []).map(w => w.name), open: (m.open || []).map(o => o.what + ': ' + String(o.says || '').slice(0, 120)), key: m.keyboard_in, boxes: [...document.querySelectorAll('.ui-ask-back, .bb-props')].filter(shown).map(b => clean(b.innerText).slice(0, 200)) }; }
+  function snap() { const lk = L(), m = lk ? lk.map() : { windows: [], open: [] }; return { status: m.status || '', parts: (m.parts || []).map(q => q.part), wins: (m.windows || []).map(w => w.name), open: (m.open || []).map(o => o.what + ': ' + String(o.says || '').slice(0, 120)), key: m.keyboard_in, boxes: [...document.querySelectorAll('.ui-ask-back, .bb-props')].filter(shown).map(b => clean(b.innerText).slice(0, 200)) }; }
   function diff(a, b) { const out = {}; if (b.status !== a.status) out.status = b.status; const add = (x, y) => y.filter(n => !x.includes(n)); let v;
     if ((v = add(a.wins, b.wins)).length) out.windows_opened = v; if ((v = add(b.wins, a.wins)).length) out.windows_closed = v; if ((v = add(a.open, b.open)).length) out.opened = v; if ((v = add(b.open, a.open)).length) out.shut = v;
-    if ((v = add(a.boxes, b.boxes)).length) out.box = v; if (b.key !== a.key) out.keyboard_in = b.key; if (!Object.keys(out).length) out.nothing_seen = 'the status line, the windows, the menus and the keyboard\'s place are as they were (look { text } reads a window)'; return out; }
+    if ((v = add(a.boxes, b.boxes)).length) out.box = v; if ((v = add(a.parts || [], b.parts || [])).length) out.shown = v; if ((v = add(b.parts || [], a.parts || [])).length) out.hidden = v;      /* (v268-pre1, seen on his page: View > App map answered only that the menu shut - a part of the page that comes or goes is told) */ if (b.key !== a.key) out.keyboard_in = b.key; if (!Object.keys(out).length) out.nothing_seen = 'the status line, the windows, the menus and the keyboard\'s place are as they were (look { text } reads a window)'; return out; }
 
   const KEYS = { esc: 'Escape', escape: 'Escape', enter: 'Enter', return: 'Enter', tab: 'Tab', space: ' ', del: 'Delete', delete: 'Delete', backspace: 'Backspace', up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight', home: 'Home', end: 'End', pageup: 'PageUp', pagedown: 'PageDown' };
   function keyOf(s) { const parts = String(s).split('+').map(x => x.trim()).filter(Boolean), o = {}; let k = parts.pop() || ''; for (const p of parts) { const q = p.toLowerCase(); if (q === 'ctrl' || q === 'control') o.ctrl = true; else if (q === 'shift') o.shift = true; else if (q === 'alt') o.alt = true; else if (q === 'meta' || q === 'cmd') o.meta = true; }
@@ -200,7 +204,10 @@
     if (dk && shown(dk)) { const l = dk.getBoundingClientRect().left; if (l > innerWidth * 0.45) right = Math.round(l) - 6; } return { left: 4, top, right, bottom }; }
   async function tidy() { const lk = L(); if (!lk) return { error: 'this page has no look' }; const A = area(), all = [...document.querySelectorAll('.sc-win, .dbgwin, .bb-win, .vp2-monwin, .xs-win, .addon-win, .kb-win')].filter(w => shown(w) && !w.classList.contains('docked') && !w.classList.contains('popped'));
     if (!all.length) return { tidied: 0, note: 'no window floats (docked windows stand in their column: arrange { window, dock: false } floats one)' };
-    const S = all.map(w => { const r = w.getBoundingClientRect(); return { w, wd: Math.ceil(r.width), ht: Math.ceil(r.height) }; }).sort((p, q) => q.ht - p.ht || q.wd - p.wd), GAP = 8, put = [], spill = [], roomW = A.right - A.left, roomH = A.bottom - A.top;
+    // (v268-pre1, seen on his page: a live window measured small at one instant was put under another and ended a fifth off the page, and the answer
+    // said "none over another".) A window's size is the largest of three looks a tenth of a second apart; and what is told at the end is MEASURED.
+    const size = new Map(); for (let k = 0; k < 3; k++) { if (k) await sleep(100); for (const w of all) { const r = w.getBoundingClientRect(), o = size.get(w) || { wd: 0, ht: 0 }; size.set(w, { wd: Math.max(o.wd, Math.ceil(r.width)), ht: Math.max(o.ht, Math.ceil(r.height)) }); } }
+    const S = all.map(w => ({ w, ...size.get(w) })).sort((p, q) => q.ht - p.ht || q.wd - p.wd), GAP = 8, put = [], spill = [], roomW = A.right - A.left, roomH = A.bottom - A.top;
     // COLUMNS FROM THE RIGHT EDGE, the tallest windows first: a window goes under the first column's last where it fits (the column widens for it
     // while the page has the width), else it begins a column, else it does not fit beside the others
     const cols = [], total = () => cols.reduce((n, c) => n + c.w, 0) + GAP * Math.max(0, cols.length - 1);
@@ -217,7 +224,12 @@
       for (let y = A.top; y <= ym; y += 24) for (let x = A.left; x <= xm; x += 24) { const c = cover(x, y, s); if (!best || c < best.c) best = { x, y, c }; }
       best = best || { x: A.left, y: A.top }; put.push([s, best.x, best.y]); rects.push({ x: best.x, y: best.y, w: s.wd, h: s.ht }); }
     for (const [s, x, y] of put) await moveTo(s.w, x, y);      // (those that did not fit are moved last: they end in front)
-    await sleep(60); const m = lk.map(); return { tidied: put.length, side_by_side: put.length - spill.length, laid_over: spill.length || undefined, windows: m.windows.filter(q => !q.docked), note: spill.length ? 'not all fit beside one another on a page of ' + innerWidth + ' x ' + innerHeight + ': those that did not are laid in front where they cover least, the others\' title bars left clear. Docking the big ones (dock: true) or closing some makes room' : 'every floating window is on the page, none over another' }; }
+    // what came of it, measured: a window that grew or was held back is brought into the room, and the answer counts what the page now shows
+    await sleep(150);
+    for (const [s] of put) { const r = s.w.getBoundingClientRect(); if (r.bottom > A.bottom + 1 || r.right > A.right + 1 || r.top < A.top - 1 || r.left < A.left - 1) await moveTo(s.w, Math.max(A.left, Math.min(r.left, A.right - r.width)), Math.max(A.top, Math.min(r.top, A.bottom - r.height))); }
+    await sleep(60); const m = lk.map(), fl = m.windows.filter(q => !q.docked), over = fl.filter(q => q.covered_pct), off = fl.filter(q => q.off_page_pct);
+    return { tidied: put.length, side_by_side: fl.length - over.length, laid_over: over.length || undefined, off_the_page: off.length ? off.map(q => q.name) : undefined, windows: fl,
+      note: over.length || off.length ? (over.length ? over.map(q => q.name + ' is partly under ' + (q.covered_by || []).join(', ')).join('; ') + ': not all fit beside one another in the room of ' + (A.right - A.left) + ' x ' + (A.bottom - A.top) + ' the page has for floating windows. ' : '') + (off.length ? off.map(q => q.name).join(', ') + ' is larger than the page\'s room. ' : '') + 'Docking the big ones (dock: true) or closing some makes room' : 'every floating window is on the page, none over another' }; }
   async function arrange(a) {
     a = a || {}; const lk = L(); if (!lk) return { error: 'this page has no look (an older build)' };
     if (a.tidy) return tidy();

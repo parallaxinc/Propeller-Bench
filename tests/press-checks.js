@@ -30,6 +30,8 @@ module.exports = async function pressChecks(ctx, DIST, check) {
   const shut = await e(() => document.getElementById('ai-access').hidden || document.getElementById('ai-access').offsetWidth === 0);
   check('press, NOT AN AI\'S TO PRESS: the REAL group (Stop, Load RAM) is refused while the person has not let an AI use the board; the brain opens the AI Access panel, but its ticks - "This page", "The AI may see this tab" - are refused as the person\'s own leave, by the mouse and by the keyboard (Enter there), and nothing is ticked; Escape shuts the panel',
     /REAL board/.test(st.error || '') && /REAL board/.test(lr.error || '') && !ai.error && /person's own leave/.test(see.error || '') && /person's own leave/.test(pgT.error || '') && /person's own leave/.test(sp.error || '') && seen.see === false && seen.open === true && !esc.error && shut === true, { st, lr, ai, see, pgT, sp, seen, esc, shut });
+  const am1 = (await T('press', { name: 'View' }), await T('press', { name: 'App map', in: 'menu' })), am2 = (await T('press', { name: 'View' }), await T('press', { name: 'App map', in: 'menu' }));
+  check('press, a part of the page that comes or goes is told (v268-pre1: View > App map answered only that the menu shut): shown: the App map, then hidden: the App map', ((am1.then || {}).shown || []).includes('the App map') && ((am2.then || {}).hidden || []).includes('the App map'), { am1, am2 });
   const fo = await T('press', { name: 'File' }), op = await T('press', { name: 'Open', in: 'menu' }); await T('press', { key: 'Escape' });
   check('press, WHAT THE BROWSER KEEPS FOR A HAND: File > Open is pressed, and the answer says it opens a file picker that only the person\'s own press gets (needs_person)', !fo.error && !op.error && /file picker/.test(op.needs_person || '') && /person's own hand/.test(op.needs_person || ''), { fo, op });
   // ── several windows at once: arrange ──
@@ -47,14 +49,21 @@ module.exports = async function pressChecks(ctx, DIST, check) {
   // on a page of 1366 x 800 three large windows do not fit side by side: those that do are, the rest is stepped with its title bar clear, and the answer says so
   const tn = await T('arrange', { tidy: true }), fn = await T('look');
   check('arrange, tidy on a page too small for all (1366 x 800, three large windows): those that fit stand side by side from the right, the one that does not is laid in front where it covers least - and the answer says how many were laid over; every window is on the page and no title bar is out of reach',
-    tn.tidied >= 3 && tn.laid_over >= 1 && tn.side_by_side >= 1 && /not all fit/.test(tn.note || '') && (fn.windows || []).every(w => !w.off_page_pct && w.y >= 40) && !(fn.faults || []).some(f => /out of reach/.test(f.kind)), { tn, faults: fn.faults });
+    tn.tidied >= 3 && tn.laid_over >= 1 && tn.side_by_side >= 1 && /not all fit/.test(tn.note || '') && !tn.off_the_page && (fn.windows || []).every(w => !w.off_page_pct && w.y >= 40) && !(fn.faults || []).some(f => /out of reach/.test(f.kind)), { tn, faults: fn.faults });
   await pg.setViewportSize({ width: 2200, height: 1000 }); await wait(400);
   const td = await T('arrange', { tidy: true }), rects = await e(() => [...document.querySelectorAll('.sc-win, .xs-win, .dbgwin, .bb-win')].filter(w => !w.hidden && w.offsetWidth).map(w => { const r = w.getBoundingClientRect(); return { id: w.id, l: r.left, t: r.top, r: r.right, b: r.bottom }; }));
   const overlap = (p, q) => Math.max(0, Math.min(p.r, q.r) - Math.max(p.l, q.l)) * Math.max(0, Math.min(p.b, q.b) - Math.max(p.t, q.t)); let ov = 0; for (let i = 0; i < rects.length; i++) for (let j = i + 1; j < rects.length; j++) ov += overlap(rects[i], rects[j]);
+  // (v268-pre1, his page: a live window that measured small for an instant was put under another and ended off the page, and the answer said all was
+  // well) a window made small at the instant tidy looks, and grown again a moment later: it is not left off the page, and the answer is what is there
+  await e(() => { const w = document.getElementById('sy-hub'); w.dataset.h = w.style.height; const kids = [...w.children].slice(1); for (const k of kids) k.style.display = 'none'; setTimeout(() => { for (const k of kids) k.style.display = ''; }, 60); });
+  const tg = await T('arrange', { tidy: true }), fg = await T('look'), gw = (fg.windows || []).filter(w => !w.docked);
+  check('arrange, tidy is not fooled by a window that is small for an instant (v268-pre1): the Hub window, emptied for a twentieth of a second as tidy begins, is measured over a moment - no window ends off the page, and the answer\'s own words agree with what look then finds (none over another, or which is under which)',
+    gw.length >= 3 && gw.every(w => !w.off_page_pct) && !tg.off_the_page && (gw.some(w => w.covered_pct) ? tg.laid_over >= 1 && /partly under/.test(tg.note) : /none over another/.test(tg.note)), { tg, gw });
   const f3 = await T('look'); await pg.setViewportSize({ width: 1366, height: 800 }); await wait(400); await T('arrange', { tidy: true });
   check('arrange, tidy with room (the page made 2200 x 1000): the three floating windows are put side by side on the page - none over another, each wholly on the page under the top bar - and look finds no window covered or out of reach',
     td.tidied >= 3 && !td.laid_over && rects.length >= 3 && ov === 0 && rects.every(r => r.l >= 0 && r.t >= (a0.room ? a0.room.top - 1 : 0) && r.r <= 2200 && r.b <= 1000) && (f3.windows || []).every(w => !w.covered_pct && !w.off_page_pct) && !(f3.faults || []).some(f => /out of reach/.test(f.kind)), { td, rects, ov, faults: f3.faults });
   // a list and a field of a window; double click and right click on a value
+  await T('arrange', { window: 'Memory', front: true });
   const lmw = await T('press', { list: true, in: 'Memory' }), ch = await T('press', { name: 'Which memory', in: 'Memory', choose: 'hub' }); await wait(500);
   const sel = await e(() => { const s = document.querySelector('#sy-mem select'); return s && s.value; }), cl = await T('press', { name: 'Which memory', in: 'Memory' });
   const ty = await T('press', { name: 'The first address, in hex', in: 'Memory', type: '$0100', enter: true }); await wait(700);
@@ -66,6 +75,10 @@ module.exports = async function pressChecks(ctx, DIST, check) {
   check('press, a place of the page and the right button: how: "right" at a Memory cell\'s place (at: { x, y }) brings up the app\'s own menu for that value, and the answer says a menu opened', !rc.error && menuUp === true && ((rc.then || {}).opened || []).some(t => /^a menu/.test(t)), { rc, menuUp });
   const wh0 = await e(() => (document.querySelector('#sy-mem .sy-ma') || {}).textContent), wh = await T('press', { at: cell, wheel: 1 }); await wait(700); const wh1 = await e(() => (document.querySelector('#sy-mem .sy-ma') || {}).textContent);
   check('press, the wheel: one notch over the Memory window\'s bytes moves it a page on, as the wheel of the hand does', !wh.error && wh0 !== wh1 && parseInt(String(wh1).replace(/\W/g, ''), 16) > parseInt(String(wh0).replace(/\W/g, ''), 16), { wh, wh0, wh1 });
+  // (v268-pre1, from the first use on his page) an icon button is named by its hint; a long label by its first words; the sign still finds it
+  const ic = (lmw.controls || []).map(c => c.name), xq = await T('press', { name: '?', in: 'Memory', how: 'hover' });
+  check('press, names (v268-pre1): in the Memory window\'s list no button is named by a bare sign - the arrows and the close button carry their hint\'s first words, "Detach" is not its whole sentence - and the sign a button shows still finds it ("?" hovered in the Memory window)',
+    ic.length > 6 && !ic.some(n => /^[^0-9A-Za-z?]{1,2}$/.test(n)) && ic.includes('Detach') && ic.every(n => n.length <= 48) && !xq.error && /Memory/.test(xq.hovered || ''), { ic, xq });
   const cz = await T('arrange', { window: 'Executor', close: true }), sz = await T('arrange', { window: 'Hub', w: 500, h: 300 });
   check('arrange, close and size: close: true shuts the Executor window by its own close button; a window that is as large as what it shows (the Hub) says it has no size of its own to set', /Executor/.test(cz.closed || '') && !(cz.windows || []).includes(cz.closed) && (sz.notes || []).some(n => /no size of its own/.test(n)), { cz, sz });
   await e(() => spin2vp2.stop()); await T('arrange', { window: 'Hub', close: true }); await T('arrange', { window: 'Memory', close: true });
@@ -90,7 +103,7 @@ module.exports = async function pressChecks(ctx, DIST, check) {
   await T('press', { name: 'Run' }); await pg.waitForFunction(() => spin2vp2.active, null, { timeout: 30000 }).catch(() => {}); await wait(600);
   await T('live_p2', { action: 'open', window: 'breadboard' }); await pg.waitForFunction(() => spin2breadboard.isOpen && spin2breadboard.hits && spin2breadboard.hits.some(h => h.kind === 'button'), null, { timeout: 15000 }).catch(() => {}); await wait(500);
   const bd = await T('press', { part: 'BTN1', how: 'hold' }); await wait(250); const b1 = await now(); await T('press', { release: true }); await wait(200); const b2 = await now();
-  const pr = await T('press', { part: 'R1', how: 'right' }); await wait(250); const form = await e(() => { const f = document.querySelector('.bb-props'); return f && f.offsetWidth ? f.querySelector('.bb-props-head').textContent : ''; }), cls = await T('press', { name: 'Close' }); await wait(150);
+  const pr = await T('press', { part: 'R1', how: 'right' }); await wait(250); const form = await e(() => { const f = document.querySelector('.bb-props'); return f && f.offsetWidth ? f.querySelector('.bb-props-head').textContent : ''; }), cls = await T('press', { name: 'Close', in: 'fields' }); await wait(150);
   const formGone = await e(() => { const f = document.querySelector('.bb-props'); return !f || !f.offsetWidth; });
   check('press, A PART IN THE BREADBOARD WINDOW (when it is open the part is found there): BTN1 held and let go there too; how: "right" on R1 opens that part\'s fields, the answer says so, and their "Close" shuts them',
     !bd.error && /Breadboard window/.test(bd.pressed || '') && b1 === true && b2 === false && !pr.error && /Resistor R1/.test(form) && ((pr.then || {}).opened || []).some(t => /part's fields/.test(t)) && !cls.error && formGone === true, { bd, b1, b2, pr, form, cls, formGone });
