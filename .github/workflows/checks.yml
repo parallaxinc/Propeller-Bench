@@ -84,6 +84,8 @@ jobs:
       - name: what brought a part down
         if: failure()
         run: |
+          node tests/ci/font-measure.js | tr ',' '\n' || true
+          fc-match -v Inter | grep -i 'hint\|antialias\|rgba\|file' || true
           for f in /tmp/bench-fast-*/*.log; do
             if grep -q "✗" "$f"; then echo "== the checks that failed in $f"; grep -A1 "✗" "$f" | cut -c1-3000; fi
           done

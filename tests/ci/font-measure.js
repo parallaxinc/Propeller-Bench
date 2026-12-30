@@ -1,0 +1,6 @@
+// What the machine makes of the fonts: one line of text measured in the carried font, the installed Inter and system-ui, under each text-rendering
+// mode and two weights. Run by checks.yml when a share fails (a layout check that fails on one machine only is nearly always this).
+const { chromium } = require('playwright');
+(async () => { const b = await chromium.launch(); const p = await b.newPage(); await p.goto('file://' + require('path').join(__dirname, '..', '..', 'dist', 'p2-bench.html')); await p.waitForFunction(() => window.editor); 
+  console.log(JSON.stringify(await p.evaluate(async () => { await document.fonts.ready; const out = {}; const T = 'Compile & Load RAM  Virtual P2  Speed  Restart  The quick brown fox jumps over 1234567890';
+    for (const fam of ['"Bench UI"', 'Inter', 'system-ui']) for (const tr of ['auto', 'geometricPrecision', 'optimizeLegibility']) for (const w of [400, 600]) { const s = document.createElement('span'); s.style.cssText = `position:absolute;white-space:pre;font:${w} 13px ${fam};text-rendering:${tr}`; s.textContent = T; document.body.appendChild(s); out[fam + ' ' + tr + ' ' + w] = s.getBoundingClientRect().width; s.remove(); } return out; }))); await b.close(); })();
