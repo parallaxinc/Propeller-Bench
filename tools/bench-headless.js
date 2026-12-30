@@ -24,7 +24,7 @@ const PAGE_FILES = ['vendor/pnut-ts.browser.js', 'vendor/openspin.browser.js', '
   'src/kb-extra.js', 'src/kb-gen.js', 'src/kb-findings.js', 'src/kb-examples.js', 'src/debugview.js', 'src/p1debugview.js', 'src/download.js', 'src/compile.js', 'src/addons.js', 'src/addon-guide.js', 'src/vboard.js', 'src/bench-core.js', 'src/assistant.js'];
 // the tools that need the page (the person's windows, their editor, their board): asked of the helper with no page
 // connected they say so
-const PAGE_ONLY = ['live_p2', 'real_board', 'propose_edits', 'show_display', 'show_file'];
+const PAGE_ONLY = ['live_p2', 'real_board', 'propose_edits', 'show_display', 'show_file', 'look'];
 
 // a simulator's thread, as the page's Worker: postMessage(m), onmessage = e => e.data, terminate()
 function newWorker(kind) {

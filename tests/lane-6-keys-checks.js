@@ -215,7 +215,7 @@ module.exports = async function lane6KeysChecks(ctx, DIST, check) {
 
   // (lane 7's batch 5, rule D) AI Access's two ticks say in a hover what a press does
   { await pg.click('#tb-ailink'); await wait(150); const tips = await ev(() => [...document.querySelectorAll('#ai-access label')].map(l => l.title)); await pg.keyboard.press('Escape');
-    check('lane 6, AI Access, D: each of its two ticks has a hover that says what a press does', tips.length === 2 && tips.every(t => /ticks or unticks/.test(t)), tips); }
+    check('lane 6, AI Access, D: each of its three ticks (v267-pre5: "The AI may see this tab") has a hover that says what a press does', tips.length === 3 && tips.every(t => /ticks or unticks/.test(t)), tips); }
 
   // (his word of 22:11: "go by the guide") the buttons of every box are the app's one set of controls
   { const m = {}; const read = () => ev(() => [...document.querySelectorAll('.ui-ask-btns button')].map(e => { const c = getComputedStyle(e), r = e.getBoundingClientRect(); return { t: e.textContent.trim(), main: e.classList.contains('main'), h: Math.round(r.height), font: c.fontSize, bg: c.backgroundColor, edge: c.borderTopColor, words: c.color, r: c.borderTopLeftRadius }; }));

@@ -173,3 +173,21 @@ of bench-mcp.js, send, your editor's placeholder for the current file, and --run
   (needs `npm i --no-save esbuild ws @modelcontextprotocol/server @anthropic-ai/mcpb`).
 - `node tests/helper-checks.js` - its checks: the helper in both protocol eras, the command line, AI Access in a
   browser (a change through the helper: marked in the editor, undone), WebMCP in Chrome with the flag. `BENCH_HELPER=dist/bench-mcp.js` runs them against the built file.
+
+## Seeing the page (v267-pre5)
+
+`look` tells an AI what the person sees. With no arguments it returns the page's map - every open window with its
+name, place and size, which is in front, how much of one another covers, where the keyboard is - and its faults: a
+field or menu that is open but under a window, a title bar out of reach, a sideways scroll, a control cut off, words
+cut short, a small press target. These are worked out from the browser's own answers and cost little.
+`look { text: "Memory" }` gives one window's words.
+
+`look { picture: true }` (optionally `window: "Memory"`) returns the real pixels as an image. It works only after the
+person ticks **The AI may see this tab** in AI Access; the browser then asks them which tab to show, once a visit.
+Unticking it, or the browser's own Stop sharing, ends it. A picture costs an AI far more than the map: ask for one
+window, and only when the look itself is the question.
+
+`live_p2 { action: "write_watch", name: "total" }` sets the write-watch from the AI's side (stop, or `stop: false` to
+log; `cogs`, `value`, `mask`, `every`); `live_p2 { action: "writes" }` returns what was caught: the cog, file and line,
+the value written and what it was. Both Virtual chips.
+
