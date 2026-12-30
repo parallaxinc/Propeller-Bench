@@ -16,6 +16,10 @@
 /* (v232-pre2) THE BROWSER'S OWN PARTS FOLLOW THE THEME - scroll bars, the lists of a select, a plain input: they were the light ones in the dark app (a white bar down the array pane, white lists in Chips and Styles). Chip, 2 Dec 15:25, of a picture of both: "The dark is better." The Light themes say light. */
 html { color-scheme: dark; } html.app-light, html.app-light-contrast { color-scheme: light; }
 html, body { height: 100%; margin: 0; }
+/* (v267-pre6; Chip, 29 Dec 2026, of the status line: "the green text after the check mark jumps around wildly because the cycle count keeps changing")
+   EVERY DIGIT IS AS WIDE AS EVERY OTHER, IN THE FONT ITSELF (tools/subset-ui-font.sh puts Inter's tabular digits in the digits' own places): Inter's
+   digits are of their own widths unless asked - Segoe UI's, which the app had on Windows till now, are all alike - so a number that counts moved all
+   that stood after it. It cannot be asked for here once and for all: every `font:` shorthand puts font-variant-numeric back to normal. */
 /* (v267-pre3) EVERY MACHINE MEASURES THE WORDS ALIKE. A font carried in the page is laid out with WHOLE-PIXEL letter widths by Chrome on a Linux
    whose fonts are hinted (measured on GitHub's machines: a line 578.7 px long here was 592 px there - the top bar took a second row at 1280 px);
    geometricPrecision asks for the font's own widths everywhere. Windows and macOS lay text out that way already. */
@@ -2378,6 +2382,8 @@ html.app-light .bp-head .bp-tab.keys.on::after { background: #ffd479; }
    THAN ITS "no port": its width followed its words - "no port" 66.23 px, "CH343" 65.67 - and all that stands to its right in the frame went with it when a
    port was chosen. An unseen line of no height holds the least width, in whatever font the button has. A longer kind (Prop Plug (FTDI)) still widens it. */
 #toolbar button.tb-port::after { content: "no port \25BE"; display: block; height: 0; overflow: hidden; visibility: hidden; pointer-events: none; }
+/* (v267-pre6) with every digit as wide as every other, "CH340" and "CH343" are 0.2 px wider than "no port": they are given their room the same way */
+#toolbar button.tb-port::before { content: "CH343 \25BE"; display: block; height: 0; overflow: hidden; visibility: hidden; pointer-events: none; }
 /* (lane 6's own finding, on v261 too) THE TOP BAR HAD A SECOND ROW ON A PAGE 1401 TO 1446 px WIDE (the P2; to 1493 on a P1), the "?" alone in it and the bar 69 px
    high for 43: the closer bar of "38" above begins at 1400 px, and the roomy one does not fit until 1447 / 1494 - 1440 x 900 and 1536 x 864 are common screens.
    With a Prop Plug chosen (its button 53 px wider) the roomy bar needs 1500 / 1547. So the closer bar holds up to 1560 px: the same rules as "38", said again

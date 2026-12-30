@@ -20,7 +20,23 @@ from fontTools.varLib import instancer
 from fontTools import subset
 inter, dv, nmath, nsym, nsym2 = sys.argv[1:6]
 f = TTFont(inter); f.flavor = None
-instancer.instantiateVariableFont(f, {'opsz': 14, 'wght': (400, 800)}).save('/tmp/Inter-w.ttf')
+g = instancer.instantiateVariableFont(f, {'opsz': 14, 'wght': (400, 800)})
+# EVERY DIGIT AS WIDE AS EVERY OTHER, BY ITSELF (v267-pre6): Inter's digits have their own widths unless the tnum feature is asked for, and a page
+# cannot ask for it once and for all - every `font:` shorthand in a stylesheet puts font-variant-numeric back to normal. So the tabular digits
+# are made the font's OWN: what tnum would put in a character's place is put there in the character map.
+T = {}
+for fr in g['GSUB'].table.FeatureList.FeatureRecord:
+    if fr.FeatureTag == 'tnum':
+        for li in fr.Feature.LookupListIndex:
+            for st in g['GSUB'].table.LookupList.Lookup[li].SubTable:
+                st = getattr(st, 'ExtSubTable', st)
+                if hasattr(st, 'mapping'): T.update(st.mapping)
+n = 0
+for c in g['cmap'].tables:
+    for u, name in list(c.cmap.items()):
+        if 0x30 <= u <= 0x39 and name in T: c.cmap[u] = T[name]; n += 1      # (the ten digits only: the feature also widens commas, points and signs, which belong to the words)
+print('tabular: %d substitutions, %d characters remapped' % (len(T), n))
+g.save('/tmp/Inter-w.ttf')
 def sub(src, out, unis, feats='', name=None):
     o = subset.Options(); o.flavor = 'woff2'; o.layout_features = feats.split(',') if feats else []; o.notdef_outline = True
     font = TTFont(src); s = subset.Subsetter(o); s.populate(unicodes=unis); s.subset(font)
