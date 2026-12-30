@@ -1012,6 +1012,11 @@ const Breadboard = (() => {
       },
       // a report from the simulator (null: not running any more)
       update(v) { view = v || null;
+        // (v267-pre11) A PICTURE FROM THE SIMULATOR MAY BE OLDER THAN THE PERSON'S HAND. Chip, 30 Dec 2026, of a button held in the drawing while a slow
+        // run reported every 0.7 s: "First, it closes, then it open, then it closes and stays closed" - setPart() put the press into the view, the next report
+        // (made before the press reached the run) took it out, the one after brought it back. What is set here (pressed, on, pos, light, spec) is what a
+        // part shows; the volts and currents are the run's, and follow with its next report.
+        if (view && view.parts) for (const q of view.parts) { const o = overrides.get(q.id); if (o) Object.assign(q, o); }
         if (el && !el.hidden) { let sig = null; try { sig = v ? JSON.stringify(v, (k, x) => typeof x === 'number' ? +x.toPrecision(4) : x) : ''; } catch (e) {}
           if (sig === null || sig !== viewSig || flash || drag) { viewSig = sig; draw(); } }
         for (const fn of viewFns) { try { fn(view); } catch (e) {} } },
