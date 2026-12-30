@@ -10,6 +10,8 @@ each under its own terms.
 | Keyword lists from the P2 VS Code language-server extension | `src/keywords.js` | MIT |
 | JetBrains Mono, the code font (with the Parallax font's diagram characters added) | `fonts/JetBrainsMono-*.woff2` | SIL Open Font License: `fonts/OFL.txt` |
 | Inter, the interface font (The Inter Project Authors) | `fonts/Inter-Bench.woff2`, a subset made by `tools/subset-ui-font.sh` | SIL Open Font License: `fonts/OFL-Inter.txt` |
+| DejaVu Sans, for the interface's symbols Inter has not | `fonts/BenchSym-DejaVu.woff2`, a subset renamed "Bench Symbols" | Bitstream Vera licence, DejaVu's changes public domain: `fonts/LICENSE-DejaVu.txt` |
+| Noto Sans Math, Noto Sans Symbols, Noto Sans Symbols 2, for five more symbols | `fonts/BenchSym-Noto*.woff2`, subsets | SIL Open Font License: `fonts/OFL-Noto.txt` |
 | Propeller 1 Design, the P8X32A's Verilog (Parallax Inc.) | `tests/p1rtl/rtl/`, used by the tests only | GPL v3: `tests/p1rtl/rtl/gpl.txt` |
 | HyperRAM / HyperFlash driver (Roger Loh) | `tests/hyper/rogloh/`, used by the tests only | MIT, in the files |
 | Propeller library objects used as test inputs | `tools/spasm/t/` | MIT, in the files |

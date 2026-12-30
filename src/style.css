@@ -1,7 +1,15 @@
-/* (v267-pre3) THE INTERFACE FONT IS THE APP'S OWN: Inter (SIL Open Font License, fonts/OFL-Inter.txt), weights 400-800, Latin, punctuation, arrows
-   and math - fonts/Inter-Bench.woff2, made by tools/subset-ui-font.sh. Until now the page took the system's (Segoe UI on Windows, San Francisco on
-   a Mac, whatever a Linux has), so every measure of the layout differed from machine to machine. A character Inter has not is the system's as before. */
+/* (v267-pre3) THE INTERFACE FONT IS THE APP'S OWN, "Bench UI": Inter for the words (SIL Open Font License, fonts/OFL-Inter.txt; weights 400-800) and,
+   by unicode-range, the SYMBOLS Inter has not - box drawing, the small triangles, a close button's x (DejaVu Sans, fonts/LICENSE-DejaVu.txt) and five
+   more (Noto Sans Math / Symbols / Symbols 2, fonts/OFL-Noto.txt). Made by tools/subset-ui-font.sh; embedded by tools/build-web.js. Until now the page
+   took the system's font (Segoe UI on Windows, San Francisco on a Mac, whatever a Linux has) and each missing symbol from wherever the machine found
+   one, so every measure of the layout differed from machine to machine. A NEW SYMBOL: add it there and here (tests/memstill-checks.js names any
+   character of the interface that no face has). EVERY FACE SAYS font-weight: 400 800: faces of one family make ONE font by
+   unicode-range only when their weight ranges are the same - a face with another range is passed over. */
 @font-face { font-family: "Bench UI"; src: url("../fonts/Inter-Bench.woff2") format("woff2"); font-weight: 400 800; font-style: normal; font-display: block; }
+@font-face { font-family: "Bench UI"; src: url("../fonts/BenchSym-DejaVu.woff2") format("woff2"); font-weight: 400 800; font-display: block; unicode-range: U+21C4-21C5, U+2500-257F, U+25B4, U+25B8, U+25BE, U+25C2, U+2715; }
+@font-face { font-family: "Bench UI"; src: url("../fonts/BenchSym-NotoMath.woff2") format("woff2"); font-weight: 400 800; font-display: block; unicode-range: U+2922, U+29C9; }
+@font-face { font-family: "Bench UI"; src: url("../fonts/BenchSym-NotoSymbols.woff2") format("woff2"); font-weight: 400 800; font-display: block; unicode-range: U+2398; }
+@font-face { font-family: "Bench UI"; src: url("../fonts/BenchSym-NotoSymbols2.woff2") format("woff2"); font-weight: 400 800; font-display: block; unicode-range: U+23F8, U+23FB; }
 * { box-sizing: border-box; }
 /* (v232-pre2) THE BROWSER'S OWN PARTS FOLLOW THE THEME - scroll bars, the lists of a select, a plain input: they were the light ones in the dark app (a white bar down the array pane, white lists in Chips and Styles). Chip, 2 Dec 15:25, of a picture of both: "The dark is better." The Light themes say light. */
 html { color-scheme: dark; } html.app-light, html.app-light-contrast { color-scheme: light; }

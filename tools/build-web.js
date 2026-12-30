@@ -32,7 +32,7 @@ html = html.replace(/<link([^>]*?) href="(assets\/[^"]+)"([^>]*)>/g, (m, a, f, b
 const fontFile = fs.existsSync(path.join(root, 'fonts/JetBrainsMono-Variable-subset.woff2')) ? 'fonts/JetBrainsMono-Variable-subset.woff2' : 'fonts/JetBrainsMono-Variable.woff2';
 const font = fs.readFileSync(path.join(root, fontFile)).toString('base64');
 const uiFont = fs.readFileSync(path.join(root, 'fonts/Inter-Bench.woff2')).toString('base64');      // (v267-pre3: the interface font, Inter - src/style.css's "Bench UI")
-{ const b0 = html; html = html.replace(/url\((['"]?)\.\.\/fonts\/Inter-Bench\.woff2\1\)/, () => 'url(data:font/woff2;base64,' + uiFont + ')'); if (html === b0) throw new Error('build-web: could not embed the interface font in the stylesheet (src/style.css @font-face "Bench UI")'); }
+{ let n = 0; html = html.replace(/url\((['"]?)\.\.\/fonts\/([A-Za-z0-9-]+\.woff2)\1\)/g, (_, q, f) => { n++; return 'url(data:font/woff2;base64,' + fs.readFileSync(path.join(root, 'fonts', f)).toString('base64') + ')'; }); if (n < 5) throw new Error('build-web: the interface font: ' + n + ' of its 5 files embedded in the stylesheet (src/style.css @font-face "Bench UI")'); }
 html = html.replace(/<script src="([^"]+)"><\/script>/g, (_, f) => {
   let js = fs.readFileSync(path.join(root, f), 'utf8');
   if (f.endsWith('app.js')) {
