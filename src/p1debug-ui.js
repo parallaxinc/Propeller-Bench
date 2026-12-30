@@ -508,9 +508,23 @@
       // (v265-pre6; Chip, 29 Dec 2026, of "Cog 3 is not stopped in a PASM program. A cog's registers are read while it stands at a breakpoint (Debug with the PASM
       // box ticked) ...": "There should be some info in here about how you can get this display to work, like by setting a breakpoint or a watchpoint in PASM
       // code, right?") WHAT TO DO, as steps, and by what this session is: loaded without the PASM box, or with it and the cog not stopped.
+      // (v267-pre13; Chip's order of 30 Dec, item 3) A WATCHED COG THAT RUNS SHOWS ITS REGISTERS LIVE: each is read by the cog itself as it passes its
+      // watch (s.plive - sixteen a turn of the line; a cog that comes by seldom fills the window in turns). Not read: PAR, CNT, INA, INB and a counting
+      // PHSA / PHSB (view.unread); a place not yet read is unread too. A value typed there is written the same way (s.pliveWrite).
+      { const pw = !ps && s.pasm ? s.pcogs.get(c) : null;
+        if (pw && pw.probe && pw.gone === true) {
+          const addr = Math.max(0, Math.min(0x200 - 128, m.addr | 0)); let L = null; try { L = await s.plive(c, addr, 128); } catch (e) { L = null; }
+          const now = s.pstopped.get(c); if (now) return memReal(s, w);      // (it stopped meanwhile: its registers themselves)
+          if (L && s.pcogs.get(c) === pw && pw.probe) {
+            const names = {}; try { for (const q of pw.image ? s.pnames(pw.image) : []) if (!names[q.addr]) names[q.addr] = q.name; } catch (e) {}
+            const planted = {}, unread = {}; for (let i = 0; i < 128; i++) if (L.longs[i] === null) { unread[addr + i] = addr + i >= 0x1F0 && addr + i <= 0x1F3 ? 'spr' : addr + i === 0x1FC || addr + i === 0x1FD ? 'phs' : 'yet'; L.longs[i] = 0; }
+            for (const [a, q] of pw.planted || []) if (a >= addr && a < addr + 128) { planted[a] = { raw: L.longs[a - addr] >>> 0, watch: pw.probe.at === a }; L.longs[a - addr] = q.w; delete unread[a]; }
+            return { ...base, t: 'live' + (++memTick), on: true, space: 'cog', addr, longs: L.longs.map(x => x >>> 0), pc: -1, names, ptrs: null, planted, own: [Math.min(pw.probe.base, 0x1E1), 0x1EF], live: { line: pw.probe.line, passed: L.passed, read: L.read }, unread };
+          }
+        } }
       if (!ps) return { ...base, soft: true, error: st ? `Cog ${c} runs Spin: its registers are the ROM interpreter's own and are not read on a real P1.\nIts variables are in hub memory: choose hub in the list above.`
         : !s.pasm ? `Cog ${c}'s registers are not read: this session debugs Spin code only.\nTo see a PASM cog's registers:\n1. Tick PASM, beside + Debug on the top line, and press + Debug again.\n2. Click a line's number in that cog's PASM code: a breakpoint.\n3. When the cog stops there, its registers show here.\nHub memory is read at any time: choose hub in the list above.`
-        : `Cog ${c} is not stopped in PASM code. A cog's registers are read while it stands at a stop:\n\u2022 Click a line's number in its PASM code: a breakpoint. The cog stops there, and its registers show here.\n\u2022 A watched cog (Shift+click a line's number: a blue ring) runs on; Pause stops it.\nHub memory is read at any time: choose hub in the list above.` };
+        : `Cog ${c} is not stopped in PASM code. A cog's registers are read while it stands at a stop:\n\u2022 Click a line's number in its PASM code: a breakpoint. The cog stops there, and its registers show here.\n\u2022 Shift+click a line's number: a watch (a blue ring). The cog runs on, and its registers show here live, read each time it passes that line.\nHub memory is read at any time: choose hub in the list above.` };
       const addr = Math.max(0, Math.min(0x200 - 128, m.addr | 0)); let longs;
       try { longs = await s.pregs(c, addr, 128); if (addr + 128 > 0x1F0) { for (const a of [0x1F0, 0x1F1, 0x1F2]) longs[a - addr] = await s.psrc(c, a); for (const [ctr, phs] of [[0x1F8, 0x1FC], [0x1F9, 0x1FD]]) if (longs[ctr - addr]) longs[phs - addr] = await s.psrc(c, phs); } }
       catch (e) { if (e && e.message === 'BUSY') return { ...base, soft: true, error: `Cog ${c} does not answer: it has been sent on, or it is inside an instruction that waits.` }; throw e; }
@@ -535,7 +549,7 @@
       try { const v = await memReal(s, w); if (S === s) { if (at(W.watching().find(x => x.kind === 'p1mem')) === was) W.take({ kind: 'p1mem', cog: w.cog, view: v, running: !(s.stopped.size || s.pstopped.size) }); else memAgain = true; } } catch (err) {} finally { memBusy = false; if (memAgain) { memAgain = false; setTimeout(memFeed, 0); } }
     }
     setInterval(memFeed, 500);
-    async function memPoke(m) { const s = S; if (!s) return; try { if (m.space === 'hub') { if (m.addr < 0x8000) await s.setHub(m.addr, m.size || 1, m.value); } else await s.pwrite(m.cog, m.addr, m.value); } catch (e) { build.setStatus(String((e && e.message) || e), 'err'); } memFeed(); }      // (v267-pre2: no second reading beside one that is out - memFeed takes it the moment that one is in)
+    async function memPoke(m) { const s = S; if (!s) return; try { if (m.space === 'hub') { if (m.addr < 0x8000) await s.setHub(m.addr, m.size || 1, m.value); } else if (s.pstopped.get(m.cog)) await s.pwrite(m.cog, m.addr, m.value); else await s.pliveWrite(m.cog, m.addr, m.value); } catch (e) { build.setStatus(String((e && e.message) || e), 'err'); } memFeed(); }      // (v267-pre2: no second reading beside one that is out - memFeed takes it the moment that one is in)
     const memOpen = at => { const W = window.spin2sys; if (!W) return false; const ps = S && S.pstopped.get(sel); W.open('p1mem', sel >= 0 ? sel : 0, at || (ps ? undefined : { space: 'hub' })); const w = document.getElementById('sy-p1mem'); if (w) w.dataset.side = 'real'; setTimeout(memFeed, 50); return true; };
     $('p1d-mem').addEventListener('click', () => memOpen());
     // RESTART: the program loaded again with the debugger, from reset (the Debug button's own act; Shift: stopped at its first statement). The breakpoints are the editor's: they stay.

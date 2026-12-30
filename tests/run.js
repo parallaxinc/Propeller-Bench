@@ -459,6 +459,7 @@ const PIPES = {
     await unit('./bb-held-checks.js')(ctx, DIST, check);  // (v267-pre11) a part held by hand stays so when an older report arrives from the run; both chips
     await unit('./dds-queue-checks.js')(ctx, DIST, check); // (v267-pre12) a streamer DDS command buffered behind one that never ends does not stop the run (the fault fixed in v267-pre9)
     await unit('./codes-checks.js')(ctx, DIST, check);    // (v267-pre10) any character into the editor: codes: true (a character written \\u{F017}, in and out), bench_open { path }
+    await unit('./press-checks.js')(ctx, DIST, check);    // (v267-pre14) press and arrange: an AI works the page as a person does - controls by name, a part held, the windows placed
     await unit('./look-checks.js')(ctx, DIST, check);     // (v267-pre5) look: what the person sees, for an AI - the map, the faults, a window's words, the picture on their leave; the write-watch for an AI
     await unit('./fields-checks.js')(ctx, DIST, check);     // (v260-pre33) the fields a value is typed into: the panel's on the Virtual chips, the Memory address, the number fields
     await unit('./shortscreen-checks.js')(ctx, DIST, check);     // (v260-pre38) batch 4: the top bar at 1280, the panel's 45%, a strip window's "?"
@@ -520,6 +521,8 @@ const PIPES = {
     await unit('./arrpane-checks.js')(ctx, DIST, check);       // (v231) an array's [N] and its pane, an element and a variable written, the pane's sizes - Virtual P1 and P2
     await unit('./p1-sreg-checks.js')(ctx, DIST, check);       // (v231) the real P1: a stopped Spin cog's own registers read and written, reg[a..b] as bits, the pane and writing through the debugger
     await unit('./p1-watchpool-checks.js')(ctx, DIST, check);  // (v232) the real P1: four cogs running one PASM program are all watched
+    await unit('./p1-livemem-checks.js')(ctx, DIST, check);    // (v267-pre13) the real P1: a running watched cog's registers live in the Memory window, a value written there; the stray watch-mark note
+    await unit('./fieldplace-checks.js')(ctx, DIST, check);    // (v267-pre14) an editing field over its value: an array pane's digits on the cell's; the breadboard's part fields at the part
     await unit('./p1-cogfail-checks.js')(ctx, DIST, check);    // (v232) the real P1: a COGNEW that finds no cog free (the debugger has cog 7) is said
     await opfsUnit(unit('./place-checks.js'));         // (v232) the file windows open where the last one was, kept between visits
     await opfsUnit(unit('./folder-keep-checks.js'));   // (v255-pre7) the compiler's folder is remembered: asked for again at a Compile on the next visit

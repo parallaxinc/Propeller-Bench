@@ -73,6 +73,14 @@ Load binary file... (the same thing as in the other menu: one file in place of t
   covered - and for what is wrong to the eye (a field under a window, a title bar out of reach, a sideways scroll); it gets these in words, at any
   time. For the REAL PICTURE of the page it needs your leave: AI Access (the brain) > "The AI may see this tab" - the browser asks you which tab,
   once a visit; untick it, or press the browser's Stop sharing, to end it. An AI can also set the write-watch itself and read what it caught.
+  AN AI WORKS THE PAGE AS YOU DO (v267): an AI working in the page can PRESS whatever you can - a button, a menu and its entry, a tick, a tab, a
+  list's entry, a field it types in, a push button of the Breadboard or of the live drawing held down and let go, a drag, the wheel, a key - found
+  by the words the control shows and worked with a mouse's events at its place, so the app answers as it does to your hand. It is refused as a hand
+  is: a dimmed control says why, one under a window says it is covered. It can ARRANGE the windows too: move one by its title bar, size the Scope,
+  bring one to the front, dock, float or close it, or tidy them all side by side with none over another. THREE THINGS IT MAY NOT PRESS: your own
+  leaves (AI Access and its ticks, the board's Allow), the app's Reset, and the Comment's Send; the REAL group and the board's Terminal are its to
+  press only while you let it use the board. A file picker, the list of serial ports and the tab's picture do not open for it: the browser gives
+  those only to your own press, and the AI then asks you.
   THE WRITE-WATCH (v263; both Virtual chips, alike): STOP, OR LOG, WHEN A PLACE IS WRITTEN - AND SEE WHICH COG WROTE IT. In a run, a right click on a variable's
   name in the source (or on a cell of the Memory window: a hub byte, a cog's register, on the P2 a LUT long) has three rows under "Copy its address":
   "Stop when written", "Log when written" (a tick shows which is on; press again to take it off) and "Which writes...", the chooser: which cogs' writes
@@ -1997,8 +2005,8 @@ choices are kept), and TWO Board menus (v238), one in each frame - VIRTUAL's Boa
 - Load RAM (F10) and Load EEPROM (F11): compile and download to a REAL P1 by its ROM booter's protocol, through
   a Prop Plug chosen with the REAL group's port button (Web Serial: Chrome or Edge). The Terminal pane then shows what the
   program sends on P30 (115200 unless set): the port stays open. THE PORT BUTTON IS A MENU ONCE A PORT IS CHOSEN (v264): Choose port..., Disconnect, Baud,
-  Reset line, Reset P1, AI may use the board; Clear is in the Terminal pane's heading. Stop, at the end of the REAL group (always there,
-  dimmed while nothing runs on the real board), resets the board, loads a tiny idle program into its RAM (the slow clock RCSLOW, every cog stopped, no pin driven - so what is stored in the EEPROM or flash does not start again and nothing moves; the stored program is not touched and runs at the next reset or power-up) and frees the port.
+  Reset line, Reset P1, AI may use the board; Clear is in the Terminal pane's heading. Stop, at the end of the REAL group (always there, ready whenever a serial port is chosen,
+  dimmed with none), resets the board, loads a tiny idle program into its RAM (the slow clock RCSLOW, every cog stopped, no pin driven - so what is stored in the EEPROM or flash does not start again and nothing moves; the stored program is not touched and runs at the next reset or power-up) and frees the port.
   A WCH ADAPTER (CH340, CH343, CH9102) ON WINDOWS (v263): a P2 program that asks PC_KEY / PC_MOUSE in a tight loop can stop for good - the adapter's Windows
   driver sometimes does not hand a request to the browser, and the P2 waits for its answer with no timeout. An FTDI Prop Plug does not do this. The app
   sends the board nothing on its own; the Terminal says once a load that the P2 may be waiting. Typing into the Terminal (8 keys end a PC_MOUSE wait) or
@@ -2135,7 +2143,10 @@ wants its registers; when it does, the cog copies its program's named registers 
 pass. The panel then shows them live under "running, watched at line N" (read about three times a second, each
 reading whole and of a single pass); hovering ANY name of the program, or OUTA / DIRA / CTRA / FRQA / PHSA / VCFG /
 VSCL, reads that register live from the watched cog (the cog is asked for just that one as it next passes - not only
-the registers in the panel's list); and - only for a watched cog - Pause stops it, at
+the registers in the panel's list); the Memory... window on a watched cog that runs shows ALL its registers live
+(the cog reads each for the debugger as it passes its watch; dashes: PAR, CNT, INA, INB and a counting PHSA / PHSB are
+not read while it runs; a value typed there is written the same way, but not at a breakpoint's or the watch's own place);
+and - only for a watched cog - Pause stops it, at
 that line; pressed again there (it reads Unwatch) the watch ends. It costs the cog about 30 clocks each pass, however
 many registers are watched, so it runs at very nearly full speed; code timed to the clock at that line feels it. It
 needs 9 free registers under the monitor (7, and 2 for each register watched) and cannot stand on an instruction the

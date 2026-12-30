@@ -191,6 +191,35 @@ window, and only when the look itself is the question.
 log; `cogs`, `value`, `mask`, `every`); `live_p2 { action: "writes" }` returns what was caught: the cog, file and line,
 the value written and what it was. Both Virtual chips.
 
+## Working the page (v267)
+
+`press` lets an AI do on the page what a person does with the mouse and the keyboard. It finds a control by the words
+it shows - `press { name: "Run" }` - and works it with a mouse's events at its place, so the app answers as it does
+to a hand. A menu is two presses: `press { name: "View" }`, then `press { name: "Minimap", in: "menu" }`.
+`press { list: true, in: "Scope" }` names what can be pressed there, each with its kind and state.
+
+- `how: "double"`, `"right"` (the app's own menu for that thing), `"hover"` (the control's hint, in words), `"hold"`
+  with `ms` (down, that long, up) or without (held until `press { release: true }`).
+- `part: "BTN1"` is a part of the circuit: the push button in the Breadboard window, or in the live drawing of the
+  file shown. `press { part: "BTN1", how: "hold", ms: 500 }` presses it for half a second.
+- `at: { x, y }` is a place of the page (`look` gives places); `to` / `by` drag from there; `wheel` turns the wheel.
+- `type` fills a field (`enter: true` ends it), `choose` sets a list, `key` sends a key (`"Escape"`, `"F5"`, `"Ctrl+B"`).
+
+It is refused as a hand is: a dimmed control answers with why, a control under a window says what covers it. Three
+things an AI may not press: the person's own leaves (AI Access and its ticks, the board's Allow), the app's Reset,
+and the Comment's Send. The REAL group and the board's Terminal are pressed only while **The real board** is ticked.
+What the browser gives only to a person's own press - a file picker, the list of serial ports, the tab's picture - does
+not open; the answer says so (`needs_person`) and the AI asks.
+
+`arrange` places the windows: `arrange { window: "Scope", x: 700, y: 90 }` moves one by its title bar (its place is
+kept, as when you drag it); `w`, `h` size a window that has a size of its own; `front: true`; `dock: true / false`;
+`close: true`. `arrange { tidy: true }` puts every floating window on the page side by side, none over another while
+there is room. With no arguments it lists the windows and the room the page has.
+
+On a real P1, `real_board { action: "memory", space: "cog", cog: 1 }` now also reads a WATCHED cog while it runs: the
+cog reads each register for the debugger as it passes its watch, so nothing stops. `null` marks a register that is not
+read while it runs (PAR, CNT, INA, INB, a counting PHSA / PHSB). `value` writes one the same way.
+
 ## Any character, whatever your AI program drops
 
 Some AI programs drop the Parallax font's diagram characters (the part symbols of a schematic, U+F000 and up) on the way into a tool call, and do not show them in a result. Two ways round it, from helper 88:

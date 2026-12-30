@@ -233,7 +233,7 @@
     const tip = (line, ch) => tips.get(tkey(line, ch)) || null;
     const over = (line, ch) => { const was = hov; hov = line >= 0 ? [line, ch] : null; const t = hov ? tip(line, ch) : null; if ((was ? was.join() : '') !== (hov ? hov.join() : '')) soon(false); return { pointer: !!(hov && hits.some(x => line >= x.r0 && line <= x.r1 && ch >= x.c0 && ch <= x.c1)), tip: t }; };
     const tipNow = hov ? tip(hov[0], hov[1]) : null;
-    return { lines, hit, drag, tip, over, tipSig: tipNow ? tipNow.text : '', sig: JSON.stringify([tipNow ? hov.join() + tipNow.text : '', amps]) + JSON.stringify([...lines].map(([r, o]) => [r, [...o.col], [...o.sub], [...o.lit].map(([c, g]) => [c, g.color, g.a, !!g.throb]), o.glow.map(g => [g.c, g.color, Math.round(g.a * 20), !!g.throb]), o.labels.map(q => [q.c, q.text])])) };
+    return { lines, hit, drag, tip, over, parts: hits.map(h => ({ id: h.id, kind: h.kind, r0: h.r0, r1: h.r1, c0: h.c0, c1: h.c1 })) /* (v267-pre14: where each live part is drawn - an AI's press finds it there) */, tipSig: tipNow ? tipNow.text : '', sig: JSON.stringify([tipNow ? hov.join() + tipNow.text : '', amps]) + JSON.stringify([...lines].map(([r, o]) => [r, [...o.col], [...o.sub], [...o.lit].map(([c, g]) => [c, g.color, g.a, !!g.throb]), o.glow.map(g => [g.c, g.color, Math.round(g.a * 20), !!g.throb]), o.labels.map(q => [q.c, q.text])])) };
   }
   function refresh() {
     timer = 0; last = Date.now(); const e = ed(); if (!e) return;

@@ -209,7 +209,7 @@ const P1Win = (() => {
   function memHtml(v) {
     const hub = v.space === 'hub', step = hub ? 4 : 1, key = v.cog + v.space + v.addr;
     let P = memPrev[key];
-    if (!hub && (!P || P.t !== v.t)) memPrev[key] = P = { t: v.t, base: P ? P.last : null, last: v.longs };
+    if (!hub && (!P || P.t !== v.t)) memPrev[key] = P = { t: v.t, base: P ? P.last : null, baseUn: P ? P.lastUn : null, last: v.longs, lastUn: v.unread || null };      // (baseUn: the places that were not read then - a first reading is not a change)
     const base = P ? P.base : null, at = i => v.addr + i * step, fmt = a => hub ? hex(a, 4) : hex(a, 3);
     if (hub) { const B = hubBytes(v, { digits: 4, store: memPrevB, mark: a => { const pt = v.ptrs ? Object.keys(v.ptrs).filter(k => v.ptrs[k] === a).join(', ') : '', rom = a >= 0x8000;
         return { what: rom ? 'ROM' : 'hub RAM', cls: [pt ? 'ptr' : '', rom ? 'rom' : ''], tip: [pt ? `cog ${v.cog}'s ${pt} point${pt.includes(',') ? '' : 's'} here` : ''] }; } });
@@ -222,24 +222,25 @@ const P1Win = (() => {
       h += `<tr><td class="sy-ma">${fmt(at(r * 8))}</td>`;
       let txt = '';
       for (let k = 0; k < 8; k++) {
-        const i = r * 8 + k, a = at(i), val = v.longs[i], was = base ? base[i] : val, ch = was !== val;
+        const i = r * 8 + k, a = at(i), val = v.longs[i], was = base ? base[i] : val, ch = was !== val && !(P && P.baseUn && P.baseUn[a]);
         const isPc = !hub && v.on && v.pc === a, pt = ptrAt(a), n = name(a), rom = hub && a >= 0x8000;
+        const un = !hub && v.unread ? v.unread[a] : '';      // (v267-pre13: a running watched cog on a real P1 - a register not read)
         const pl = !hub && v.planted ? v.planted[a] : null, own = !hub && v.own && a >= v.own[0] && a <= v.own[1];      // (v266-pre1: a real P1's breakpoint / watch place, and the debugger's own registers)
-        const cls = [ch ? 'ch' : '', isPc ? 'pc' : '', pt ? 'ptr' : '', n && (a >= 0x1F0 || SPIN_REG[a]) ? 'nm' : '', rom ? 'rom' : '', pl ? 'planted' : '', own ? 'dbgown' : ''].filter(Boolean).join(' ');
-        const tip = [`${hub ? (rom ? 'ROM' : 'hub RAM') : 'cog register'} ${fmt(a)}${n ? ' (' + n + ')' : ''}`, `${hex(val)} = ${val >>> 0} = ${val | 0}`, !hub && a >= 0x1F0 ? 'as the cog reads it (the register itself, not the RAM under it)' : '',
+        const cls = [ch && !un ? 'ch' : '', isPc ? 'pc' : '', pt ? 'ptr' : '', n && (a >= 0x1F0 || SPIN_REG[a]) ? 'nm' : '', rom ? 'rom' : '', pl ? 'planted' : '', own ? 'dbgown' : '', un ? 'unread' : ''].filter(Boolean).join(' ');
+        const tip = [`${hub ? (rom ? 'ROM' : 'hub RAM') : 'cog register'} ${fmt(a)}${n ? ' (' + n + ')' : ''}`, un ? (un === 'spr' ? 'Not read while the cog runs: PAR, CNT, INA and INB give nothing when another instruction reads them for the debugger. Pause the cog to see them.' : un === 'phs' ? 'Not read while its counter runs: what would be read is the RAM under the register, not the count. Pause the cog to see it.' : 'Not read yet: the cog reads a register for the debugger each time it passes its watch' + (v.live ? ' on line ' + v.live.line : '') + '.') : `${hex(val)} = ${val >>> 0} = ${val | 0}`, !un && !hub && a >= 0x1F0 ? 'as the cog reads it (the register itself, not the RAM under it)' : '',
           ch ? `was ${hex(was)} at the last update` : '', isPc ? 'the PC is here' : '',
           pl ? `A ${pl.watch ? 'watch' : 'breakpoint'} is here. Shown is your program's instruction; the cog holds ${hex(pl.raw)}, the debugger's jump, until the ${pl.watch ? 'watch' : 'breakpoint'} is taken away.` : '', own ? 'The debugger\'s own: its monitor' + (v.own[0] < 0x1E1 ? ' and the watch\'s stub' : '') + ', in registers your program does not use.' : '', pt ? `cog ${v.cog}'s ${pt} point${pt.includes(',') ? '' : 's'} here` : ''].filter(Boolean).join('\n');
-        h += `<td class="${cls}" data-i="${i}" title="${esc(tip)}">${(val >>> 0).toString(16).toUpperCase().padStart(8, '0')}</td>`;
+        h += `<td class="${cls}" data-i="${i}" title="${esc(tip)}">${un ? '--------' : (val >>> 0).toString(16).toUpperCase().padStart(8, '0')}</td>`;
         if (hub) for (let b = 0; b < 4; b++) { const c = (val >>> (8 * b)) & 255; txt += c >= 32 && c < 127 ? String.fromCharCode(c) : '·'; }
       }
       h += (hub ? `<td class="sy-mt">${esc(txt)}</td>` : '') + '</tr>';
     }
     h += '</table>';
-    const changed = base ? v.longs.filter((x, i) => x !== base[i]).length : 0;
-    const what = hub ? (v.addr >= 0x8000 ? 'the ROM' : at(127) >= 0x8000 ? 'hub RAM and the ROM' : 'hub RAM') : `cog ${v.cog}'s RAM${v.real ? ' (stopped in its PASM program)' : v.on ? v.spin ? ' (the Spin interpreter)' : '' : ' (the cog is stopped: what it last held)'}`;
+    const changed = base ? v.longs.filter((x, i) => x !== base[i] && !(v.unread && v.unread[at(i)]) && !(P && P.baseUn && P.baseUn[at(i)])).length : 0;
+    const what = hub ? (v.addr >= 0x8000 ? 'the ROM' : at(127) >= 0x8000 ? 'hub RAM and the ROM' : 'hub RAM') : `cog ${v.cog}'s RAM${v.live ? ' (running, watched on line ' + v.live.line + (v.live.passed ? '' : ': it has not passed its watch') + ')' : v.real ? ' (stopped in its PASM program)' : v.on ? v.spin ? ' (the Spin interpreter)' : '' : ' (the cog is stopped: what it last held)'}`;
     return { cap: `${v.real ? 'The real P1 · ' : ''}<b>${esc(what)}</b> · ${fmt(v.addr)} .. ${fmt(at(127))}${changed ? ` · ${changed} changed since the last update` : ''}`, flow: h, rows: [],
       foot: hub ? 'Hub memory: RAM $0000..$7FFF, then the ROM (the font, the tables, the booter and the Spin interpreter). Changed values are highlighted; a Spin cog\'s PBASE, PCURR, VBASE, DBASE and DCURR are marked.'
-        : 'A cog\'s 496 longs of RAM, then its 16 registers $1F0..$1FF (shown as the cog reads them). Changed values are highlighted; the PC is marked. Hover a value for its address, decimal and what it was; click it to change it: type hex over it - eight digits and the box is on the next long; Space moves on, Enter ends. The wheel moves a page; with Shift held, one row (8 longs). The bar at the right is the whole space: drag it.' + (v.real ? ' A breakpoint\'s or watch\'s place (underlined) shows your instruction, not the jump the debugger keeps there; the debugger\'s own registers at the top are dimmed.' : '') };
+        : 'A cog\'s 496 longs of RAM, then its 16 registers $1F0..$1FF (shown as the cog reads them). Changed values are highlighted; the PC is marked. Hover a value for its address, decimal and what it was; click it to change it: type hex over it - eight digits and the box is on the next long; Space moves on, Enter ends. The wheel moves a page; with Shift held, one row (8 longs). The bar at the right is the whole space: drag it.' + (v.real ? ' A breakpoint\'s or watch\'s place (underlined) shows your instruction, not the jump the debugger keeps there; the debugger\'s own registers at the top are dimmed.' : '') + (v.live ? ' This cog runs: each register is read by the cog itself as it passes its watch, so the values follow it; dashes are not read while it runs (PAR, CNT, INA, INB, a counting PHSA / PHSB) or not yet. Pause stops the cog at its watch.' : '') };
   }
   // ── the strips (v219): the last `span` clocks, a column a clock, now at the right - made by the worker (stripsFor:
   // the run replayed clock by clock over the span). S: { from, to, span, since (known from this clock), n, cog, freq,

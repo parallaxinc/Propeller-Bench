@@ -115,6 +115,9 @@ Chip's rule, and the one most often broken: FIELDS THAT MOVE ARE WRONG.
 
 - An editing field stands OVER the value it writes, in that value's font and height, its digits on the value's digits (a "$" the field
   adds stands to their left); it grows to the right as more is typed. Never at the pointer. (`spin2values.menu({ over: element })`.)
+- A PART'S FIELDS (the Breadboard window's form for a part, a use or an add-on; the drawing's part form) are several fields for one
+  thing in a picture: they stand AT THAT THING, beside it - 6 px from the part's column, at its right, or at its left where the page has
+  no room - with their top at the part's own drawing; never at the pointer, never over the part they change (v267).
 - The app's text is the app's own interface font, "Bench UI" (Inter, carried in the file; written in CSS as `"Bench UI", system-ui` so a
   character Inter has not is the system's): 12px in windows, 11px for buttons, drop-downs, feet and hints, 13px for a menu. Never name
   system-ui alone, in a stylesheet or on a canvas.

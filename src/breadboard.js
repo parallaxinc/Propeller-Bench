@@ -378,7 +378,7 @@ const Breadboard = (() => {
         PV.map((q, i) => `<label title="The sub-circuit's value ${esc(q.name)} for this use (empty: the sub's own, ${esc(q.def)})"><span>${esc(q.name)}</span><input data-k="val${i}" value="${esc(given[q.name.toLowerCase()] ?? '')}" placeholder="${esc(q.def)}" spellcheck="false"></label>`).join('') +
         `<div class="bb-props-err"></div><div class="bb-props-btns"><button class="ok main">Apply</button><button class="mkao" title="Make an add-on of this sub-circuit: it goes into your add-ons (Tools, Add-ons… - Export… there gives its file), and this program uses it from there - its sub ... end lines leave the block, each use of it becomes an { addon ${esc(u.of)} ... } block">Make add-on</button><button class="del">Delete part</button><button class="no">Close</button></div>`;
       D().body.append(props);
-      props.style.left = Math.max(4, Math.min(Wn().innerWidth - props.offsetWidth - 8, cx + 6)) + 'px'; props.style.top = Math.max(4, Math.min(Wn().innerHeight - props.offsetHeight - 8, cy + 6)) + 'px';
+      placeProps(u.id, cx, cy);
       if (window.spin2front) window.spin2front(props); propsUp();
       const val = k => { const x = props.querySelector(`[data-k="${k}"]`); return x ? x.value.trim() : ''; };
       const apply = () => {
@@ -448,7 +448,7 @@ const Breadboard = (() => {
         PV.map((q, i) => `<label title="Its value ${esc(q.name)} (empty: its own, ${esc(q.def)})"><span>${esc(q.name)}</span><input data-k="val${i}" value="${esc(given[q.name.toLowerCase()] ?? '')}" placeholder="${esc(q.def)}" spellcheck="false"></label>`).join('') +
         `<div class="bb-props-err"></div><div class="bb-props-btns"><button class="ok main">Apply</button><button class="del">Delete part</button><button class="no">Close</button></div>`;
       D().body.append(props);
-      props.style.left = Math.max(4, Math.min(Wn().innerWidth - props.offsetWidth - 8, cx + 6)) + 'px'; props.style.top = Math.max(4, Math.min(Wn().innerHeight - props.offsetHeight - 8, cy + 6)) + 'px';
+      placeProps(u.id, cx, cy);
       if (window.spin2front) window.spin2front(props); propsUp();
       const val = k => { const x = props.querySelector(`[data-k="${k}"]`); return x ? x.value.trim() : ''; };
       const apply = () => {
@@ -521,6 +521,16 @@ const Breadboard = (() => {
     const plainNum = v => { const t = String(v == null ? '' : v).replace(/\s+/g, ''), rd = typeof window !== 'undefined' && window.spin2values && window.spin2values.numIn, n = rd ? rd(t) : NaN;
       return Number.isNaN(n) || /^-?\d+$/.test(t) ? t : String(n); };
     // ... and one that cannot be read stays in its box, the box's edge red, the reason under it: the boxes changed since the form opened are the ones marked
+    // (v267-pre14; Chip, 29 Dec 2026: "Can you make all these kinds of editing boxes aligned over the data they affect?") A PART'S FIELDS STAND AT THE
+    // PART, not at the pointer: beside its column of the picture - at its right, or at its left when the page has no room there - with their top at
+    // the part's own drawing. So the fields are in one place however the part was pressed (a right click, a double click, the keyboard), and the
+    // part they change is never under them. A part that is not in the picture (none drawn yet): at the pointer, as before.
+    function placeProps(id, cx, cy) {
+      const W = Wn(), pw = props.offsetWidth, ph = props.offsetHeight, r = cv && cv.getBoundingClientRect(); let x = cx + 6, y = cy + 6;
+      const col = hits.find(h => h.id === id && (h.kind === 'part' || h.kind === 'sub')), own = [...hits].reverse().find(h => h.id === id && h !== col) || col;
+      if (r && r.width && col) { const L = r.left + col.x, R = L + col.w; if (R + 6 + pw <= W.innerWidth - 8) x = R + 6; else if (L - 6 - pw >= 4) x = L - 6 - pw; y = r.top + Math.max(0, own.y); props.dataset.at = 'part'; }
+      props.style.left = Math.max(4, Math.min(W.innerWidth - pw - 8, x)) + 'px'; props.style.top = Math.max(4, Math.min(W.innerHeight - ph - 8, y)) + 'px';
+    }
     function propsBad(msg) { if (!props) return; props.querySelector('.bb-props-err').textContent = msg; let first = null;
       for (const i of props.querySelectorAll('input[data-k], select[data-k]')) { const ch = i.value !== i.defaultValue && i.tagName === 'INPUT'; i.classList.toggle('bad', ch); if (ch && !first) first = i; }
       if (first) first.focus(); }
@@ -555,7 +565,7 @@ const Breadboard = (() => {
         `<label title="${esc(hint || '')}"><span>${esc(label)}</span>${Array.isArray(type) ? `<select data-k="${k}">${type.map(o => { const [v, t] = Array.isArray(o) ? o : [o, o]; return `<option value="${esc(v)}"${v === val ? ' selected' : ''}>${esc(t)}</option>`; }).join('')}</select>` : `<input data-k="${k}" value="${esc(val)}" spellcheck="false">`}</label>`).join('') +
         `<div class="bb-props-err"></div><div class="bb-props-btns"><button class="ok main">Apply</button><button class="del">Delete part</button><button class="no">Close</button></div>`;
       D().body.append(props);
-      props.style.left = Math.max(4, Math.min(Wn().innerWidth - props.offsetWidth - 8, cx + 6)) + 'px'; props.style.top = Math.max(4, Math.min(Wn().innerHeight - props.offsetHeight - 8, cy + 6)) + 'px';
+      placeProps(p.id, cx, cy);
       if (window.spin2front) window.spin2front(props); propsUp();
       const val = k => { const x = props.querySelector(`[data-k="${k}"]`); return x ? x.value.trim() : undefined; };
       const apply = () => {

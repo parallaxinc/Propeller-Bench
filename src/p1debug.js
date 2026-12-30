@@ -837,7 +837,11 @@ const P1Debug = (() => {
     // each PASM program has ONE watch, at its first marked line. It goes in while the cog is in its monitor: AS IT STARTS (a
     // debugged cog is held there before it has run anything - so no breakpoint, no stop), at any stop, and - a cog that is
     // already watched can be reached - at once, by asking it in at its old watch, changing it, and sending it on.
-    _wantFrom(list) { this.pwant = []; this.pextra = []; for (const [f, l] of list || []) { const p = this.pasmAt(f, l); if (!p) { if (this.pasm) this.pextra.push(`The watch mark on line ${l} is not on a PASM program that is debugged.`); continue; } const first = this.pwant.find(x => x.image === p.image); if (first) this.pextra.push(`A PASM program has one watch: the mark on line ${first.line} counts, the one on line ${l} does nothing.`); else this.pwant.push(p); } }
+    // (v267-pre13; the COM6 trial of 29 Dec: every call said "The watch mark on line 28 is not on a PASM program that is debugged." - the mark was
+    // in ANOTHER TAB's file, one this build does not hold, and the note named no file.) The marks come from every open tab (wList): a mark in a file
+    // that is not part of this build is not this session's and says nothing; one in a file of the build that is not on a debugged PASM program is
+    // told WITH ITS FILE.
+    _wantFrom(list) { this.pwant = []; this.pextra = []; for (const [f, l] of list || []) { const p = this.pasmAt(f, l); if (!p) { if (this.pasm && this.map.files.some(n => base(n) === base(f))) this.pextra.push(`The watch mark on line ${l} of ${String(f).replace(/\\/g, '/').split('/').pop()} is not on a PASM program that is debugged.`); continue; } const first = this.pwant.find(x => x.image === p.image); if (first) this.pextra.push(`A PASM program has one watch: the mark on line ${first.line} counts, the one on line ${l} does nothing.`); else this.pwant.push(p); } }
     // the cog (in its monitor) given the watch its program's mark asks for -> true if anything changed
     async _pmark(ps) {
       const want = ps.image ? (this.pwant || []).find(p => p.image === ps.image) : null, cur = ps.probe ? ps.probe.at : -1;
@@ -933,8 +937,60 @@ const P1Debug = (() => {
       };
       return run();      // (v230: no waiting for one another - a reading's pieces go out together, in their order, and several readings share a request)
     }
+    // (v267-pre13; Chip's order of 30 Dec, item 3: "a watched cog's registers live in the real P1's Memory window") MANY REGISTERS OF A RUNNING
+    // WATCHED COG, as pread reads one: for each, the read is left as the command ("wrlong r, p" with the stub's last pointer), the cog runs it as
+    // it passes its watch, and its result is read - sixteen registers a request, so 128 are eight turns of the line for a cog that comes by
+    // often. A cog that comes by seldom is not waited for: the reading stops at the first register it did not take or after `ms`, and the next
+    // reading goes on from there - what was read before is kept (P.live: address -> value), so the window fills and then renews itself in turns.
+    // PAR, CNT, INA, INB give nothing read as a destination, and a counting PHSA / PHSB gives the RAM under it: these are not read (null).
+    // Nothing is asked while a stop is on its way (ppause's command lies in the same long) or the watch is being moved.
+    // -> { longs: [value | null], read: how many were read now, passed: did the cog take the last one asked } or null (not a running watched cog)
+    plive(c, a, n, ms = 350) {
+      const ps = this.pcogs.get(c); if (!ps || !ps.probe || this.pstopped.has(c) || ps.gone !== true) return Promise.resolve(null);
+      const P = ps.probe; if (P.liveQ) return P.liveQ;
+      const quiet = () => !ps.moving && !(ps.asked && Date.now() - ps.asked < 1500 * (this.o.scale || 1));
+      const run = async () => {
+        const cmd = this.pslots + c * 16 + 4, hub = P.pool[P.pool.length - 1], L = P.live || (P.live = new Map()), pre = () => ps.gone === true && !this.pstopped.has(c) && ps.probe === P && quiet();
+        const no = x => x < 0 || x > 0x1FF || (x >= 0x1F0 && x <= 0x1F3) || ((x === 0x1FC || x === 0x1FD) && (L.get(x - 4) || 0) !== 0);
+        const want = []; for (let i = 0; i < n; i++) { const x = a + i; if (x === 0x1F8 || x === 0x1F9) want.unshift(x); else if (!no(x) || x === 0x1FC || x === 0x1FD) want.push(x); }      // (CTRA / CTRB first: they say whether PHSA / PHSB can be read)
+        const from = want.length ? (P.liveAt | 0) % want.length : 0, order = want.slice(from).concat(want.slice(0, from)), end = Date.now() + ms * (this.o.scale || 1);
+        let read = 0, passed = true, k = 0;
+        try {
+          while (k < order.length && passed && Date.now() < end && pre()) {
+            const part = order.slice(k, k + 16).filter(x => !no(x)), w = P.slow ? 4 : 1; k += 16;
+            const got = part.map(x => { const pl = this.long(cmd, u32(0x083C0000 | x << 9 | P.any), { pre }), pz = this.zero(cmd, w, { pre }), pb = this.rdo(hub, 4, { pre }); for (const q of [pl, pz, pb]) q.catch(() => {}); return Promise.all([pl, pz, pb]).catch(e => e); });
+            let bad = null;
+            for (let i = 0; i < part.length; i++) { const g = await got[i]; if (g instanceof Error || !Array.isArray(g)) { bad = bad || g; passed = false; continue; } const [, z, b] = g; if (z > 0 && passed) { L.set(part[i], le32(b, 0)); read++; if (z !== w) P.slow = true; else if (w === 1) P.slow = false; } else { if (passed) P.slow = true; passed = false; } }
+            P.left = false; if (bad) throw bad;
+          }
+        } catch (e) { if (!e || (e.message !== 'BUSY' && !/session is over/.test(e.message))) throw e; passed = false; }
+        P.liveAt = order.length ? (from + read) % order.length : 0;
+        const longs = []; for (let i = 0; i < n; i++) { const x = a + i; longs.push(L.has(x) && !no(x) ? L.get(x) : null); }
+        return { longs, read, passed };
+      };
+      const fl = run(); P.liveQ = fl; const clear = () => { if (P.liveQ === fl) P.liveQ = null; }; fl.then(clear, clear); return fl;
+    }
+    // a register of a running watched cog WRITTEN: the value is put in the stub's own hub long and "rdlong r, p" left as the command - the cog
+    // takes it as it passes its watch. Not a breakpoint's or the watch's place (the program's instruction there is kept by the debugger: stop the
+    // cog to change it), not the debugger's own registers, not PAR, CNT, INA, INB. -> true, or throws with the reason
+    async pliveWrite(c, a, v) {
+      const ps = this.pcogs.get(c); if (!ps || !ps.probe || this.pstopped.has(c) || ps.gone !== true) throw new Error('cog ' + c + ' is not a running watched cog');
+      const P = ps.probe, cmd = this.pslots + c * 16 + 4, hub = P.pool[P.pool.length - 1];
+      if (a < 0 || a > 0x1FF) throw new Error('a cog has registers $000 to $1FF');
+      if (a >= 0x1F0 && a <= 0x1F3) throw new Error('PAR, CNT, INA and INB are read only');
+      if (a >= Math.min(P.base, 0x1E1) && a < 0x1F0) throw new Error('these registers are the debugger\'s own (its monitor and the watch\'s stub)');
+      if (ps.planted.has(a)) throw new Error('a breakpoint or the watch stands on this instruction: Pause the cog to change it (the debugger keeps your instruction while its own jump is there)');
+      if (P.liveQ) await P.liveQ.catch(() => {});
+      const pre = () => ps.gone === true && !this.pstopped.has(c) && ps.probe === P, w = 4;
+      const pv = this.wr(hub, [v & 255, v >>> 8 & 255, v >>> 16 & 255, v >>> 24 & 255]), pl = this.long(cmd, u32(0x08BC0000 | a << 9 | P.any), { pre }), pz = this.zero(cmd, w, { pre });
+      for (const q of [pv, pl, pz]) Promise.resolve(q).catch(() => {});
+      await pv; await pl; const z = await pz; P.left = false;
+      if (!(z > 0)) { await this.long(cmd, 0, { pre }).catch(() => {}); throw new Error('cog ' + c + ' has not passed its watch on line ' + P.line + ': the register was not written (Pause the cog, or watch a line it passes more often)'); }
+      if (P.live) P.live.set(a, v >>> 0);
+      return true;
+    }
     // a running cog that is watched is asked to stop: it does so the next time it passes its watch (a stop comes as any other does)
-    async ppause(c) { const ps = this.pcogs.get(c); if (!ps || !ps.probe || this.pstopped.has(c)) return false; await this.long(this.pslots + c * 16 + 4, PI.brk, { pre: () => !this.pstopped.has(c) }); return true; }      // (the breakpoint's own instruction, run in the stub)
+    async ppause(c) { const ps = this.pcogs.get(c); if (!ps || !ps.probe || this.pstopped.has(c)) return false; ps.asked = Date.now(); /* (plive leaves the command's long alone while a stop is asked for) */ await this.long(this.pslots + c * 16 + 4, PI.brk, { pre: () => !this.pstopped.has(c) }); return true; }      // (the breakpoint's own instruction, run in the stub)
     get pwatches() { return [...this.pcogs.values()].filter(ps => ps.probe && !this.pstopped.has(ps.cog)); }
 
     // IS IT STILL THERE? A cog in its monitor answers at once, always. So every 2 s that nothing else is being

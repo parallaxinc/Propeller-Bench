@@ -1,5 +1,5 @@
 {
- "at": "2026-12-25T12:13:56.343Z",
+ "at": "2026-12-30T12:09:37.411Z",
  "by": "tests/fast.js",
  "units": [
   {
@@ -11,7 +11,7 @@
   {
    "name": "smoke",
    "kind": "program",
-   "s": 2.9,
+   "s": 3.5,
    "checks": 2
   },
   {
@@ -35,7 +35,7 @@
   {
    "name": "app-guide-checks",
    "kind": "module",
-   "s": 4.7,
+   "s": 2.4,
    "checks": 6
   },
   {
@@ -95,13 +95,13 @@
   {
    "name": "p1-realdebug-checks",
    "kind": "module",
-   "s": 165.4,
-   "checks": 42
+   "s": 188.7,
+   "checks": 43
   },
   {
    "name": "board-ai-checks",
    "kind": "module",
-   "s": 108.5,
+   "s": 122.8,
    "checks": 37
   },
   {
@@ -215,8 +215,8 @@
   {
    "name": "breadboard",
    "kind": "section",
-   "s": 34.8,
-   "checks": 15
+   "s": 81,
+   "checks": 16
   },
   {
    "name": "scope",
@@ -419,7 +419,7 @@
   {
    "name": "asw-checks",
    "kind": "module",
-   "s": 9.2,
+   "s": 15.2,
    "checks": 12
   },
   {
@@ -437,7 +437,7 @@
   {
    "name": "bjt-checks",
    "kind": "module",
-   "s": 3.7,
+   "s": 8.5,
    "checks": 8
   },
   {
@@ -545,8 +545,8 @@
   {
    "name": "p1-pasmdebug-checks",
    "kind": "module",
-   "s": 72.4,
-   "checks": 18
+   "s": 96.7,
+   "checks": 20
   },
   {
    "name": "p1-capture-checks",
@@ -581,14 +581,14 @@
   {
    "name": "arrpane-checks",
    "kind": "module",
-   "s": 24,
+   "s": 30.6,
    "checks": 29
   },
   {
    "name": "p1-watchpool-checks",
    "kind": "module",
-   "s": 48.3,
-   "checks": 5
+   "s": 71.1,
+   "checks": 7
   },
   {
    "name": "assistant-loop-checks",
@@ -617,7 +617,7 @@
   {
    "name": "assistant-tool-limits-checks",
    "kind": "module",
-   "s": 0.9,
+   "s": 1.3,
    "checks": 1
   },
   {
@@ -635,7 +635,7 @@
   {
    "name": "fet-checks",
    "kind": "module",
-   "s": 5.9,
+   "s": 11,
    "checks": 8
   },
   {
@@ -647,7 +647,7 @@
   {
    "name": "sub-checks",
    "kind": "module",
-   "s": 38.1,
+   "s": 62,
    "checks": 12
   },
   {
@@ -1091,8 +1091,8 @@
   {
    "name": "lane-5-breadboard-checks",
    "kind": "module",
-   "s": 171.3,
-   "checks": 39
+   "s": 296.8,
+   "checks": 42
   },
   {
    "name": "lane-5-board-checks",
@@ -1182,6 +1182,24 @@
    "name": "lane-5-live-checks",
    "kind": "module",
    "s": 7.7,
+   "checks": 5
+  },
+  {
+   "name": "p1-livemem-checks",
+   "kind": "module",
+   "s": 29.7,
+   "checks": 7
+  },
+  {
+   "name": "memstill-checks",
+   "kind": "module",
+   "s": 20,
+   "checks": 18
+  },
+  {
+   "name": "fieldplace-checks",
+   "kind": "module",
+   "s": 37.4,
    "checks": 5
   }
  ]

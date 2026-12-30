@@ -1791,6 +1791,7 @@ html.app-light .dg-gpop { color: #20307a; } html.app-light .dg-gpop .dg-w.on { b
 /* (v266-pre1) the real P1's registers: a breakpoint's / watch's place (the program's instruction is shown, the debugger's jump is in the cog), and the debugger's own registers */
 .sy-mem td.planted { box-shadow: inset 0 -2px 0 #c2410c; }
 .sy-mem td.dbgown { opacity: .5; }
+.sy-mem td.unread { color: var(--dim, #6b7686); }      /* (v267-pre13: a running watched cog's register that is not read - dashes) */
 .sy-vbar::-webkit-scrollbar-thumb { min-height: 30px; }      /* (64 KB in a window of 256 bytes: the thumb would be a pixel) */
 .sy-vbar::-webkit-scrollbar-track { background: rgba(127, 140, 160, .10); border-radius: 6px; }      /* (its length is seen: it is the map of the whole space) */
 .sy-bytes td.sy-mn { text-align: left; padding-left: 10px; white-space: nowrap; width: 210px; min-width: 210px; box-sizing: border-box; max-width: 210px; overflow: hidden; text-overflow: ellipsis; font-size: 11px; }

@@ -98,7 +98,7 @@ const BY_NAME = [
   [/^src\/(scope|decoders)\.js$/, /^(scope|decoders|listen|analog input)/], [/^src\/(cscwin)\.js$/, /^(ntsc|colour|interlace|composite|monitor)/],
   [/^src\/(memtool|memhelpers|xfrwin|fatfs)\.js$/, /^(mem|sd|flash|psram|boot)/], [/^src\/(theme|figures)\.js$/, /^(theme|style|figures|statusbar|minimap|place)/],
   [/^tools\/(bench-headless|bench-mcp|build-helper)\.js$/, /^helper/], [/^docs\/p2kb-findings/, /^app-guide/], [/^tools\/(gen-findings|gen-kb|gen-p2-guides|update-kb)/, /^(app-guide|kb-)/],
-  [/^tools\/(gen-p1dbg|p1dbg-|p1debug)/, /^(p1-realdebug|p1-pasmdebug|p1-capture|p1-sreg|p1-watchpool|p1-cogfail|board-ai|pinmap)/],
+  [/^tools\/(gen-p1dbg|p1dbg-|p1debug)/, /^(p1-realdebug|p1-pasmdebug|p1-capture|p1-sreg|p1-watchpool|p1-livemem|p1-cogfail|board-ai|pinmap)/],
 ];
 const NOTHING = [/\.md$/, /^HANDOFF/, /^docs\/(?!p2kb-findings)/, /^tests\/(fast|smoke)\.js$/, /^tests\/(timings|last-run|sections|space-audit)\.json$/, /^tests\/space-audit\//, /^\.gitignore$/, /^assets\//, /^samples\//, /^tools\/(start-.*\.bat|.*\.py|vc\.sh|subset-font\.sh)$/, /^tests\/fuzz\//];
 const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
