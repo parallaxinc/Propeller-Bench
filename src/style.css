@@ -1290,6 +1290,7 @@ body.ai-board #term-ai-label { color: #f0c040; }
 input.val-set { width: 100%; box-sizing: border-box; background: #0e1014; color: #fff; border: 1px solid #4a78b5; border-radius: 3px; font: 12px ui-monospace, Menlo, Consolas, monospace; padding: 0 3px; height: 17px; }
 input.val-set.bad { border-color: #d05050; }
 .val-edit { position: fixed; z-index: 61; }
+.val-edit.over-all { z-index: 9000; }      /* (v267-pre3: the field a value's MENU opens is on the page itself, at the menu's layer - a window brought to the front is at 90 and more) */
 /* (v231-pre5) the field over a variable's box is THE BOX'S SIZE (--w, --h) and grows to the right as more is typed; it was 96 px over a box of 15 and lay on the next boxes */
 .val-edit input.val-set { width: max(var(--w, 96px), 96px); height: var(--h, 20px); box-shadow: 0 3px 12px rgba(0, 0, 0, 0.5); display: block; }
 @supports (field-sizing: content) { .val-edit input.val-set { width: auto; min-width: var(--w, 24px); max-width: 40ch; field-sizing: content; } }

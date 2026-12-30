@@ -1188,7 +1188,7 @@ function setupValues({ ed, $, vp2 }) {
     const cog = Number.isInteger(W.cog) ? W.cog : null, text = W.text === undefined || W.text === null ? null : String(W.text);
     showMenu({ name, addr, memCog: cog, can, watch: W.watch, head: `<b>${escH(name)}</b>${cog !== null ? ' \u00b7 cog ' + cog : ''}${text !== null ? ' = ' + escH(text) : ''}${addr !== null ? ' \u00b7 hub ' + hexA(addr) : ''}`,
       why: can ? 'Type a new value: ' + FORMS : String(W.why || 'It cannot be written from here'),
-      set: async () => { const host = document.createElement('div'); host.className = 'val-edit'; host.style.cssText = `left:${Math.round(x) - 1}px;top:${Math.round(y) - 9}px;--w:${Math.max(70, String(text || '').length * 8 + 16)}px;--h:17px`; document.body.appendChild(host);
+      set: async () => { const host = document.createElement('div'); host.className = 'val-edit over-all'; host.style.cssText = `left:${Math.round(x) - 1}px;top:${Math.round(y) - 9}px;--w:${Math.max(70, String(text || '').length * 8 + 16)}px;--h:17px`; document.body.appendChild(host);      // (v267-pre3, over-all: above every window - it lay UNDER a window that had been brought to the front, so "Change its value..." in a Memory window seemed to do nothing)
         field(host, String(text || '').replace(/^.*\u2192/, ''), '', async v => { let ok = false; if (v !== null) { if (own) { try { ok = !!(await W.write(v)); } catch (e) { say(name + ' was not written: ' + escH(e && e.message || e), 'err'); } if (ok) say(name + ' = ' + v + ' - written.', 'ok'); } else ok = await write(addr, size, v, name); } host.remove(); }); } }, x, y, keys);
     return true;
   }

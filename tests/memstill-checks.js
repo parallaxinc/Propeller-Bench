@@ -29,6 +29,16 @@ module.exports = async function memStillChecks(ctx, DIST, check) {
     await pg.mouse.move(at[0], at[1]); await pg.keyboard.down('Shift'); await pg.mouse.wheel(0, 100); await pg.waitForTimeout(300); const w5 = await m(); await pg.mouse.wheel(0, -100); await pg.keyboard.up('Shift'); await pg.waitForTimeout(300); const w6 = await m();
     const foot = await pg.evaluate(k => document.querySelector('#sy-' + k + ' .ps-foot').textContent, kind);
     check(`a Memory window stands still (${chip}) - SHIFT AND THE WHEEL MOVE ONE ROW ($10 bytes - it was $20; Chip: "Let's make it move by $10"), and the help at the foot says what the wheel, Shift and the bar do`, /^\$0*110$/.test(w5.first) && /^\$0*100$/.test(w6.first) && /wheel moves a page; with Shift held, one row \(\$10 bytes\)/.test(foot) && /bar at the right/.test(foot), { a: w5.first, b: w6.first, foot: foot.slice(-140) });
+    // (v267-pre3; Chip, 29 Dec 2026, of the real P1's Memory window: "'Change its value' doesn't do anything") the field the menu opens lay UNDER the window:
+    // it is the topmost thing at its place, takes the typing, and the byte is written
+    { await pg.evaluate(k => { const e = document.getElementById('sy-' + k); e.dispatchEvent(new MouseEvent('mousedown', { bubbles: true })); }, kind); await pg.keyboard.up('Shift');
+      const cell = await pg.$(`#sy-${kind} .sy-mem td[data-i="5"]`), cr = await cell.boundingBox(); await pg.mouse.click(cr.x + cr.width / 2, cr.y + cr.height / 2, { button: 'right' }); await pg.waitForSelector('.name-menu button[data-k="set"]:not(:disabled)', { timeout: 5000 }).catch(() => {});
+      const sb = await pg.$('.name-menu button[data-k="set"]'), sr = sb && await sb.boundingBox(); if (sr) await pg.mouse.click(sr.x + 20, sr.y + sr.height / 2); await pg.waitForTimeout(300);
+      const fl = await pg.evaluate(() => { const h = document.querySelector('.val-edit'), i = h && h.querySelector('input'); if (!i) return { field: false }; const r = i.getBoundingClientRect(), t = document.elementFromPoint(r.left + 4, r.top + 4); return { field: true, top: t === i || (t && h.contains(t)), focus: document.activeElement === i }; });
+      await pg.keyboard.press('Control+A'); await pg.keyboard.type('$A7'); await pg.keyboard.press('Enter');
+      await pg.waitForFunction(k => { const c = document.querySelector(`#sy-${k} .sy-mem td[data-i="5"]`); return c && /A7/i.test(c.textContent); }, kind, { timeout: 8000 }).catch(() => {});
+      const now = await pg.evaluate(k => ({ cell: document.querySelector(`#sy-${k} .sy-mem td[data-i="5"]`).textContent.trim(), left: !document.querySelector('.val-edit') }), kind);
+      check(`a Memory window (${chip}) - "Change its value..." in a byte's right-click menu opens its field ABOVE the window (it lay under a window brought to the front, and seemed to do nothing): the field is the topmost thing at its place and has the keyboard; $A7 and Enter write the byte, and the field is gone`, fl.field && fl.top && fl.focus && /^A7$/i.test(now.cell) && now.left, { fl, now }); }
     await pg.close();
   }
   // (v267-pre3) THE MEMORY CHIPS' WINDOWS HAVE THE SAME BAR - flash, PSRAM, HyperRAM / HyperFlash, the SD card - beside their BYTES ALONE (they hold commands,
