@@ -94,7 +94,10 @@
     if (brkT) { clearInterval(brkT); brkT = 0; setTimeout(() => push(frame()), 3); setTimeout(() => push(frame()), 25); }
     P2.resets++; resetAt = performance.now(); state = 'idle'; rx = '';
     if (P2.resetZeros) setTimeout(() => push(new Uint8Array(12)), 1);
-    if (floodT) { stopFlood(); if (P2.backlog) { backLeft = P2.backlog; const per = Math.ceil(P2.backlog / Math.max(1, P2.backlogMs / 2)); stopBacklog(); backLeft = P2.backlog; backT = setInterval(() => { const n = Math.min(per, backLeft); backLeft -= n; push(junk(n)); if (backLeft <= 0) stopBacklog(); }, 2); } }
+    if (floodT) { stopFlood(); if (P2.backlog) { backLeft = P2.backlog; const per = Math.ceil(P2.backlog / Math.max(1, P2.backlogMs / 2)); stopBacklog(); backLeft = P2.backlog; const t0 = performance.now(), all = P2.backlog, ms = Math.max(1, P2.backlogMs);
+        // (by the clock, not by the count of timer turns: on a loaded machine a 2 ms timer comes late, and a backlog dealt out per turn went on
+        // long past backlogMs - a stream no adapter's queue makes. Whatever is still owed at a turn is given, all of it by backlogMs.)
+        backT = setInterval(() => { const due = Math.min(all, Math.ceil(all * (performance.now() - t0) / ms)), n = Math.max(0, due - (all - backLeft)); backLeft -= n; if (n) push(junk(n)); if (backLeft <= 0) stopBacklog(); }, 2); } }
   };
   function take(b) {
     if (P2.chip === 'p1') return takeP1(b);

@@ -529,10 +529,13 @@
       const W = window.spin2sys, e = document.getElementById('sy-p1mem'); if (!S || !W || !e || e.dataset.side !== 'real' || !W.isOpen('p1mem') || busy || S.step || document.hidden) return;
       if (memBusy) { memAgain = true; return; }      // (v265-pre4: a reading asked for while one is out - the wheel, the scroll bar - is taken the moment that one is in, for where the window is THEN: a turn of the wheel is not kept waiting for the half-second reader)
       const w = W.watching().find(x => x.kind === 'p1mem'); if (!w) return; const s = S; memBusy = true;
-      try { const v = await memReal(s, w); if (S === s) W.take({ kind: 'p1mem', cog: w.cog, view: v, running: !(s.stopped.size || s.pstopped.size) }); } catch (err) {} finally { memBusy = false; if (memAgain) { memAgain = false; setTimeout(memFeed, 0); } }
+      // (v267-pre2) A reading is shown only if the window still stands where it was asked for: one that comes in after the window has moved on
+      // (the wheel, the bar, another cog, a place opened) is dropped and the place read anew - it used to put the window back where it had been.
+      const at = x => x ? JSON.stringify([x.cog | 0, x.mem || null]) : '', was = at(w);
+      try { const v = await memReal(s, w); if (S === s) { if (at(W.watching().find(x => x.kind === 'p1mem')) === was) W.take({ kind: 'p1mem', cog: w.cog, view: v, running: !(s.stopped.size || s.pstopped.size) }); else memAgain = true; } } catch (err) {} finally { memBusy = false; if (memAgain) { memAgain = false; setTimeout(memFeed, 0); } }
     }
     setInterval(memFeed, 500);
-    async function memPoke(m) { const s = S; if (!s) return; try { if (m.space === 'hub') { if (m.addr < 0x8000) await s.setHub(m.addr, m.size || 1, m.value); } else await s.pwrite(m.cog, m.addr, m.value); } catch (e) { build.setStatus(String((e && e.message) || e), 'err'); } memBusy = false; memFeed(); }
+    async function memPoke(m) { const s = S; if (!s) return; try { if (m.space === 'hub') { if (m.addr < 0x8000) await s.setHub(m.addr, m.size || 1, m.value); } else await s.pwrite(m.cog, m.addr, m.value); } catch (e) { build.setStatus(String((e && e.message) || e), 'err'); } memFeed(); }      // (v267-pre2: no second reading beside one that is out - memFeed takes it the moment that one is in)
     const memOpen = at => { const W = window.spin2sys; if (!W) return false; const ps = S && S.pstopped.get(sel); W.open('p1mem', sel >= 0 ? sel : 0, at || (ps ? undefined : { space: 'hub' })); const w = document.getElementById('sy-p1mem'); if (w) w.dataset.side = 'real'; setTimeout(memFeed, 50); return true; };
     $('p1d-mem').addEventListener('click', () => memOpen());
     // RESTART: the program loaded again with the debugger, from reset (the Debug button's own act; Shift: stopped at its first statement). The breakpoints are the editor's: they stay.
