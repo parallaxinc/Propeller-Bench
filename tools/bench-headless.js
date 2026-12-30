@@ -165,7 +165,7 @@ function create({ dir = process.cwd(), notesFile = null } = {}) {
     }
     globalThis.__bench = new HeadlessBench(__host);
     globalThis.__texts = () => ({ AI_SYSTEM, AI_GENERIC: typeof AI_GENERIC === 'string' ? AI_GENERIC : '', AI_TOOL_NOTES, AI_TOOL_NOTES_MORE, AI_TOOL_NOTES_P1: typeof AI_TOOL_NOTES_P1 === 'string' ? AI_TOOL_NOTES_P1 : '',
-      AI_SYSTEM_P1: typeof AI_SYSTEM_P1 === 'string' ? AI_SYSTEM_P1 : '', BENCH_NEWS: typeof BENCH_NEWS !== 'undefined' ? BENCH_NEWS : [], AI_TOOLS });
+      AI_SYSTEM_P1: typeof AI_SYSTEM_P1 === 'string' ? AI_SYSTEM_P1 : '', BENCH_NEWS: typeof BENCH_NEWS !== 'undefined' ? BENCH_NEWS : [], AI_TOOLS, CODES });
   `, S, { filename: 'bench-headless-class.js' });
   const B = S.__bench, T = S.__texts();
 
@@ -189,7 +189,9 @@ function create({ dir = process.cwd(), notesFile = null } = {}) {
       if (name === 'note_problem') return G.benchNote(a, 'an assistant through the helper (note_problem)');
       if (name === 'get_source' && a.file && a.file !== '@last_test') {       // (any file of the folder, not only an open one)
         const p = findOnDisk(a.file); if (!p) return { error: 'no such file: ' + a.file + ' (looked in ' + W.dir + ')' };
-        const text = readText(p); return { file: path.basename(p), folder: path.dirname(p), top: W.name, lines: text.split('\n').length, text: B._numbered(text, a.from_line || 1, a.to_line) };
+        // (88) for READING, a file that is UTF-8 is shown as its characters (it showed each byte: a diagram character came as three)
+        let text = readText(p); try { text = new TextDecoder('utf-8', { fatal: true }).decode(Buffer.from(text, 'latin1')).replace(/^\uFEFF/, ''); } catch (e) {}
+        return { file: path.basename(p), folder: path.dirname(p), top: W.name, lines: text.split('\n').length, text: B._numbered(text, a.from_line || 1, a.to_line) };
       }
       const r = await B.call(name, a);
       return r;

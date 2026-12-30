@@ -107,6 +107,17 @@ const AI_TOOLS = [
     inputSchema: { type: 'object', properties: { text: { type: 'string', description: 'what you did, what you expected, what happened' }, kind: { type: 'string', enum: ['wrong', 'confusing', 'missing', 'slow', 'wish'] }, tool: { type: 'string', description: 'the tool or part of the app it is about' } }, required: ['text'] } },
 ];
 
+// (v267-pre10) CHARACTERS BY THEIR CODE. Seen 30 Dec 2026: an AI in a chat program could not send the Parallax font's diagram characters
+// (U+F000..) through a tool call - they were dropped on the way, so a schematic arrived as wires with no parts - and a result did not show
+// them either. With codes: true in a call, every text IN may write any character as \u{F017}, and every character a model may not see in
+// the RESULT (the private-use ones and the controls) comes back written that way. Nothing is touched without codes: true.
+const CODES = {
+  into(v) { return typeof v === 'string' ? v.replace(/\\u\{([0-9a-fA-F]{1,6})\}/g, (m, h) => { const n = parseInt(h, 16); return n <= 0x10FFFF && !(n >= 0xD800 && n <= 0xDFFF) ? String.fromCodePoint(n) : m; })
+    : Array.isArray(v) ? v.map(CODES.into) : v && typeof v === 'object' && !ArrayBuffer.isView(v) ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, CODES.into(x)])) : v; },
+  out(v) { return typeof v === 'string' ? v.replace(/[\uE000-\uF8FF]/g, c => '\\u{' + c.codePointAt(0).toString(16).toUpperCase() + '}')
+    : Array.isArray(v) ? v.map(CODES.out) : v && typeof v === 'object' && !ArrayBuffer.isView(v) ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, k === 'image' ? x : CODES.out(x)])) : v; },
+  prop: { type: 'boolean', description: 'true: any text you send may write a character by its code as \\u{F017} (the diagram characters of a schematic MUST be sent so if your program drops them), and the result writes those characters the same way so you can read them' },
+};
 class BenchCore {
   _numbered(text, a = 1, b) {
     const L = text.split('\n'); b = Math.min(L.length, b || L.length);
@@ -869,4 +880,4 @@ function ranShort(res, asked) {
   const n = x => Number(x).toLocaleString('en-US');
   return { ranShort: `STOPPED EARLY at the 20 second limit: the run is at clock ${n(res.clocks)}${asked ? `, of the ${n(asked)} asked for` : ''}. Nothing is lost - continue_run carries on from here.` };
 }
-if (typeof module !== 'undefined' && module.exports) module.exports = { BenchCore, AI_TOOLS, ranShort, xinfreqOf };
+if (typeof module !== 'undefined' && module.exports) module.exports = { BenchCore, AI_TOOLS, CODES, ranShort, xinfreqOf };

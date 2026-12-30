@@ -456,6 +456,7 @@ const PIPES = {
     await unit('./toolscol-checks.js')(ctx, DIST, check);     // (v264-pre5) the Tools column comes when it is asked for: the switch goes by what is seen; no pane shown is no bar
     await unit('./mapshare-checks.js')(ctx, DIST, check);     // (v265-pre3) with the app map open, the stopped cog's state is the map's lower part: one side column
     await unit('./memstill-checks.js')(ctx, DIST, check);     // (v265-pre4) a Memory window stands still: the names' column at all times, the bytes standing through a move, the scroll bar
+    await unit('./codes-checks.js')(ctx, DIST, check);    // (v267-pre10) any character into the editor: codes: true (a character written \\u{F017}, in and out), bench_open { path }
     await unit('./look-checks.js')(ctx, DIST, check);     // (v267-pre5) look: what the person sees, for an AI - the map, the faults, a window's words, the picture on their leave; the write-watch for an AI
     await unit('./fields-checks.js')(ctx, DIST, check);     // (v260-pre33) the fields a value is typed into: the panel's on the Virtual chips, the Memory address, the number fields
     await unit('./shortscreen-checks.js')(ctx, DIST, check);     // (v260-pre38) batch 4: the top bar at 1280, the panel's 45%, a strip window's "?"

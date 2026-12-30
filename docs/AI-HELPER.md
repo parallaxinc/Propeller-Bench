@@ -191,3 +191,9 @@ window, and only when the look itself is the question.
 log; `cogs`, `value`, `mask`, `every`); `live_p2 { action: "writes" }` returns what was caught: the cog, file and line,
 the value written and what it was. Both Virtual chips.
 
+## Any character, whatever your AI program drops
+
+Some AI programs drop the Parallax font's diagram characters (the part symbols of a schematic, U+F000 and up) on the way into a tool call, and do not show them in a result. Two ways round it, from helper 88:
+
+- `codes: true` in any call: a character may be written by its code as `\u{F017}` in any text sent, and the result writes those characters the same way. Nothing is changed without it.
+- `bench_open { path }`: a file on the computer goes into the editor, read by the helper; nothing of it passes through the AI.
