@@ -537,7 +537,8 @@ NOT in your private runs: the DEBUG windows' PC_KEY / PC_MOUSE replies, and the 
 - A NAME IN THE PANEL GOES TO THE MEMORY WINDOW (v268), on the three chips alike: a variable's or a pointer's to the
   hub's bytes; in a PASM cog a register's - a DAT label that is in the cog, or one of the cog's own (PAR, OUTA,
   PTRA...) - to THAT COG'S REGISTERS (the row's menu goes there too). What was gone to is marked by a wave of
-  brightness until the next press (in the hub its name at the right too; among a cog's registers the long alone),
+  brightness until the next press (in the hub its name at the right too; among a cog's registers the long alone)
+  and written IN THE COLOUR THE SYMBOL HAS IN THE CODE, all of it - a byte, a word, a long, the whole of an array -
   and the view moves only as far as it must: nothing if the value is on lines 4 to 12, else to line 4 or 12.
 - THE CODE: a right click gives its own menu - Cut, Copy, Paste, Select all (with nothing selected, Cut and Copy
   take the cursor's line); in a run, on a variable's name, the value's entries stand over them. The Menu
@@ -2100,7 +2101,9 @@ cogs run on while one is stopped. Hovering a name shows its value read from the 
 runs too, live; a local when a cog is stopped in its method, and also while everything runs: the cog that is in
 that method is held for a moment (some tens of milliseconds) to find its frame, and if the method is the one the cog
 was started with (a COGNEW'd method's own locals, or the first method's) it is read live after that without holding. Pause stops every Spin cog at the statement it comes to
-next (a cog inside a long WAITCNT stops when that ends). Shift+click on Debug starts it stopped at the program's
+next (a cog inside a long WAITCNT stops when that ends). A press on the NUMBER of a cog that is not paused pauses
+that cog alone and shows it - a Spin cog at its next statement, a PASM cog at its watch - and leaves the others as
+they are (v268): a cog that a Step has started is reached so, without Continue and Pause. Shift+click on Debug starts it stopped at the program's
 first statement. Pins shows INA as the debugger's cog reads it (the 32 pins' real levels, whoever drives them; read
 again ten times a second, a pin that changed lit) and captures samples of all 32 pins (taken in the debugger's own cog, exactly evenly spaced, 24 clocks apart at
 the least): as many as the list beside Capture says - 200 unless changed, 10 up to what the P1's memory holds beside the
@@ -2359,7 +2362,8 @@ and real_board { action: step, kind: solve } - count: 0 works the whole line and
 - A NAME IN THE PANEL GOES TO THE MEMORY WINDOW (v268), on the three chips alike: a variable's or a pointer's to the
   hub's bytes; in a PASM cog a register's - a DAT label that is in the cog, or one of the cog's own (PAR, OUTA,
   PTRA...) - to THAT COG'S REGISTERS (the row's menu goes there too). What was gone to is marked by a wave of
-  brightness until the next press (in the hub its name at the right too; among a cog's registers the long alone),
+  brightness until the next press (in the hub its name at the right too; among a cog's registers the long alone)
+  and written IN THE COLOUR THE SYMBOL HAS IN THE CODE, all of it - a byte, a word, a long, the whole of an array -
   and the view moves only as far as it must: nothing if the value is on lines 4 to 12, else to line 4 or 12.
 - THE CODE: a right click gives its own menu - Cut, Copy, Paste, Select all (with nothing selected, Cut and Copy
   take the cursor's line); in a run, on a variable's name, the value's entries stand over them. The Menu

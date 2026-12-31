@@ -1,5 +1,5 @@
 {
- "at": "2026-12-31T13:18:54.496Z",
+ "at": "2026-12-31T14:40:04.904Z",
  "by": "tests/fast.js",
  "units": [
   {
@@ -11,14 +11,14 @@
   {
    "name": "smoke",
    "kind": "program",
-   "s": 4.4,
+   "s": 4.3,
    "checks": 2
   },
   {
    "name": "editor",
    "kind": "section",
-   "s": 3.9,
-   "checks": 77
+   "s": 7.2,
+   "checks": 78
   },
   {
    "name": "sdcard-checks",
@@ -95,19 +95,19 @@
   {
    "name": "p1-realdebug-checks",
    "kind": "module",
-   "s": 201.1,
+   "s": 186.4,
    "checks": 43
   },
   {
    "name": "board-ai-checks",
    "kind": "module",
-   "s": 141,
+   "s": 138.7,
    "checks": 37
   },
   {
    "name": "values-checks",
    "kind": "module",
-   "s": 50,
+   "s": 50.7,
    "checks": 34
   },
   {
@@ -125,19 +125,19 @@
   {
    "name": "rdview-checks",
    "kind": "module",
-   "s": 6.6,
+   "s": 7.1,
    "checks": 5
   },
   {
    "name": "values-ai-checks",
    "kind": "module",
-   "s": 0.7,
+   "s": 1.8,
    "checks": 2
   },
   {
    "name": "p1-sreg-checks",
    "kind": "module",
-   "s": 23,
+   "s": 26.5,
    "checks": 16
   },
   {
@@ -413,7 +413,7 @@
   {
    "name": "p1-spin-checks",
    "kind": "module",
-   "s": 13.5,
+   "s": 14.9,
    "checks": 18
   },
   {
@@ -497,7 +497,7 @@
   {
    "name": "frontdoor-checks",
    "kind": "module",
-   "s": 4.2,
+   "s": 5,
    "checks": 6
   },
   {
@@ -545,7 +545,7 @@
   {
    "name": "p1-pasmdebug-checks",
    "kind": "module",
-   "s": 112.1,
+   "s": 122.1,
    "checks": 20
   },
   {
@@ -587,7 +587,7 @@
   {
    "name": "p1-watchpool-checks",
    "kind": "module",
-   "s": 77.5,
+   "s": 86.3,
    "checks": 7
   },
   {
@@ -677,7 +677,7 @@
   {
    "name": "mempoke-checks",
    "kind": "module",
-   "s": 39.5,
+   "s": 40.3,
    "checks": 2
   },
   {
@@ -1007,8 +1007,8 @@
   {
    "name": "names-memory-checks",
    "kind": "module",
-   "s": 46.6,
-   "checks": 63
+   "s": 50.3,
+   "checks": 67
   },
   {
    "name": "appmap-profile-checks",
@@ -1103,13 +1103,13 @@
   {
    "name": "lane-2-values-checks",
    "kind": "module",
-   "s": 95.3,
+   "s": 96.4,
    "checks": 75
   },
   {
    "name": "lane-2-panels-checks",
    "kind": "module",
-   "s": 36,
+   "s": 37.5,
    "checks": 24
   },
   {
@@ -1133,8 +1133,8 @@
   {
    "name": "lane-3-debugger-checks",
    "kind": "module",
-   "s": 1156.3,
-   "checks": 164
+   "s": 1336.4,
+   "checks": 167
   },
   {
    "name": "lane-6-keys-checks",
@@ -1145,14 +1145,14 @@
   {
    "name": "lane-4-comfort-checks",
    "kind": "module",
-   "s": 208.3,
+   "s": 199.4,
    "checks": 56
   },
   {
    "name": "lane-2-codemenu-checks",
    "kind": "module",
-   "s": 17.3,
-   "checks": 19
+   "s": 19.2,
+   "checks": 22
   },
   {
    "name": "lane-2-widebox-checks",
@@ -1187,19 +1187,19 @@
   {
    "name": "p1-livemem-checks",
    "kind": "module",
-   "s": 30.8,
+   "s": 49.1,
    "checks": 7
   },
   {
    "name": "memstill-checks",
    "kind": "module",
-   "s": 19.5,
+   "s": 19.8,
    "checks": 18
   },
   {
    "name": "fieldplace-checks",
    "kind": "module",
-   "s": 29.1,
+   "s": 29.7,
    "checks": 5
   },
   {
@@ -1223,13 +1223,13 @@
   {
    "name": "press-checks",
    "kind": "module",
-   "s": 27.3,
+   "s": 27.2,
    "checks": 21
   },
   {
    "name": "lane-8-guide-checks",
    "kind": "module",
-   "s": 331,
+   "s": 333.5,
    "checks": 83
   },
   {
@@ -1241,7 +1241,7 @@
   {
    "name": "dbgcol-checks",
    "kind": "module",
-   "s": 15.2,
+   "s": 15.6,
    "checks": 21
   },
   {

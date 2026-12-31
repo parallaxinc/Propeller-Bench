@@ -154,7 +154,11 @@ function setupValues({ ed, $, vp2 }) {
       own.sort((a, b) => (b === sel) - (a === sel));
       const g = own.length ? snap.cogs[own[0]] : null;
       if (!g && res) return null;                                      // (RES is registers only: nothing in hub)
-      return made(g, own[0], e[1], res ? -1 : e[0]);
+      // (v268-pre13; found by the check of Show in Memory) A P1 WORD OR LONG LINE IS ALIGNED, AND THE MAP GIVES ITS PLACE BEFORE THE FILL: "lg long
+      // $89ABCDEF" after three bytes and a word was shown two bytes early (lg = $CDEF0000, hub $0022 for $0024). The line's place is rounded up to
+      // its own size - an instruction's and a RES's to a long - as the compiler does it (objects begin on a long, so the hub address tells).
+      const d0 = dataLine(ed.buf.lines[line0] || ''), al = res || !d0 || !d0.items[0] || d0.items[0].file ? 4 : d0.items[0].size || 1, pad = (al - (res ? e[1] : e[0]) % al) % al;
+      return made(g, own[0], e[1] + pad, res ? -1 : e[0] + pad);
     }
     const m = B.lineMap; if (!m || !m.sites) return null;
     const fi = m.files.findIndex(f => lower(f) === lower(file)); if (fi < 0) return null;
@@ -568,7 +572,7 @@ function setupValues({ ed, $, vp2 }) {
           if (plainName && dl.label && place && dl.items[0] && !dl.items[0].file) { const it0 = dl.items[0], w = place.where(0), v0 = dataText(place, it0), lab = text.slice(dl.label.s, dl.label.e);
             const tot = dl.items.every(x => !x.str && !x.file && !x.res && x.size === it0.size) ? dl.items.reduce((n, x) => n + x.count, 0) : 1, inHub = w.hub >= 0 && place.cog < 0 && !res;
             const vAll = tot > 1 ? `[${tot}] ` + dl.items.slice(0, 4).map(x => dataText(place, x)).filter(x => x !== null).join(', ') + (dl.items.length > 4 ? ', \u2026' : '') : v0;
-            if (v0 !== null) marks.push({ s: dl.label.s, e: dl.label.e, text: vAll, raw: v0, dir: 0, menu: true, key: nameKey(sc, i, 'label', lab), base: 'dec', hub: inHub ? { addr: w.hub, size: it0.size } : null, at: w.hub >= 0 ? w.hub : null, arr: inHub && tot > 1 ? { count: tot, name: lab, open: false } : null }); }
+            if (v0 !== null) marks.push({ s: dl.label.s, e: dl.label.e, text: vAll, raw: v0, dir: 0, menu: true, key: nameKey(sc, i, 'label', lab), base: 'dec', hub: inHub ? { addr: w.hub, size: it0.size } : null, at: w.hub >= 0 ? w.hub : null, atN: it0.size * (tot > 1 ? tot : 1) /* (v268-pre13: how many bytes the label names - Show in Memory marks them all) */, arr: inHub && tot > 1 ? { count: tot, name: lab, open: false } : null }); }
           if (marks.length) lines.set(i, marks);
           continue;
         }
@@ -1019,9 +1023,14 @@ function setupValues({ ed, $, vp2 }) {
       return MN.by.size > 0; },
     at: a => MN.by.get(a) || null, get list() { return MN.list; } };
   // PBASE / VBASE / DBASE in a cog's panel: the Memory window at that address
-  const memGo = (cog, addr, n, space) => { const s = src(); try { if (s && s.memOpen && s.memOpen(cog, addr, n, space)) { MN.key = ''; return true; } } catch (e) {} say('The Memory window could not be opened there.', 'err'); return false; };
-  document.addEventListener('click', e => { const g = e.target && e.target.closest && e.target.closest('[data-memgo]'); if (!g) return; e.preventDefault(); e.stopPropagation(); const m = e.target.closest('[data-memn]'); memGo(+g.dataset.cog, +g.dataset.memgo, m ? +m.dataset.memn : 0, g.dataset.memsp); }, true);      // (v268-pre8: data-memn - how many bytes the link points to, where it knows: a pointer's long or byte; a variable's extent is the Memory window's names')
-  document.addEventListener('keydown', e => { if (e.key !== 'Enter' && e.key !== ' ') return; const g = e.target && e.target.closest && e.target.closest('[data-memgo]'); if (!g) return; e.preventDefault(); const m = e.target.closest('[data-memn]'); memGo(+g.dataset.cog, +g.dataset.memgo, m ? +m.dataset.memn : 0, g.dataset.memsp); });      // (v268-pre11: data-memsp - the address is a cog's register (cog) or in its LUT (lut), not in the hub)
+  // (v268-pre13; Chip: "could you make the color of the bytes that shimmer the same color as the symbol? ... It would need to work for right-clicks
+  // \"Show in memory\" and clicks in the debugger windows. Needs to work for all three types (virtuals and real p1).") ink: the colour the symbol has in
+  // the code (editor.symbolColor) - the marked bytes are written in it. inkOf(name): by its name, nearest to the line the cog stands at.
+  const inkOf = (name, line, ch) => { try { const nm = String(name || '').trim().replace(/[\[(].*$/, '').replace(/^[@#]+/, ''); return ed.symbolColor ? ed.symbolColor(nm, line, ch, Number.isInteger(ed.debugLine) && ed.debugLine > 0 ? ed.debugLine - 1 : undefined) : ''; } catch (e) { return ''; } };
+  const linkName = g => { const tr = g.tagName === 'TR' ? g : g.closest && g.closest('tr'), e = g.classList && g.classList.contains('sy-name-go') ? g : g.querySelector && g.querySelector('.sy-name-go') || (tr && tr.querySelector('td.n')); return e ? e.textContent : ''; };
+  const memGo = (cog, addr, n, space, ink) => { const s = src(); try { if (s && s.memOpen && s.memOpen(cog, addr, n, space, ink || '')) { MN.key = ''; return true; } } catch (e) {} say('The Memory window could not be opened there.', 'err'); return false; };
+  document.addEventListener('click', e => { const g = e.target && e.target.closest && e.target.closest('[data-memgo]'); if (!g) return; e.preventDefault(); e.stopPropagation(); const m = e.target.closest('[data-memn]'); memGo(+g.dataset.cog, +g.dataset.memgo, m ? +m.dataset.memn : 0, g.dataset.memsp, inkOf(linkName(g))); }, true);      // (v268-pre8: data-memn - how many bytes the link points to, where it knows: a pointer's long or byte; a variable's extent is the Memory window's names')
+  document.addEventListener('keydown', e => { if (e.key !== 'Enter' && e.key !== ' ') return; const g = e.target && e.target.closest && e.target.closest('[data-memgo]'); if (!g) return; e.preventDefault(); const m = e.target.closest('[data-memn]'); memGo(+g.dataset.cog, +g.dataset.memgo, m ? +m.dataset.memn : 0, g.dataset.memsp, inkOf(linkName(g))); });      // (v268-pre11: data-memsp - the address is a cog's register (cog) or in its LUT (lut), not in the hub)
   // A RIGHT CLICK ON A NAME IN THE PROGRAM, while its chip runs or is stopped: Change its value... (the field a double click on its box opens),
   // Show in Memory (the Memory window at its address), Copy its address. The name is read as its Values box is - whether or not Values is on -
   // so the menu says what it found: its value and where it is. Anywhere else, and with no program running, the browser's own menu comes as before.
@@ -1090,9 +1099,9 @@ function setupValues({ ed, $, vp2 }) {
       if (t) { try { await t.act(); } catch (err) { say(escH(err && err.message || err), 'err'); } return; }
       if (b.dataset.w !== undefined && ww) { ww[+b.dataset.w].act(x, y); return; }
       if (k === 'copy' && reg) { try { await navigator.clipboard.writeText(regText); say(name + ' is register ' + regText + ' - copied.', 'ok'); } catch (err) { say(name + ' is register ' + regText + '.', 'ok'); } return; }
-      if (k === 'mem' && reg) { const s = src(); memGo(D.memCog !== undefined && D.memCog !== null ? D.memCog : s.sel() >= 0 ? s.sel() : 0, reg.addr, reg.n || 1, reg.space); return; }      // (v268-pre11: a register of the cog)
+      if (k === 'mem' && reg) { const s = src(); memGo(D.memCog !== undefined && D.memCog !== null ? D.memCog : s.sel() >= 0 ? s.sel() : 0, reg.addr, reg.n || 1, reg.space, D.ink || inkOf(name)); return; }      // (v268-pre11: a register of the cog)
       if (k === 'copy') { const t = hexA(addr); try { await navigator.clipboard.writeText(t); say(name + ' is at hub ' + t + ' - copied.', 'ok'); } catch (err) { say(name + ' is at hub ' + t + '.', 'ok'); } return; }
-      if (k === 'mem') { const s = src(); memGo(D.memCog !== undefined && D.memCog !== null ? D.memCog : s.sel() >= 0 ? s.sel() : 0, addr); return; }
+      if (k === 'mem') { const s = src(); memGo(D.memCog !== undefined && D.memCog !== null ? D.memCog : s.sel() >= 0 ? s.sel() : 0, addr, D.memN > 0 ? D.memN : 0, undefined, D.ink || inkOf(name)); return; }
       await D.set(); });
     return el;
   }
@@ -1169,7 +1178,12 @@ function setupValues({ ed, $, vp2 }) {
     const m = plain(box) ? box : await markAt(pos.line, chAt); if (no !== askNo) return;
     const H = hubOf(m, cog), P = partOf(m, cog), several = !!(m && m.parts && m.parts.length > 1 && P), can = !!H, addr = H && H.addr >= 0 ? H.addr : m && typeof m.at === 'number' ? m.at : null, isArr = !!(m && m.arr && H);
     const head = !m ? `<b>${name.replace(/[&<>]/g, '')}</b> has no value now` : `<b>${name.replace(/[&<>]/g, '')}</b>${m.dot ? ' \u00b7 ' + DOT(pos.line) : m.parts && !P ? ' \u00b7 each cog in its method has its own' : (several ? ' \u00b7 cog ' + P.cog : '') + (m.code ? ': ' : ' = ') + escH(P ? P.text : m.shown === undefined ? m.text : m.shown)}${addr !== null ? ' \u00b7 hub ' + hexA(addr) : ''}`;
-    showMenu({ name, head, can, addr, tail, watch: H && H.addr >= 0 ? { space: 'hub', addr: H.addr, unit: H.size, len: H.size * (isArr && m.arr.count > 0 ? m.arr.count : 1), name, file: src().file(), line: pos.line, ch: w.from.ch } : null, memCog: several ? P.cog : null, setLabel: isArr ? 'Show its elements\u2026' : 'Change its value\u2026',
+    // (v268-pre13; Chip, 31 Dec 2026: "When a right-click \"Show in memory\" is selected, it's only shimmering one byte. In the case of PASM instructions and
+    // LONGs, those are longs. Locals would be longs. VARs could be byte/word/long." - "DAT could be byte/word/long.") THE MENU SAYS HOW MUCH THE NAME IS: a
+    // variable its size times its count, a DAT label its BYTE / WORD / LONG (all of them when it names several), an instruction its long. It gave the
+    // address alone, and the Memory window marked one byte wherever its own list of names did not know the place (DAT, PASM).
+    const memN = H && H.addr >= 0 ? H.size * (m.arr && m.arr.count > 0 ? m.arr.count : 1) : m && typeof m.at === 'number' ? (m.atN > 0 ? m.atN : 4) : 0;
+    showMenu({ name, head, can, addr, memN, ink: inkOf(name, pos.line, chAt), tail, watch: H && H.addr >= 0 ? { space: 'hub', addr: H.addr, unit: H.size, len: H.size * (isArr && m.arr.count > 0 ? m.arr.count : 1), name, file: src().file(), line: pos.line, ch: w.from.ch } : null, memCog: several ? P.cog : null, setLabel: isArr ? 'Show its elements\u2026' : 'Change its value\u2026',
       why: can ? 'Type a new value: ' + FORMS : m && m.code ? 'An instruction is not written from here: the Memory window writes any long' : 'Only a variable in hub memory can be written here: VAR, DAT, a parameter, result or local of a method a cog is in',
       set: async () => {
         if (isArr) { if (!panes.has(ukey(m.key))) { paneToggle(m, { x, y }); if (on) again(); else { const P = panes.get(ukey(m.key)); if (P) { const no = ++readNo, pv = await src().read(snap => paneRead(snap)); if (Array.isArray(pv)) paneShow(pv, no); } } } return; }
@@ -1202,7 +1216,7 @@ function setupValues({ ed, $, vp2 }) {
   function menu(what, x, y, keys) {
     const W = what || {}, name = String(W.name || 'value'), addr = Number.isInteger(W.addr) && W.addr >= 0 ? W.addr : null, size = W.size === 1 || W.size === 2 || W.size === 4 ? W.size : 0, own = typeof W.write === 'function', can = own || (addr !== null && !!size);
     const cog = Number.isInteger(W.cog) ? W.cog : null, text = W.text === undefined || W.text === null ? null : String(W.text);
-    showMenu({ name, addr, reg: W.reg || null, memCog: cog, can, watch: W.watch, head: `<b>${escH(name)}</b>${cog !== null ? ' \u00b7 cog ' + cog : ''}${text !== null ? ' = ' + escH(text) : ''}${addr !== null ? ' \u00b7 hub ' + hexA(addr) : ''}`,
+    showMenu({ name, addr, memN: W.n > 0 ? W.n : size, reg: W.reg || null, memCog: cog, can, watch: W.watch, head: `<b>${escH(name)}</b>${cog !== null ? ' \u00b7 cog ' + cog : ''}${text !== null ? ' = ' + escH(text) : ''}${addr !== null ? ' \u00b7 hub ' + hexA(addr) : ''}`,
       why: can ? 'Type a new value: ' + FORMS : String(W.why || 'It cannot be written from here'),
       set: async () => { const host = document.createElement('div'); host.className = 'val-edit over-all'; const was = String(text || '').replace(/^.*\u2192/, ''), O = overOf(W.over, was); host.style.cssText = O ? O.host : `left:${Math.round(x) - 1}px;top:${Math.round(y) - 9}px;--w:${Math.max(70, String(text || '').length * 8 + 16)}px;--h:17px`; document.body.appendChild(host);      // (v267-pre3, over-all: above every window - it lay UNDER a window that had been brought to the front, so "Change its value..." in a Memory window seemed to do nothing)
         field(host, was, O ? O.css : '', async v => { let ok = false; if (v !== null) { if (own) { try { ok = !!(await W.write(v)); } catch (e) { say(name + ' was not written: ' + escH(e && e.message || e), 'err'); } if (ok) say(name + ' = ' + v + ' - written.', 'ok'); } else ok = await write(addr, size, v, name); } host.remove(); }); } }, x, y, keys);

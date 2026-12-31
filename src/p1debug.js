@@ -1248,6 +1248,26 @@ const P1Debug = (() => {
       this.temp = new Set(this.stmts.keys()); await this._plant();
     }
     async cancelStep() { clearTimeout(this.lazy); this.pausing = false; this.step = null; this.temp = new Set(); await this._plant(); }
+    // (v268-pre13; Chip, 31 Dec 2026: "I can keep hitting \"Step\", but I can never go to Cog 1 or Cog 2 until after I hit \"Continue\" and then \"Pause\"."
+    // - and, offered a press on a running cog's number that pauses that cog alone: "Yes, please do.") ONE COG IS PAUSED, THE OTHERS RUN ON. A Spin cog stops
+    // at the statement it comes to next: every statement's place is planted FOR IT ALONE, as a step's places are - another Spin cog that comes to one is
+    // sent on at once (_status1), which slows it while this waits, so the wait is short. A PASM cog stops at its watch (ppause). A cog that is stopped
+    // already stays as it is. Not there in `wait` ms: the places are taken out again and the answer says why.
+    //   -> true | 'pasm' (a PASM cog with no watch: nothing can stop it) | 'busy' (a step or a look is under way) | 'late' (it came to no statement)
+    async pauseCog(c, wait = 2000) {
+      if (this.stopOf(c)) return true;
+      const till = Date.now() + wait * (this.o.scale || 1), ps = this.pcogs.get(c);
+      if (ps) { if (!ps.probe) return 'pasm'; await this.ppause(c); while (!this.pstopped.has(c) && Date.now() < till && !this.closed) await sleep(15); return this.pstopped.has(c) ? true : 'late'; }
+      if (this.pausing) { while (!this.stopped.has(c) && this.pausing && Date.now() < till && !this.closed) await sleep(15); return this.stopped.has(c) ? true : 'late'; }      // (a Pause stands: it stops as it comes)
+      if (this.step || this.peeking) return 'busy';
+      clearTimeout(this.lazy);
+      const mine = this.step = { cog: c, kind: 'one', accept: () => true };
+      this.temp = new Set(this.stmts.keys()); await this._plant();
+      // (its stop is taken - the step is over - a little before it is in `stopped`: its frames are read first. So it is `stopped` that is waited for.)
+      while (!this.stopped.has(c) && Date.now() < till && !this.closed) await sleep(15);
+      if (this.step === mine) { this.step = null; this.temp = new Set(); await this._plant(); }      // (it did not come: nothing is left in the other cogs' way)
+      return this.stopped.has(c) ? true : 'late';
+    }
     // (v234) THE CENSUS: which Spin cogs run? The kernel tells only of stopped ones. Every statement is planted for a moment and each
     // cog not seen at a stop yet is held as it comes to one, noted (seen) and sent on - a look as Values' first sample is, over the
     // whole program. A cog inside a long WAITCNT does not come by and stays unknown. -> how many new cogs were met

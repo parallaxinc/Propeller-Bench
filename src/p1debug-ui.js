@@ -289,8 +289,14 @@
     // (v262, rules 18 and 19) a cog that stands at a breakpoint of the person's while another cog has the panel has its chip lit (class hit, as on the Virtual chips); under
     // Auto-continue every cog's chip is pressed - to choose whose stops are watched - and one that just stopped and was sent on is lit for a moment
     const chips = (s, note) => { const k = keepOn(), now = performance.now(); return window.spinPanel.cogs([0, 1, 2, 3, 4, 5, 6, 7].map(c => { const q = s.stopOf(c), bp = !!q && c !== sel && (q.pasm ? s.puserAt(q) : s.userAt(q.at, q.cog)), lit = k ? now < flashTill[c] : bp;
-      return c === 7 ? { tip: KERN, cls: 'kern', press: false } : { on: !!q, press: !!q || k, cls: lit ? 'hit' : '', tip: `cog ${c}${s.pcogs.has(c) ? ' (PASM)' : ''}: ${q ? 'paused at ' + (q.file || '?') + ' line ' + (q.line || '?') + (bp && !k ? ' - at a breakpoint' : '') : 'not paused' + (k ? '' : ' - a cog of the real P1 can be shown here only while it is paused')}${k ? (c === sel ? ' - Auto-continue shows this cog\'s stops' : ' - Auto-continue: click to watch this cog\'s stops') : ''}` }; }), sel, note, 'p1d-cogs'); };
-    const chipsWire = () => window.spinPanel.chipsWire(pane, n => { if (!S || (!S.stopOf(n) && !keepOn())) return; setFront(true); sel = n; stepFor = -1; depth = 0; shownAt = ''; render().then(keepGoing, () => {}); });      // (lane 3: the press is the panel's own - src/debugview.js - and is not lost when the panel is drawn anew under it)
+      return c === 7 ? { tip: KERN, cls: 'kern', press: false } : { on: !!q, press: true, act: !q && !k ? 'pause this cog alone - the others run on - and show it here' + (s.pcogs.has(c) ? ' (a PASM cog stops at its watch)' : '') : '', cls: lit ? 'hit' : '', tip: `cog ${c}${s.pcogs.has(c) ? ' (PASM)' : ''}: ${q ? 'paused at ' + (q.file || '?') + ' line ' + (q.line || '?') + (bp && !k ? ' - at a breakpoint' : '') : 'not paused'}${k ? (c === sel ? ' - Auto-continue shows this cog\'s stops' : ' - Auto-continue: click to watch this cog\'s stops') : ''}` }; }), sel, note, 'p1d-cogs'); };
+    // (v268-pre13; Chip: "I can never go to Cog 1 or Cog 2 until after I hit \"Continue\" and then \"Pause\"" - "Yes, please do.") A PRESS ON THE NUMBER OF A COG
+    // THAT IS NOT PAUSED PAUSES THAT COG ALONE AND SHOWS IT: the others are left as they are - running, or stopped where they stand. It did nothing: a real
+    // P1's cog can be shown only while it is stopped, and only Pause - which Continue hides while any cog is stopped - stopped the cogs a Step had started.
+    const pauseOne = n => act(async s => { build.setStatus(`Pausing cog ${n} alone \u2026`, ''); const r = await s.pauseCog(n); if (S !== s) return;
+      if (r === true) { stepped = true; sel = n; stepFor = -1; depth = 0; shownAt = ''; build.setStatus(`Cog ${n} is paused alone; the other cogs are as they were.`, 'ok'); }
+      else build.setStatus(r === 'pasm' ? `Cog ${n} runs PASM with no watch: it stops only at a breakpoint, or at a watch (Shift+click a PASM line's number before Debug).` : r === 'busy' ? 'A step is under way: wait for it to end, or press Pause.' : `Cog ${n} did not stop within two seconds: it runs no Spin (not started, or PASM loaded without the PASM box), or it waits that long. The other cogs run on as before.`, 'err'); });
+    const chipsWire = () => window.spinPanel.chipsWire(pane, n => { if (!S) return; if (!S.stopOf(n) && !keepOn()) { pauseOne(n); return; } setFront(true); sel = n; stepFor = -1; depth = 0; shownAt = ''; render().then(keepGoing, () => {}); });      // (lane 3: the press is the panel's own - src/debugview.js - and is not lost when the panel is drawn anew under it)
     const srcLine = (file, line) => { let t = ''; try { t = (source(file) || '').split(/\r?\n/)[line - 1] || ''; } catch (e) {} return t.replace(/\t/g, '  ').trim(); };
     // (v260-pre33) the marks of what changed last as long as the stop does: a drawing after a value was set, a caller looked at, another cog shown and this one
     // again, took the drawing before for "the last stop" and the yellow went out. marksOf(): the values as they were before this stop's news (seq)
@@ -762,7 +768,7 @@
         return r && moved ? { ...r, again: true } : r;
       },
       names(snap, cog) { const s = S; if (!s) return []; try { return P1DebugView.names(snap, s.map, cog, source); } catch (e) { return []; } },      // (v260-pre7: the Memory window's names)
-      memOpen(cog, addr, n, space) { return memOpen({ space: space === 'cog' ? 'cog' : 'hub', addr, seek: true, n }); },      // (v268-pre11: space 'cog' - a register's name in the panel)
+      memOpen(cog, addr, n, space, ink) { return memOpen({ space: space === 'cog' ? 'cog' : 'hub', addr, seek: true, n, ink }); },      // (v268-pre11: space 'cog' - a register's name in the panel)
       lookup(snap, line, word, at, file) {
         const s = S; if (!s) return null;
         const here = file || vals.file(), U = String(word).toUpperCase(), rest = at && at.e !== undefined && !/Decl_/.test(at.kind || '') ? (at.rest !== undefined ? at.rest : (ed.buf.lines[line] || '').slice(at.e)) : '';

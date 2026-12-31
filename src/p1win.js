@@ -175,6 +175,8 @@ const P1Win = (() => {
   // little before it at the top end), a gap after the eighth, their characters at the right. Used by the P1's Memory
   // window (below) and the P2's (src/syswin.js). o: digits (of an address), store (what was shown last, by window),
   // mark(a, byte) -> { cls: [...], tip: [...] } for what a window marks. A cell's data-i is its byte's place from v.addr.
+  // (v268-pre13) a symbol's colour as a style attribute for the value it marks: only a plain colour of the theme's is taken (#rgb.. or rgb(..)), else nothing
+  const inkCss = c => typeof c === 'string' && /^(#[0-9a-fA-F]{3,8}|rgba?\([\d\s.,%]+\))$/.test(c) ? ` style="color:${c}"` : '';
   function hubBytes(v, o) {
     const off = Math.max(0, Math.min(256, ((v.at === undefined ? v.addr : v.at) - v.addr) & ~15)), first = v.addr + off, key = v.cog + 'hub' + v.addr;
     let P = o.store[key]; if (!P || P.t !== v.t) o.store[key] = P = { t: v.t, base: P ? P.last : null, last: v.longs };
@@ -200,6 +202,9 @@ const P1Win = (() => {
     // read twice a second (a stopped Virtual chip is drawn once). Now the markup is the same from drawing to drawing, so the element and its animation
     // go on untouched; a wave that is made new is set on the page's own clock by the window (src/syswin.js draw: startTime 0).
     const wave = w => `<i class="sy-wave"${w ? ' style="width:' + w + 'px"' : ''}></i>`;
+    // (v268-pre13; Chip: "could you make the color of the bytes that shimmer the same color as the symbol? That would make it way more clear.") THE MARKED
+    // BYTES ARE WRITTEN IN THE SYMBOL'S OWN COLOUR (G.ink - the colour it has in the code), every one of them, and its name at the right too.
+    const gInk = G ? inkCss(G.ink) : '';
     for (let r = 0; r < 16; r++) {
       h += `<tr><td class="sy-ma">${fmt(first + r * 16)}</td>`; let txt = ''; const rowNames = [], r0 = v.addr + off + r * 16, gRow = G && gA < r0 + 16 && gB > r0;
       for (let k = 0; k < 16; k++) {
@@ -207,7 +212,7 @@ const P1Win = (() => {
         const nv = named ? N.at(a) : null; let ntip = '';
         if (nv) { const e = nv.e, el = Math.floor(nv.i / e.size), b0 = nv.i % e.size === 0, at0 = a - (nv.i % e.size) - v.addr; let x = 0, ok = at0 >= 0 && at0 + e.size <= v.longs.length * 4; if (ok) for (let q = e.size - 1; q >= 0; q--) x = x * 256 + by(v.longs, at0 + q);
           const nm = e.name + (e.count > 1 ? `[${el}]` : ''), sv = e.size === 4 ? x | 0 : x; ntip = `${nm}: ${{ 1: 'byte', 2: 'word', 4: 'long' }[e.size]} ${e.kind === 'VAR' ? 'VAR of ' + e.of : e.kind + ' of ' + e.of}${e.depth ? ' (a caller, ' + e.depth + ' up)' : ''}` + (ok ? ` = ${sv} ($${(x >>> 0).toString(16).toUpperCase().padStart(e.size * 2, '0')})` : '');
-          if (nv.i === 0 || k === 0) rowNames.push(`<span class="k-${e.kind === 'VAR' ? 'v' : 'l'}${gRow && e === gE ? ' go' : ''}" title="${esc(ntip)}">${nv.i === 0 ? '' : '\u2026'}${esc(e.name)}${e.count > 1 ? '[' + e.count + ']' : ''}${gRow && e === gE ? wave(0) : ''}</span>`);
+          if (nv.i === 0 || k === 0) rowNames.push(`<span class="k-${e.kind === 'VAR' ? 'v' : 'l'}${gRow && e === gE ? ' go' : ''}"${gRow && e === gE ? gInk : ''} title="${esc(ntip)}">${nv.i === 0 ? '' : '\u2026'}${esc(e.name)}${e.count > 1 ? '[' + e.count + ']' : ''}${gRow && e === gE ? wave(0) : ''}</span>`);
           (m || (m = {})).cls = (m.cls || []).concat(['nm', e.kind === 'VAR' ? 'nm-v' : 'nm-l', b0 ? 'nm0' : '', nv.i % e.size === e.size - 1 ? 'nm1' : '', nv.i === 0 ? 'nmA' : '']); }
         // (v268-pre3; Chip, 30 Dec 2026: "Why, when a variable is selected that begins in a column after the divider space does the outline box contain
         // an extra chr space before the value?") THE SPACE BETWEEN THE TWO EIGHTS IS A CELL OF ITS OWN. It was the +8 byte's own left padding, so
@@ -216,9 +221,9 @@ const P1Win = (() => {
         // only where the variable runs across it (the +8 byte is not its first), so a variable is still joined as wide as it is.
         if (k === 8) h += `<td class="gp${nv && nv.i > 0 ? ' nm' + (nv.e.kind === 'VAR' ? ' nm-v' : '') : ''}"></td>`;
         let wv = ''; if (gRow && a >= gA && a < gB && (k === 0 || a === gA)) { const c = Math.min(16 - k, gB - a); wv = wave(c * 21 + (k < 8 && k + c > 8 ? 11 : 0)); }      // (a byte's cell is 21 px, the space between the eights 11)
-        const cls = [ch ? 'ch' : '', wv ? 'go' : ''].concat(m && m.cls || []).filter(Boolean).join(' ');
+        const inG = gRow && a >= gA && a < gB, cls = [ch ? 'ch' : '', wv ? 'go' : '', inG && gInk ? 'goc' : ''].concat(m && m.cls || []).filter(Boolean).join(' ');
         const tip = [ntip, `${m && m.what || 'hub'} ${fmt(a)}`, `$${h2(val)} = ${val}${val >= 32 && val < 127 ? ' = "' + String.fromCharCode(val) + '"' : ''}`, `the long here: ${hex(v.longs[j >> 2])}` + (j & 3 ? ` (its byte ${j & 3})` : ''), ch ? `was $${h2(was)} at the last update` : ''].concat(m && m.tip || []).filter(Boolean).join('\n');
-        h += `<td class="${cls}" data-i="${j}" title="${esc(tip)}">${wv}${h2(val)}</td>`; txt += val >= 32 && val < 127 ? String.fromCharCode(val) : '·';
+        h += `<td class="${cls}" data-i="${j}"${inG ? gInk : ''} title="${esc(tip)}">${wv}${h2(val)}</td>`; txt += val >= 32 && val < 127 ? String.fromCharCode(val) : '·';
       }
       h += `<td class="sy-mt">${esc(txt)}</td>` + (N ? `<td class="sy-mn">${rowNames.join(' ')}</td>` : '') + '</tr>';
     }
@@ -245,6 +250,7 @@ const P1Win = (() => {
     const name = a => hub ? '' : a >= 0x1F0 ? SPR[a - 0x1F0] : v.spin && SPIN_REG[a] ? SPIN_REG[a] : (v.names && v.names[a]) || '';
     const ptrAt = a => !hub || !v.ptrs ? '' : Object.keys(v.ptrs).filter(k => (v.ptrs[k] & ~3) === a).join(', ');
     const GO = !hub && typeof window !== 'undefined' && window.spin2memGo && window.spin2memGo.kind === 'p1mem' && window.spin2memGo.cog === v.cog && window.spin2memGo.space === 'cog' ? window.spin2memGo : null;
+    const goInk = GO ? inkCss(GO.ink) : '';
     let h = '<table class="sy-mem"><tr><th></th>' + [0, 1, 2, 3, 4, 5, 6, 7].map(i => `<th>+${hub ? (i * 4).toString(16).toUpperCase() : i}</th>`).join('') + (hub ? '<th>bytes</th>' : '') + '</tr>';
     for (let r = 0; r < 16; r++) {
       h += `<tr><td class="sy-ma">${fmt(at(r * 8))}</td>`;
@@ -259,7 +265,7 @@ const P1Win = (() => {
         const tip = [`${hub ? (rom ? 'ROM' : 'hub RAM') : 'cog register'} ${fmt(a)}${n ? ' (' + n + ')' : ''}`, un ? (un === 'spr' ? 'Not read while the cog runs: PAR, CNT, INA and INB give nothing when another instruction reads them for the debugger. Pause the cog to see them.' : un === 'phs' ? 'Not read while its counter runs: what would be read is the RAM under the register, not the count. Pause the cog to see it.' : 'Not read yet: the cog reads a register for the debugger each time it passes its watch' + (v.live ? ' on line ' + v.live.line : '') + '.') : `${hex(val)} = ${val >>> 0} = ${val | 0}`, !un && !hub && a >= 0x1F0 ? 'as the cog reads it (the register itself, not the RAM under it)' : '',
           ch ? `was ${hex(was)} at the last update` : '', isPc ? 'the PC is here' : '',
           pl ? `A ${pl.watch ? 'watch' : 'breakpoint'} is here. Shown is your program's instruction; the cog holds ${hex(pl.raw)}, the debugger's jump, until the ${pl.watch ? 'watch' : 'breakpoint'} is taken away.` : '', own ? 'The debugger\'s own: its monitor' + (v.own[0] < 0x1E1 ? ' and the watch\'s stub' : '') + ', in registers your program does not use.' : '', pt ? `cog ${v.cog}'s ${pt} point${pt.includes(',') ? '' : 's'} here` : ''].filter(Boolean).join('\n');
-        h += `<td class="${cls}" data-i="${i}" title="${esc(tip)}">${gone ? '<i class="sy-wave"></i>' : ''}${un ? '--------' : (val >>> 0).toString(16).toUpperCase().padStart(8, '0')}</td>`;
+        h += `<td class="${cls}" data-i="${i}"${gone ? goInk : ''} title="${esc(tip)}">${gone ? '<i class="sy-wave"></i>' : ''}${un ? '--------' : (val >>> 0).toString(16).toUpperCase().padStart(8, '0')}</td>`;
         if (hub) for (let b = 0; b < 4; b++) { const c = (val >>> (8 * b)) & 255; txt += c >= 32 && c < 127 ? String.fromCharCode(c) : '·'; }
       }
       h += (hub ? `<td class="sy-mt">${esc(txt)}</td>` : '') + '</tr>';
@@ -528,5 +534,5 @@ const P1Win = (() => {
     W.VCFG = vm ? `${VMODE[vm]} \u00b7 ${vc >>> 28 & 1 ? 'four' : 'two'} colours \u00b7 VGroup ${vc >>> 9 & 3} \u00b7 VPins ${bin(vc & 0xFF, 8)}` : 'video off';
     if (vm) W.VSCL = `PixelClocks ${(vs >>> 12 & 255) || 256}, FrameClocks ${(vs & 0xFFF) || 4096}`;
     return W; }
-  return { KINDS, RENDER: { p1ctr: ctrHtml, p1vid: vidHtml, p1hub: hubHtml, p1mem: memHtml, p1exec: execHtml }, spinOp, STRIP, hz, modeName, hubBytes, sprWords };
+  return { KINDS, RENDER: { p1ctr: ctrHtml, p1vid: vidHtml, p1hub: hubHtml, p1mem: memHtml, p1exec: execHtml }, spinOp, STRIP, hz, modeName, hubBytes, inkCss, sprWords };
 })();

@@ -227,6 +227,7 @@ const SysWin = (() => {
     if (!P || P.t !== v.t) { memPrev[key] = P = { t: v.t, base: P ? P.last : null, last: v.longs }; }
     const base = P.base, name = a => hub || v.space === 'lut' ? '' : SPECIAL[a] || '';
     const GO = !hub && typeof window !== 'undefined' && window.spin2memGo && window.spin2memGo.kind === 'mem' && window.spin2memGo.cog === v.cog && window.spin2memGo.space === v.space ? window.spin2memGo : null;
+    const goInk = GO && typeof P1Win !== 'undefined' && P1Win.inkCss ? P1Win.inkCss(GO.ink) : '';
     const at = i => v.addr + i * step, fmt = a => hub ? hex(a, 5) : hex(v.space === 'lut' ? a + 0x200 : a, 3);      // (v228-pre3: the LUT by its addresses $200..$3FF, as code in it and the debugger name them)
     let h = '<table class="sy-mem"><tr><th></th>' + [0, 1, 2, 3, 4, 5, 6, 7].map(i => `<th>+${hub ? (i * 4).toString(16).toUpperCase() : i}</th>`).join('') + (hub ? '<th>bytes</th>' : '') + '</tr>';
     for (let r = 0; r < 16; r++) {
@@ -240,7 +241,7 @@ const SysWin = (() => {
         const n = name(a), cls = [ch ? 'ch' : '', isPc ? 'pc' : '', isPtr ? 'ptr' : '', n ? 'nm' : '', gone ? 'go' : ''].filter(Boolean).join(' ');
         const tip = [`${hub ? 'hub' : v.space === 'lut' ? 'LUT' : 'cog register'} ${fmt(a)}${n ? ' (' + n + ')' : ''}${v.space === 'lut' ? ' - RDLUT / WRLUT address ' + hex(a, 3) : ''}`, `${hex(val)} = ${val >>> 0} = ${val | 0}`,
           ch ? `was ${hex(was)} at the last update` : '', isPc ? 'the PC is here' : '', isPtr ? ((v.ptra & 0xFFFFC) === a ? 'PTRA points here' : 'PTRB points here') : ''].filter(Boolean).join('\n');
-        h += `<td class="${cls}" data-i="${i}" title="${esc(tip)}">${gone ? '<i class="sy-wave"></i>' : ''}${(val >>> 0).toString(16).toUpperCase().padStart(8, '0')}</td>`;
+        h += `<td class="${cls}" data-i="${i}"${gone ? goInk : ''} title="${esc(tip)}">${gone ? '<i class="sy-wave"></i>' : ''}${(val >>> 0).toString(16).toUpperCase().padStart(8, '0')}</td>`;
         if (hub) for (let b = 0; b < 4; b++) { const c = (val >>> (8 * b)) & 255; txt += c >= 32 && c < 127 ? String.fromCharCode(c) : '·'; }
       }
       h += (hub ? `<td class="sy-mt">${esc(txt)}</td>` : '') + '</tr>';
@@ -926,7 +927,7 @@ const SysWin = (() => {
       if (mem && m && m.seek && (kind === 'mem' || kind === 'p1mem') && m.addr >= 0 && (m.space === 'hub' || m.space === 'cog' || (m.space === 'lut' && kind === 'mem'))) {
         const sp = m.space, per = sp === 'hub' ? 16 : 8, want = c >= 0 && c <= 7 ? c : cog, row = (m.addr | 0) - (m.addr | 0) % per, same = isOpen() && mem.space === sp && cog === want, T = mem.addr - mem.addr % per, line = (row - T) / per;
         const top = !same ? row - 7 * per : line < 3 ? row - 3 * per : line > 11 ? row - 11 * per : T, end = sp === 'hub' ? (kind === 'p1mem' ? 0x10000 : 0x80000) - 256 : 0x200 - 128;
-        window.spin2memGo = { kind, cog: want, space: sp, addr: m.addr | 0, n: m.n > 0 ? m.n | 0 : 0 };
+        window.spin2memGo = { kind, cog: want, space: sp, addr: m.addr | 0, n: m.n > 0 ? m.n | 0 : 0, ink: typeof m.ink === 'string' ? m.ink : '' };      // (v268-pre13: ink - the symbol's colour in the code; the marked value is written in it)
         m = { space: sp, addr: Math.max(0, Math.min(end, top)) }; kept = same;
       }
       if (c >= 0 && c <= 7) cog = c;

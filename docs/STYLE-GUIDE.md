@@ -246,6 +246,11 @@ Chip, 23 Dec: "There were probably several places where this was going on. Did y
   - What was jumped to is marked until the next press anywhere - there, and where its name stands. The mark is a
     gentle one that moves (a wave of brightness, 25% up and down, travelling at 45 degrees), never a colour that
     could be read as a state.
+  - The mark is as much as the name is - a byte, a word, a long, all of an array (Chip, 31 Dec: "it's only shimmering
+    one byte ... PASM instructions and LONGs, those are longs. Locals would be longs. VARs could be
+    byte/word/long.") - whichever door led there: a click on the name, a pointer, the menu's entry. And it is
+    WRITTEN IN THE SYMBOL'S OWN COLOUR, the one it has in the code (Chip, 31 Dec: "could you make the color of
+    the bytes that shimmer the same color as the symbol? That would make it way more clear."), on the three chips.
   - The mark's own markup says nothing of time, and it moves by a transform. A window that is drawn again and
     again (a real chip is read twice a second) must leave the mark's element as it is, or the wave starts anew at
     every drawing (Chip, 31 Dec: "This new memory shimmering works haltingly in the real P1 debugger."); a wave
@@ -254,6 +259,9 @@ Chip, 23 Dec: "There were probably several places where this was going on. Did y
     THE COG'S REGISTERS (a DAT label in the cog, the cog's own PAR / OUTA / PTRA...). Where a row is many values
     wide (eight longs), the value alone is marked - no names beside the row (Chip, 31 Dec: "just shimmer the
     register, without the names hanging off to the right (since there could be 8 of them, which is too many)").
+- A NUMBER THAT STANDS FOR A THING THAT COULD BE SHOWN IS NEVER DEAD: where showing it needs a step first (a real
+  P1's cog must be paused to be read), the press takes that step - it pauses that cog alone - and says in its hover
+  that it will (Chip, 31 Dec: "I can never go to Cog 1 or Cog 2 until after I hit "Continue" and then "Pause"").
 - THE STOPPED COG'S STATE IS AT THE LEFT OF THE CODE, ALWAYS (Chip, 30 Dec: "whether or not App Map is active,
   it's on the left"): the App map's lower part when the map is open, a column of its own in the same place when
   it is shut. A thing a person looks for does not change sides with a switch that is about something else.

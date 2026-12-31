@@ -551,6 +551,19 @@ class Spin2Editor {
     });
     this.mm.addEventListener('wheel', e => { e.preventDefault(); this.scroller.scrollTop += e.deltaY * (e.deltaMode === 1 ? this.fontSize * 1.4 : 1); }, { passive: false });
   }
+  // (v268-pre13; Chip, 31 Dec 2026: "could you make the color of the bytes that shimmer the same color as the symbol? That would make it way more clear.")
+  // THE ONE COLOUR A SYMBOL IS DRAWN IN: of the token at (line, ch) - or, with a name alone, of the token that is that name nearest to line `near`
+  // (a local's own method before another's). '' when there is none, or the editor draws plain.
+  symbolColor(name, line, ch, near) {
+    if (this.plain) return '';
+    const flat = t => { const st = this.style(this.kindOf(t)); let f = this._flat(st.fill); if (typeof f !== 'string') f = this._mmColor(st); return typeof f === 'string' ? f : ''; };
+    if (Number.isInteger(line) && this.lex[line] && this.lex[line].tokens) { const t = this.lex[line].tokens.find(t => t.s <= ch && ch < t.e); if (t && !/comment|string/i.test(t.k)) return flat(t); }
+    const want = String(name || '').toLowerCase(); if (!want) return '';
+    const n0 = Number.isInteger(near) ? near : Number.isInteger(line) ? line : 0; let best = null, bd = Infinity;
+    for (let i = 0; i < this.buf.lines.length; i++) { const L = this.lex[i]; if (!L || !L.tokens) continue; const d = Math.abs(i - n0); if (d >= bd) continue; const text = this.buf.lines[i];
+      for (const t of L.tokens) if (t.e - t.s === want.length && !/comment|string/i.test(t.k) && text.slice(t.s, t.e).toLowerCase() === want) { bd = d; best = t; break; } }
+    return best ? flat(best) : '';
+  }
   _mmColor(st) {
     let f = st.fill; if (Array.isArray(f)) f = f[0]; if (f && typeof f === 'object') f = f.color || f[0];
     return typeof f === 'string' ? f : '#c9d1d9';
