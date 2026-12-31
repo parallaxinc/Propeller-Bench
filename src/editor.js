@@ -554,14 +554,23 @@ class Spin2Editor {
   // (v268-pre13; Chip, 31 Dec 2026: "could you make the color of the bytes that shimmer the same color as the symbol? That would make it way more clear.")
   // THE ONE COLOUR A SYMBOL IS DRAWN IN: of the token at (line, ch) - or, with a name alone, of the token that is that name nearest to line `near`
   // (a local's own method before another's). '' when there is none, or the editor draws plain.
-  symbolColor(name, line, ch, near) {
+  // (v268: items 9 and 6 of the list of 31 Dec) opts.kind - what the name is ('VAR', 'local', 'parameter', 'result', 'DAT'): of several tokens of that
+  // name the one of that kind is taken (a VAR and a local of one name are two colours), then the nearest. opts.text - the text of ANOTHER file of the
+  // program, lexed here with its own symbols: a name of a file that is not the open one has its colour too.
+  symbolColor(name, line, ch, near, opts) {
     if (this.plain) return '';
     const flat = t => { const st = this.style(this.kindOf(t)); let f = this._flat(st.fill); if (typeof f !== 'string') f = this._mmColor(st); return typeof f === 'string' ? f : ''; };
-    if (Number.isInteger(line) && this.lex[line] && this.lex[line].tokens) { const t = this.lex[line].tokens.find(t => t.s <= ch && ch < t.e); if (t && !/comment|string/i.test(t.k)) return flat(t); }
+    const O = opts || {}, foreign = typeof O.text === 'string';
+    if (!foreign && Number.isInteger(line) && this.lex[line] && this.lex[line].tokens) { const t = this.lex[line].tokens.find(t => t.s <= ch && ch < t.e); if (t && !/comment|string/i.test(t.k)) return flat(t); }
     const want = String(name || '').toLowerCase(); if (!want) return '';
-    const n0 = Number.isInteger(near) ? near : Number.isInteger(line) ? line : 0; let best = null, bd = Infinity;
-    for (let i = 0; i < this.buf.lines.length; i++) { const L = this.lex[i]; if (!L || !L.tokens) continue; const d = Math.abs(i - n0); if (d >= bd) continue; const text = this.buf.lines[i];
-      for (const t of L.tokens) if (t.e - t.s === want.length && !/comment|string/i.test(t.k) && text.slice(t.s, t.e).toLowerCase() === want) { bd = d; best = t; break; } }
+    const K = String(O.kind || '').toLowerCase(), cls = K === 'var' ? /^var(Decl|Ref)_/ : K === 'dat' ? /^dat(Decl|Ref)_|^labelRef$/ : /^(local|param|result)/.test(K) ? /^local(Decl|Ref)_/ : null, role = /^param/.test(K) ? 'param' : K === 'result' ? 'result' : K === 'local' ? 'local' : '';
+    const n0 = Number.isInteger(near) ? near : Number.isInteger(line) ? line : 0; let best = null, bs = -1, bd = Infinity;
+    const take = (t, text, i) => { if (t.e - t.s !== want.length || /comment|string/i.test(t.k) || text.slice(t.s, t.e).toLowerCase() !== want) return; const sc = cls ? (cls.test(t.k) ? (role && t.role === role ? 3 : 2) : 0) : 1, d = Math.abs(i - n0); if (sc > bs || (sc === bs && d < bd)) { best = t; bs = sc; bd = d; } };
+    if (foreign) { const key = O.text.length + ':' + O.text.slice(0, 64); if (!this._foreign) this._foreign = new Map(); let F = this._foreign.get(key);
+      if (!F || F.text !== O.text) { const lines = O.text.split(/\r?\n/), saved = this.lexer.symbols, toks = []; try { this.lexer.symbols = this.lexer.scanSymbols(lines); let st = this.lexer.initialState(); for (let i = 0; i < lines.length; i++) { const e = this.lexer.lexLine(lines[i], st); st = e.end; toks.push(e.tokens); } } catch (e) {} finally { this.lexer.symbols = saved; }
+        F = { text: O.text, lines, toks }; if (this._foreign.size > 12) this._foreign.clear(); this._foreign.set(key, F); }
+      for (let i = 0; i < F.toks.length; i++) for (const t of F.toks[i] || []) take(t, F.lines[i], i); }
+    else for (let i = 0; i < this.buf.lines.length; i++) { const L = this.lex[i]; if (!L || !L.tokens) continue; const text = this.buf.lines[i]; for (const t of L.tokens) take(t, text, i); }
     return best ? flat(best) : '';
   }
   _mmColor(st) {

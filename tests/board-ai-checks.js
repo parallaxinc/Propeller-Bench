@@ -188,6 +188,10 @@ module.exports = async function boardAiChecks(ctx, DIST, check) {
   const w16 = cap && cap.waves && cap.waves.P16 || '';
   check('real_board: with the breakpoints cleared the program runs (a VAR can be set while it does), and capture with a trigger on P16 gives 200 samples as waves (# high, _ low) that begin at P16\'s change, with the samples where each pin changes; a rate under 24 clocks is refused with the reason',
     c2 && c2.running && setLive && setLive.size === 'long' && /while the program runs/.test(setLive.note) && cap && cap.samples === 200 && w16.length === 200 && /^[#_]+$/.test(w16) && /#/.test(w16) && /_/.test(w16) && cap.trigger_came === true && cap.edges_at_sample.P16.length >= 1 && cap.waves.P17 && capBad && /24 clocks/.test(capBad.error), { c2, cap, capBad });
+  // (v268; item 12 of the list of 31 Dec 2026) pause with a cog: that cog alone
+  const p0 = await T({ action: 'pause', cog: 0 }), p5 = await T({ action: 'pause', cog: 5, ms: 600 });
+  check('real_board: pause with a cog pauses THAT COG ALONE - cog 0 stops at its next statement and the answer says so and where; a cog that was never started is not stopped and the answer says why, the others left as they were',
+    p0 && p0.stopped === true && /that cog alone was paused/.test(p0.note || '') && p0.where && p0.where.line > 0 && p5 && p5.stopped === false && /cog 5 did not stop/.test(p5.note || ''), { p0, p5 });
   const ps = await T({ action: 'pause' });
   const live = await T({ action: 'end_debug' });
   const after = await ev(() => ({ active: spin2p1dbg.active, bar: !document.getElementById('p1d-bar').hidden }));

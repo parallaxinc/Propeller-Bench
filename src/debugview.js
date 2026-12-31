@@ -73,14 +73,14 @@ window.spinPanel = (function () {
     // (data-setrow: a register that is written here but has words or nothing where its decimal would be - the real P1's OUTA, DIRA, CTRA... - has no hex / decimal to turn; a
     // double click, Enter and the menu still open it)
     const rg = regOk(o), rt = rg ? regTip(name, o.reg) : '';      // (v268-pre11: its name goes to the Memory window, at the register)
-    return `<tr${num ? ` data-flip="${fk}"` : o.set ? ' data-setrow' : ''}${o.set ? '' : ` data-why="${esc(why)}"`}><td class="n"${rg ? ` data-memgo="${o.reg & 0x1FF}"${regAt(o.reg)} data-cog="${o.cog}" title="${esc(rt)}"` : ` title="${tip}"`}>${rg ? go('sy-name-go', o.reg & 0x1FF, o.cog, name, rt, regAt(o.reg)) : esc(name)}</td><td class="v${o.set ? ' val set' : ''}${o.changed ? ' changed' : ''}"${o.set ? ` data-set="${o.set}"` : ''}${num || o.set ? ' tabindex="0"' : ''} title="${tip}">${fl ? dec : hx}</td><td class="h" title="${num ? tip : esc(String(o.note))}">${num ? (fl ? hx : dec) : esc(String(o.note))}</td></tr>`; };
+    return `<tr${num ? ` data-flip="${fk}"` : o.set ? ' data-setrow' : ''}${o.set ? '' : ` data-why="${esc(why)}"`}><td class="n"${rg ? ` data-memgo="${o.reg & 0x1FF}"${regAt(o.reg)} data-cog="${o.cog}" title="${esc(rt)}"` : ` title="${tip}"`}>${rg ? go('sy-name-go', o.reg & 0x1FF, o.cog, name, rt, regAt(o.reg)) : esc(name)}</td><td class="v${o.set ? ' val set' : ''}${o.changed ? ' changed' : ''}"${o.set ? ` data-set="${o.set}"` : ''}${num || o.set ? ' tabindex="0"' : ''} title="${tip}">${fl ? dec : hx}</td><td class="h" title="${num ? tip + (o.noteTip ? '&#10;' + esc(String(o.noteTip)) : '') : esc(String(o.noteTip || o.note))}">${num ? (fl ? hx : dec) : esc(String(o.note))}</td></tr>`; };      // (v268: noteTip - the long words of what the short note says, in its hover)
   // (v261, lane 3 - Chip, 24 Dec: "Do it", and the Virtual P1 to have the table too) A DAT LABEL OF A PASM COG, the same row on both Virtual chips: the name, its long in hex, its
   // decimal - or, where the long is an instruction, the instruction - and ITS PLACE IN A COLUMN OF ITS OWN (@$004 in the cog, hub $01234). The decimal stood in one cell with
   // the place ("1 @$004"), so nothing could flip. A value is a value of the panel as any other: one click hex / decimal, a hover, a right click its menu; a label in hub goes to
   // the Memory window by its name and from the menu. labelRow({ name, v, dis, place, hub, cog, changed }) - dis: the instruction's text ('' for data); hub: its hub address.
   const labelRow = o => { const fk = 'dat:' + String(o.name).toLowerCase(), hx = hex(o.v >>> 0), dec = String(o.v | 0), num = !o.dis, fl = num && flipped.has(fk), has = o.hub !== undefined, why = REGWHY;
     const rg = !has && regOk(o), rt = rg ? `${o.name} is at ${o.place} - click: the Memory window, there` : '';      // (v268-pre11: a label in the cog - its name goes to the Memory window, on the cog's registers)
-    const mg = has ? ` data-memgo="${o.hub}" data-memn="4" data-cog="${o.cog}"` : rg ? ` data-memgo="${o.reg & 0x1FF}"${regAt(o.reg)} data-cog="${o.cog}"` : '', tip = esc(`${o.name} = ${hx}${num ? ' (' + dec + ')' : ': ' + o.dis} at ${o.place}` + (o.set ? (num ? TIPSET : ' - double click: change it \u00b7 right click: menu') : (num ? TIPNO : ' - right click: menu') + '. It cannot be changed here: ' + why));
+    const mg = has ? ` data-memgo="${o.hub}" data-memn="${o.n > 0 ? o.n : 4}" data-cog="${o.cog}"` : rg ? ` data-memgo="${o.reg & 0x1FF}"${regAt(o.reg)} data-cog="${o.cog}"` : '', tip = esc(`${o.name} = ${hx}${num ? ' (' + dec + ')' : ': ' + o.dis} at ${o.place}` + (o.set ? (num ? TIPSET : ' - double click: change it \u00b7 right click: menu') : (num ? TIPNO : ' - right click: menu') + '. It cannot be changed here: ' + why));
     return `<tr${num ? ` data-flip="${esc(fk)}"` : ''}${o.set ? '' : ` data-why="${esc(why)}"`}><td class="n"${mg} title="${has ? esc(`${o.name} is at ${o.place} - click: the Memory window, there`) : rg ? esc(rt) : tip}">${has ? go('sy-name-go', o.hub, o.cog, o.name, `${o.name} is at ${o.place} - click: the Memory window, there`) : rg ? go('sy-name-go', o.reg & 0x1FF, o.cog, o.name, rt, regAt(o.reg)) : esc(o.name)}</td><td class="v${o.set ? ' val set' : ''}${o.changed ? ' changed' : ''}"${o.set ? ` data-set="${o.set}"` : ''} tabindex="0" title="${tip}">${fl ? dec : hx}</td>`
       + (num ? `<td class="h" title="${tip}">${fl ? hx : dec}</td>` : `<td class="dis" title="${esc(o.dis)}">${esc(o.dis)}</td>`) + `<td class="h at" title="${tip}">${esc(o.place)}</td></tr>`; };
   // the value's cell for a press anywhere in its row - but on the name, which goes to the Memory window (a name with no address is part of the field's target too)
@@ -179,7 +179,12 @@ window.spinPanel = (function () {
         const pick = () => { if (s === 'virtual' || sideAlive('real')) toFront(s); };
         t.addEventListener('click', pick); new MutationObserver(() => { const on = t.classList.contains('on'); if (on && !was) pick(); was = on; }).observe(t, { attributes: true, attributeFilter: ['class'] }); } };
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', wire); else wire(); }
-  return { esc, hex, packed, head, cogs, line, pointers, row, regRow, labelRow, cell, hold, chipsWire, valueWire, flip, flipped, fkey, p1Frame, fit, edit, num, front, toFront, frontChanged, keyWords, rove, cameBy };
+  // (v268; item 2 of the list of 31 Dec 2026) A LABEL OF SEVERAL LONGS - buf res 8, tab long 1, 2, 3 - IS THE SAME ROW ON THE THREE CHIPS: its name with
+  // [n], its first eight values, its register in the hover, and its name a link to the cog's registers where all n longs are marked. The real P1 had
+  // this row; the two Virtual chips showed such a label as its first long alone. labelMany({ name, count, values, reg, cog, changed })
+  const labelMany = o => { const vals = (o.values || []).slice(0, 8), t = vals.map(x => String(x | 0)).join(', ') + (o.count > vals.length ? ', \u2026' : '');
+    return row({ name: o.name, idx: `[${o.count}]`, reg: o.reg, cog: o.cog, n: o.count, text: t, hx: '', changed: !!o.changed, set: '', tip: `register $${(o.reg >>> 0).toString(16).toUpperCase().padStart(3, '0')}: ${o.count} longs` }); };
+  return { esc, hex, packed, head, cogs, line, pointers, row, regRow, labelRow, labelMany, cell, hold, chipsWire, valueWire, flip, flipped, fkey, p1Frame, fit, edit, num, front, toFront, frontChanged, keyWords, rove, cameBy };
 })();
 if (typeof document !== 'undefined') document.addEventListener('click', e => { const c = e.target && e.target.closest && e.target.closest('.dbg-panel .dbg-cog[role]'), p = c && c.closest('.dbg-panel'); if (!p || !p._cogPress) return;
   // (comfort G: IT ANSWERS AT ONCE) the pressed chip is lit now; its panel follows when the chip has been read (a real P1's first look at a cog took 0.2 s with nothing to show for the press)
@@ -402,7 +407,7 @@ const DebugView = (() => {
         const lm2 = /^([.\w]+)\s*(\w*)/.exec(t.replace(/^DAT\b\s*/i, ''));
         const lab = /^\S/.test(t) && !/^DAT\b/i.test(t) && lm2 && !DIRECTIVES.has(lm2[1].toUpperCase()) ? lm2[1] : null;
         const rest2 = (lab ? t.replace(/^\S+\s*/, '') : t).trim().split(/\s+/)[0] || '';
-        if (lab && site) out.push({ name: lab, hub: site.addr, code: !!rest2 && !/^(BYTE|WORD|LONG|RES|FILE|ORG|ORGH|ORGF|ALIGNW|ALIGNL|FIT)$/i.test(rest2) });
+        if (lab && site) out.push({ name: lab, hub: site.addr, size: /^BYTE$/i.test(rest2) ? 1 : /^WORD$/i.test(rest2) ? 2 : 4 /* (v268, item 4: what the label names - a click marks that much) */, code: !!rest2 && !/^(BYTE|WORD|LONG|RES|FILE|ORG|ORGH|ORGF|ALIGNW|ALIGNL|FIT)$/i.test(rest2) });
         continue;
       }
       let reg = -1;
@@ -420,7 +425,8 @@ const DebugView = (() => {
       }
       const rest = (label ? t.replace(/^\S+\s*/, '') : t).trim().split(/\s+/)[0] || '';
       const code = !!site && !!rest && !/^(BYTE|WORD|LONG|RES|FILE|ORG|ORGH|ORGF|ALIGNW|ALIGNL|FIT)$/i.test(rest);
-      if (label && reg >= 0 && reg < 512) out.push({ name: label, reg, code, res: isRes });
+      const many = code ? 1 : isRes ? Math.max(1, nextReg - reg) : site ? Math.max(1, (site.end - site.addr) >> 2) : 1;      // (v268, item 2: how many longs the label names)
+      if (label && reg >= 0 && reg < 512) out.push({ name: label, reg, code, res: isRes, n: Math.min(many, 0x1F0 - Math.min(reg, 0x1F0)) || 1 });
     }
     return out;
   }
@@ -613,9 +619,10 @@ const DebugView = (() => {
           const names = regNames(labels);
           const hubL = a => { const o = a - d.objBase; return o >= 0 && o + 4 <= d.obj.length ? (d.obj[o] | d.obj[o + 1] << 8 | d.obj[o + 2] << 16 | d.obj[o + 3] << 24) >>> 0 : 0; };
           for (const l of labels.slice(0, 200)) {      // (v261: one row for a label on both Virtual chips - Q.labelRow, above)
-            if (l.hub !== undefined) { const v = hubL(l.hub), dis = l.code && typeof P2Disasm !== 'undefined' ? P2Disasm.disasm(v, { pc: l.hub, prev: hubL(l.hub - 4), names }).text : ''; h += Q.labelRow({ name: l.name, v, dis, place: 'hub ' + hexA(l.hub), hub: l.hub, cog: cog.id, set: 'h:' + l.hub + ':4' }); continue; }
+            if (l.hub !== undefined) { const v = hubL(l.hub), dis = l.code && typeof P2Disasm !== 'undefined' ? P2Disasm.disasm(v, { pc: l.hub, prev: hubL(l.hub - 4), names }).text : ''; h += Q.labelRow({ name: l.name, v, dis, place: 'hub ' + hexA(l.hub), hub: l.hub, n: l.size || 4, cog: cog.id, set: 'h:' + l.hub + ':4' }); continue; }
             const v = cog.regs[l.reg] >>> 0, s = hex(v), key = 'r:' + l.name, was = prev[key]; keep.next[key] = s;
             const dis = l.code && typeof P2Disasm !== 'undefined' ? P2Disasm.disasm(v, { pc: l.reg, prev: l.reg ? cog.regs[l.reg - 1] : null, names }).text : '';
+            if (l.n > 1 && !l.code && l.reg < 0x1F0) { const vals = []; for (let q = 0; q < Math.min(l.n, 8); q++) vals.push(cog.regs[l.reg + q] >>> 0); const sm = vals.join(','), km = 'rm:' + l.name, wm = prev[km]; keep.next[km] = sm; h += Q.labelMany({ name: l.name, count: l.n, values: vals, reg: l.reg, cog: cog.id, changed: wm !== undefined && wm !== sm }); continue; }
             h += Q.labelRow({ name: l.name, v, dis, place: '@' + hexA(l.reg), reg: l.reg, cog: cog.id, changed: was !== undefined && was !== s, set: cog.ctx === 'isr' ? '' : 'p:' + cog.id + ':' + l.reg });
           }
           h += '</table>';
@@ -700,8 +707,8 @@ const DebugView = (() => {
     const fr = c.calls && c.calls.length ? c.calls.map(f => ({ file: f.file, line: f.line, db: f.db, vb: f.vb })) : [{ file: c.loc.file, line: c.loc.line, db: c.dbase, vb: c.vbase }], seen = new Set();
     fr[0] = { file: c.loc.file, line: c.loc.line, db: c.dbase, vb: c.vbase };
     fr.forEach((f, depth) => { const lines = (ctx.source(f.file) || '').split(/\r?\n/), F = frameFor(lines, f.line), obj = String(f.file || '').replace(/^.*[\\/]/, '').replace(/\.spin2$/i, '');
-      if (F && typeof f.db === 'number') for (const v of F.vars) out.push({ addr: (f.db & 0xFFFFF) + v.off, size: v.size, count: v.count || 1, name: v.name, kind: v.kind, of: F.method + '()', depth });
-      if (typeof f.vb === 'number' && !seen.has(f.vb)) { seen.add(f.vb); for (const v of varsOf(lines)) if (!v.lost) out.push({ addr: (f.vb & 0xFFFFF) + v.off, size: v.size, count: v.count || 1, name: v.name, kind: 'VAR', of: obj, depth }); } });
+      if (F && typeof f.db === 'number') for (const v of F.vars) out.push({ addr: (f.db & 0xFFFFF) + v.off, size: v.size, count: v.count || 1, name: v.name, kind: v.kind, of: F.method + '()', depth, file: f.file, line: f.line });
+      if (typeof f.vb === 'number' && !seen.has(f.vb)) { seen.add(f.vb); for (const v of varsOf(lines)) if (!v.lost) out.push({ addr: (f.vb & 0xFFFFF) + v.off, size: v.size, count: v.count || 1, name: v.name, kind: 'VAR', of: obj, depth, file: f.file }); } });
     return out;
   }
   function varInfo(name, bytes, v, where) {

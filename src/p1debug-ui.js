@@ -336,10 +336,10 @@
       if (labs.length) h += Q.head('DAT labels \u00b7', ps.file || '') + '<table>' + labs.map(r => { if (r.ins) { let dis = ''; try { dis = P1Disasm.columns(P1Disasm.disasm(r.value, { names: labNames })).replace(/^\s+/, ''); } catch (e) {} return Q.labelRow({ name: r.name, v: r.value, dis: dis || ' ', place: '@' + hex(r.addr, 3), reg: r.addr, cog: ps.cog, changed: chg('pr' + ps.cog + ':' + r.addr, hex(r.value)), set: 'p:' + ps.cog + ':' + r.addr }); }
         const t = r.values.map(x => String(x | 0)).join(', ') + (r.count > r.values.length ? ', …' : '');
         if (r.count === 1) return Q.labelRow({ name: r.name, v: r.values[0], dis: '', place: '@' + hex(r.addr, 3), reg: r.addr, cog: ps.cog, changed: chg('pr' + ps.cog + ':' + r.addr, t), set: 'p:' + ps.cog + ':' + r.addr });
-        return Q.row({ name: r.name, idx: r.count > 1 ? `[${r.count}]` : '', reg: r.addr, cog: ps.cog, n: r.count, text: t, hx: r.count === 1 ? hex(r.values[0]) : '', changed: chg('pr' + ps.cog + ':' + r.addr, t), set: r.count === 1 ? 'p:' + ps.cog + ':' + r.addr : '', tip: `register ${hex(r.addr, 3)}${r.count > 1 ? ': ' + r.count + ' longs' : ''}` }); }).join('') + '</table>';
+        return Q.labelMany({ name: r.name, count: r.count, values: r.values, reg: r.addr, cog: ps.cog, changed: chg('pr' + ps.cog + ':' + r.addr, t) }); }).join('') + '</table>';
       // (v260-pre2) the counters' and the video generator's registers say what they are set to, in words (src/p1win.js sprWords), where a bare number stood
-      let words = {}; try { const R = {}; for (const [n, x] of v.spr) R[n] = x; words = P1Win.sprWords(R, (S.bin[0] | S.bin[1] << 8 | S.bin[2] << 16 | S.bin[3] << 24) >>> 0); } catch (e) {}
-      h += `<h4>Registers</h4><table>` + v.spr.map(([n, x]) => Q.regRow(n, hex(x), x, { changed: chg('ps' + ps.cog + ':' + n, hex(x)), note: words[n] ? words[n] : n === 'OUTA' || n === 'DIRA' ? '' : undefined, set: SPRA[n] ? 'p:' + ps.cog + ':' + SPRA[n] : '', reg: SPRALL.indexOf(n) >= 0 ? 0x1F0 + SPRALL.indexOf(n) : undefined, cog: ps.cog })).join('') + '</table>';      // (lane 3: the cog's own registers are spinPanel.regRow's rows, as on the Virtual chips - hex first, one click for decimal, their hovers, the menu)
+      // (v268, item 1) the cog's own registers: the Virtual P1's table (P1DebugView.sprRows) - the same thirteen rows, notes and hovers
+      { const R = {}; for (const [n, x] of v.spr) R[n] = x; h += `<h4>Registers</h4><table>` + P1DebugView.sprRows(R, { cog: ps.cog, freq: (S.bin[0] | S.bin[1] << 8 | S.bin[2] << 16 | S.bin[3] << 24) >>> 0, changed: (n, hx) => chg('ps' + ps.cog + ':' + n, hx), set: n => SPRA[n] ? 'p:' + ps.cog + ':' + SPRA[n] : '' }) + '</table>'; }
       prev = { ...prev, ...next };
       { const back = window.spinPanel.hold(pane); pane.innerHTML = h; pane.hidden = false; drawn = seq; chipsWire(); window.spinPanel.fit(pane); back(); }
       pinsPut();
@@ -767,7 +767,11 @@
         sample(s);
         return r && moved ? { ...r, again: true } : r;
       },
-      names(snap, cog) { const s = S; if (!s) return []; try { return P1DebugView.names(snap, s.map, cog, source); } catch (e) { return []; } },      // (v260-pre7: the Memory window's names)
+      names(snap, cog) { const s = S; if (!s) return []; try { return P1DebugView.names(snap, s.map, cog, source); } catch (e) { return []; } },
+      // (v268, item 8) where a PASM program's name is in the cog that runs it: of a cog that can be read - stopped, or watched - the one asked for, or the shown one first
+      regOf(name, cog) { const s = S; if (!s) return null; const want = String(name || '').toLowerCase(), all = [...s.pstopped.values(), ...[...s.pcogs.values()].filter(ps => ps.probe && !s.pstopped.has(ps.cog))], pick = cog !== null && cog !== undefined ? all.filter(ps => ps.cog === cog) : all.sort((a, b) => (b.cog === sel) - (a.cog === sel));
+        for (const ps of pick) { const L = ps.image && ps.image.lines.find(x => x.label && x.label.toLowerCase() === want); if (L && L.cog >= 0 && L.cog < 0x1F0) return { cog: ps.cog, addr: L.cog, n: L.kind === 'ins' ? 1 : Math.max(1, Math.min(L.longs || 1, 64)) }; } return null; },
+      regNames(snap, cog) { const s = S, ps = s && (s.pstopped.get(cog) || s.pcogs.get(cog)), im = ps && ps.image; if (!im) return null; const names = {}; for (const L of im.lines) if (L.label && L.label[0] !== ':' && names[L.cog] === undefined) names[L.cog] = L.label; return { names, file: s.map.files[im.file] }; },      // (v268, items 3 and 7: every label of the PASM program, an instruction's too)      // (v260-pre7: the Memory window's names)
       memOpen(cog, addr, n, space, ink) { return memOpen({ space: space === 'cog' ? 'cog' : 'hub', addr, seek: true, n, ink }); },      // (v268-pre11: space 'cog' - a register's name in the panel)
       lookup(snap, line, word, at, file) {
         const s = S; if (!s) return null;

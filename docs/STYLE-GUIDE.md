@@ -267,6 +267,16 @@ Chip, 23 Dec: "There were probably several places where this was going on. Did y
 - A NUMBER THAT STANDS FOR A THING THAT COULD BE SHOWN IS NEVER DEAD: where showing it needs a step first (a real
   P1's cog must be paused to be read), the press takes that step - it pauses that cog alone - and says in its hover
   that it will (Chip, 31 Dec: "I can never go to Cog 1 or Cog 2 until after I hit "Continue" and then "Pause"").
+- THE THREE CHIPS SHOW THE SAME THING THE SAME WAY, MADE BY ONE FUNCTION: the P1's Registers table is
+  P1DebugView.sprRows for the Virtual and the real chip; a label's row is spinPanel.labelRow, a label of several
+  longs spinPanel.labelMany, on all three; a cog's register names come to the Memory window through one door
+  (spin2memNames.regs, each chip's regNames). Where two chips drew the same thing with their own code they drifted
+  apart (Chip, 31 Dec: "What else is there in this variable-view code that needs tuning up to be complete or make
+  all three debug types consistent?" - thirteen things). A short note stands beside a value; its long words are in
+  the hover.
+- A NAME'S COLOUR IS FOUND BY WHAT THE NAME IS AND IN ITS OWN FILE (editor.symbolColor with kind and text): a VAR and
+  a local of one name are two colours; a name of another file is lexed there. The tint and the start line of a
+  named value are that colour too - one colour for one thing, not letters by symbol and ground by kind.
 - ONE THING, ONE COLOUR, EVERYWHERE IT IS SHOWN: a watch is the blue of its ring in the code's margin (#4aa3ff) in
   every window that marks its place, a breakpoint the red of its dot (Chip, 31 Dec: "I see a red underline is used
   to show a watch point. Could it be blue, like the watch marker in the source code?").

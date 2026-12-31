@@ -1015,21 +1015,59 @@ function setupValues({ ed, $, vp2 }) {
   window.spin2memNames = {
     want(v) { const key = (v.real ? 'r' : 'v') + ':' + v.cog + ':' + v.t, now = performance.now();
       if (key !== MN.key && !MN.busy && now - MN.at > (v.real ? 1500 : 250)) { MN.busy = true; MN.at = now; const s = mnSrc(v.real);
-        Promise.resolve().then(async () => { let list = null; try { if (s && s.names && s.read) list = await s.read(snap => (snap && !snap.running ? s.names(snap, v.cog) : [])); } catch (e) { list = null; }
+        Promise.resolve().then(async () => { let list = null; try { if (s && s.names && s.read) list = await s.read(snap => (snap && !snap.running ? datNames(snap, s.names(snap, v.cog)) : [])); } catch (e) { list = null; }
           MN.busy = false; if (!Array.isArray(list)) return;
           // (v268-pre14; Chip, 31 Dec 2026: "In the memory window, all the names of variables should be the same colors as their symbols.") each name's ink:
           // the colour the symbol has in the code (inkOf) - the names at the right of the bytes are written in it (src/p1win.js hubBytes)
-          for (const e of list) { try { e.ink = inkOf(e.name); } catch (err) { e.ink = ''; } }                     // (a reading that could not be made now - the real P1 in a step: what was known stays)
+          for (const e of list) { try { e.ink = inkOfEntry(e); } catch (err) { e.ink = ''; } }                     // (a reading that could not be made now - the real P1 in a step: what was known stays)
           const by = new Map(); for (const e of list) for (let i = 0, n = Math.min(e.size * e.count, 8192); i < n; i++) if (!by.has(e.addr + i)) by.set(e.addr + i, { e, i });
           const sig = list.map(e => e.addr + ':' + e.size + ':' + e.count + ':' + e.name).join('|'), ch = sig !== MN.sig; MN.key = key; MN.sig = sig; MN.by = by; MN.list = list;
           if (ch && window.spin2sys) { window.spin2sys.redraw('mem'); window.spin2sys.redraw('p1mem'); } }); }
       return MN.by.size > 0; },
-    at: a => MN.by.get(a) || null, get list() { return MN.list; } };
+    at: a => MN.by.get(a) || null, get list() { return MN.list; },
+    // (v268; items 3 and 7 of the list of 31 Dec 2026) THE NAMES OF A COG'S REGISTERS, for the Memory window on a cog's registers: regs(v) -> a Map
+    // register -> { name, ink } of the PASM program that cog runs (each chip's own list: src().regNames), or null. The window writes a named register
+    // in its symbol's colour and names it in its hover - the hub's named variables have had that; a cog's registers had a colour only while marked,
+    // and the Virtual P2's hover named only the chip's own registers. Asked as the window draws; read off the draw; the window is drawn again when
+    // the names differ.
+    regs(v) { if (!v || v.space !== 'cog') return null; const who = (v.real ? 'r' : 'v') + ':' + v.cog, key = who + ':' + v.t, now = performance.now();
+      if (key !== RN.key && !RN.busy && (who !== RN.asked || now - RN.at > 2000)) { RN.asked = who;      // (a program's names do not change as it runs: a new cog at once, the same one every two seconds - a cog may be started anew with other code)
+        RN.busy = true; RN.at = now; const s = mnSrc(v.real);
+        Promise.resolve().then(async () => { let got = null; try { if (s && s.regNames && s.read) got = await s.read(snap => s.regNames(snap, v.cog)); } catch (e) { got = null; }
+          RN.busy = false; const by = new Map(); if (got && got.names) for (const k of Object.keys(got.names)) { const nm = got.names[k]; if (nm === undefined || nm === null || nm === '') continue; let ink = ''; try { ink = inkOfEntry({ name: nm, kind: 'DAT', file: got.file }); } catch (e) {} by.set(+k, { name: String(nm), ink }); }
+          const sig = who + '|' + [...by].map(([a, x]) => a + ':' + x.name + ':' + x.ink).join('|'), ch = sig !== RN.sig; RN.key = key; RN.sig = sig; RN.who = who; RN.by = by;
+          if (ch && window.spin2sys) { window.spin2sys.redraw('mem'); window.spin2sys.redraw('p1mem'); } }); }
+      return RN.who === who && RN.by.size ? RN.by : null; } };
+  const RN = { key: '', sig: '', who: '', asked: '', by: new Map(), busy: false, at: 0 };
   // PBASE / VBASE / DBASE in a cog's panel: the Memory window at that address
   // (v268-pre13; Chip: "could you make the color of the bytes that shimmer the same color as the symbol? ... It would need to work for right-clicks
   // \"Show in memory\" and clicks in the debugger windows. Needs to work for all three types (virtuals and real p1).") ink: the colour the symbol has in
   // the code (editor.symbolColor) - the marked bytes are written in it. inkOf(name): by its name, nearest to the line the cog stands at.
   const inkOf = (name, line, ch) => { try { const nm = String(name || '').trim().replace(/[\[(].*$/, '').replace(/^[@#]+/, ''); return ed.symbolColor ? ed.symbolColor(nm, line, ch, Number.isInteger(ed.debugLine) && ed.debugLine > 0 ? ed.debugLine - 1 : undefined) : ''; } catch (e) { return ''; } };
+  // (v268; item 9) a Memory name's ink: by WHAT IT IS (its kind) and IN ITS OWN FILE - the open file's tokens, or the other file's text lexed for it
+  const sameFile = (a, b) => { const n = x => String(x || '').toLowerCase().replace(/\\/g, '/').split('/').pop().replace(/\.spin2?$/, ''); return !a || !b || n(a) === n(b); };
+  const inkOfEntry = e => { if (!ed.symbolColor) return ''; const nm = String(e.name || '').replace(/[\[(].*$/, ''), near = Number.isInteger(e.line) ? e.line - 1 : Number.isInteger(ed.debugLine) && ed.debugLine > 0 ? ed.debugLine - 1 : undefined;
+    if (sameFile(e.file, src().file())) return ed.symbolColor(nm, undefined, undefined, near, { kind: e.kind });
+    let text = null; try { text = window.spin2project && window.spin2project.textOf ? window.spin2project.textOf(e.file) : null; if (text === null) { const B = src().last && src().last(), S = B && B.sources, k = S && Object.keys(S).find(x => sameFile(x, e.file)); if (k) text = typeof S[k] === 'string' ? S[k] : new TextDecoder('latin1').decode(S[k]); } } catch (err) {}
+    return typeof text === 'string' ? ed.symbolColor(nm, undefined, undefined, near, { kind: e.kind, text }) : ''; };
+  // (v268; item 6) THE OPEN FILE'S DAT VARIABLES ARE NAMES OF THE MEMORY WINDOW TOO: each labelled BYTE / WORD / LONG line of its DAT blocks, at its place
+  // in hub memory (dataPlace - the same on the Virtual P2, the Virtual P1 and the real P1), as wide as the line's elements of one size. Only locals,
+  // parameters, results and VAR were named: a DAT variable had no tint, no name at the right and no colour. One that a name before it covers is left.
+  const datNames = (snap, list) => { const out = Array.isArray(list) ? list : []; try { const file = src().file(), had = new Set(); for (const e of out) for (let i = 0, n = Math.min(e.size * e.count, 4096); i < n; i++) had.add(e.addr + i);
+      const of = String(file || '').replace(/^.*[\\/]/, '').replace(/\.spin2?$/i, ''); let made = 0;
+      for (let i = 0; i < ed.buf.lines.length && made < 400; i++) { const L = ed.lex[i]; if (!L || L.block !== 'dat') continue; const text = ed.buf.lines[i], dl = dataLine(text); if (!dl || !dl.label || dl.dir === 'RES' || dl.dir === 'FILE' || !dl.items.length || dl.items[0].file) continue;
+        const place = dataPlace(snap, file, i, false); if (!place) continue; const it0 = dl.items[0], w = place.where(it0.off); if (!w || !(w.hub >= 0)) continue;
+        const count = dl.items.every(x => !x.file && x.size === it0.size) ? dl.items.reduce((n, x) => n + (x.count || 1), 0) : it0.count || 1; if (had.has(w.hub)) continue;
+        out.push({ addr: w.hub, size: it0.size, count: Math.max(1, count), name: text.slice(dl.label.s, dl.label.e), kind: 'DAT', of, depth: 0, file, line: i + 1 }); made++; } } catch (err) {}
+    return out; };
+  const regOfName = async (name, cog) => { const s = src(); if (!s) return null; if (s.regOf) { try { return s.regOf(name, cog) || null; } catch (e) { return null; } }      /* (the real P1: its session knows each PASM program's lines) */
+    if (!s.read) return null; const want = String(name || '').toLowerCase(); let line = -1, n = 1, res = false; if (!want) return null;
+    for (let i = 0; i < ed.buf.lines.length; i++) { const L = ed.lex[i]; if (!L || L.block !== 'dat') continue; const text = ed.buf.lines[i], dl = dataLine(text);
+      const lab = dl && dl.label ? text.slice(dl.label.s, dl.label.e) : (/^(?:DAT\s+)?([A-Za-z_][\w]*)\s+\S/i.exec(text.replace(/'.*$/, '')) || [])[1];
+      if (!lab || lab.toLowerCase() !== want || /^(dat|org|orgh|orgf|fit|long|word|byte|res|file|alignw|alignl)$/i.test(lab)) continue;
+      line = i; res = !!(dl && dl.dir === 'RES'); if (dl && dl.items.length && !res) n = Math.max(1, (dl.items.reduce((b, x) => b + (x.file ? 0 : x.size * (x.count || 1)), 0) + 3) >> 2); else if (res && dl.items[0] && !dl.items[0].sym) n = Math.max(1, dl.items[0].count | 0); break; }
+    if (line < 0) return null;
+    try { return await s.read(snap => { const place = dataPlace(snap, s.file(), line, res, cog === null || cog === undefined ? undefined : cog); if (!place || !(place.cog >= 0)) return null; const w = place.where(0); return w && w.reg >= 0 && w.reg < 0x1F0 ? { cog: place.cog, addr: w.reg, n: Math.min(n, 64) } : null; }); } catch (e) { return null; } };
   const linkName = g => { const tr = g.tagName === 'TR' ? g : g.closest && g.closest('tr'), e = g.classList && g.classList.contains('sy-name-go') ? g : g.querySelector && g.querySelector('.sy-name-go') || (tr && tr.querySelector('td.n')); return e ? e.textContent : ''; };
   const memGo = (cog, addr, n, space, ink) => { const s = src(); try { if (s && s.memOpen && s.memOpen(cog, addr, n, space, ink || '')) { MN.key = ''; return true; } } catch (e) {} say('The Memory window could not be opened there.', 'err'); return false; };
   document.addEventListener('click', e => { const g = e.target && e.target.closest && e.target.closest('[data-memgo]'); if (!g) return; e.preventDefault(); e.stopPropagation(); const m = e.target.closest('[data-memn]'); memGo(+g.dataset.cog, +g.dataset.memgo, m ? +m.dataset.memn : 0, g.dataset.memsp, inkOf(linkName(g))); }, true);      // (v268-pre8: data-memn - how many bytes the link points to, where it knows: a pointer's long or byte; a variable's extent is the Memory window's names')
@@ -1102,7 +1140,7 @@ function setupValues({ ed, $, vp2 }) {
       if (t) { try { await t.act(); } catch (err) { say(escH(err && err.message || err), 'err'); } return; }
       if (b.dataset.w !== undefined && ww) { ww[+b.dataset.w].act(x, y); return; }
       if (k === 'copy' && reg) { try { await navigator.clipboard.writeText(regText); say(name + ' is register ' + regText + ' - copied.', 'ok'); } catch (err) { say(name + ' is register ' + regText + '.', 'ok'); } return; }
-      if (k === 'mem' && reg) { const s = src(); memGo(D.memCog !== undefined && D.memCog !== null ? D.memCog : s.sel() >= 0 ? s.sel() : 0, reg.addr, reg.n || 1, reg.space, D.ink || inkOf(name)); return; }      // (v268-pre11: a register of the cog)
+      if (k === 'mem' && reg) { const s = src(); memGo(D.regCog !== undefined && D.regCog !== null ? D.regCog : D.memCog !== undefined && D.memCog !== null ? D.memCog : s.sel() >= 0 ? s.sel() : 0, reg.addr, reg.n || 1, reg.space, D.ink || inkOf(name)); return; }      // (v268-pre11: a register of the cog)
       if (k === 'copy') { const t = hexA(addr); try { await navigator.clipboard.writeText(t); say(name + ' is at hub ' + t + ' - copied.', 'ok'); } catch (err) { say(name + ' is at hub ' + t + '.', 'ok'); } return; }
       if (k === 'mem') { const s = src(); memGo(D.memCog !== undefined && D.memCog !== null ? D.memCog : s.sel() >= 0 ? s.sel() : 0, addr, D.memN > 0 ? D.memN : 0, undefined, D.ink || inkOf(name)); return; }
       await D.set(); });
@@ -1186,7 +1224,11 @@ function setupValues({ ed, $, vp2 }) {
     // variable its size times its count, a DAT label its BYTE / WORD / LONG (all of them when it names several), an instruction its long. It gave the
     // address alone, and the Memory window marked one byte wherever its own list of names did not know the place (DAT, PASM).
     const memN = H && H.addr >= 0 ? H.size * (m.arr && m.arr.count > 0 ? m.arr.count : 1) : m && typeof m.at === 'number' ? (m.atN > 0 ? m.atN : 4) : 0;
-    showMenu({ name, head, can, addr, memN, ink: inkOf(name, pos.line, chAt), tail, watch: H && H.addr >= 0 ? { space: 'hub', addr: H.addr, unit: H.size, len: H.size * (isArr && m.arr.count > 0 ? m.arr.count : 1), name, file: src().file(), line: pos.line, ch: w.from.ch } : null, memCog: several ? P.cog : null, setLabel: isArr ? 'Show its elements\u2026' : 'Change its value\u2026',
+    // (v268; item 8 of the list of 31 Dec 2026) A REGISTER'S NAME IN THE CODE GOES TO THE COG'S REGISTERS TOO: a name that is a label of a PASM program a cog
+    // runs - its line of data, its RES, an instruction - and has no place of its own in hub memory. Show in Memory was dimmed for it here, while the same
+    // name in the debugger's panel went there. Its hub copy, where it has one, is still said in the menu's head.
+    const R = m && !H ? await regOfName(name, several ? P.cog : cog) : null; if (no !== askNo) return;
+    showMenu({ name, head: R ? head + ' \u00b7 cog ' + R.cog + ' register $' + R.addr.toString(16).toUpperCase().padStart(3, '0') : head, can, addr, memN, reg: R ? { space: 'cog', addr: R.addr, n: R.n } : null, regCog: R ? R.cog : null, ink: inkOf(name, pos.line, chAt), tail, watch: H && H.addr >= 0 ? { space: 'hub', addr: H.addr, unit: H.size, len: H.size * (isArr && m.arr.count > 0 ? m.arr.count : 1), name, file: src().file(), line: pos.line, ch: w.from.ch } : null, memCog: several ? P.cog : null, setLabel: isArr ? 'Show its elements\u2026' : 'Change its value\u2026',
       why: can ? 'Type a new value: ' + FORMS : m && m.code ? 'An instruction is not written from here: the Memory window writes any long' : 'Only a variable in hub memory can be written here: VAR, DAT, a parameter, result or local of a method a cog is in',
       set: async () => {
         if (isArr) { if (!panes.has(ukey(m.key))) { paneToggle(m, { x, y }); if (on) again(); else { const P = panes.get(ukey(m.key)); if (P) { const no = ++readNo, pv = await src().read(snap => paneRead(snap)); if (Array.isArray(pv)) paneShow(pv, no); } } } return; }

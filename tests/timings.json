@@ -1,5 +1,5 @@
 {
- "at": "2026-12-31T15:52:39.253Z",
+ "at": "2026-12-31T16:48:37.290Z",
  "by": "tests/fast.js",
  "units": [
   {
@@ -11,7 +11,7 @@
   {
    "name": "smoke",
    "kind": "program",
-   "s": 4,
+   "s": 8.6,
    "checks": 2
   },
   {
@@ -35,7 +35,7 @@
   {
    "name": "app-guide-checks",
    "kind": "module",
-   "s": 2.6,
+   "s": 5.2,
    "checks": 6
   },
   {
@@ -95,19 +95,19 @@
   {
    "name": "p1-realdebug-checks",
    "kind": "module",
-   "s": 204.8,
+   "s": 216.8,
    "checks": 43
   },
   {
    "name": "board-ai-checks",
    "kind": "module",
-   "s": 138.7,
-   "checks": 37
+   "s": 171.7,
+   "checks": 38
   },
   {
    "name": "values-checks",
    "kind": "module",
-   "s": 50.6,
+   "s": 49.2,
    "checks": 34
   },
   {
@@ -179,7 +179,7 @@
   {
    "name": "helper-checks",
    "kind": "module",
-   "s": 26.3,
+   "s": 39.6,
    "checks": 28
   },
   {
@@ -413,7 +413,7 @@
   {
    "name": "p1-spin-checks",
    "kind": "module",
-   "s": 13.1,
+   "s": 14.8,
    "checks": 18
   },
   {
@@ -491,13 +491,13 @@
   {
    "name": "bench-api-checks",
    "kind": "module",
-   "s": 0.8,
+   "s": 1.9,
    "checks": 3
   },
   {
    "name": "frontdoor-checks",
    "kind": "module",
-   "s": 5,
+   "s": 8.9,
    "checks": 6
   },
   {
@@ -545,7 +545,7 @@
   {
    "name": "p1-pasmdebug-checks",
    "kind": "module",
-   "s": 114.3,
+   "s": 117.3,
    "checks": 21
   },
   {
@@ -623,13 +623,13 @@
   {
    "name": "topbar-checks",
    "kind": "module",
-   "s": 14.2,
+   "s": 17.8,
    "checks": 6
   },
   {
    "name": "aibar-checks",
    "kind": "module",
-   "s": 9.1,
+   "s": 16.2,
    "checks": 9
   },
   {
@@ -1007,8 +1007,8 @@
   {
    "name": "names-memory-checks",
    "kind": "module",
-   "s": 52.7,
-   "checks": 69
+   "s": 51.2,
+   "checks": 71
   },
   {
    "name": "appmap-profile-checks",
@@ -1103,7 +1103,7 @@
   {
    "name": "lane-2-values-checks",
    "kind": "module",
-   "s": 96.4,
+   "s": 93.8,
    "checks": 75
   },
   {
@@ -1151,7 +1151,7 @@
   {
    "name": "lane-2-codemenu-checks",
    "kind": "module",
-   "s": 19.2,
+   "s": 19.4,
    "checks": 22
   },
   {
@@ -1187,13 +1187,13 @@
   {
    "name": "p1-livemem-checks",
    "kind": "module",
-   "s": 60.1,
+   "s": 46.8,
    "checks": 8
   },
   {
    "name": "memstill-checks",
    "kind": "module",
-   "s": 20.5,
+   "s": 19.3,
    "checks": 18
   },
   {
@@ -1255,6 +1255,12 @@
    "kind": "module",
    "s": 85.9,
    "checks": 37
+  },
+  {
+   "name": "release-what-checks",
+   "kind": "module",
+   "s": 0.1,
+   "checks": 8
   }
  ]
 }

@@ -220,6 +220,10 @@ On a real P1, `real_board { action: "memory", space: "cog", cog: 1 }` now also r
 cog reads each register for the debugger as it passes its watch, so nothing stops. `null` marks a register that is not
 read while it runs (PAR, CNT, INA, INB, a counting PHSA / PHSB). `value` writes one the same way.
 
+On a real P1, `real_board { action: "pause", cog: 1 }` pauses THAT COG ALONE (v268): a Spin cog stops at its next
+statement, a PASM cog at its watch, and the other cogs are left as they are - running, or stopped where they stand.
+`pause` without a cog pauses them all, as before. A cog that cannot stop (not started, PASM with no watch) is said so.
+
 ## Any character, whatever your AI program drops
 
 Some AI programs drop the Parallax font's diagram characters (the part symbols of a schematic, U+F000 and up) on the way into a tool call, and do not show them in a result. Two ways round it, from helper 88:

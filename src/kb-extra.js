@@ -540,6 +540,11 @@ NOT in your private runs: the DEBUG windows' PC_KEY / PC_MOUSE replies, and the 
   brightness until the next press (in the hub its name at the right too; among a cog's registers the long alone)
   and written IN THE COLOUR THE SYMBOL HAS IN THE CODE, all of it - a byte, a word, a long, the whole of an array -
   and the view moves only as far as it must: nothing if the value is on lines 4 to 12, else to line 4 or 12.
+  EVERY NAMED VARIABLE IS WRITTEN IN ITS SYMBOL'S COLOUR, marked or not - its bytes, with a tint of that colour, and
+  its name at the right: a method's parameters, result and locals, the object's VAR, and the open file's DAT
+  variables. In a cog's registers each named register has its symbol's colour and its name in its hover. A label of
+  several longs (buf res 8) is one row of the panel with its count and values. A register's name in the code has the
+  same door in its menu.
 - THE CODE: a right click gives its own menu - Cut, Copy, Paste, Select all (with nothing selected, Cut and Copy
   take the cursor's line); in a run, on a variable's name, the value's entries stand over them. The Menu
   key or Shift+F10 opens it at the cursor; the arrows, Enter and Esc work it. If the browser does not let the
@@ -2196,7 +2201,8 @@ WHAT THE ASSISTANT CAN DO THEN, all of it what the person's own buttons do: load
 (plain, or with the debugger, with or without the PASM box's part, or stopped at its first statement); reset the P1;
 read what the program prints in the Terminal and type to it; and with the debugger: set breakpoints by file and line,
 Continue, Pause, Step / Over / Out for a chosen cog, read where a cog is with its call stack, locals and VAR (a PASM
-cog: its place, flags and registers), WATCH a running PASM cog's registers live and pause it (watch), read named
+cog: its place, flags and registers), WATCH a running PASM cog's registers live and pause it (watch), pause ONE cog
+alone and leave the others as they are (pause with cog: N), read named
 values while it runs, CHANGE a variable or a stopped PASM cog's
 register by name (set), read hub memory, read the pins (INA), and
 capture them with a rate and a trigger pattern - which is its logic analyser on the real SPI, shift-register or strobe
@@ -2365,6 +2371,11 @@ and real_board { action: step, kind: solve } - count: 0 works the whole line and
   brightness until the next press (in the hub its name at the right too; among a cog's registers the long alone)
   and written IN THE COLOUR THE SYMBOL HAS IN THE CODE, all of it - a byte, a word, a long, the whole of an array -
   and the view moves only as far as it must: nothing if the value is on lines 4 to 12, else to line 4 or 12.
+  EVERY NAMED VARIABLE IS WRITTEN IN ITS SYMBOL'S COLOUR, marked or not - its bytes, with a tint of that colour, and
+  its name at the right: a method's parameters, result and locals, the object's VAR, and the open file's DAT
+  variables. In a cog's registers each named register has its symbol's colour and its name in its hover. A label of
+  several longs (buf res 8) is one row of the panel with its count and values. A register's name in the code has the
+  same door in its menu.
 - THE CODE: a right click gives its own menu - Cut, Copy, Paste, Select all (with nothing selected, Cut and Copy
   take the cursor's line); in a run, on a variable's name, the value's entries stand over them. The Menu
   key or Shift+F10 opens it at the cursor; the arrows, Enter and Esc work it. If the browser does not let the

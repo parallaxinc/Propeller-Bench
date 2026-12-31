@@ -176,7 +176,11 @@ const P1Win = (() => {
   // window (below) and the P2's (src/syswin.js). o: digits (of an address), store (what was shown last, by window),
   // mark(a, byte) -> { cls: [...], tip: [...] } for what a window marks. A cell's data-i is its byte's place from v.addr.
   // (v268-pre13) a symbol's colour as a style attribute for the value it marks: only a plain colour of the theme's is taken (#rgb.. or rgb(..)), else nothing
-  const inkCss = c => typeof c === 'string' && /^(#[0-9a-fA-F]{3,8}|rgba?\([\d\s.,%]+\))$/.test(c) ? ` style="color:${c}"` : '';
+  const inkOk = c => typeof c === 'string' && /^(#[0-9a-fA-F]{3,8}|rgba?\([\d\s.,%]+\))$/.test(c);
+  const inkCss = c => inkOk(c) ? ` style="color:${c}"` : '';
+  // (v268; item 10) a named variable's byte: its letters in the symbol's colour, and - where it is not a changed byte, whose yellow ground stands - its
+  // ground a tint of that colour and the line at its start that colour too. The tint and the line were by kind (VAR / local) beside letters by symbol.
+  const inkByte = (c, o) => inkOk(c) ? ` style="color:${c}${o.ch ? '' : `;background:color-mix(in srgb, ${c} 14%, transparent)`}${o.start ? `;box-shadow:-1px 0 0 color-mix(in srgb, ${c} 95%, transparent)` : ''}"` : '';
   function hubBytes(v, o) {
     const off = Math.max(0, Math.min(256, ((v.at === undefined ? v.addr : v.at) - v.addr) & ~15)), first = v.addr + off, key = v.cog + 'hub' + v.addr;
     let P = o.store[key]; if (!P || P.t !== v.t) o.store[key] = P = { t: v.t, base: P ? P.last : null, last: v.longs };
@@ -219,14 +223,14 @@ const P1Win = (() => {
         // every mark on that byte - a pointer's or the PC's outline, a changed byte's tint, a variable's tint and the line at its start, the
         // editing box's room - took the space in. Now the byte's cell is as tight as the fifteen others, and the space carries a variable's tint
         // only where the variable runs across it (the +8 byte is not its first), so a variable is still joined as wide as it is.
-        if (k === 8) h += `<td class="gp${nv && nv.i > 0 ? ' nm' + (nv.e.kind === 'VAR' ? ' nm-v' : '') : ''}"></td>`;
+        if (k === 8) h += `<td class="gp${nv && nv.i > 0 ? ' nm' + (nv.e.kind === 'VAR' ? ' nm-v' : '') : ''}"${nv && nv.i > 0 && inkOk(nv.e.ink) ? ` style="background:color-mix(in srgb, ${nv.e.ink} 14%, transparent)"` : ''}></td>`;
         let wv = ''; if (gRow && a >= gA && a < gB && (k === 0 || a === gA)) { const c = Math.min(16 - k, gB - a); wv = wave(c * 21 + (k < 8 && k + c > 8 ? 11 : 0)); }      // (a byte's cell is 21 px, the space between the eights 11)
         const inG = gRow && a >= gA && a < gB, cls = [ch ? 'ch' : '', wv ? 'go' : '', inG && gInk ? 'goc' : ''].concat(m && m.cls || []).filter(Boolean).join(' ');
         const tip = [ntip, `${m && m.what || 'hub'} ${fmt(a)}`, `$${h2(val)} = ${val}${val >= 32 && val < 127 ? ' = "' + String.fromCharCode(val) + '"' : ''}`, `the long here: ${hex(v.longs[j >> 2])}` + (j & 3 ? ` (its byte ${j & 3})` : ''), ch ? `was $${h2(was)} at the last update` : ''].concat(m && m.tip || []).filter(Boolean).join('\n');
         // (v268-pre14; Chip, 31 Dec 2026: "The hex data should always reflect proper colors, along with the names off to the right, whether shimmering is
         // happening, or not. That will convey a lot of information to the user.") A NAMED VARIABLE'S BYTES ARE ALWAYS WRITTEN IN ITS SYMBOL'S COLOUR, as its
         // name at the right is - marked or not (nv.e.ink: src/values.js gives each name the colour it has in the code).
-        h += `<td class="${cls}" data-i="${j}"${(inG && gInk) || (nv ? inkCss(nv.e.ink) : '')} title="${esc(tip)}">${wv}${h2(val)}</td>`; txt += val >= 32 && val < 127 ? String.fromCharCode(val) : '·';
+        h += `<td class="${cls}" data-i="${j}"${nv && inkOk(nv.e.ink) ? inkByte(nv.e.ink, { ch, start: nv.i % nv.e.size === 0 }) : inG ? gInk : ''} title="${esc(tip)}">${wv}${h2(val)}</td>`; txt += val >= 32 && val < 127 ? String.fromCharCode(val) : '·';
       }
       h += `<td class="sy-mt">${esc(txt)}</td>` + (N ? `<td class="sy-mn">${rowNames.join(' ')}</td>` : '') + '</tr>';
     }
@@ -254,6 +258,7 @@ const P1Win = (() => {
     const ptrAt = a => !hub || !v.ptrs ? '' : Object.keys(v.ptrs).filter(k => (v.ptrs[k] & ~3) === a).join(', ');
     const GO = !hub && typeof window !== 'undefined' && window.spin2memGo && window.spin2memGo.kind === 'p1mem' && window.spin2memGo.cog === v.cog && window.spin2memGo.space === 'cog' ? window.spin2memGo : null;
     const goInk = GO ? inkCss(GO.ink) : '';
+    const RG = !hub && typeof window !== 'undefined' && window.spin2memNames && window.spin2memNames.regs ? window.spin2memNames.regs(v) : null;      // (v268, item 7: a named register in its symbol's colour)
     let h = '<table class="sy-mem"><tr><th></th>' + [0, 1, 2, 3, 4, 5, 6, 7].map(i => `<th>+${hub ? (i * 4).toString(16).toUpperCase() : i}</th>`).join('') + (hub ? '<th>bytes</th>' : '') + '</tr>';
     for (let r = 0; r < 16; r++) {
       h += `<tr><td class="sy-ma">${fmt(at(r * 8))}</td>`;
@@ -268,7 +273,8 @@ const P1Win = (() => {
         const tip = [`${hub ? (rom ? 'ROM' : 'hub RAM') : 'cog register'} ${fmt(a)}${n ? ' (' + n + ')' : ''}`, un ? (un === 'spr' ? 'Not read while the cog runs: PAR, CNT, INA and INB give nothing when another instruction reads them for the debugger. Pause the cog to see them.' : un === 'phs' ? 'Not read while its counter runs: what would be read is the RAM under the register, not the count. Pause the cog to see it.' : 'Not read yet: the cog reads a register for the debugger each time it passes its watch' + (v.live ? ' on line ' + v.live.line : '') + '.') : `${hex(val)} = ${val >>> 0} = ${val | 0}`, !un && !hub && a >= 0x1F0 ? 'as the cog reads it (the register itself, not the RAM under it)' : '',
           ch ? `was ${hex(was)} at the last update` : '', isPc ? 'the PC is here' : '',
           pl ? `A ${pl.watch ? 'watch' : 'breakpoint'} is here. Shown is your program's instruction; the cog holds ${hex(pl.raw)}, the debugger's jump, until the ${pl.watch ? 'watch' : 'breakpoint'} is taken away.` : '', own ? 'The debugger\'s own: its monitor' + (v.own[0] < 0x1E1 ? ' and the watch\'s stub' : '') + ', in registers your program does not use.' : '', pt ? `cog ${v.cog}'s ${pt} point${pt.includes(',') ? '' : 's'} here` : ''].filter(Boolean).join('\n');
-        h += `<td class="${cls}" data-i="${i}"${gone ? goInk : ''} title="${esc(tip)}">${gone ? '<i class="sy-wave"></i>' : ''}${un ? '--------' : (val >>> 0).toString(16).toUpperCase().padStart(8, '0')}</td>`;
+        const rn = RG && a < 0x1F0 ? RG.get(a) : null;
+        h += `<td class="${cls}" data-i="${i}"${(gone && goInk) || (rn ? inkCss(rn.ink) : '')} title="${esc(tip)}">${gone ? '<i class="sy-wave"></i>' : ''}${un ? '--------' : (val >>> 0).toString(16).toUpperCase().padStart(8, '0')}</td>`;
         if (hub) for (let b = 0; b < 4; b++) { const c = (val >>> (8 * b)) & 255; txt += c >= 32 && c < 127 ? String.fromCharCode(c) : '·'; }
       }
       h += (hub ? `<td class="sy-mt">${esc(txt)}</td>` : '') + '</tr>';

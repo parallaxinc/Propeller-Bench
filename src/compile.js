@@ -101,7 +101,7 @@ function p1Listing(bin, map, sources, compiler) {
     out.push('', ' hub   cog  code                                  line  source', ' ----  ---  ------------------------------------  ----  ------');
     // what each source line made, in this object: its DAT lines and its Spin statements, each to where the next one starts
     const marks = [];
-    for (const d of map.dat) if (d[2] === fi && d[0] >= o.base && d[0] < end) marks.push({ a: d[0], cog: d[1], line: d[3], dat: true });
+    for (const d of map.datRaw || map.dat) if (d[2] === fi && d[0] >= o.base && d[0] < end) marks.push({ a: d[0], cog: d[1], line: d[3], dat: true });
     for (const st of map.spin) if (st[1] === fi && st[0] >= o.base && st[0] < end) marks.push({ a: st[0], line: st[2], dat: false });
     marks.sort((x, y) => x.a - y.a || x.line - y.line);
     const firstMethod = nm > 1 ? o.base + w16(o.base + 4) : end, tableEnd = o.base + (nm + no) * 4;
@@ -128,6 +128,30 @@ function p1Listing(bin, map, sources, compiler) {
     'code: a DAT line\'s longs (or its bytes, when it is not long-aligned); a Spin statement\'s bytecodes, up to where the next statement starts.',
     'A line that made neither has no address. The Virtual P1 steps through these same lines.');
   return out.join('\n');
+}
+// (v268; Chip's list of 31 Dec 2026, item 5) A P1 DAT LINE'S PLACE, ROUNDED ONCE, HERE. OpenSpin's map gives each DAT line the place it had BEFORE the
+// fill that aligns it: a WORD line begins on an even byte, a LONG line, an instruction and a RES on a long. So "lg long 5" after three bytes was read a
+// byte or more early by everything that asked the map - the Values box (wrong number), the Virtual P1 (no source line for that register, no name), the
+// real P1's panel (a register early). Each reader had begun to round for itself; now the map is rounded once, after the listing is made (the listing
+// shows the fill with the line that caused it, from the places as OpenSpin gave them: map.datRaw keeps those). A label alone on a line is not moved.
+// Rounding twice changes nothing, so the readers' own rounding stays harmless.
+function p1AlignDat(map, sources) {
+  if (!map || !Array.isArray(map.dat) || map.datRaw) return map;
+  const base = n => String(n).toLowerCase().replace(/\\/g, '/').split('/').pop().replace(/\.spin$/, ''), cache = {};
+  const srcOf = fi => { if (cache[fi] !== undefined) return cache[fi]; const name = map.files[fi], k = Object.keys(sources || {}).find(x => base(x) === base(name)); if (!k) return (cache[fi] = null); const b = sources[k]; return (cache[fi] = (typeof b === 'string' ? b : new TextDecoder('latin1').decode(b)).split(/\r?\n/)); };
+  map.datRaw = map.dat.map(e => e.slice());
+  for (const e of map.dat) { const L = srcOf(e[2]); if (!L) continue; const al = p1DatAlignOf(L[e[3] - 1] || ''); if (al > 1) { const pad = (al - e[0] % al) % al; e[0] += pad; e[1] += pad; } }
+  return map;
+}
+// what a P1 DAT line is aligned to: 4 a LONG line, an instruction, a RES; 2 a WORD line; 1 a BYTE line, an ORG / FIT, a label alone, an empty line
+function p1DatAlignOf(text) {
+  let l = String(text || '').replace(/\{[^}]*\}/g, ' ').replace(/'.*$/, '').trim(); if (/^dat\b/i.test(l)) l = l.slice(3).trim();
+  const t = l.split(/\s+/).filter(Boolean); if (!t.length) return 1;
+  const dir = w => { w = w.toLowerCase(); return w === 'long' || w === 'res' ? 4 : w === 'word' ? 2 : w === 'byte' ? 1 : w === 'org' || w === 'fit' ? 1 : 0; };
+  let d = dir(t[0]); if (d) return d;
+  if (t.length === 1) return /^(if_\w+|nop|ret)$/i.test(t[0]) ? 4 : 1;      // (one word: an instruction that needs nothing - or a label alone)
+  d = dir(t[1]); if (d) return d;
+  return 4;      // (an instruction, with or without its label)
 }
 const OpenSpinClient = {
   async load() {
@@ -157,6 +181,7 @@ const OpenSpinClient = {
     }
     if (tree.length > 1) rows.push({ severity: 'info', text: 'Objects: ' + tree.map(l => l.replace(/^[\s|]*\|-/, m => '  '.repeat(Math.max(0, (m.length - 2) / 2)) + '- ')).join('\n') });
     let listing = ''; if (r.ok && r.binary && r.map) { try { listing = p1Listing(r.binary, r.map, sources, 'OpenSpin ' + os.version); } catch (e) { listing = ''; } }
+    if (r.ok && r.map) { try { p1AlignDat(r.map, sources); } catch (e) {} }      // (v268: after the listing, which shows the places as OpenSpin gave them)
     return { ok: r.ok, binary: r.binary, rows, output: r.text, listing, lineMap: null, map: r.map || null, ms: Math.round(performance.now() - t), chip: 'p1', compiler: 'OpenSpin ' + os.version };
   },
 };

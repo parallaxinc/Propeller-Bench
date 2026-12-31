@@ -82,10 +82,8 @@ const P1DebugView = (() => {
       const reg = (name, v, note) => { const s = hex(v), k = cog.id + ':' + name, was = prev[k]; next[k] = s; return Q.regRow(name, s, v, { changed: was !== undefined && was !== s, note, reg: SPRS[name], cog: cog.id }); };      // (v261: a register is a value of the panel - src/debugview.js regRow)
       h += '<h4>Registers</h4><table>';
       if (cog.run) h += `<tr><td class="n">PC</td><td class="v">${hex(cog.pc, 3)}</td><td class="h">cog</td></tr><tr><td class="n">C Z</td><td class="v">${cog.c} ${cog.z}</td><td></td></tr>`;
-      h += reg('PAR', cog.par, 'hub ' + hex(cog.par, 4)) + reg('CNT', d.cnt) + reg('INA', d.ina, '') + reg('OUTA', cog.outa, '') + reg('DIRA', cog.dira, '');
-      h += reg('CTRA', cog.ctra, ctrName(cog.ctra)) + reg('FRQA', cog.frqa) + reg('PHSA', cog.phsa);
-      h += reg('CTRB', cog.ctrb, ctrName(cog.ctrb)) + reg('FRQB', cog.frqb) + reg('PHSB', cog.phsb);
-      h += reg('VCFG', cog.vcfg, (cog.vcfg >>> 29 & 3) ? ['', 'VGA', 'composite (baseband)', 'composite (broadcast)'][cog.vcfg >>> 29 & 3] : 'off') + reg('VSCL', cog.vscl, `${cog.vscl >>> 12 & 255} clocks a pixel, ${cog.vscl & 0xFFF} a frame`);
+      h += sprRows({ PAR: cog.par, CNT: d.cnt, INA: d.ina, OUTA: cog.outa, DIRA: cog.dira, CTRA: cog.ctra, FRQA: cog.frqa, PHSA: cog.phsa, CTRB: cog.ctrb, FRQB: cog.frqb, PHSB: cog.phsb, VCFG: cog.vcfg, VSCL: cog.vscl },
+        { cog: cog.id, freq: d.clkfreq || d.freq || 0, changed: (n, s1) => { const k = cog.id + ':' + n, was = prev[k]; next[k] = s1; return was !== undefined && was !== s1; } });      // (v268, item 1: the one table - sprRows, below)
       h += '</table>';
       // (v261, lane 3 - Chip, 24 Dec: "Add it in for the Virtual P1") DAT LABELS, as the Virtual P2's panel has them: every label of the PASM program this cog runs - its long as
       // the cog holds it now, its decimal or (where it is an instruction) the instruction, and its register - in the one row both chips share (Q.labelRow, src/debugview.js)
@@ -101,6 +99,9 @@ const P1DebugView = (() => {
           : Object.keys(cog.names).map(k => ({ a: +k, nm: cog.names[k], ln: cog.lines[+k] })).sort((x, y) => x.a - y.a);
         const had = new Set();
         for (const L of list) { const a = L.a, nm = L.nm; if (nm === undefined || nm === null || nm === '' || !(a >= 0 && a < 0x1F0) || had.has(a + ':' + nm) || rows.length >= 200) continue; had.add(a + ':' + nm);
+          // (v268, item 2) a label of several longs: the registers up to the next line's, or what its RES / its elements say
+          { let n = 1; if (isData(L.ln)) { const ks = Object.keys(cog.lines).map(Number).filter(k => k > a && cog.lines[k] !== L.ln).sort((x, y) => x - y); const tx = (src[L.ln - 1] || '').replace(/'.*$/, ''), rs = /\bres\s+(\d+)/i.exec(tx); n = rs ? +rs[1] : ks.length ? ks[0] - a : 1; if (!rs && !ks.length) { const el = /\b(?:long|word|byte)\b(.*)$/i.exec(tx), sz = /\bword\b/i.test(tx) ? 2 : /\bbyte\b/i.test(tx) ? 1 : 4; if (el) n = Math.max(1, (el[1].split(',').reduce((b, x) => b + sz * (+((/\[\s*(\d+)\s*\]/.exec(x) || [])[1]) || 1), 0) + 3) >> 2); } n = Math.max(1, Math.min(n, 0x1F0 - a)); }
+            if (n > 1) { const vals = []; for (let q = 0; q < Math.min(n, 8); q++) vals.push(cog.regs[a + q] >>> 0); const sm = vals.join(','), km = cog.id + ':M' + a + ':' + nm, wm = prev[km]; next[km] = sm; rows.push(Q.labelMany({ name: nm, count: n, values: vals, reg: a, cog: cog.id, changed: wm !== undefined && wm !== sm })); continue; } }
           const w = cog.regs[a] >>> 0, r = P1Disasm.disasm(w, { names: cog.names }), isD = isData(L.ln) || (r.cond === 0 && w !== 0) || (!src && w < 0x10000);
           const s1 = hex(w), k = cog.id + ':L' + a, was = prev[k]; next[k] = s1; rows.push(Q.labelRow({ name: nm, v: w, dis: isD ? '' : P1Disasm.columns(r).replace(/^\s+/, ''), place: '@' + hex(a, 3), reg: a, cog: cog.id, changed: was !== undefined && was !== s1, set: 'p:' + cog.id + ':' + a })); }      // (set: the simulator takes a write to a cog's register - pokeReg, src/p1sim-worker.js)
         if (rows.length) h += '<h4>DAT labels</h4><table>' + rows.join('') + '</table>'; }
@@ -277,8 +278,8 @@ const P1DebugView = (() => {
       if (i >= 0) { const m = ms[i], head = ((text(o.file).split(/\r?\n/)[m.line - 1]) || '').replace(/'.*$/, ''), pm = /^\s*(?:pub|pri)\s+(\w+)\s*(?:\(([^)]*)\))?/i.exec(head), np = pm && pm[2] && pm[2].trim() ? pm[2].split(',').length : 0, meth = (pm ? pm[1] : 'method') + '()';
         const L = [['RESULT', 0], ...m.locals.filter(l => l[1] > 0)].sort((x, y) => x[1] - y[1]);
         L.forEach((l, k) => { let count = k + 1 < L.length ? (L[k + 1][1] - l[1]) >> 2 : 1; if (k + 1 === L.length && l[1] > 0) { const dm = new RegExp('\\b' + l[0] + '\\s*\\[\\s*(\\d+)\\s*\\]', 'i').exec(head); if (dm) count = +dm[1] || 1; }
-          out.push({ addr: f.dbase + l[1], size: 4, count: Math.max(1, count), name: l[1] === 0 ? (/:\s*(\w+)/.exec(head) || [])[1] || 'result' : cased(o.file, l[0]), kind: l[1] === 0 ? 'result' : l[1] <= np * 4 ? 'parameter' : 'local', of: meth, depth }); }); }
-      if (!seen.has(f.vbase)) { seen.add(f.vbase); for (const v of sy.vars || []) out.push({ addr: f.vbase + v.at, size: v.size, count: v.count || 1, name: cased(o.file, v.name), kind: 'VAR', of: obj, depth }); } });
+          out.push({ addr: f.dbase + l[1], size: 4, count: Math.max(1, count), name: l[1] === 0 ? (/:\s*(\w+)/.exec(head) || [])[1] || 'result' : cased(o.file, l[0]), kind: l[1] === 0 ? 'result' : l[1] <= np * 4 ? 'parameter' : 'local', of: meth, depth, file: map.files[o.file], line: m.line }); }); }
+      if (!seen.has(f.vbase)) { seen.add(f.vbase); for (const v of sy.vars || []) out.push({ addr: f.vbase + v.at, size: v.size, count: v.count || 1, name: cased(o.file, v.name), kind: 'VAR', of: obj, depth, file: map.files[o.file] }); } });
     return out;
   }
   // THE CODE AS THE COG HOLDS IT, twelve registers about the one that runs next: the address, the long, the instruction with the source's names (P1Disasm),
@@ -305,6 +306,14 @@ const P1DebugView = (() => {
     }
     return h + '</table>';
   }
-  return { render, hover, ctrName, names, codeTable };
+  // (v268; item 1 of the list of 31 Dec 2026) THE COG'S OWN REGISTERS, ONE TABLE FOR THE VIRTUAL P1 AND THE REAL P1: the same thirteen rows in the same
+  // order - PAR, CNT, INA, OUTA, DIRA, CTRA, FRQA, PHSA, CTRB, FRQB, PHSB, VCFG, VSCL - each with the same short note beside it (where a register points,
+  // a counter's mode, the video mode) and the long words of it in the note's hover (P1Win.sprWords). The real P1 listed PAR, OUTA, DIRA and only the
+  // counters in use, with the long words in the cell; the Virtual P1 all of them with short notes. sprRows(R, { cog, freq, changed(name, hex), set(name) }).
+  const SPR13 = ['PAR', 'CNT', 'INA', 'OUTA', 'DIRA', 'CTRA', 'FRQA', 'PHSA', 'CTRB', 'FRQB', 'PHSB', 'VCFG', 'VSCL'];
+  function sprRows(R, o) { const Q = window.spinPanel; let W = {}; try { W = P1Win.sprWords(R, o.freq || 0); } catch (e) {}
+    const note = n => n === 'PAR' ? 'hub ' + hex(R.PAR, 4) : n === 'INA' || n === 'OUTA' || n === 'DIRA' ? '' : n === 'CTRA' || n === 'CTRB' ? ctrName(R[n]) : n === 'VCFG' ? ((R.VCFG >>> 29 & 3) ? ['', 'VGA', 'composite (baseband)', 'composite (broadcast)'][R.VCFG >>> 29 & 3] : 'off') : n === 'VSCL' ? `${R.VSCL >>> 12 & 255} clocks a pixel, ${R.VSCL & 0xFFF} a frame` : undefined;
+    return SPR13.filter(n => R[n] !== undefined && R[n] !== null).map(n => Q.regRow(n, hex(R[n]), R[n], { changed: o.changed ? o.changed(n, hex(R[n])) : false, note: note(n), noteTip: W[n] || '', set: o.set ? o.set(n) : '', reg: SPRS[n], cog: o.cog })).join(''); }
+  return { render, hover, ctrName, names, codeTable, sprRows };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = P1DebugView;

@@ -757,14 +757,13 @@ const P1Debug = (() => {
       let got = new Map(), lo = 0, hi = 0;
       if (names.length) { lo = Math.min(...names.map(n => n.addr)); hi = Math.min(MON, Math.max(...names.map(n => n.addr + Math.min(n.count, 8)))); if (hi - lo > 192) hi = lo; }
       if (codes.length) { const l2 = Math.min(...codes.map(n => n.addr), names.length ? lo : MON), h2 = Math.min(MON, Math.max(...codes.map(n => n.addr + 1), hi)); if (h2 - l2 <= 192) { lo = l2; hi = h2; } }
-      const [f, v, s, par] = await Promise.all([this.pflags(c), hi > lo ? this.pregs(c, lo, hi - lo) : [], this.pregs(c, 0x1F4, 12), ps.par === undefined ? this.psrc(c, 0x1F0) : ps.par]);
+      // (v268, item 1) CNT and INA are read too - by the cog itself, as PAR is - so the Registers table has the Virtual P1's thirteen rows
+      const [f, v, s, par, cnt, ina] = await Promise.all([this.pflags(c), hi > lo ? this.pregs(c, lo, hi - lo) : [], this.pregs(c, 0x1F4, 12), ps.par === undefined ? this.psrc(c, 0x1F0) : ps.par, this.psrc(c, 0x1F1).catch(() => null), this.psrc(c, 0x1F2).catch(() => null)]);
       v.forEach((x, i) => got.set(lo + i, x)); ps.par = par;
       for (const n of names) { const k = Math.min(n.count, 8), vals = []; for (let i = 0; i < k; i++) { const a = n.addr + i; if (a >= MON) break; vals.push(got.has(a) ? got.get(a) : await this.preg(c, a)); } regs.push({ ...n, values: vals }); }
       const spr = [], [phsa, phsb] = await Promise.all([s[4] ? this.psrc(c, 0x1FC) : 0, s[5] ? this.psrc(c, 0x1FD) : 0]);
-      spr.push(['PAR', ps.par], ['OUTA', s[0]], ['DIRA', s[2]]);
-      if (s[4]) spr.push(['CTRA', s[4]], ['FRQA', s[6]], ['PHSA', phsa]);
-      if (s[5]) spr.push(['CTRB', s[5]], ['FRQB', s[7]], ['PHSB', phsb]);
-      if (s[10]) spr.push(['VCFG', s[10]], ['VSCL', s[11]]);
+      spr.push(['PAR', ps.par]); if (cnt !== null && cnt !== undefined) spr.push(['CNT', cnt >>> 0]); if (ina !== null && ina !== undefined) spr.push(['INA', ina >>> 0]);
+      spr.push(['OUTA', s[0]], ['DIRA', s[2]], ['CTRA', s[4]], ['FRQA', s[6]], ['PHSA', s[4] ? phsa : s[8]], ['CTRB', s[5]], ['FRQB', s[7]], ['PHSB', s[5] ? phsb : s[9]], ['VCFG', s[10]], ['VSCL', s[11]]);      // (all of them, in the Virtual P1's order: a counter that is off shows its registers as they stand)
       let label = ''; if (ps.image) { let best = null; for (const L of ps.image.lines) if (L.kind === 'ins' && L.label && L.label[0] !== ':' && L.cog <= ps.pc && (!best || L.cog > best.cog)) best = L; if (best) label = best.label + (ps.pc > best.cog ? ' + ' + (ps.pc - best.cog) : ''); }
       const code = []; for (const n of codes) code.push({ ...n, value: (ps.planted.has(n.addr) ? ps.planted.get(n.addr).w : got.has(n.addr) ? got.get(n.addr) : await this.preg(c, n.addr)) >>> 0 });      // (a breakpoint's or watch's place: the program's instruction, not the debugger's jump)
       return { cog: c, pc: ps.pc, label, file: ps.file, line: ps.line, c: f.c, z: f.z, regs, code, spr };

@@ -228,6 +228,8 @@ const SysWin = (() => {
     const base = P.base, name = a => hub || v.space === 'lut' ? '' : SPECIAL[a] || '';
     const GO = !hub && typeof window !== 'undefined' && window.spin2memGo && window.spin2memGo.kind === 'mem' && window.spin2memGo.cog === v.cog && window.spin2memGo.space === v.space ? window.spin2memGo : null;
     const goInk = GO && typeof P1Win !== 'undefined' && P1Win.inkCss ? P1Win.inkCss(GO.ink) : '';
+    // (v268, items 3 and 7) a PASM cog's own names: each named register is written in its symbol's colour and named in its hover, as both P1 views name theirs
+    const RG = v.space === 'cog' && typeof window !== 'undefined' && window.spin2memNames && window.spin2memNames.regs ? window.spin2memNames.regs(v) : null, inkOf1 = c => typeof P1Win !== 'undefined' && P1Win.inkCss ? P1Win.inkCss(c) : '';
     const at = i => v.addr + i * step, fmt = a => hub ? hex(a, 5) : hex(v.space === 'lut' ? a + 0x200 : a, 3);      // (v228-pre3: the LUT by its addresses $200..$3FF, as code in it and the debugger name them)
     let h = '<table class="sy-mem"><tr><th></th>' + [0, 1, 2, 3, 4, 5, 6, 7].map(i => `<th>+${hub ? (i * 4).toString(16).toUpperCase() : i}</th>`).join('') + (hub ? '<th>bytes</th>' : '') + '</tr>';
     for (let r = 0; r < 16; r++) {
@@ -238,10 +240,10 @@ const SysWin = (() => {
         const isPc = !hub ? (v.space === 'lut' ? v.pc === 0x200 + a : v.pc === a) : (v.pc >= 0x400 && (v.pc & ~3) === a);
         const isPtr = hub && ((v.ptra & 0xFFFFC) === a || (v.ptrb & 0xFFFFC) === a);
         const gone = GO && a >= GO.addr && a < GO.addr + (GO.n > 0 ? GO.n : 1);      // (v268-pre11: the register a name in the panel jumped to - the wave over its long, no name beside it)
-        const n = name(a), cls = [ch ? 'ch' : '', isPc ? 'pc' : '', isPtr ? 'ptr' : '', n ? 'nm' : '', gone ? 'go' : ''].filter(Boolean).join(' ');
+        const rn = RG && a < 0x1F0 ? RG.get(a) : null, n = name(a) || (rn ? rn.name : ''), cls = [ch ? 'ch' : '', isPc ? 'pc' : '', isPtr ? 'ptr' : '', name(a) ? 'nm' : '', gone ? 'go' : ''].filter(Boolean).join(' ');
         const tip = [`${hub ? 'hub' : v.space === 'lut' ? 'LUT' : 'cog register'} ${fmt(a)}${n ? ' (' + n + ')' : ''}${v.space === 'lut' ? ' - RDLUT / WRLUT address ' + hex(a, 3) : ''}`, `${hex(val)} = ${val >>> 0} = ${val | 0}`,
           ch ? `was ${hex(was)} at the last update` : '', isPc ? 'the PC is here' : '', isPtr ? ((v.ptra & 0xFFFFC) === a ? 'PTRA points here' : 'PTRB points here') : ''].filter(Boolean).join('\n');
-        h += `<td class="${cls}" data-i="${i}"${gone ? goInk : ''} title="${esc(tip)}">${gone ? '<i class="sy-wave"></i>' : ''}${(val >>> 0).toString(16).toUpperCase().padStart(8, '0')}</td>`;
+        h += `<td class="${cls}" data-i="${i}"${(gone && goInk) || (rn ? inkOf1(rn.ink) : '')} title="${esc(tip)}">${gone ? '<i class="sy-wave"></i>' : ''}${(val >>> 0).toString(16).toUpperCase().padStart(8, '0')}</td>`;
         if (hub) for (let b = 0; b < 4; b++) { const c = (val >>> (8 * b)) & 255; txt += c >= 32 && c < 127 ? String.fromCharCode(c) : '·'; }
       }
       h += (hub ? `<td class="sy-mt">${esc(txt)}</td>` : '') + '</tr>';
