@@ -1340,7 +1340,13 @@ function memView(e) {
   const longs = [];
   for (let i = 0; i < 128; i++) longs.push((hub ? p2.rdL(addr + i * 4) : sp === 'lut' ? c.lut[addr + i] : c.reg[addr + i]) >>> 0);
   if (sp === 'cog') { const p = pendOf(c); if (p && p.r >= addr && p.r < addr + 128) longs[p.r - addr] = p.v >>> 0; }      // (v228-pre3: a hub read done but not written yet)
-  return { kind: 'mem', t: p2.now, cog: e.cog, space: sp, addr, longs, running: !!c.running, pc: c.pc, inDebug: !!c.inDebug, ptra: c.reg[0x1F8] >>> 0, ptrb: c.reg[0x1F9] >>> 0 };
+  // (v268-pre5; Chip, 30 Dec 2026: "On the virtual P2, the pointers would all be longs, except "bytecode", which would always point to a byte." "For
+  // Spin2, only, of course.") A SPIN2 COG'S FIVE POINTERS, the ones the debugger's panel links (debugState): PBASE, VBASE, DBASE and PTRA (the stack's
+  // top) point to longs, "bytecode" to the byte of the statement the cog is at. A cog is a Spin2 cog here by the panel's own test - it is at a Spin2
+  // statement of the program's map - so a PASM cog (and one running its own XBYTE engine) has none and keeps its raw PTRA / PTRB marks.
+  const L = hub && c.running && map ? hereOf(c) : null, R = p2.userRegs(c);
+  const ptrs = L && L.kind === 'spin' && typeof L.addr === 'number' ? { PBASE: R[PBASE] & 0xFFFFF, bytecode: L.addr & 0xFFFFF, VBASE: R[VBASE] & 0xFFFFF, DBASE: R[DBASE] & 0xFFFFF, PTRA: R[0x1F8] & 0xFFFFF } : null;
+  return { kind: 'mem', t: p2.now, cog: e.cog, space: sp, addr, longs, running: !!c.running, pc: c.pc, inDebug: !!c.inDebug, ptra: c.reg[0x1F8] >>> 0, ptrb: c.reg[0x1F9] >>> 0, ptrs };
 }
 // the Pin map (v233): each cog's DIR and OUT (with what its streamer drives), where it is, each pin's level and smart mode
 function pinmapView() {

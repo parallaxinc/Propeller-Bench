@@ -215,10 +215,14 @@ const SysWin = (() => {
   function memHtml(v) {
     const hub = v.space === 'hub', step = hub ? 4 : 1, key = v.cog + v.space + v.addr;
     // (v242-pre6) the hub a byte at a time (Chip: "hub RAM needs to be shown as bytes, not longs") - P1Win.hubBytes, the P1's too
-    if (hub && typeof P1Win !== 'undefined' && P1Win.hubBytes) { const B = P1Win.hubBytes(v, { digits: 5, store: memPrevB, mark: a => { const isPc = v.pc >= 0x400 && (v.pc & ~3) === (a & ~3), pa = (v.ptra & 0xFFFFF) === a, pb = (v.ptrb & 0xFFFFF) === a;
-        return { what: 'hub', cls: [isPc && !(a & 3) ? 'pc4' : '', pa || pb ? 'ptr' : ''], tip: [isPc ? 'the PC is in this long' : '', pa ? 'PTRA points here' : '', pb ? 'PTRB points here' : ''] }; } });      // (v268-pre4: the PC's long has ONE box round its four bytes - pc4 on the first, as the P1's long pointers have; it was four boxes, a byte each)
+    if (hub && typeof P1Win !== 'undefined' && P1Win.hubBytes) { const B = P1Win.hubBytes(v, { digits: 5, store: memPrevB, mark: a => {
+        // (v268-pre5) a SPIN2 cog's five pointers, as the P1's are boxed (P1Win's memHtml): "bytecode" on its byte, PBASE, VBASE, DBASE and PTRA round
+        // their long (ptr4 on the long's first byte). A PASM cog has no v.ptrs: its PTRA / PTRB are raw registers that may point at anything - a byte each.
+        const isPc = v.pc >= 0x400 && (v.pc & ~3) === (a & ~3), P = v.ptrs, pa = !P && (v.ptra & 0xFFFFF) === a, pb = !P && (v.ptrb & 0xFFFFF) === a;
+        const ks = P ? Object.keys(P) : [], bt = ks.filter(k => k === 'bytecode' && P[k] === a).length > 0, lg = ks.filter(k => k !== 'bytecode' && (P[k] & ~3) === (a & ~3)).join(', ');
+        return { what: 'hub', cls: [isPc && !(a & 3) ? 'pc4' : '', pa || pb || bt ? 'ptr' : '', lg && !(a & 3) ? 'ptr4' : ''], tip: [isPc ? 'the PC is in this long' : '', pa ? 'PTRA points here' : '', pb ? 'PTRB points here' : '', bt ? `cog ${v.cog}'s bytecode is here` : '', lg ? `cog ${v.cog}'s ${lg} point${lg.includes(',') ? '' : 's'} to this long` : ''] }; } });      // (v268-pre4: the PC's long has ONE box round its four bytes - pc4 on the first, as the P1's long pointers have; it was four boxes, a byte each)
       return { cap: `<b>hub RAM</b> · ${hex(B.first, 5)} .. ${hex(B.last, 5)}${B.changed ? ` · ${B.changed} changed since the last update` : ''}`, flow: B.html, rows: [],
-        foot: 'Hub RAM, a byte at a time. Changed bytes are highlighted; the PC and PTRA / PTRB are marked. Hover a byte for its address, its value and the long it is in; click it to change it: type hex over it - two digits and the box is on the next byte; Space moves on, Enter ends. The wheel moves a page; with Shift held, one row ($10 bytes). The bar at the right is the whole space: drag it.' }; }
+        foot: 'Hub RAM, a byte at a time. Changed bytes are highlighted; the PC\'s long is boxed, and a Spin2 cog\'s pointers: its bytecode on its byte, PBASE, VBASE, DBASE and PTRA round their long (a PASM cog\'s PTRA / PTRB on a byte each). Hover a byte for its address, its value and the long it is in; click it to change it: type hex over it - two digits and the box is on the next byte; Space moves on, Enter ends. The wheel moves a page; with Shift held, one row ($10 bytes). The bar at the right is the whole space: drag it.' }; }
     let P = memPrev[key];
     if (!P || P.t !== v.t) { memPrev[key] = P = { t: v.t, base: P ? P.last : null, last: v.longs }; }
     const base = P.base, name = a => hub || v.space === 'lut' ? '' : SPECIAL[a] || '';
