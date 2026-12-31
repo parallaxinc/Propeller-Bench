@@ -150,6 +150,25 @@ module.exports = async function namesMemoryChecks(ctx, DIST, check) {
           return { dx: Math.abs(t.left - (e.left + parseFloat(es.borderLeftWidth) + parseFloat(es.paddingLeft))), dTop: Math.abs(e.top - r.top), dH: Math.abs(e.height - r.height), inside: e.left >= r.left - 0.6 && e.right <= next.left + parseFloat(getComputedStyle(td.nextElementSibling).paddingLeft) + 0.6, font: es.fontFamily === cs.fontFamily && es.fontSize === cs.fontSize }; }, [memKind, i])); await pg.keyboard.press('Escape'); }
       check(who + ': the Memory window\'s edit box sits on the value - what is typed starts on the very column the value\'s first digit had, in the cell\'s font, the box as high as the row and clear of the bytes beside it (also the byte after the gap)',
         geo.every(g => g && g.dx < 0.6 && g.dTop < 0.6 && g.dH < 0.6 && g.inside && g.font), geo); }
+    // (v268-pre3; Chip, 30 Dec 2026: "Why, when a variable is selected that begins in a column after the divider space does the outline box contain an
+    // extra chr space before the value?") the space between the two eights is a cell of its own: the +8 byte's cell is as tight as its neighbours,
+    // so an outline, a tint or a variable's starting line on it stands on the value and not on the space before it
+    { const g = await pg.evaluate(async kind => { spin2sys.open(kind, 0, { space: 'hub', addr: 0x200 }); await new Promise(r => setTimeout(r, 500));
+        const T = document.querySelector('#sy-' + kind + ' table.sy-bytes'), rows = [...T.querySelectorAll('tr')], out = { rows: rows.length, bad: [] };
+        const head = [...rows[0].children], hg = head.findIndex(c => c.classList.contains('gp')); out.headGap = hg;
+        for (const tr of rows.slice(1)) { const by = [...tr.querySelectorAll('td[data-i]')], gp = tr.querySelector('td.gp'); if (by.length !== 16 || !gp || gp.previousElementSibling !== by[7] || gp.nextElementSibling !== by[8] || gp.cellIndex !== hg) { out.bad.push('cells'); continue; }
+          const w = by.map(c => c.getBoundingClientRect().width), rg = document.createRange(); rg.selectNodeContents(by[8]); const t8 = rg.getBoundingClientRect(), r8 = by[8].getBoundingClientRect(); rg.selectNodeContents(by[9]); const t9 = rg.getBoundingClientRect(), r9 = by[9].getBoundingClientRect();
+          if (Math.max(...w) - Math.min(...w) > 0.6) out.bad.push('widths ' + w.map(x => x.toFixed(1)).join(' '));
+          if (Math.abs((t8.left - r8.left) - (t9.left - r9.left)) > 0.6) out.bad.push('the +8 byte stands ' + (t8.left - r8.left).toFixed(1) + ' px into its cell, the +9 byte ' + (t9.left - r9.left).toFixed(1));
+          out.gap = gp.getBoundingClientRect().width; if (by[8].classList.contains('g')) out.bad.push('g'); }
+        // an outline on the +8 byte: put the pointer's mark on one and measure what the outline takes in (an outline is drawn on the cell's own box)
+        const c8 = rows[3].querySelectorAll('td[data-i]')[8], c9 = rows[3].querySelectorAll('td[data-i]')[9]; c8.classList.add('ptr'); c9.classList.add('ptr');
+        out.box8 = c8.getBoundingClientRect().width; out.box9 = c9.getBoundingClientRect().width; out.outline = getComputedStyle(c8).outlineStyle; c8.classList.remove('ptr'); c9.classList.remove('ptr');
+        // a variable that runs across the space keeps its tint across it; one that begins at +8 does not tint the space
+        out.joins = rows.slice(1).map(tr => { const by = [...tr.querySelectorAll('td[data-i]')], gp = tr.querySelector('td.gp'); return { gap: gp.classList.contains('nm'), across: by[8].classList.contains('nm') && !by[8].classList.contains('nmA') && by[7].classList.contains('nm'), starts: by[8].classList.contains('nmA') }; });
+        return out; }, memKind);
+      check(who + ': in the Memory window\'s bytes the space between the two eights is a cell of its own, in the heading too - the +8 byte\'s cell is as wide as the fifteen others and its digits stand in it as theirs do, so a dashed or solid outline on it boxes the value alone (it boxed a character\'s space before it); a variable\'s tint crosses the space only where the variable does',
+        g.rows === 17 && !g.bad.length && g.headGap === 9 && Math.abs(g.gap - 11) < 0.6 && Math.abs(g.box8 - g.box9) < 0.6 && g.outline === 'dashed' && g.joins.every(j => j.gap === j.across && !(j.starts && j.gap)), g); }
     await pg.evaluate(async () => { if (spin2values.on) spin2values.toggle(); editor.breakpoints.clear(); editor._fire('breakpoints'); for (const k of ['mem', 'p1mem']) { const w = document.getElementById('sy-' + k), x = w && w.querySelector('.sy-x, .xs-x, [data-x]'); if (x) x.click(); } await spin2vp2.stop(); });
   }
   check('no errors in the page', !errs.length, errs); await pg.close();

@@ -184,7 +184,7 @@ const P1Win = (() => {
     // Spin, which bytes are a parameter, a result, a local or a VAR variable. Those bytes are tinted and joined as wide as the variable is, their
     // tip says the name, what it is and its value at its size, and a last column lists the names that begin in each row.
     const N = typeof window !== 'undefined' && window.spin2memNames ? window.spin2memNames : null, named = N ? N.want(v) : false;
-    let h = '<table class="sy-mem sy-bytes' + (named ? ' sy-named' : '') + '"><tr><th></th>' + Array.from({ length: 16 }, (_, i) => `<th${i === 8 ? ' class="g"' : ''}>+${i.toString(16).toUpperCase()}</th>`).join('') + '<th>text</th>' + (N ? '<th class="sy-mnh">names</th>' : '') + '</tr>', changed = 0;      // (v265-pre4: the names' column is ALWAYS there, at one width - it came and went with a stop and was as wide as its names, and the window with it. Chip, 29 Dec 2026: "This window redraws and reshapes wildly. It probably needs some right margin allowance for variable names")
+    let h = '<table class="sy-mem sy-bytes' + (named ? ' sy-named' : '') + '"><tr><th></th>' + Array.from({ length: 16 }, (_, i) => `${i === 8 ? '<th class="gp"></th>' : ''}<th>+${i.toString(16).toUpperCase()}</th>`).join('') + '<th>text</th>' + (N ? '<th class="sy-mnh">names</th>' : '') + '</tr>', changed = 0;      // (v265-pre4: the names' column is ALWAYS there, at one width - it came and went with a stop and was as wide as its names, and the window with it. Chip, 29 Dec 2026: "This window redraws and reshapes wildly. It probably needs some right margin allowance for variable names")
     for (let r = 0; r < 16; r++) {
       h += `<tr><td class="sy-ma">${fmt(first + r * 16)}</td>`; let txt = ''; const rowNames = [];
       for (let k = 0; k < 16; k++) {
@@ -194,7 +194,13 @@ const P1Win = (() => {
           const nm = e.name + (e.count > 1 ? `[${el}]` : ''), sv = e.size === 4 ? x | 0 : x; ntip = `${nm}: ${{ 1: 'byte', 2: 'word', 4: 'long' }[e.size]} ${e.kind === 'VAR' ? 'VAR of ' + e.of : e.kind + ' of ' + e.of}${e.depth ? ' (a caller, ' + e.depth + ' up)' : ''}` + (ok ? ` = ${sv} ($${(x >>> 0).toString(16).toUpperCase().padStart(e.size * 2, '0')})` : '');
           if (nv.i === 0 || k === 0) rowNames.push(`<span class="k-${e.kind === 'VAR' ? 'v' : 'l'}" title="${esc(ntip)}">${nv.i === 0 ? '' : '\u2026'}${esc(e.name)}${e.count > 1 ? '[' + e.count + ']' : ''}</span>`);
           (m || (m = {})).cls = (m.cls || []).concat(['nm', e.kind === 'VAR' ? 'nm-v' : 'nm-l', b0 ? 'nm0' : '', nv.i % e.size === e.size - 1 ? 'nm1' : '', nv.i === 0 ? 'nmA' : '']); }
-        const cls = [ch ? 'ch' : '', k === 8 ? 'g' : ''].concat(m && m.cls || []).filter(Boolean).join(' ');
+        // (v268-pre3; Chip, 30 Dec 2026: "Why, when a variable is selected that begins in a column after the divider space does the outline box contain
+        // an extra chr space before the value?") THE SPACE BETWEEN THE TWO EIGHTS IS A CELL OF ITS OWN. It was the +8 byte's own left padding, so
+        // every mark on that byte - a pointer's or the PC's outline, a changed byte's tint, a variable's tint and the line at its start, the
+        // editing box's room - took the space in. Now the byte's cell is as tight as the fifteen others, and the space carries a variable's tint
+        // only where the variable runs across it (the +8 byte is not its first), so a variable is still joined as wide as it is.
+        if (k === 8) h += `<td class="gp${nv && nv.i > 0 ? ' nm' + (nv.e.kind === 'VAR' ? ' nm-v' : '') : ''}"></td>`;
+        const cls = [ch ? 'ch' : ''].concat(m && m.cls || []).filter(Boolean).join(' ');
         const tip = [ntip, `${m && m.what || 'hub'} ${fmt(a)}`, `$${h2(val)} = ${val}${val >= 32 && val < 127 ? ' = "' + String.fromCharCode(val) + '"' : ''}`, `the long here: ${hex(v.longs[j >> 2])}` + (j & 3 ? ` (its byte ${j & 3})` : ''), ch ? `was $${h2(was)} at the last update` : ''].concat(m && m.tip || []).filter(Boolean).join('\n');
         h += `<td class="${cls}" data-i="${j}" title="${esc(tip)}">${h2(val)}</td>`; txt += val >= 32 && val < 127 ? String.fromCharCode(val) : '·';
       }

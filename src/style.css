@@ -796,7 +796,7 @@ body[data-chip="p1"] #vp2-serial::before { content: 'Serial (P30)'; }
 .sy-win .sy-mem td[data-i] { cursor: text; }
 /* the hub a byte at a time: sixteen to a row, a gap after the eighth */
 .sy-mem.sy-bytes td, .sy-mem.sy-bytes th { padding-left: 3px; padding-right: 3px; }
-.sy-mem.sy-bytes td.g, .sy-mem.sy-bytes th.g { padding-left: 14px; }
+.sy-mem.sy-bytes td.gp, .sy-mem.sy-bytes th.gp { padding-left: 0; padding-right: 0; width: 11px; min-width: 11px; max-width: 11px; }      /* (v268-pre3: the space between the two eights is a cell of its own - it was the +8 byte's left padding, and every mark on that byte took it in) */
 .sy-mem.sy-bytes td.sy-mt { padding-left: 14px; }
 .sy-mem.sy-bytes td.sy-ma { padding-right: 8px; }
 .sy-win .sy-locks { display: grid; grid-template-columns: repeat(8, max-content); }
