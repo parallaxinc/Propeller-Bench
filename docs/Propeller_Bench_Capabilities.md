@@ -210,7 +210,7 @@ Needs Chrome or Edge and a USB serial port (Prop Plug, P2 Edge, etc.).
 | What | How |
 |---|---|
 | Connect | The port button in the blue **REAL** group; choose the port (the browser asks once). |
-| Load RAM | **Load RAM** or **F10**: compile, download, run until reset. **Stop**, at the end of the REAL group (ready whenever a serial port is chosen), resets the board, loads a tiny idle program into its RAM (the slow clock RCSLOW, every cog stopped, no pin driven - so what is stored in the EEPROM or flash does not start again and nothing moves; the stored program is not touched and runs at the next reset or power-up) and frees the port. |
+| Load RAM | **Load RAM** or **F10**: compile, download, run until reset. **Stop**, at the end of the REAL group (ready whenever a serial port is chosen), resets the board, loads a tiny idle program into its RAM (a P1: the slow clock RCSLOW, every cog stopped; a P2: its clock stopped altogether; no pin driven - so what is stored in the EEPROM or flash does not start again and nothing moves; the stored program is not touched and runs at the next reset or power-up) and frees the port. |
 | Load Flash / EEPROM | **REAL > Board > Load Flash** or **F11** (P2 flash; P1 EEPROM). |
 | Board memory | **REAL > Board > Board memory…**: read the P2's flash or the P1's EEPROM into a file, write a file into it, compare it with a file, copy it to and from the virtual chip. |
 | A binary instead of the program | **REAL > Board > Load binary file…**: Load RAM, Load Flash and the virtual chip use that image until its ✕ or Compile is clicked. |

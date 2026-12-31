@@ -1,5 +1,5 @@
 {
- "at": "2026-12-31T08:10:52.611Z",
+ "at": "2026-12-31T08:35:12.049Z",
  "by": "tests/fast.js",
  "units": [
   {
@@ -11,7 +11,7 @@
   {
    "name": "smoke",
    "kind": "program",
-   "s": 3.7,
+   "s": 4.3,
    "checks": 2
   },
   {
@@ -35,7 +35,7 @@
   {
    "name": "app-guide-checks",
    "kind": "module",
-   "s": 3.6,
+   "s": 2.3,
    "checks": 6
   },
   {
@@ -101,7 +101,7 @@
   {
    "name": "board-ai-checks",
    "kind": "module",
-   "s": 117,
+   "s": 118.7,
    "checks": 37
   },
   {
@@ -395,7 +395,7 @@
   {
    "name": "p1-load-checks",
    "kind": "module",
-   "s": 5.4,
+   "s": 6.5,
    "checks": 12
   },
   {
@@ -1229,7 +1229,7 @@
   {
    "name": "lane-8-guide-checks",
    "kind": "module",
-   "s": 322.8,
+   "s": 333.6,
    "checks": 83
   },
   {
@@ -1243,6 +1243,18 @@
    "kind": "module",
    "s": 16.1,
    "checks": 21
+  },
+  {
+   "name": "stop-idle-checks",
+   "kind": "module",
+   "s": 6.5,
+   "checks": 6
+  },
+  {
+   "name": "lane-6-agreed-checks",
+   "kind": "module",
+   "s": 83.9,
+   "checks": 37
   }
  ]
 }

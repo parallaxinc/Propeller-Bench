@@ -29,16 +29,18 @@ const readLong = (b, o) => (b[o] | (b[o + 1] << 8) | (b[o + 2] << 16) | (b[o + 3
 const writeLong = (b, o, v) => { b[o] = v & 255; b[o + 1] = (v >>> 8) & 255; b[o + 2] = (v >>> 16) & 255; b[o + 3] = (v >>> 24) & 255; };
 
 // RAM image: pad to whole longs, append the long that makes every long add up to "Prop"
-// (v267-pre7) THE IDLE PROGRAMS the REAL side's Stop loads into RAM - Chip's own two, 30 Dec 2026, as the app's compilers make them (tests/stop-idle-checks.js
-// compiles these sources and compares the bytes):
-//   P1 (28 bytes):   CON  _clkmode = rcslow          P2 (68 bytes):   CON  _rcslow
-//                    PUB idle                                         DAT  org
-//                                                                           cogstop #0
-// P1: RCSLOW, and its one method returns at once - the interpreter stops cog 0. P2: the compiler's clock setter goes to RCSLOW, then cog 0 stops itself.
-// Every cog stopped, every pin an input as the reset left it, about 20 kHz. RAM only.
-const IDLE_IMAGE = { src: { P1: "CON\n  _clkmode = rcslow\n\nPUB idle\n", P2: "CON\n  _rcslow\n\nDAT   org\n      cogstop #0\n" },
+// (v267-pre7) THE IDLE PROGRAMS the REAL side's Stop loads into RAM - Chip's own, as the app's compilers make them (tests/stop-idle-checks.js compiles
+// these sources and compares the bytes):
+//   P1 (28 bytes, 30 Dec 2026):   CON  _clkmode = rcslow          P2 (4 bytes, v268-pre7, 31 Dec 2026):   DAT  org
+//                                 PUB idle                                                                     hubset #3
+// P1: RCSLOW, and its one method returns at once - the interpreter stops cog 0: every cog stopped, about 20 kHz.
+// P2 (Chip, 31 Dec 2026, of idle_p2.spin2 in his editor: "This can be the new P2 "Stop" program."; its one line: "hubset #3    'switch to PLL which is
+// disabled (stops the clock)"): the clock source becomes the PLL, which is off - THE CHIP'S CLOCK STOPS and nothing runs until the next reset. (Until
+// then the P2's was `CON _rcslow / DAT org / cogstop #0`, 68 bytes with the compiler's clock setter: RCSLOW, cog 0 stopped.)
+// Either way every pin is an input as the reset left it. RAM only.
+const IDLE_IMAGE = { src: { P1: "CON\n  _clkmode = rcslow\n\nPUB idle\n", P2: "DAT   org\n      hubset  #3    'switch to PLL which is disabled (stops the clock)\n" },
   P1: () => Uint8Array.from(atob('IE4AAAHNEAAcACQAGAAoAAwAAgAIAAAAMgAAAA=='), c => c.charCodeAt(0)),
-  P2: () => Uint8Array.from(atob('AAAAAAAAAAAAAAAAQPAH9gDyB/YPCNj8Kf5n/WEBBPsp/mf94QFk/AACZP0AAOz8QA0DAAAAAAABAAAAAQAAAAMAZP0='), c => c.charCodeAt(0)) };
+  P2: () => Uint8Array.from(atob('AAZk/Q=='), c => c.charCodeAt(0)) };
 function ramImage(binary) {
   const n = (binary.length + 3) & ~3, out = new Uint8Array(n + 4);
   out.set(binary);
@@ -591,7 +593,7 @@ function setupDownload({ ed, build, host, $, displays }) {
     // (v267-pre7; Chip, 27 Dec 2026: "we should augment the Stop button to not just end debugging, but to download a program which runs the propeller in a
     // loop in RCSLOW mode. It would be nice to be able to stop the chips, rather than keep some code running that might be moving motors, making noise, etc.")
     // STOP PUTS THE CHIP TO REST: the reset is the loader's own, and after it the IDLE PROGRAM goes into RAM (IDLE_IMAGE above: his two programs of 30 Dec -
-    // the slow clock, every cog stopped, every pin an input). What is stored in the EEPROM / flash does NOT start again; it is not touched, and runs at the
+    // the P1 on its slow clock with every cog stopped, the P2 with its clock stopped; every pin an input). What is stored in the EEPROM / flash does NOT start again; it is not touched, and runs at the
     // next reset or power-up. Then the port is let go (30 Dec: "Why keep the port open? It can reconnect for a download, right?"). If the chip does not take
     // the idle program (no answer: another chip than the program's kind, no power), it has still been reset - said so, with what it then does.
     let idle = false, why = '';
@@ -611,7 +613,7 @@ function setupDownload({ ed, build, host, $, displays }) {
     showPort();
     const stored = chip === 'P1' ? 'EEPROM' : 'flash';
     if (err) build.setStatus(blocked(err) ? 'Serial ports are blocked here.' : err.message, 'err');
-    else if (idle) build.setStatus(`${chip} stopped: idling in RCSLOW, every cog stopped (RAM only)${chip === 'P1' ? '' : ', the DEBUG windows closed'}, the serial port released`, 'ok');
+    else if (idle) build.setStatus(chip === 'P1' ? 'P1 stopped: idling in RCSLOW, every cog stopped (RAM only), the serial port released' : 'P2 stopped: its clock stopped (RAM only), the DEBUG windows closed, the serial port released', 'ok');      // (v268-pre7: the P2's idle program stops the clock)
     else build.setStatus(`${chip} stopped: reset${chip === 'P1' ? '' : ', the DEBUG windows closed'} and the serial port released - it did not take the idle program (${why.slice(0, 90)}), so it boots from its ${stored} again`, 'ok');
   }
   if (stopBtn) stopBtn.addEventListener('click', stop);
