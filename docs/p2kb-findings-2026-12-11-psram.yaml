@@ -52,6 +52,9 @@ findings:
       - file: deliverables/ai/P2/architecture/smart_pins.yaml
         note: "wherever the pin-configuration bits are described"
 
+  # (30 Dec 2026) WITHDRAWN from Propeller Bench's pack at v268-pre2. The Knowledge Base's own bench (its EF-393) found the start not repeatable:
+  # it depended on the mode the pin had run before. Chip Gracey, 30 Dec 2026: "The WRPIN matter could be mode-dependent. Maybe we should drop it,
+  # to keep code generation on the safe side." The measurement below stands as what one bench showed on 11 Dec; it is no longer given as a rule.
   - id: wrpin_with_dir_high_starts_base_period_a_clock_sooner
     fact: >-
       A transition output (%00101) whose mode is written by WRPIN while DIR is already high begins its base period

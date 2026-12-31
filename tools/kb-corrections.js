@@ -9,8 +9,10 @@ const fs = require('fs'), path = require('path'), zlib = require('zlib');
 const NOTE5 = 'The figure of at least five clock cycles in the P2 Datasheet (2022/11/01, Execution, p.14) and the Hardware Manual (pp.16, 20) is an error: four is right (Chip Gracey, designer of the P2, 7 Dec 2026).';
 const NOTE_RET = 'On a PUSH or a POP, which move the stack themselves, the stack moves once and not twice, and the return is to the top as it was before the instruction: _RET_ PUSH returns to the caller and leaves the pushed value as the next return address; _RET_ POP returns to the very value it puts in D, with one level gone. (From the P2 Verilog, and a PSRAM driver that ends its start-up with _RET_ PUSH and runs on a P2 Edge; noted 11 Dec 2026, not yet measured by a test of its own.)';
 const NOTE_SYNC = 'The pad then passes its output through a clocked register as well as its input, and a smart pin output goes through that register too, so its edges leave later (measured on a P2, 11 Dec 2026, with a transition output watched by another pin: the edge was seen 20 clocks after the WYPIN at both 20 MHz and 200 MHz with P_SYNC_IO, against 18 and 19 without it). It matters where a P_SYNC_IO smart pin clock runs beside a P_SYNC_IO streamer bus';
-const NOTE_DIR = 'One effect has been measured (on a P2, 11 Dec 2026): a transition output (mode %00101) whose mode is written while DIR is already high begins its base period one clock sooner than one started by DIRH, whether WXPIN comes before or after that WRPIN, with and without P_SYNC_IO, at 20 MHz and at 200 MHz. Other modes were not measured.';
-const NOTE_TR = 'The base period itself begins when DIRH releases the pin from reset; if instead the mode is written by WRPIN with DIR already high, it begins one clock sooner (measured on a P2, 11 Dec 2026, at 20 MHz and 200 MHz, with and without P_SYNC_IO; WXPIN before or after the WRPIN makes no difference)';
+// (30 Dec 2026, v268-pre2) TAKEN OUT: the two sentences that said a transition output whose mode is written by WRPIN with DIR already high begins its
+// base period one clock sooner (measured on Chip's P2, 11 Dec). The Knowledge Base's own bench (its EF-393) found the start NOT repeatable - it depended
+// on the mode the pin had run before - and Chip: "The WRPIN matter could be mode-dependent. Maybe we should drop it, to keep code generation on the safe
+// side." The pack says what the Knowledge Base says again: configure with DIR low; a WRPIN with DIR high gives unpredictable behavior.
 const NOTE_LUTX = 'The streamer is not stalled and is not told: on a clock when an adjacent-cog write lands, its read address is replaced by the write address and it takes whatever the port gives, so that one LUT read comes out wrong (a wrong pixel or sample). The collision is for the port, not for an address: a write anywhere in the LUT takes that clock. A SETQ2 block RDLONG in the sending cog writes a long nearly every clock, so a streamer in a LUT mode is wrong for most of the burst - fill a partner LUT while its streamer is not in a LUT mode, for example during blanking. The receiving cog itself is not affected: RDLUT, execution from LUT and its own SETQ2 transfers use the first port, and a read there of the address being written gets the new data. The write lands on the same clock as in the sender own LUT, and on that clock the streamer gets the long it read last, again (a repeated pixel or sample: measured on a P2 Edge, 21 Dec 2026) (P2 Verilog, hub.sv and cog.sv, the selection of the LUT second port; written up with Chip Gracey, 21 Dec 2026).';
 const SEE_LUTX = 'architecture/lookup_ram.yaml, LUT_sharing';
 const CORRECTIONS = [
@@ -20,18 +22,12 @@ const CORRECTIONS = [
     from: /; Parallax's documents also give at least five(?! clock)/g, to: '. ' + NOTE5.slice(0, -1), least: 2 },
   { why: 'the same, where a source line quotes the datasheet / the hardware manual',
     from: /\(at least five( clock cycles)?\)/g, to: '(at least five clock cycles - AN ERROR IN THAT DOCUMENT: four is right, Chip Gracey, 7 Dec 2026)', least: 7 },
-  // ── (11 Dec 2026) THREE FACTS THE PACK DID NOT HAVE, from a user's PSRAM report (docs/p2kb-findings-2026-12-11-psram.yaml).
+  // ── (11 Dec 2026) TWO FACTS THE PACK DID NOT HAVE (a third, on a WRPIN with DIR high, was taken out on 30 Dec - see above), from a user's PSRAM report (docs/p2kb-findings-2026-12-11-psram.yaml).
   // These ADD a sentence after one the pack has; the (?! ...) keeps a second run from adding it again.
   { why: '_RET_ on a PUSH or a POP moves the stack once (cog.sv; a PSRAM driver that runs on a P2 Edge ends its start-up with _ret_ push)',
     from: /(#target' is a plain CALL\.)(?! On a PUSH)/g, to: "#target' is a plain CALL. " + NOTE_RET, least: 1 },
   { why: 'P_SYNC_IO: the pad registers a smart pin output too (PAD_IO.sv; measured on a P2, 11 Dec 2026)',
     from: /description: "Select synchronous I\/O"/g, to: 'description: "Select synchronous (clocked) I/O. ' + NOTE_SYNC + '"', least: 1 },
-  { why: 'WRPIN with DIR already high: one effect is now measured (a transition output starts its base period a clock sooner)',
-    from: /(gives unpredictable behavior\.)(?= To return a pin)(?! To return a pin to normal mode, do WRPIN #0, pin;\\\n  \\ on a running smart pin it resets the pin without a DIR cycle\. One effect)/g, to: 'gives unpredictable behavior. ' + NOTE_DIR, least: 1 },
-  { why: 'the same, in architecture/smart_pins.yaml',
-    from: /(and causes unpredictable behavior in the newly-selected mode\.)(?! One effect)/g, to: 'and causes unpredictable behavior in the newly-selected mode. ' + NOTE_DIR, least: 1 },
-  { why: 'the transition mode page: when its base period begins',
-    from: /(the time from the write to that first base period boundary is not documented)(?!\. The base period)/g, to: 'the time from the write to that first base period boundary is not documented. ' + NOTE_TR, least: 1 },
   // ── (21 Dec 2026) THE STREAMER AND A PAIRED COG'S LUT WRITES (docs/p2kb-findings-2026-12-21-lut-sharing.yaml): the pack says an
   // external write wins; it did not say the streamer is neither stalled nor told, nor what SETQ2 does to it.
   { why: 'LUT sharing against the streamer: what a lost clock does (cog.sv)',
