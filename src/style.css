@@ -916,7 +916,9 @@ body[data-chip="p1"] #vp2-serial::before { content: 'Serial (P30)'; }
    brighter and 25% darker (backdrop-filter - the digits, the tint and the lines alike), each through a mask that is the positive half of a cosine across
    stripes at 45 degrees, half a period apart: together 1 + 0.25 cos. The stripes' period along a row is 40 px (28.28 px across them), and the mask - 40 px
    wider than the box - slides one period in 1.6 s (see below how). */
-.sy-mem td.go, .sy-bytes td.sy-mn span.go { position: relative; }      /* (v268-pre11: a cog's register too - the longs' table) */
+.sy-mem td.go, .sy-bytes td.sy-mn span.go { position: relative; }
+/* (v269-pre1: a BYTE or WORD label's own digits inside a register's long - the wave over them alone) */
+.sy-mem td.gop span.go { position: relative; display: inline-block; }      /* (v268-pre11: a cog's register too - the longs' table) */
 .sy-bytes td.sy-mn span.go { display: inline-block; }
 .sy-wave { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: hidden; pointer-events: none; }
 /* (v268-pre11; Chip: "This new memory shimmering works haltingly in the real P1 debugger.") THE WAVE MOVES BY A TRANSFORM, which the browser runs off the

@@ -1,5 +1,5 @@
 {
- "at": "2026-12-31T16:54:14.926Z",
+ "at": "2026-12-31T19:14:49.908Z",
  "by": "tests/fast.js",
  "units": [
   {
@@ -11,7 +11,7 @@
   {
    "name": "smoke",
    "kind": "program",
-   "s": 8.6,
+   "s": 4,
    "checks": 2
   },
   {
@@ -95,19 +95,19 @@
   {
    "name": "p1-realdebug-checks",
    "kind": "module",
-   "s": 216.8,
+   "s": 188.3,
    "checks": 43
   },
   {
    "name": "board-ai-checks",
    "kind": "module",
-   "s": 171.7,
+   "s": 173.9,
    "checks": 38
   },
   {
    "name": "values-checks",
    "kind": "module",
-   "s": 49.2,
+   "s": 50,
    "checks": 34
   },
   {
@@ -413,7 +413,7 @@
   {
    "name": "p1-spin-checks",
    "kind": "module",
-   "s": 14.8,
+   "s": 12.8,
    "checks": 18
   },
   {
@@ -545,7 +545,7 @@
   {
    "name": "p1-pasmdebug-checks",
    "kind": "module",
-   "s": 117.3,
+   "s": 118.7,
    "checks": 21
   },
   {
@@ -677,7 +677,7 @@
   {
    "name": "mempoke-checks",
    "kind": "module",
-   "s": 39.8,
+   "s": 39.6,
    "checks": 2
   },
   {
@@ -1007,8 +1007,8 @@
   {
    "name": "names-memory-checks",
    "kind": "module",
-   "s": 51.2,
-   "checks": 71
+   "s": 52,
+   "checks": 72
   },
   {
    "name": "appmap-profile-checks",
@@ -1079,7 +1079,7 @@
   {
    "name": "lane-2-gutter-checks",
    "kind": "module",
-   "s": 45.2,
+   "s": 40.8,
    "checks": 35
   },
   {
@@ -1103,13 +1103,13 @@
   {
    "name": "lane-2-values-checks",
    "kind": "module",
-   "s": 93.8,
+   "s": 94,
    "checks": 75
   },
   {
    "name": "lane-2-panels-checks",
    "kind": "module",
-   "s": 37.5,
+   "s": 37.3,
    "checks": 24
   },
   {
@@ -1187,13 +1187,13 @@
   {
    "name": "p1-livemem-checks",
    "kind": "module",
-   "s": 46.8,
+   "s": 46.4,
    "checks": 8
   },
   {
    "name": "memstill-checks",
    "kind": "module",
-   "s": 19.3,
+   "s": 19.2,
    "checks": 18
   },
   {

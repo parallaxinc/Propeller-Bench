@@ -763,7 +763,7 @@ function peekSnap() {
     const on = !!(p1.cogEna >> k & 1) && !!g.run; if (!on) return { on: false };
     if (isSpin(g)) return { on, spin: true, spr: spr(g), pbase: g.ram[PBASE] & 0xFFFF, vbase: g.ram[VBASE] & 0xFFFF, dbase: g.ram[DBASE] & 0xFFFF, pcurr: g.ram[PCURR] & 0xFFFF, opAt: g.opAt };
     const d = datOf((g.ptr & 0x3FFF) << 2);
-    return { on, spin: false, spr: spr(g), from: (g.ptr & 0x3FFF) << 2, regs: Array.from(g.ram), names: d ? d.names : null, file: d ? d.file : null,
+    return { on, spin: false, spr: spr(g), from: (g.ptr & 0x3FFF) << 2, regs: Array.from(g.ram), names: d ? d.names : null, labels: d ? d.labels : null, file: d ? d.file : null,
       /* (v227) for the Values mode: the flags, and the lines this cog's program was assembled from */ c: g.c & 1, z: g.z & 1, pc: g.p & 0x1FF, lines: d ? d.lines : null };
   }) };
 }
@@ -1072,7 +1072,7 @@ function execView(e, base, g) {
   const lo = Math.max(0, Math.min(0x1F0 - 9, pc - 3)), code = []; for (let a = lo; a < lo + 9; a++) code.push(g.ram[a] >>> 0);
   const dat = base.on && !sp ? datOf(from) : null; let turn = -1; for (let k = 0; k < 8; k++) if (p1.busSel >> k & 1) turn = k;
   const o = { ...base, pc, m: g.m, cancel: g.cancel ? 1 : 0, ix, s: g.s >>> 0, d: g.d >>> 0, c: g.c & 1, z: g.z & 1, cond: (ix >>> 18 & 15) >> ((g.c << 1) | g.z) & 1, wait: waitOf(g),
-    par: (g.ptr >>> 14 & 0x3FFF) << 2, from, loading: !!(p1.cogEna >> e.cog & 1) && !g.run, codeAt: lo, code, codeLines: dat ? code.map((x, i) => dat.lines[lo + i] || 0) : null, names: dat ? dat.names : null, file: dat ? dat.file : null, line: dat && dat.lines[pc] !== undefined ? dat.lines[pc] : 0,
+    par: (g.ptr >>> 14 & 0x3FFF) << 2, from, loading: !!(p1.cogEna >> e.cog & 1) && !g.run, codeAt: lo, code, codeLines: dat ? code.map((x, i) => dat.lines[lo + i] || 0) : null, names: dat ? dat.names : null, labels: dat ? dat.labels : null, file: dat ? dat.file : null, line: dat && dat.lines[pc] !== undefined ? dat.lines[pc] : 0,
     ina: p1.pinIn >>> 0, turn, spin: null, alu: base.on && (g.m === 8 || g.m === 16) ? p1.aluPeek(e.cog) : null };      // (alu: v242-pre25 - what the ALU makes of S and D, once both are read)
   if (!sp) return o;
   const w = a => p1.ram[a & 0x7FFF] | p1.ram[(a + 1) & 0x7FFF] << 8, l = a => (w(a) | w(a + 2) << 16) >>> 0;

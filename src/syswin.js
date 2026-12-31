@@ -239,11 +239,11 @@ const SysWin = (() => {
         const i = r * 8 + k, a = at(i), val = v.longs[i], was = base ? base[i] : val, ch = was !== val;
         const isPc = !hub ? (v.space === 'lut' ? v.pc === 0x200 + a : v.pc === a) : (v.pc >= 0x400 && (v.pc & ~3) === a);
         const isPtr = hub && ((v.ptra & 0xFFFFC) === a || (v.ptrb & 0xFFFFC) === a);
-        const gone = GO && a >= GO.addr && a < GO.addr + (GO.n > 0 ? GO.n : 1);      // (v268-pre11: the register a name in the panel jumped to - the wave over its long, no name beside it)
-        const rn = RG && a < 0x1F0 ? RG.get(a) : null, n = name(a) || (rn ? rn.name : ''), cls = [ch ? 'ch' : '', isPc ? 'pc' : '', isPtr ? 'ptr' : '', name(a) ? 'nm' : '', gone ? 'go' : ''].filter(Boolean).join(' ');
+        const gr = GO && typeof P1Win !== 'undefined' && P1Win.goRange ? P1Win.goRange(GO, a) : null, gone = !!gr && gr[0] === 0 && gr[1] === 4, part = !!gr && !gone;      // (v269-pre1: part - a BYTE or WORD label's own digits; v268-pre11: the register a name in the panel jumped to)
+        const rn = RG && a < 0x1F0 ? RG.get(a) : null, n = name(a) || (rn ? rn.name : ''), cls = [ch ? 'ch' : '', isPc ? 'pc' : '', isPtr ? 'ptr' : '', name(a) ? 'nm' : '', gone ? 'go' : part ? 'gop' : ''].filter(Boolean).join(' ');
         const tip = [`${hub ? 'hub' : v.space === 'lut' ? 'LUT' : 'cog register'} ${fmt(a)}${n ? ' (' + n + ')' : ''}${v.space === 'lut' ? ' - RDLUT / WRLUT address ' + hex(a, 3) : ''}`, `${hex(val)} = ${val >>> 0} = ${val | 0}`,
           ch ? `was ${hex(was)} at the last update` : '', isPc ? 'the PC is here' : '', isPtr ? ((v.ptra & 0xFFFFC) === a ? 'PTRA points here' : 'PTRB points here') : ''].filter(Boolean).join('\n');
-        h += `<td class="${cls}" data-i="${i}"${(gone && goInk) || (rn ? inkOf1(rn.ink) : '')} title="${esc(tip)}">${gone ? '<i class="sy-wave"></i>' : ''}${(val >>> 0).toString(16).toUpperCase().padStart(8, '0')}</td>`;
+        h += `<td class="${cls}" data-i="${i}"${(gone && goInk) || (rn ? inkOf1(rn.ink) : '')} title="${esc(tip)}">${gone ? '<i class="sy-wave"></i>' : ''}${part ? P1Win.goPart((val >>> 0).toString(16).toUpperCase().padStart(8, '0'), gr, GO.ink) : (val >>> 0).toString(16).toUpperCase().padStart(8, '0')}</td>`;
         if (hub) for (let b = 0; b < 4; b++) { const c = (val >>> (8 * b)) & 255; txt += c >= 32 && c < 127 ? String.fromCharCode(c) : '·'; }
       }
       h += (hub ? `<td class="sy-mt">${esc(txt)}</td>` : '') + '</tr>';
@@ -929,7 +929,7 @@ const SysWin = (() => {
       if (mem && m && m.seek && (kind === 'mem' || kind === 'p1mem') && m.addr >= 0 && (m.space === 'hub' || m.space === 'cog' || (m.space === 'lut' && kind === 'mem'))) {
         const sp = m.space, per = sp === 'hub' ? 16 : 8, want = c >= 0 && c <= 7 ? c : cog, row = (m.addr | 0) - (m.addr | 0) % per, same = isOpen() && mem.space === sp && cog === want, T = mem.addr - mem.addr % per, line = (row - T) / per;
         const top = !same ? row - 7 * per : line < 3 ? row - 3 * per : line > 11 ? row - 11 * per : T, end = sp === 'hub' ? (kind === 'p1mem' ? 0x10000 : 0x80000) - 256 : 0x200 - 128;
-        window.spin2memGo = { kind, cog: want, space: sp, addr: m.addr | 0, n: m.n > 0 ? m.n | 0 : 0, ink: typeof m.ink === 'string' ? m.ink : '' };      // (v268-pre13: ink - the symbol's colour in the code; the marked value is written in it)
+        window.spin2memGo = { kind, cog: want, space: sp, addr: m.addr | 0, n: m.n > 0 ? m.n | 0 : 0, ink: typeof m.ink === 'string' ? m.ink : '', sub: sp !== 'hub' && m.sub && m.sub.nb > 0 ? { b0: m.sub.b0 & 3, nb: m.sub.nb | 0 } : null };      // (v268-pre13: ink - the symbol's colour in the code; the marked value is written in it)
         m = { space: sp, addr: Math.max(0, Math.min(end, top)) }; kept = same;
       }
       if (c >= 0 && c <= 7) cog = c;

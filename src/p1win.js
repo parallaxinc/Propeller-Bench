@@ -181,6 +181,13 @@ const P1Win = (() => {
   // (v268; item 10) a named variable's byte: its letters in the symbol's colour, and - where it is not a changed byte, whose yellow ground stands - its
   // ground a tint of that colour and the line at its start that colour too. The tint and the line were by kind (VAR / local) beside letters by symbol.
   const inkByte = (c, o) => inkOk(c) ? ` style="color:${c}${o.ch ? '' : `;background:color-mix(in srgb, ${c} 14%, transparent)`}${o.start ? `;box-shadow:-1px 0 0 color-mix(in srgb, ${c} 95%, transparent)` : ''}"` : '';
+  // (v269-pre1; Chip, 31 Dec 2026: "In the cog register map, can bytes and words be given individual shimmer effects, within the 32-bit hex values? In
+  // the case of \"k\", the lower 2 digits of register $005 would shimmer, and for \"kk\", the next two digits up would shimmer.") A MARK IN A COG'S
+  // REGISTERS MAY BE PART OF A LONG: a BYTE or WORD label's own bytes. A long is written most significant digit first, so byte 0 is its LAST two digits.
+  // goRange(GO, a) -> null, or [lo, hi): the bytes of register a the mark covers ([0, 4]: the whole long - as every mark was).
+  // goPart(text8, [lo, hi), ink) -> the long's eight digits with those bytes' digits in a span that carries the wave and the symbol's colour.
+  const goRange = (GO, a) => { if (!GO) return null; if (GO.sub && GO.sub.nb > 0) { const A = GO.addr * 4 + (GO.sub.b0 | 0), B = A + GO.sub.nb, lo = Math.max(A, a * 4), hi = Math.min(B, a * 4 + 4); return hi > lo ? [lo - a * 4, hi - a * 4] : null; } return a >= GO.addr && a < GO.addr + (GO.n > 0 ? GO.n : 1) ? [0, 4] : null; };
+  const goPart = (t, r, ink) => t.slice(0, 8 - 2 * r[1]) + `<span class="go"${inkCss(ink)}><i class="sy-wave"></i>${t.slice(8 - 2 * r[1], 8 - 2 * r[0])}</span>` + t.slice(8 - 2 * r[0]);
   function hubBytes(v, o) {
     const off = Math.max(0, Math.min(256, ((v.at === undefined ? v.addr : v.at) - v.addr) & ~15)), first = v.addr + off, key = v.cog + 'hub' + v.addr;
     let P = o.store[key]; if (!P || P.t !== v.t) o.store[key] = P = { t: v.t, base: P ? P.last : null, last: v.longs };
@@ -265,16 +272,16 @@ const P1Win = (() => {
       let txt = '';
       for (let k = 0; k < 8; k++) {
         const i = r * 8 + k, a = at(i), val = v.longs[i], was = base ? base[i] : val, ch = was !== val && !(P && P.baseUn && P.baseUn[a]);
-        const isPc = !hub && v.on && v.pc === a, pt = ptrAt(a), n = name(a), rom = hub && a >= 0x8000;
+        const rn = RG && a < 0x1F0 ? RG.get(a) : null;      // (v269-pre1: asked here - a register's hover has ALL its names: k, kk, l where a BYTE, a BYTE and a WORD share one long)
+        const isPc = !hub && v.on && v.pc === a, pt = ptrAt(a), n = rn && rn.name ? rn.name : name(a), rom = hub && a >= 0x8000;
         const un = !hub && v.unread ? v.unread[a] : '';      // (v267-pre13: a running watched cog on a real P1 - a register not read)
         const pl = !hub && v.planted ? v.planted[a] : null, own = !hub && v.own && a >= v.own[0] && a <= v.own[1];      // (v266-pre1: a real P1's breakpoint / watch place, and the debugger's own registers)
-        const gone = GO && a >= GO.addr && a < GO.addr + (GO.n > 0 ? GO.n : 1);      // (v268-pre11; Chip: "Could you make it just shimmer the register, without the names hanging off to the right (since there could be 8 of them, which is too many)?" - the register a name in the panel jumped to: the wave over its long, and that is all)
-        const cls = [ch && !un ? 'ch' : '', isPc ? 'pc' : '', pt ? 'ptr' : '', n && (a >= 0x1F0 || SPIN_REG[a]) ? 'nm' : '', rom ? 'rom' : '', pl ? 'planted' + (pl.watch ? ' watch' : '') : '', own ? 'dbgown' : '', un ? 'unread' : '', gone ? 'go' : ''].filter(Boolean).join(' ');      // (v268-pre15: a watch's place has the watch mark's blue - class watch)
+        const gr = goRange(GO, a), gone = !!gr && gr[0] === 0 && gr[1] === 4, part = !!gr && !gone;      // (v269-pre1: part - some of its bytes; v268-pre11; Chip: "Could you make it just shimmer the register, without the names hanging off to the right (since there could be 8 of them, which is too many)?" - the register a name in the panel jumped to: the wave over its long, and that is all)
+        const cls = [ch && !un ? 'ch' : '', isPc ? 'pc' : '', pt ? 'ptr' : '', n && (a >= 0x1F0 || SPIN_REG[a]) ? 'nm' : '', rom ? 'rom' : '', pl ? 'planted' + (pl.watch ? ' watch' : '') : '', own ? 'dbgown' : '', un ? 'unread' : '', gone ? 'go' : part ? 'gop' : ''].filter(Boolean).join(' ');      // (v268-pre15: a watch's place has the watch mark's blue - class watch)
         const tip = [`${hub ? (rom ? 'ROM' : 'hub RAM') : 'cog register'} ${fmt(a)}${n ? ' (' + n + ')' : ''}`, un ? (un === 'spr' ? 'Not read while the cog runs: PAR, CNT, INA and INB give nothing when another instruction reads them for the debugger. Pause the cog to see them.' : un === 'phs' ? 'Not read while its counter runs: what would be read is the RAM under the register, not the count. Pause the cog to see it.' : 'Not read yet: the cog reads a register for the debugger each time it passes its watch' + (v.live ? ' on line ' + v.live.line : '') + '.') : `${hex(val)} = ${val >>> 0} = ${val | 0}`, !un && !hub && a >= 0x1F0 ? 'as the cog reads it (the register itself, not the RAM under it)' : '',
           ch ? `was ${hex(was)} at the last update` : '', isPc ? 'the PC is here' : '',
           pl ? `A ${pl.watch ? 'watch' : 'breakpoint'} is here. Shown is your program's instruction; the cog holds ${hex(pl.raw)}, the debugger's jump, until the ${pl.watch ? 'watch' : 'breakpoint'} is taken away.` : '', own ? 'The debugger\'s own: its monitor' + (v.own[0] < 0x1E1 ? ' and the watch\'s stub' : '') + ', in registers your program does not use.' : '', pt ? `cog ${v.cog}'s ${pt} point${pt.includes(',') ? '' : 's'} here` : ''].filter(Boolean).join('\n');
-        const rn = RG && a < 0x1F0 ? RG.get(a) : null;
-        h += `<td class="${cls}" data-i="${i}"${(gone && goInk) || (rn ? inkCss(rn.ink) : '')} title="${esc(tip)}">${gone ? '<i class="sy-wave"></i>' : ''}${un ? '--------' : (val >>> 0).toString(16).toUpperCase().padStart(8, '0')}</td>`;
+        h += `<td class="${cls}" data-i="${i}"${(gone && goInk) || (rn ? inkCss(rn.ink) : '')} title="${esc(tip)}">${gone ? '<i class="sy-wave"></i>' : ''}${part ? goPart(un ? '--------' : (val >>> 0).toString(16).toUpperCase().padStart(8, '0'), gr, GO.ink) : un ? '--------' : (val >>> 0).toString(16).toUpperCase().padStart(8, '0')}</td>`;
         if (hub) for (let b = 0; b < 4; b++) { const c = (val >>> (8 * b)) & 255; txt += c >= 32 && c < 127 ? String.fromCharCode(c) : '·'; }
       }
       h += (hub ? `<td class="sy-mt">${esc(txt)}</td>` : '') + '</tr>';
@@ -543,5 +550,5 @@ const P1Win = (() => {
     W.VCFG = vm ? `${VMODE[vm]} \u00b7 ${vc >>> 28 & 1 ? 'four' : 'two'} colours \u00b7 VGroup ${vc >>> 9 & 3} \u00b7 VPins ${bin(vc & 0xFF, 8)}` : 'video off';
     if (vm) W.VSCL = `PixelClocks ${(vs >>> 12 & 255) || 256}, FrameClocks ${(vs & 0xFFF) || 4096}`;
     return W; }
-  return { KINDS, RENDER: { p1ctr: ctrHtml, p1vid: vidHtml, p1hub: hubHtml, p1mem: memHtml, p1exec: execHtml }, spinOp, STRIP, hz, modeName, hubBytes, inkCss, sprWords };
+  return { KINDS, RENDER: { p1ctr: ctrHtml, p1vid: vidHtml, p1hub: hubHtml, p1mem: memHtml, p1exec: execHtml }, spinOp, STRIP, hz, modeName, hubBytes, inkCss, goRange, goPart, sprWords };
 })();

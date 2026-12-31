@@ -176,6 +176,15 @@ const P1Debug = (() => {
   };
   const MNEM = new Set('abs absneg add addabs adds addsx addx and andn call clkset cmp cmps cmpsub cmpsx cmpx cogid coginit cogstop djnz hubop jmp jmpret lockclr locknew lockret lockset max maxs min mins mov movd movi movs muxc muxnc muxnz muxz neg negc negnc negnz negz nop or rcl rcr rdbyte rdlong rdword ret rev rol ror sar shl shr sub subabs subs subsx subx sumc sumnc sumnz sumz test testn tjnz tjz waitcnt waitpeq waitpne waitvid wrbyte wrlong wrword xor'.split(' '));
   // what a DAT line is: { kind: 'ins' | 'data' | 'res' | 'org' | 'fit' | '', arg (the rest of the line) }
+  // (v269-pre1; Chip, 31 Dec 2026: "In the cog register map, can bytes and words be given individual shimmer effects, within the 32-bit hex values? In
+  // the case of \"k\", the lower 2 digits of register $005 would shimmer, and for \"kk\", the next two digits up would shimmer.") HOW MANY BYTES A P1 DAT
+  // LINE OF DATA IS: its BYTE / WORD / LONG elements - a string its letters, x[n] n of them, an element's own size where it names one. 0: not data.
+  function dataBytes(text) { const m = /^\s*(?:dat\s+)?(?::?[A-Za-z_]\w*\s+)?(long|word|byte)\b(.*)$/i.exec(String(text || '').replace(/\{[^}]*\}/g, ' ')); if (!m) return 0;
+    const sz = w => /^long$/i.test(w) ? 4 : /^word$/i.test(w) ? 2 : 1, base = sz(m[1]), els = []; let cur = '', q = false;
+    for (const ch of m[2]) { if (ch === '"') q = !q; if (ch === "'" && !q) break; if (ch === ',' && !q) { els.push(cur); cur = ''; } else cur += ch; } els.push(cur);
+    let n = 0; for (let e of els) { e = e.trim(); if (!e) continue; let s = base; const o = /^(long|word|byte)\b\s*(.*)$/i.exec(e); if (o) { s = sz(o[1]); e = o[2]; }
+      const str = /^"((?:[^"])*)"$/.exec(e), rep = /\[\s*(\d+)\s*\]\s*$/.exec(e); n += s * (str ? Math.max(1, str[1].length) : rep ? Math.max(1, +rep[1]) : 1); }
+    return n; }
   function datLine(text) {
     let l = noComment(text).trim(); if (/^dat\b/i.test(l)) l = l.slice(3).trim();
     const t = l.split(/\s+/).filter(Boolean); if (!t.length) return { kind: '' };
@@ -203,7 +212,8 @@ const P1Debug = (() => {
       const cog = (cogB + al - 1 & ~(al - 1)) >> 2, h = hub + al - 1 & ~(al - 1);
       if (!cur) { if (cog !== 0) return; cur = { hub: h, file: fi, lines: [], top: 0, at: new Map(), written: new Set() }; }
       const size = d.kind === 'res' ? (same && nx[1] > cogB ? nx[1] - cogB : 4 * (parseInt(d.arg) || 1)) : d.kind === 'ins' ? 4 : Math.max(1, (nextHub || hub + 4) - hub);
-      const L = { line, cog, hub: h, kind: d.kind, label: label || '', longs: Math.max(1, (size + 3) >> 2) }; cur.lines.push(L); if (d.kind === 'ins') cur.at.set(cog, L);
+      const cogA = cogB + al - 1 & ~(al - 1), db = d.kind === 'data' ? dataBytes(text[line - 1] || '') : 0;      // (v269-pre1: where in its register a line of data begins, and how many bytes it is)
+      const L = { line, cog, hub: h, kind: d.kind, label: label || '', longs: Math.max(1, (size + 3) >> 2), boff: cogA & 3, bytes: db > 0 ? db : 0 }; cur.lines.push(L); if (d.kind === 'ins') cur.at.set(cog, L);
       cur.top = Math.max(cur.top, (cogB + size + 3) >> 2); if (d.kind !== 'res') cur.itop = Math.max(cur.itop || 0, (cogB + size + 3) >> 2);      // (itop: past its last instruction or data; top: past its last RES too)
     });
     close();
@@ -742,7 +752,7 @@ const P1Debug = (() => {
       throw new Error('BUSY');
     }
     // the names of a PASM program's registers: its labelled LONG / RES lines -> [{ name, addr, count, line }]
-    pnames(im) { return im.names || (im.names = im.lines.filter(L => (L.kind === 'data' || L.kind === 'res') && L.label && L.label[0] !== ':').map(L => ({ name: L.label, addr: L.cog, count: L.longs, line: L.line }))); }
+    pnames(im) { return im.names || (im.names = im.lines.filter(L => (L.kind === 'data' || L.kind === 'res') && L.label && L.label[0] !== ':').map(L => ({ name: L.label, addr: L.cog, count: L.bytes > 0 ? Math.max(1, (L.boff + L.bytes + 3) >> 2) : L.longs, line: L.line, boff: L.boff | 0, bytes: L.bytes | 0 }))); }
     // a PASM cog in its monitor, to show: where, the flags, its named registers, the cog's own registers
     //   -> { cog, pc, label, file, line, c, z, regs: [{ name, addr, count, values }], code: [{ name, addr, line, value }], spr: [[name, value]] }
     async pview(c) {
@@ -1363,6 +1373,6 @@ const P1Debug = (() => {
     }
     close() { this.closed = true; clearTimeout(this.lazy); clearTimeout(this.pingSoon); clearInterval(this.pinger); if (this.pending) { const q = this.pending; clearTimeout(q.timer); this.pending = null; q.fire(null); } this.fr = null; this._pump(); }      // (what waits in the queue is refused there: the session is over)
   }
-  return { build, finish, shim, linkFor, Session, WRAP, IO, nextCode };
+  return { build, finish, shim, linkFor, Session, WRAP, IO, nextCode, dataBytes };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = P1Debug;

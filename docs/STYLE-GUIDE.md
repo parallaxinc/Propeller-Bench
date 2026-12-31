@@ -256,6 +256,9 @@ Chip, 23 Dec: "There were probably several places where this was going on. Did y
     data should always reflect proper colors, along with the names off to the right, whether shimmering is
     happening, or not. That will convey a lot of information to the user."). A state of such a byte (changed) is
     then told by its ground, not by its letters.
+  - The mark is exactly the name's own bytes, also where they are part of a larger cell: in a cog's registers a BYTE
+    or WORD label marks its own digits of the long (the last digits are the first bytes), not the whole long (Chip,
+    31 Dec: "can bytes and words be given individual shimmer effects, within the 32-bit hex values?").
   - The mark's own markup says nothing of time, and it moves by a transform. A window that is drawn again and
     again (a real chip is read twice a second) must leave the mark's element as it is, or the wave starts anew at
     every drawing (Chip, 31 Dec: "This new memory shimmering works haltingly in the real P1 debugger."); a wave
