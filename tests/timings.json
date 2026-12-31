@@ -1,5 +1,5 @@
 {
- "at": "2026-12-31T06:18:48.342Z",
+ "at": "2026-12-31T06:37:32.502Z",
  "by": "tests/fast.js",
  "units": [
   {
@@ -11,7 +11,7 @@
   {
    "name": "smoke",
    "kind": "program",
-   "s": 4.4,
+   "s": 4.8,
    "checks": 2
   },
   {
@@ -95,7 +95,7 @@
   {
    "name": "p1-realdebug-checks",
    "kind": "module",
-   "s": 188.7,
+   "s": 182.6,
    "checks": 43
   },
   {
@@ -125,7 +125,7 @@
   {
    "name": "rdview-checks",
    "kind": "module",
-   "s": 7,
+   "s": 6.7,
    "checks": 5
   },
   {
@@ -677,7 +677,7 @@
   {
    "name": "mempoke-checks",
    "kind": "module",
-   "s": 39.5,
+   "s": 40.2,
    "checks": 2
   },
   {
@@ -1007,8 +1007,8 @@
   {
    "name": "names-memory-checks",
    "kind": "module",
-   "s": 25.9,
-   "checks": 53
+   "s": 24.7,
+   "checks": 54
   },
   {
    "name": "appmap-profile-checks",
@@ -1187,19 +1187,19 @@
   {
    "name": "p1-livemem-checks",
    "kind": "module",
-   "s": 35.5,
+   "s": 33.2,
    "checks": 7
   },
   {
    "name": "memstill-checks",
    "kind": "module",
-   "s": 18.5,
+   "s": 19.6,
    "checks": 18
   },
   {
    "name": "fieldplace-checks",
    "kind": "module",
-   "s": 26,
+   "s": 27,
    "checks": 5
   },
   {

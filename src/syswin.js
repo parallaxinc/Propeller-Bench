@@ -216,7 +216,7 @@ const SysWin = (() => {
     const hub = v.space === 'hub', step = hub ? 4 : 1, key = v.cog + v.space + v.addr;
     // (v242-pre6) the hub a byte at a time (Chip: "hub RAM needs to be shown as bytes, not longs") - P1Win.hubBytes, the P1's too
     if (hub && typeof P1Win !== 'undefined' && P1Win.hubBytes) { const B = P1Win.hubBytes(v, { digits: 5, store: memPrevB, mark: a => { const isPc = v.pc >= 0x400 && (v.pc & ~3) === (a & ~3), pa = (v.ptra & 0xFFFFF) === a, pb = (v.ptrb & 0xFFFFF) === a;
-        return { what: 'hub', cls: [isPc ? 'pc' : '', pa || pb ? 'ptr' : ''], tip: [isPc ? 'the PC is in this long' : '', pa ? 'PTRA points here' : '', pb ? 'PTRB points here' : ''] }; } });
+        return { what: 'hub', cls: [isPc && !(a & 3) ? 'pc4' : '', pa || pb ? 'ptr' : ''], tip: [isPc ? 'the PC is in this long' : '', pa ? 'PTRA points here' : '', pb ? 'PTRB points here' : ''] }; } });      // (v268-pre4: the PC's long has ONE box round its four bytes - pc4 on the first, as the P1's long pointers have; it was four boxes, a byte each)
       return { cap: `<b>hub RAM</b> · ${hex(B.first, 5)} .. ${hex(B.last, 5)}${B.changed ? ` · ${B.changed} changed since the last update` : ''}`, flow: B.html, rows: [],
         foot: 'Hub RAM, a byte at a time. Changed bytes are highlighted; the PC and PTRA / PTRB are marked. Hover a byte for its address, its value and the long it is in; click it to change it: type hex over it - two digits and the box is on the next byte; Space moves on, Enter ends. The wheel moves a page; with Shift held, one row ($10 bytes). The bar at the right is the whole space: drag it.' }; }
     let P = memPrev[key];

@@ -895,6 +895,12 @@ body[data-chip="p1"] #vp2-serial::before { content: 'Serial (P30)'; }
 .sy-mem td.pc { outline: 1px solid #ffd65c; }
 .sy-mem td.ptr { outline: 1px dashed #8fc3ff; }
 .sy-mem td.sy-mt { color: #8a93a6; letter-spacing: .5px; }
+/* (v268-pre4; Chip: "The boxes reflecting pointer should enclose words") a box round a LONG in the bytes: the class is on the long's first byte and its
+   pseudo-element is four cells wide - the sixteen byte cells are of one width and a long never crosses the space between the eights */
+.sy-bytes td.ptr4, .sy-bytes td.pc4 { position: relative; }
+.sy-bytes td.ptr4::after, .sy-bytes td.pc4::before { content: ''; position: absolute; left: 0; top: 0; width: 400%; height: 100%; pointer-events: none; }
+.sy-bytes td.ptr4::after { outline: 1px dashed #8fc3ff; }
+.sy-bytes td.pc4::before { outline: 1px solid #ffd65c; }
 .sy-mpick { margin-left: 8px; white-space: nowrap; }
 .sy-mpick .sy-maddr { width: 64px; font: 12px Spin2Mono, monospace; }
 
