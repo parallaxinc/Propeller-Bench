@@ -241,8 +241,10 @@ Chip, 23 Dec: "There were probably several places where this was going on. Did y
     view (the Memory window: its lines 4 to 12 of 16) nothing moves; above that it is brought to the upper mark
     (line 4), below it to the lower (line 12); with nothing to keep, to the middle (line 8). The two ends of what
     is shown stop the view. A table of bytes begins its lines on round addresses ($xxx0).
+  - The jump does not blank what it moves: the old content stands until the new is there (Chip, 31 Dec: "The whole
+    memory display flickers when I select a different variable.").
   - What was jumped to is marked until the next press anywhere - there, and where its name stands. The mark is a
-    gentle one that moves (a wave of brightness, 15% up and down, travelling at 45 degrees), never a colour that
+    gentle one that moves (a wave of brightness, 25% up and down, travelling at 45 degrees), never a colour that
     could be read as a state.
 - THE STOPPED COG'S STATE IS AT THE LEFT OF THE CODE, ALWAYS (Chip, 30 Dec: "whether or not App Map is active,
   it's on the left"): the App map's lower part when the map is open, a column of its own in the same place when

@@ -918,11 +918,12 @@ const SysWin = (() => {
       // variable's name, a pointer, a value's "Memory" entry) KEEPS THE VIEW WHERE IT CAN: with the window already on this cog's hub, the wanted line
       // stays where it is if it is one of lines 4 to 12; above them the view moves just far enough to have it on line 4, below them on line 12. A window
       // that was shut, or on another cog or space, has nothing to keep: line 8. Memory's two ends stop the view. The value is then marked (spin2memGo).
+      let kept = false;      // (v268-pre9: the window is already on this cog's hub - its bytes stand while it moves, see the end of this function)
       if (mem && m && m.seek && m.space === 'hub' && (kind === 'mem' || kind === 'p1mem') && m.addr >= 0) {
         const want = c >= 0 && c <= 7 ? c : cog, row = (m.addr | 0) & ~15, same = isOpen() && mem.space === 'hub' && cog === want, T = mem.addr & ~15, line = (row - T) / 16;
         const top = !same ? row - 7 * 16 : line < 3 ? row - 3 * 16 : line > 11 ? row - 11 * 16 : T, end = (kind === 'p1mem' ? 0x10000 : 0x80000) - 256;
         window.spin2memGo = { kind, cog: want, addr: m.addr | 0, n: m.n > 0 ? m.n | 0 : 0 };
-        m = { space: 'hub', addr: Math.max(0, Math.min(end, top)) };
+        m = { space: 'hub', addr: Math.max(0, Math.min(end, top)) }; kept = same;
       }
       if (c >= 0 && c <= 7) cog = c;
       if (mem && m) { if (kind === 'hyper') { if (['0', '1', 'ram', 'flash'].includes(String(m.space))) mem.space = String(m.space); } else if (mem.space !== 'ps' && mem.space !== 'sd' && SPACES.includes(m.space)) mem.space = m.space; if (m.addr >= 0) mem.addr = m.addr | 0; if (mem.space === 'hub' && (kind === 'mem' || kind === 'p1mem')) mem.addr &= ~15; }      // (v268-pre8: the hub's top line is always $xxx0 - an address given from outside too, as go() has had it)
@@ -931,7 +932,12 @@ const SysWin = (() => {
       if (mem) memCtl();
       el.hidden = false; front(); save();
       if (K.cog) el.querySelector('.xs-cog').value = cog;
-      view = null; draw(); watch();
+      // (v268-pre9; Chip, 31 Dec 2026: "The whole memory display flickers when I select a different variable.") A JUMP INSIDE THE SAME COG'S HUB DOES NOT
+      // THROW THE VIEW AWAY: open() drew the window with no view - the caption alone, no table - until the next reading came, at every click on a
+      // variable. Now the bytes that are shown stand (hold(), as a move by the wheel or the bar has had it since v265-pre4), are drawn again at once with
+      // the new mark, and the real P1 is read at once.
+      if (kept && view && !view.error && el._hold) { draw(); el._hold(); if (el._bar) el._bar(); watch(); try { if (window.spin2p1dbg && window.spin2p1dbg.memNow) window.spin2p1dbg.memNow(); } catch {} }
+      else { view = null; draw(); watch(); }
     }
     const howOn = k => { try { return (JSON.parse(localStorage.getItem('spin2.winhow') || '{}') || {})[k] !== 0; } catch (e) { return true; } };
     const howSet = (k, on) => { try { const o = JSON.parse(localStorage.getItem('spin2.winhow') || '{}') || {}; if (on) delete o[k]; else o[k] = 0; localStorage.setItem('spin2.winhow', JSON.stringify(o)); } catch (e) {} };
@@ -990,7 +996,7 @@ const SysWin = (() => {
       // (v265-pre4 / pre5) WHAT IS SHOWN STANDS UNTIL WHAT WAS ASKED FOR IS HERE - a move in a Memory window, another cog in any window. The view used to be
       // thrown away and the window drawn with none (its head alone) until the answer came: the whole window was drawn twice, at two sizes. If no answer comes
       // in 0.7 s - there is no run to give one - the window says so, as it did at once before.
-      let holdT = 0; const hold = () => { clearTimeout(holdT); if (!view || view.error) { view = null; draw(); } else { const v0 = view; holdT = setTimeout(() => { if (view === v0) { view = null; draw(); } }, 700); } };
+      let holdT = 0; const hold = el._hold = () => { clearTimeout(holdT); if (!view || view.error) { view = null; draw(); } else { const v0 = view; holdT = setTimeout(() => { if (view === v0) { view = null; draw(); } }, 700); } };
       // (v233-pre10: on the press, not the click - Chip: "they seldom respond to clicks". A live window draws its body
       // anew several times a second, and a click is only a click when the press and the release land on the same
       // element: the button under the press had been drawn over by the release)

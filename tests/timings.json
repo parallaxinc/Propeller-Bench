@@ -1,5 +1,5 @@
 {
- "at": "2026-12-31T09:49:29.886Z",
+ "at": "2026-12-31T10:07:00.055Z",
  "by": "tests/fast.js",
  "units": [
   {
@@ -11,7 +11,7 @@
   {
    "name": "smoke",
    "kind": "program",
-   "s": 3.5,
+   "s": 3.9,
    "checks": 2
   },
   {
@@ -677,7 +677,7 @@
   {
    "name": "mempoke-checks",
    "kind": "module",
-   "s": 40.2,
+   "s": 39.5,
    "checks": 2
   },
   {
@@ -1007,7 +1007,7 @@
   {
    "name": "names-memory-checks",
    "kind": "module",
-   "s": 35.1,
+   "s": 42,
    "checks": 61
   },
   {
@@ -1145,7 +1145,7 @@
   {
    "name": "lane-4-comfort-checks",
    "kind": "module",
-   "s": 194,
+   "s": 195.1,
    "checks": 56
   },
   {
@@ -1193,7 +1193,7 @@
   {
    "name": "memstill-checks",
    "kind": "module",
-   "s": 19.2,
+   "s": 19.8,
    "checks": 18
   },
   {
