@@ -212,7 +212,7 @@ const P1Win = (() => {
         const nv = named ? N.at(a) : null; let ntip = '';
         if (nv) { const e = nv.e, el = Math.floor(nv.i / e.size), b0 = nv.i % e.size === 0, at0 = a - (nv.i % e.size) - v.addr; let x = 0, ok = at0 >= 0 && at0 + e.size <= v.longs.length * 4; if (ok) for (let q = e.size - 1; q >= 0; q--) x = x * 256 + by(v.longs, at0 + q);
           const nm = e.name + (e.count > 1 ? `[${el}]` : ''), sv = e.size === 4 ? x | 0 : x; ntip = `${nm}: ${{ 1: 'byte', 2: 'word', 4: 'long' }[e.size]} ${e.kind === 'VAR' ? 'VAR of ' + e.of : e.kind + ' of ' + e.of}${e.depth ? ' (a caller, ' + e.depth + ' up)' : ''}` + (ok ? ` = ${sv} ($${(x >>> 0).toString(16).toUpperCase().padStart(e.size * 2, '0')})` : '');
-          if (nv.i === 0 || k === 0) rowNames.push(`<span class="k-${e.kind === 'VAR' ? 'v' : 'l'}${gRow && e === gE ? ' go' : ''}"${gRow && e === gE ? gInk : ''} title="${esc(ntip)}">${nv.i === 0 ? '' : '\u2026'}${esc(e.name)}${e.count > 1 ? '[' + e.count + ']' : ''}${gRow && e === gE ? wave(0) : ''}</span>`);
+          if (nv.i === 0 || k === 0) rowNames.push(`<span class="k-${e.kind === 'VAR' ? 'v' : 'l'}${gRow && e === gE ? ' go' : ''}"${(gRow && e === gE && gInk) || inkCss(e.ink)} title="${esc(ntip)}">${nv.i === 0 ? '' : '\u2026'}${esc(e.name)}${e.count > 1 ? '[' + e.count + ']' : ''}${gRow && e === gE ? wave(0) : ''}</span>`);
           (m || (m = {})).cls = (m.cls || []).concat(['nm', e.kind === 'VAR' ? 'nm-v' : 'nm-l', b0 ? 'nm0' : '', nv.i % e.size === e.size - 1 ? 'nm1' : '', nv.i === 0 ? 'nmA' : '']); }
         // (v268-pre3; Chip, 30 Dec 2026: "Why, when a variable is selected that begins in a column after the divider space does the outline box contain
         // an extra chr space before the value?") THE SPACE BETWEEN THE TWO EIGHTS IS A CELL OF ITS OWN. It was the +8 byte's own left padding, so
@@ -223,7 +223,10 @@ const P1Win = (() => {
         let wv = ''; if (gRow && a >= gA && a < gB && (k === 0 || a === gA)) { const c = Math.min(16 - k, gB - a); wv = wave(c * 21 + (k < 8 && k + c > 8 ? 11 : 0)); }      // (a byte's cell is 21 px, the space between the eights 11)
         const inG = gRow && a >= gA && a < gB, cls = [ch ? 'ch' : '', wv ? 'go' : '', inG && gInk ? 'goc' : ''].concat(m && m.cls || []).filter(Boolean).join(' ');
         const tip = [ntip, `${m && m.what || 'hub'} ${fmt(a)}`, `$${h2(val)} = ${val}${val >= 32 && val < 127 ? ' = "' + String.fromCharCode(val) + '"' : ''}`, `the long here: ${hex(v.longs[j >> 2])}` + (j & 3 ? ` (its byte ${j & 3})` : ''), ch ? `was $${h2(was)} at the last update` : ''].concat(m && m.tip || []).filter(Boolean).join('\n');
-        h += `<td class="${cls}" data-i="${j}"${inG ? gInk : ''} title="${esc(tip)}">${wv}${h2(val)}</td>`; txt += val >= 32 && val < 127 ? String.fromCharCode(val) : '·';
+        // (v268-pre14; Chip, 31 Dec 2026: "The hex data should always reflect proper colors, along with the names off to the right, whether shimmering is
+        // happening, or not. That will convey a lot of information to the user.") A NAMED VARIABLE'S BYTES ARE ALWAYS WRITTEN IN ITS SYMBOL'S COLOUR, as its
+        // name at the right is - marked or not (nv.e.ink: src/values.js gives each name the colour it has in the code).
+        h += `<td class="${cls}" data-i="${j}"${(inG && gInk) || (nv ? inkCss(nv.e.ink) : '')} title="${esc(tip)}">${wv}${h2(val)}</td>`; txt += val >= 32 && val < 127 ? String.fromCharCode(val) : '·';
       }
       h += `<td class="sy-mt">${esc(txt)}</td>` + (N ? `<td class="sy-mn">${rowNames.join(' ')}</td>` : '') + '</tr>';
     }

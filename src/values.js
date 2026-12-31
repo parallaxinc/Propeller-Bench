@@ -1016,7 +1016,10 @@ function setupValues({ ed, $, vp2 }) {
     want(v) { const key = (v.real ? 'r' : 'v') + ':' + v.cog + ':' + v.t, now = performance.now();
       if (key !== MN.key && !MN.busy && now - MN.at > (v.real ? 1500 : 250)) { MN.busy = true; MN.at = now; const s = mnSrc(v.real);
         Promise.resolve().then(async () => { let list = null; try { if (s && s.names && s.read) list = await s.read(snap => (snap && !snap.running ? s.names(snap, v.cog) : [])); } catch (e) { list = null; }
-          MN.busy = false; if (!Array.isArray(list)) return;                     // (a reading that could not be made now - the real P1 in a step: what was known stays)
+          MN.busy = false; if (!Array.isArray(list)) return;
+          // (v268-pre14; Chip, 31 Dec 2026: "In the memory window, all the names of variables should be the same colors as their symbols.") each name's ink:
+          // the colour the symbol has in the code (inkOf) - the names at the right of the bytes are written in it (src/p1win.js hubBytes)
+          for (const e of list) { try { e.ink = inkOf(e.name); } catch (err) { e.ink = ''; } }                     // (a reading that could not be made now - the real P1 in a step: what was known stays)
           const by = new Map(); for (const e of list) for (let i = 0, n = Math.min(e.size * e.count, 8192); i < n; i++) if (!by.has(e.addr + i)) by.set(e.addr + i, { e, i });
           const sig = list.map(e => e.addr + ':' + e.size + ':' + e.count + ':' + e.name).join('|'), ch = sig !== MN.sig; MN.key = key; MN.sig = sig; MN.by = by; MN.list = list;
           if (ch && window.spin2sys) { window.spin2sys.redraw('mem'); window.spin2sys.redraw('p1mem'); } }); }

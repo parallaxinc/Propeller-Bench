@@ -1818,6 +1818,7 @@ html.app-light .dg-gpop { color: #20307a; } html.app-light .dg-gpop .dg-w.on { b
 /* (v260-pre7) the Memory window's names: a variable's bytes tinted and joined as wide as it is, the names that begin in a row at its right */
 .sy-bytes td.nm { background: rgba(143, 195, 255, .13); }
 .sy-bytes td.nm.nm-v { background: rgba(255, 200, 120, .13); }
+.sy-bytes td.nm.ch { background: #ffd65c38; }      /* (v268-pre14: a named variable's bytes are written in its symbol's colour, so a changed one among them is told by its ground - the yellow letters are the unnamed bytes') */
 .sy-bytes td.nm.nm0 { box-shadow: -1px 0 0 rgba(143, 195, 255, .95); }      /* (v268-pre6: the starting line is the pixel column left of the cell's edge - the middle of the space; it was 2 px inside the cell) */
 .sy-bytes td.nm.nm-v.nm0 { box-shadow: -1px 0 0 rgba(255, 200, 120, .95); }
 .sy-bytes td.nm.nmA { font-weight: 700; }

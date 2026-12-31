@@ -808,14 +808,18 @@ function datOf(h) {
   if (!map) return null;
   let i = map.dat.findIndex(e => e[0] === h && e[1] === 0); if (i < 0) return null;
   // (an ORG line itself is listed with the cog address before it: start at the first line at h that is at 0)
-  const lines = {}, names = {}; let last = -1, file = null;
+  // (v268-pre14; Chip, 31 Dec 2026, of "k byte 1,2 / l word 3": "The variable 'l' was not shown in the debugger list.") labels: EVERY label of the
+  // program, [the cog's byte address as the map has it, the name, its line] - names[] keeps one name a register, and only of a line that begins on
+  // a long, so a WORD or BYTE label in the middle of a long (l, two bytes into k's) was in no list. The panel rounds the address by the line's size.
+  const lines = {}, names = {}, labels = []; let last = -1, file = null;
   for (; i < map.dat.length; i++) {
     const [a, org, fi, line, label] = map.dat[i];
     if (org < last || a < h || (org >> 2) > 0x1F0) break;
     if (!(org & 3)) { const r = org >> 2; lines[r] = line; if (label && names[r] === undefined) names[r] = label; }
+    if (label) labels.push([org, label, line]);
     last = org; file = map.files[fi];
   }
-  return { file, lines, names };
+  return { file, lines, names, labels };
 }
 
 // ── stepping (PASM: an instruction of the selected cog) ──
@@ -966,7 +970,7 @@ function dbgState(sel, why) {
     chip: 'p1', why, sel, seq: ++dbgSeq, clock: p1.clk, cnt: p1.cnt, ina: p1.pinIn, cogs,
     cog: { id: sel, on: !!(p1.cogEna >> sel & 1), run: g.run, pc: (g.p - 1) & 0x1FF, m: g.m, cancel: g.cancel, ix: g.ix, s: g.s, d: g.d, cnt: p1.cnt,
       c: g.c, z: g.z, regs: Array.from(g.ram), ptr: g.ptr, par: (g.ptr >>> 14 & 0x3FFF) << 2, outa: g.outa, dira: g.dira,
-      ctra: g.a.ctr, frqa: g.a.frq, phsa: g.a.phs, ctrb: g.b.ctr, frqb: g.b.frq, phsb: g.b.phs, vcfg: g.vid, vscl: g.scl, loc, spin, names: dat ? dat.names : null, lines: dat ? dat.lines : null, file: dat ? dat.file : null },
+      ctra: g.a.ctr, frqa: g.a.frq, phsa: g.a.phs, ctrb: g.b.ctr, frqb: g.b.frq, phsb: g.b.phs, vcfg: g.vid, vscl: g.scl, loc, spin, names: dat ? dat.names : null, labels: dat ? dat.labels : null, lines: dat ? dat.lines : null, file: dat ? dat.file : null },
   };
 }
 // ── the P1's windows (v219; src/p1win.js, shown by src/syswin.js as the P2's are): Counters and Video generator (a

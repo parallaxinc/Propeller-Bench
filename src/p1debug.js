@@ -198,7 +198,9 @@ const P1Debug = (() => {
       if (d.kind === 'org') { const more = cur && d.arg && !/^\$?0+$/.test(d.arg.trim()); if (more) cur.multi = true; else close(); return; }      // (an ORG to another place: more of the same program)
       if (d.kind === 'fit' || d.kind === '') return;
       const nx = map.dat[k + 1], same = nx && nx[2] === fi, nextHub = same ? nx[0] : end[fi];
-      const cog = d.kind === 'ins' ? (cogB + 3) >> 2 : cogB >> 2, h = d.kind === 'ins' ? (hub + 3) & ~3 : hub;
+      // (v268-pre14) a WORD or LONG line is aligned too, and a RES: the map gives each line's place before the fill (a long after three bytes stood a register early)
+      const dm = d.kind === 'data' ? /^\s*(?:dat\s+)?(?::?\w+\s+)?(long|word|byte)\b/i.exec(text[line - 1] || '') : null, al = d.kind === 'ins' || d.kind === 'res' ? 4 : dm && /^long$/i.test(dm[1]) ? 4 : dm && /^word$/i.test(dm[1]) ? 2 : 1;
+      const cog = (cogB + al - 1 & ~(al - 1)) >> 2, h = hub + al - 1 & ~(al - 1);
       if (!cur) { if (cog !== 0) return; cur = { hub: h, file: fi, lines: [], top: 0, at: new Map(), written: new Set() }; }
       const size = d.kind === 'res' ? (same && nx[1] > cogB ? nx[1] - cogB : 4 * (parseInt(d.arg) || 1)) : d.kind === 'ins' ? 4 : Math.max(1, (nextHub || hub + 4) - hub);
       const L = { line, cog, hub: h, kind: d.kind, label: label || '', longs: Math.max(1, (size + 3) >> 2) }; cur.lines.push(L); if (d.kind === 'ins') cur.at.set(cog, L);

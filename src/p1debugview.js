@@ -90,8 +90,18 @@ const P1DebugView = (() => {
       // (v261, lane 3 - Chip, 24 Dec: "Add it in for the Virtual P1") DAT LABELS, as the Virtual P2's panel has them: every label of the PASM program this cog runs - its long as
       // the cog holds it now, its decimal or (where it is an instruction) the instruction, and its register - in the one row both chips share (Q.labelRow, src/debugview.js)
       if (cog.run && !sp0 && cog.names) { const src = cog.file && cog.lines && opts.source ? (opts.source(cog.file) || '').split(/\r?\n/) : null, rows = [];
-        const data = a => !!(src && cog.lines[a] !== undefined && /^\s*(?::?\w+\s+)?(long|word|byte|res)\b/i.test(src[cog.lines[a] - 1] || ''));
-        for (let a = 0; a < 0x1F0 && rows.length < 200; a++) { const nm = cog.names[a]; if (nm === undefined || nm === null || nm === '') continue; const w = cog.regs[a] >>> 0, r = P1Disasm.disasm(w, { names: cog.names }), isD = data(a) || (r.cond === 0 && w !== 0) || (!src && w < 0x10000);
+        // (v268-pre14; Chip, 31 Dec 2026: "The variable 'l' was not shown in the debugger list.") EVERY LABEL IS A ROW (cog.labels - the worker's datOf): two
+        // names in one long - "k byte 1,2" and "l word 3" after it - are two rows of that register, as the real P1 and the Virtual P2 list them. A label's
+        // register is its line's place rounded up to the line's own size (a P1 WORD or LONG, an instruction and a RES are aligned; the map gives the place
+        // before the fill). Without the list (an older run) the registers' own names are the rows, as before.
+        const isData = ln => !!(src && ln > 0 && /^\s*(?:dat\s+)?(?::?\w+\s+)?(long|word|byte|res)\b/i.test(src[ln - 1] || ''));
+        const alOf = ln => { if (!src || !(ln > 0)) return 1; const t = (src[ln - 1] || '').replace(/'.*$/, '').trim().split(/\s+/).filter(Boolean); if (/^dat$/i.test(t[0] || '')) t.shift(); if (t.length < 2 && !/^(long|word|byte|res)$/i.test(t[0] || '')) return t.length && !isData(ln) && !/^\w+$/.test(t[0]) ? 4 : t.length === 1 ? 1 : 4;
+          const m = /^\s*(?:dat\s+)?(?::?\w+\s+)?(long|word|byte|res)\b/i.exec(src[ln - 1] || ''); return !m ? 4 : /^word$/i.test(m[1]) ? 2 : /^byte$/i.test(m[1]) ? 1 : 4; };
+        const list = Array.isArray(cog.labels) && cog.labels.length ? cog.labels.map(([org, nm, ln]) => { const al = alOf(ln); return { a: ((org + al - 1) & ~(al - 1)) >> 2, nm, ln }; })
+          : Object.keys(cog.names).map(k => ({ a: +k, nm: cog.names[k], ln: cog.lines[+k] })).sort((x, y) => x.a - y.a);
+        const had = new Set();
+        for (const L of list) { const a = L.a, nm = L.nm; if (nm === undefined || nm === null || nm === '' || !(a >= 0 && a < 0x1F0) || had.has(a + ':' + nm) || rows.length >= 200) continue; had.add(a + ':' + nm);
+          const w = cog.regs[a] >>> 0, r = P1Disasm.disasm(w, { names: cog.names }), isD = isData(L.ln) || (r.cond === 0 && w !== 0) || (!src && w < 0x10000);
           const s1 = hex(w), k = cog.id + ':L' + a, was = prev[k]; next[k] = s1; rows.push(Q.labelRow({ name: nm, v: w, dis: isD ? '' : P1Disasm.columns(r).replace(/^\s+/, ''), place: '@' + hex(a, 3), reg: a, cog: cog.id, changed: was !== undefined && was !== s1, set: 'p:' + cog.id + ':' + a })); }      // (set: the simulator takes a write to a cog's register - pokeReg, src/p1sim-worker.js)
         if (rows.length) h += '<h4>DAT labels</h4><table>' + rows.join('') + '</table>'; }
       const ch = changes(prev, d);

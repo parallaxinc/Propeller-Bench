@@ -251,6 +251,11 @@ Chip, 23 Dec: "There were probably several places where this was going on. Did y
     byte/word/long.") - whichever door led there: a click on the name, a pointer, the menu's entry. And it is
     WRITTEN IN THE SYMBOL'S OWN COLOUR, the one it has in the code (Chip, 31 Dec: "could you make the color of
     the bytes that shimmer the same color as the symbol? That would make it way more clear."), on the three chips.
+  - A NAMED VALUE WEARS ITS SYMBOL'S COLOUR ALWAYS, not only when it is marked: in the Memory window a variable's
+    bytes and its name beside them are written in the colour the symbol has in the code (Chip, 31 Dec: "The hex
+    data should always reflect proper colors, along with the names off to the right, whether shimmering is
+    happening, or not. That will convey a lot of information to the user."). A state of such a byte (changed) is
+    then told by its ground, not by its letters.
   - The mark's own markup says nothing of time, and it moves by a transform. A window that is drawn again and
     again (a real chip is read twice a second) must leave the mark's element as it is, or the wave starts anew at
     every drawing (Chip, 31 Dec: "This new memory shimmering works haltingly in the real P1 debugger."); a wave

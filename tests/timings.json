@@ -1,5 +1,5 @@
 {
- "at": "2026-12-31T14:40:04.904Z",
+ "at": "2026-12-31T15:09:36.023Z",
  "by": "tests/fast.js",
  "units": [
   {
@@ -11,7 +11,7 @@
   {
    "name": "smoke",
    "kind": "program",
-   "s": 4.3,
+   "s": 4.7,
    "checks": 2
   },
   {
@@ -95,7 +95,7 @@
   {
    "name": "p1-realdebug-checks",
    "kind": "module",
-   "s": 186.4,
+   "s": 204.8,
    "checks": 43
   },
   {
@@ -107,7 +107,7 @@
   {
    "name": "values-checks",
    "kind": "module",
-   "s": 50.7,
+   "s": 50.6,
    "checks": 34
   },
   {
@@ -137,7 +137,7 @@
   {
    "name": "p1-sreg-checks",
    "kind": "module",
-   "s": 26.5,
+   "s": 24.6,
    "checks": 16
   },
   {
@@ -413,7 +413,7 @@
   {
    "name": "p1-spin-checks",
    "kind": "module",
-   "s": 14.9,
+   "s": 13.1,
    "checks": 18
   },
   {
@@ -545,7 +545,7 @@
   {
    "name": "p1-pasmdebug-checks",
    "kind": "module",
-   "s": 122.1,
+   "s": 113.3,
    "checks": 20
   },
   {
@@ -677,7 +677,7 @@
   {
    "name": "mempoke-checks",
    "kind": "module",
-   "s": 40.3,
+   "s": 39.8,
    "checks": 2
   },
   {
@@ -1007,8 +1007,8 @@
   {
    "name": "names-memory-checks",
    "kind": "module",
-   "s": 50.3,
-   "checks": 67
+   "s": 53.8,
+   "checks": 69
   },
   {
    "name": "appmap-profile-checks",
@@ -1145,7 +1145,7 @@
   {
    "name": "lane-4-comfort-checks",
    "kind": "module",
-   "s": 199.4,
+   "s": 204.9,
    "checks": 56
   },
   {
@@ -1187,19 +1187,19 @@
   {
    "name": "p1-livemem-checks",
    "kind": "module",
-   "s": 49.1,
+   "s": 38,
    "checks": 7
   },
   {
    "name": "memstill-checks",
    "kind": "module",
-   "s": 19.8,
+   "s": 20.5,
    "checks": 18
   },
   {
    "name": "fieldplace-checks",
    "kind": "module",
-   "s": 29.7,
+   "s": 26.9,
    "checks": 5
   },
   {
