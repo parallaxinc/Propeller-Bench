@@ -215,14 +215,14 @@ const SysWin = (() => {
   function memHtml(v) {
     const hub = v.space === 'hub', step = hub ? 4 : 1, key = v.cog + v.space + v.addr;
     // (v242-pre6) the hub a byte at a time (Chip: "hub RAM needs to be shown as bytes, not longs") - P1Win.hubBytes, the P1's too
-    if (hub && typeof P1Win !== 'undefined' && P1Win.hubBytes) { const B = P1Win.hubBytes(v, { digits: 5, store: memPrevB, mark: a => {
+    if (hub && typeof P1Win !== 'undefined' && P1Win.hubBytes) { const B = P1Win.hubBytes(v, { kind: 'mem', digits: 5, store: memPrevB, mark: a => {
         // (v268-pre5) a SPIN2 cog's five pointers, as the P1's are boxed (P1Win's memHtml): "bytecode" on its byte, PBASE, VBASE, DBASE and PTRA round
         // their long (ptr4 on the long's first byte). A PASM cog has no v.ptrs: its PTRA / PTRB are raw registers that may point at anything - a byte each.
         const isPc = v.pc >= 0x400 && (v.pc & ~3) === (a & ~3), P = v.ptrs, pa = !P && (v.ptra & 0xFFFFF) === a, pb = !P && (v.ptrb & 0xFFFFF) === a;
         const ks = P ? Object.keys(P) : [], bt = ks.filter(k => k === 'bytecode' && P[k] === a).length > 0, lg = ks.filter(k => k !== 'bytecode' && (P[k] & ~3) === (a & ~3)).join(', ');
         return { what: 'hub', cls: [isPc && !(a & 3) ? 'pc4' : '', pa || pb || bt ? 'ptr' : '', lg && !(a & 3) ? 'ptr4' : ''], tip: [isPc ? 'the PC is in this long' : '', pa ? 'PTRA points here' : '', pb ? 'PTRB points here' : '', bt ? `cog ${v.cog}'s bytecode is here` : '', lg ? `cog ${v.cog}'s ${lg} point${lg.includes(',') ? '' : 's'} to this long` : ''] }; } });      // (v268-pre4: the PC's long has ONE box round its four bytes - pc4 on the first, as the P1's long pointers have; it was four boxes, a byte each)
       return { cap: `<b>hub RAM</b> · ${hex(B.first, 5)} .. ${hex(B.last, 5)}${B.changed ? ` · ${B.changed} changed since the last update` : ''}`, flow: B.html, rows: [],
-        foot: 'Hub RAM, a byte at a time. Changed bytes are highlighted; the PC\'s long is boxed, and a Spin2 cog\'s pointers: its bytecode on its byte, PBASE, VBASE, DBASE and PTRA round their long (a PASM cog\'s PTRA / PTRB on a byte each). Hover a byte for its address, its value and the long it is in; click it to change it: type hex over it - two digits and the box is on the next byte; Space moves on, Enter ends. The wheel moves a page; with Shift held, one row ($10 bytes). The bar at the right is the whole space: drag it.' }; }
+        foot: 'Hub RAM, a byte at a time. Changed bytes are highlighted; the PC and a cog\'s pointers are boxed. Hover a byte for its address, its value and the long it is in; click it to change it: type hex over it - two digits and the box is on the next byte; Space moves on, Enter ends. The wheel moves a page; with Shift held, one row ($10 bytes). The bar at the right is the whole space: drag it.' }; }
     let P = memPrev[key];
     if (!P || P.t !== v.t) { memPrev[key] = P = { t: v.t, base: P ? P.last : null, last: v.longs }; }
     const base = P.base, name = a => hub || v.space === 'lut' ? '' : SPECIAL[a] || '';
@@ -910,8 +910,22 @@ const SysWin = (() => {
     const isOpen = () => !!el && !el.hidden;
     const front = () => { window.spin2front(el); };
     function open(c, m) {
+      // (v268-pre8; Chip, 31 Dec 2026: "It would be better if the memory pane would always keeps its top address at $xxx0, and then locate 'result' at the
+      // 8th line, unless the line is within +/- 4 of the current 8th line, in which case it will keep the current top address. If the needed line is
+      // somewhere above the 4th line, it will set the top address so that it will locate the variable on the 4th line. If the needed line is somewhere
+      // below the 12th line, ... on the 12th line. This will keep the display from reorienting and jumping all around when I successively click on
+      // adjacent variables. It will also let me see if the variable is above or below the previous memory range shown.") A LINK'S JUMP (m.seek: a
+      // variable's name, a pointer, a value's "Memory" entry) KEEPS THE VIEW WHERE IT CAN: with the window already on this cog's hub, the wanted line
+      // stays where it is if it is one of lines 4 to 12; above them the view moves just far enough to have it on line 4, below them on line 12. A window
+      // that was shut, or on another cog or space, has nothing to keep: line 8. Memory's two ends stop the view. The value is then marked (spin2memGo).
+      if (mem && m && m.seek && m.space === 'hub' && (kind === 'mem' || kind === 'p1mem') && m.addr >= 0) {
+        const want = c >= 0 && c <= 7 ? c : cog, row = (m.addr | 0) & ~15, same = isOpen() && mem.space === 'hub' && cog === want, T = mem.addr & ~15, line = (row - T) / 16;
+        const top = !same ? row - 7 * 16 : line < 3 ? row - 3 * 16 : line > 11 ? row - 11 * 16 : T, end = (kind === 'p1mem' ? 0x10000 : 0x80000) - 256;
+        window.spin2memGo = { kind, cog: want, addr: m.addr | 0, n: m.n > 0 ? m.n | 0 : 0 };
+        m = { space: 'hub', addr: Math.max(0, Math.min(end, top)) };
+      }
       if (c >= 0 && c <= 7) cog = c;
-      if (mem && m) { if (kind === 'hyper') { if (['0', '1', 'ram', 'flash'].includes(String(m.space))) mem.space = String(m.space); } else if (mem.space !== 'ps' && mem.space !== 'sd' && SPACES.includes(m.space)) mem.space = m.space; if (m.addr >= 0) mem.addr = m.addr | 0; }
+      if (mem && m) { if (kind === 'hyper') { if (['0', '1', 'ram', 'flash'].includes(String(m.space))) mem.space = String(m.space); } else if (mem.space !== 'ps' && mem.space !== 'sd' && SPACES.includes(m.space)) mem.space = m.space; if (m.addr >= 0) mem.addr = m.addr | 0; if (mem.space === 'hub' && (kind === 'mem' || kind === 'p1mem')) mem.addr &= ~15; }      // (v268-pre8: the hub's top line is always $xxx0 - an address given from outside too, as go() has had it)
       if (kind === 'sd' && window.spin2sd) window.spin2sd.refresh(mem ? mem.addr : 0);
       if (!el) build();
       if (mem) memCtl();
@@ -1239,3 +1253,7 @@ const SysWin = (() => {
   }
   return { create, KINDS, pinmapOf, pinmapBrief };
 })();
+
+// (v268-pre8; Chip, 31 Dec 2026: "The effect only lasts until something else gets clicked.") the mark on the value a link jumped to (window.spin2memGo,
+// set in a Memory window's open) goes at the next press anywhere - a press on a link sets a new one right after, in its click.
+if (typeof window !== 'undefined' && typeof addEventListener === 'function') addEventListener('mousedown', () => { if (!window.spin2memGo) return; window.spin2memGo = null; const S = window.spin2sys; if (S && S.redraw) { S.redraw('mem'); S.redraw('p1mem'); } }, true);

@@ -907,6 +907,25 @@ body[data-chip="p1"] #vp2-serial::before { content: 'Serial (P30)'; }
 .sy-mem td.sy-mt { color: #8a93a6; letter-spacing: .5px; }
 /* (v268-pre4; Chip: "The boxes reflecting pointer should enclose words") a box round a LONG in the bytes: the class is on the long's first byte and its
    pseudo-element is four cells wide - the sixteen byte cells are of one width and a long never crosses the space between the eights */
+/* (v268-pre8; Chip, 31 Dec 2026: "some animated sinusoidal +/- 15% brightness change moving at 45 degrees through the hex value and the name of the variable
+   off to the right") THE VALUE A LINK JUMPED TO: <i class="sy-wave"> lies over its bytes and over its name. Its two layers make what is under them 15%
+   brighter and 15% darker (backdrop-filter - the digits, the tint and the lines alike), each through a mask that is the positive half of a cosine across
+   stripes at 45 degrees, half a period apart: together 1 + 0.15 cos. The stripes' period along a row is 40 px (28.28 px across them), and the mask - 40 px
+   wider than the box - slides one period in 1.6 s. --wd, set where the table is made, carries the phase through a redraw. */
+.sy-bytes td.go, .sy-bytes td.sy-mn span.go { position: relative; }
+.sy-bytes td.sy-mn span.go { display: inline-block; }
+.sy-wave { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: hidden; pointer-events: none; }
+.sy-wave::before, .sy-wave::after { content: ''; position: absolute; left: 0; top: 0; width: 100%; height: 100%;
+  -webkit-mask-size: calc(100% + 40px) 100%; mask-size: calc(100% + 40px) 100%; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
+  animation: sy-wave 1.6s linear infinite; animation-delay: var(--wd, 0ms); }
+.sy-wave::before { -webkit-backdrop-filter: brightness(1.15); backdrop-filter: brightness(1.15);
+  -webkit-mask-image: repeating-linear-gradient(135deg, #000 0, rgba(0, 0, 0, .87) 2.36px, rgba(0, 0, 0, .5) 4.71px, transparent 7.07px, transparent 21.21px, rgba(0, 0, 0, .5) 23.57px, rgba(0, 0, 0, .87) 25.93px, #000 28.28px);
+  mask-image: repeating-linear-gradient(135deg, #000 0, rgba(0, 0, 0, .87) 2.36px, rgba(0, 0, 0, .5) 4.71px, transparent 7.07px, transparent 21.21px, rgba(0, 0, 0, .5) 23.57px, rgba(0, 0, 0, .87) 25.93px, #000 28.28px); }
+.sy-wave::after { -webkit-backdrop-filter: brightness(.85); backdrop-filter: brightness(.85);
+  -webkit-mask-image: repeating-linear-gradient(135deg, transparent 0, transparent 7.07px, rgba(0, 0, 0, .5) 9.43px, rgba(0, 0, 0, .87) 11.79px, #000 14.14px, rgba(0, 0, 0, .87) 16.5px, rgba(0, 0, 0, .5) 18.86px, transparent 21.21px, transparent 28.28px);
+  mask-image: repeating-linear-gradient(135deg, transparent 0, transparent 7.07px, rgba(0, 0, 0, .5) 9.43px, rgba(0, 0, 0, .87) 11.79px, #000 14.14px, rgba(0, 0, 0, .87) 16.5px, rgba(0, 0, 0, .5) 18.86px, transparent 21.21px, transparent 28.28px); }
+@keyframes sy-wave { from { -webkit-mask-position: -40px 0; mask-position: -40px 0; } to { -webkit-mask-position: 0 0; mask-position: 0 0; } }
+@media (prefers-reduced-motion: reduce) { .sy-wave::before, .sy-wave::after { animation: none; } }
 .sy-bytes td.ptr, .sy-bytes td.ptr4, .sy-bytes td.pc4 { position: relative; outline: none; }
 /* (v268-pre6) a box's four lines are a border on the pseudo-element, which begins a pixel left of and above the cell and ends on the cell's (or the
    fourth cell's) own edge: its upright lines are the pixel columns [edge - 1, edge) - the middle of the space - and two boxes that touch share a line */

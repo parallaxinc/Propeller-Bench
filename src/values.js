@@ -1019,9 +1019,9 @@ function setupValues({ ed, $, vp2 }) {
       return MN.by.size > 0; },
     at: a => MN.by.get(a) || null, get list() { return MN.list; } };
   // PBASE / VBASE / DBASE in a cog's panel: the Memory window at that address
-  const memGo = (cog, addr) => { const s = src(); try { if (s && s.memOpen && s.memOpen(cog, addr)) { MN.key = ''; return true; } } catch (e) {} say('The Memory window could not be opened there.', 'err'); return false; };
-  document.addEventListener('click', e => { const g = e.target && e.target.closest && e.target.closest('[data-memgo]'); if (!g) return; e.preventDefault(); e.stopPropagation(); memGo(+g.dataset.cog, +g.dataset.memgo); }, true);
-  document.addEventListener('keydown', e => { if (e.key !== 'Enter' && e.key !== ' ') return; const g = e.target && e.target.closest && e.target.closest('[data-memgo]'); if (!g) return; e.preventDefault(); memGo(+g.dataset.cog, +g.dataset.memgo); });
+  const memGo = (cog, addr, n) => { const s = src(); try { if (s && s.memOpen && s.memOpen(cog, addr, n)) { MN.key = ''; return true; } } catch (e) {} say('The Memory window could not be opened there.', 'err'); return false; };
+  document.addEventListener('click', e => { const g = e.target && e.target.closest && e.target.closest('[data-memgo]'); if (!g) return; e.preventDefault(); e.stopPropagation(); const m = e.target.closest('[data-memn]'); memGo(+g.dataset.cog, +g.dataset.memgo, m ? +m.dataset.memn : 0); }, true);      // (v268-pre8: data-memn - how many bytes the link points to, where it knows: a pointer's long or byte; a variable's extent is the Memory window's names')
+  document.addEventListener('keydown', e => { if (e.key !== 'Enter' && e.key !== ' ') return; const g = e.target && e.target.closest && e.target.closest('[data-memgo]'); if (!g) return; e.preventDefault(); const m = e.target.closest('[data-memn]'); memGo(+g.dataset.cog, +g.dataset.memgo, m ? +m.dataset.memn : 0); });
   // A RIGHT CLICK ON A NAME IN THE PROGRAM, while its chip runs or is stopped: Change its value... (the field a double click on its box opens),
   // Show in Memory (the Memory window at its address), Copy its address. The name is read as its Values box is - whether or not Values is on -
   // so the menu says what it found: its value and where it is. Anywhere else, and with no program running, the browser's own menu comes as before.

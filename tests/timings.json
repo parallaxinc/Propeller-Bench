@@ -1,5 +1,5 @@
 {
- "at": "2026-12-31T08:35:12.049Z",
+ "at": "2026-12-31T09:49:29.886Z",
  "by": "tests/fast.js",
  "units": [
   {
@@ -11,7 +11,7 @@
   {
    "name": "smoke",
    "kind": "program",
-   "s": 4.3,
+   "s": 3.5,
    "checks": 2
   },
   {
@@ -95,13 +95,13 @@
   {
    "name": "p1-realdebug-checks",
    "kind": "module",
-   "s": 182.6,
+   "s": 173.7,
    "checks": 43
   },
   {
    "name": "board-ai-checks",
    "kind": "module",
-   "s": 118.7,
+   "s": 118.3,
    "checks": 37
   },
   {
@@ -125,7 +125,7 @@
   {
    "name": "rdview-checks",
    "kind": "module",
-   "s": 6.9,
+   "s": 6.2,
    "checks": 5
   },
   {
@@ -587,7 +587,7 @@
   {
    "name": "p1-watchpool-checks",
    "kind": "module",
-   "s": 71.1,
+   "s": 59.5,
    "checks": 7
   },
   {
@@ -677,7 +677,7 @@
   {
    "name": "mempoke-checks",
    "kind": "module",
-   "s": 39.6,
+   "s": 40.2,
    "checks": 2
   },
   {
@@ -1007,8 +1007,8 @@
   {
    "name": "names-memory-checks",
    "kind": "module",
-   "s": 26.9,
-   "checks": 57
+   "s": 35.1,
+   "checks": 61
   },
   {
    "name": "appmap-profile-checks",
@@ -1133,8 +1133,8 @@
   {
    "name": "lane-3-debugger-checks",
    "kind": "module",
-   "s": 583.1,
-   "checks": 114
+   "s": 1107.6,
+   "checks": 161
   },
   {
    "name": "lane-6-keys-checks",
@@ -1145,8 +1145,8 @@
   {
    "name": "lane-4-comfort-checks",
    "kind": "module",
-   "s": 82.2,
-   "checks": 37
+   "s": 194,
+   "checks": 56
   },
   {
    "name": "lane-2-codemenu-checks",
@@ -1187,19 +1187,19 @@
   {
    "name": "p1-livemem-checks",
    "kind": "module",
-   "s": 33.2,
+   "s": 28.4,
    "checks": 7
   },
   {
    "name": "memstill-checks",
    "kind": "module",
-   "s": 20,
+   "s": 19.2,
    "checks": 18
   },
   {
    "name": "fieldplace-checks",
    "kind": "module",
-   "s": 29.5,
+   "s": 26.3,
    "checks": 5
   },
   {
@@ -1223,25 +1223,25 @@
   {
    "name": "press-checks",
    "kind": "module",
-   "s": 29.1,
+   "s": 27.3,
    "checks": 21
   },
   {
    "name": "lane-8-guide-checks",
    "kind": "module",
-   "s": 333.6,
+   "s": 330.6,
    "checks": 83
   },
   {
    "name": "mapshare-checks",
    "kind": "module",
-   "s": 15.5,
+   "s": 14.6,
    "checks": 14
   },
   {
    "name": "dbgcol-checks",
    "kind": "module",
-   "s": 16.1,
+   "s": 15.2,
    "checks": 21
   },
   {

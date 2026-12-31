@@ -185,14 +185,24 @@ const P1Win = (() => {
     // tip says the name, what it is and its value at its size, and a last column lists the names that begin in each row.
     const N = typeof window !== 'undefined' && window.spin2memNames ? window.spin2memNames : null, named = N ? N.want(v) : false;
     let h = '<table class="sy-mem sy-bytes sy-d' + o.digits + (named ? ' sy-named' : '') + '"><tr><th class="sy-mah"></th>' + Array.from({ length: 16 }, (_, i) => `${i === 8 ? '<th class="gp"></th>' : ''}<th class="hb">+${i.toString(16).toUpperCase()}</th>`).join('') + '<th>text</th>' + (N ? '<th class="sy-mnh">names</th>' : '') + '</tr>', changed = 0;      // (v265-pre4: the names' column is ALWAYS there, at one width - it came and went with a stop and was as wide as its names, and the window with it. Chip, 29 Dec 2026: "This window redraws and reshapes wildly. It probably needs some right margin allowance for variable names")
+    // (v268-pre8; Chip, 31 Dec 2026: "the hex value in the pane needs to be highlighted in some way, along with the variable name off to the right of the hex
+    // memory line. I think some animated sinusoidal +/- 15% brightness change moving at 45 degrees through the hex value and the name of the variable off to
+    // the right would be good. The effect only lasts until something else gets clicked.") THE VALUE A LINK JUMPED TO (window.spin2memGo, set by the
+    // window's open - src/syswin.js - and taken away at the next press anywhere): its bytes are its link's count, or the variable's own extent by the
+    // names (a whole array), or one byte. One <i class="sy-wave"> lies over the bytes of each row (a child of the first: its width is the cells', the
+    // space between the eights included) and one over the name at the right; --wd keeps the wave's phase through a redraw (the table is made anew).
+    const G = typeof window !== 'undefined' && window.spin2memGo && window.spin2memGo.kind === o.kind && window.spin2memGo.cog === v.cog ? window.spin2memGo : null;
+    let gA = -1, gB = -1, gE = null;
+    if (G) { const n0 = named ? N.at(G.addr) : null; gE = n0 ? n0.e : null; gA = G.addr; gB = gA + (G.n > 0 ? G.n : n0 ? (n0.i === 0 ? n0.e.size * Math.max(1, n0.e.count | 0) : n0.e.size - (n0.i % n0.e.size)) : 1); }
+    const wd = G ? -(Math.round(typeof performance !== 'undefined' ? performance.now() : 0) % 1600) : 0, wave = w => `<i class="sy-wave" style="${w ? 'width:' + w + 'px;' : ''}--wd:${wd}ms"></i>`;
     for (let r = 0; r < 16; r++) {
-      h += `<tr><td class="sy-ma">${fmt(first + r * 16)}</td>`; let txt = ''; const rowNames = [];
+      h += `<tr><td class="sy-ma">${fmt(first + r * 16)}</td>`; let txt = ''; const rowNames = [], r0 = v.addr + off + r * 16, gRow = G && gA < r0 + 16 && gB > r0;
       for (let k = 0; k < 16; k++) {
         const j = off + r * 16 + k, a = v.addr + j, val = by(v.longs, j), was = P.base ? by(P.base, j) : val, ch = was !== val; let m = o.mark ? o.mark(a, val) : null; if (ch) changed++;
         const nv = named ? N.at(a) : null; let ntip = '';
         if (nv) { const e = nv.e, el = Math.floor(nv.i / e.size), b0 = nv.i % e.size === 0, at0 = a - (nv.i % e.size) - v.addr; let x = 0, ok = at0 >= 0 && at0 + e.size <= v.longs.length * 4; if (ok) for (let q = e.size - 1; q >= 0; q--) x = x * 256 + by(v.longs, at0 + q);
           const nm = e.name + (e.count > 1 ? `[${el}]` : ''), sv = e.size === 4 ? x | 0 : x; ntip = `${nm}: ${{ 1: 'byte', 2: 'word', 4: 'long' }[e.size]} ${e.kind === 'VAR' ? 'VAR of ' + e.of : e.kind + ' of ' + e.of}${e.depth ? ' (a caller, ' + e.depth + ' up)' : ''}` + (ok ? ` = ${sv} ($${(x >>> 0).toString(16).toUpperCase().padStart(e.size * 2, '0')})` : '');
-          if (nv.i === 0 || k === 0) rowNames.push(`<span class="k-${e.kind === 'VAR' ? 'v' : 'l'}" title="${esc(ntip)}">${nv.i === 0 ? '' : '\u2026'}${esc(e.name)}${e.count > 1 ? '[' + e.count + ']' : ''}</span>`);
+          if (nv.i === 0 || k === 0) rowNames.push(`<span class="k-${e.kind === 'VAR' ? 'v' : 'l'}${gRow && e === gE ? ' go' : ''}" title="${esc(ntip)}">${nv.i === 0 ? '' : '\u2026'}${esc(e.name)}${e.count > 1 ? '[' + e.count + ']' : ''}${gRow && e === gE ? wave(0) : ''}</span>`);
           (m || (m = {})).cls = (m.cls || []).concat(['nm', e.kind === 'VAR' ? 'nm-v' : 'nm-l', b0 ? 'nm0' : '', nv.i % e.size === e.size - 1 ? 'nm1' : '', nv.i === 0 ? 'nmA' : '']); }
         // (v268-pre3; Chip, 30 Dec 2026: "Why, when a variable is selected that begins in a column after the divider space does the outline box contain
         // an extra chr space before the value?") THE SPACE BETWEEN THE TWO EIGHTS IS A CELL OF ITS OWN. It was the +8 byte's own left padding, so
@@ -200,9 +210,10 @@ const P1Win = (() => {
         // editing box's room - took the space in. Now the byte's cell is as tight as the fifteen others, and the space carries a variable's tint
         // only where the variable runs across it (the +8 byte is not its first), so a variable is still joined as wide as it is.
         if (k === 8) h += `<td class="gp${nv && nv.i > 0 ? ' nm' + (nv.e.kind === 'VAR' ? ' nm-v' : '') : ''}"></td>`;
-        const cls = [ch ? 'ch' : ''].concat(m && m.cls || []).filter(Boolean).join(' ');
+        let wv = ''; if (gRow && a >= gA && a < gB && (k === 0 || a === gA)) { const c = Math.min(16 - k, gB - a); wv = wave(c * 21 + (k < 8 && k + c > 8 ? 11 : 0)); }      // (a byte's cell is 21 px, the space between the eights 11)
+        const cls = [ch ? 'ch' : '', wv ? 'go' : ''].concat(m && m.cls || []).filter(Boolean).join(' ');
         const tip = [ntip, `${m && m.what || 'hub'} ${fmt(a)}`, `$${h2(val)} = ${val}${val >= 32 && val < 127 ? ' = "' + String.fromCharCode(val) + '"' : ''}`, `the long here: ${hex(v.longs[j >> 2])}` + (j & 3 ? ` (its byte ${j & 3})` : ''), ch ? `was $${h2(was)} at the last update` : ''].concat(m && m.tip || []).filter(Boolean).join('\n');
-        h += `<td class="${cls}" data-i="${j}" title="${esc(tip)}">${h2(val)}</td>`; txt += val >= 32 && val < 127 ? String.fromCharCode(val) : '·';
+        h += `<td class="${cls}" data-i="${j}" title="${esc(tip)}">${wv}${h2(val)}</td>`; txt += val >= 32 && val < 127 ? String.fromCharCode(val) : '·';
       }
       h += `<td class="sy-mt">${esc(txt)}</td>` + (N ? `<td class="sy-mn">${rowNames.join(' ')}</td>` : '') + '</tr>';
     }
@@ -217,7 +228,7 @@ const P1Win = (() => {
     let P = memPrev[key];
     if (!hub && (!P || P.t !== v.t)) memPrev[key] = P = { t: v.t, base: P ? P.last : null, baseUn: P ? P.lastUn : null, last: v.longs, lastUn: v.unread || null };      // (baseUn: the places that were not read then - a first reading is not a change)
     const base = P ? P.base : null, at = i => v.addr + i * step, fmt = a => hub ? hex(a, 4) : hex(a, 3);
-    if (hub) { const B = hubBytes(v, { digits: 4, store: memPrevB, mark: a => {
+    if (hub) { const B = hubBytes(v, { kind: 'p1mem', digits: 4, store: memPrevB, mark: a => {
         // (v268-pre4; Chip, 30 Dec 2026: "PBASE, DBASE, DCURR, VBASE always point to longs and PCURR always points to bytes. The boxes reflecting pointer
         // should enclose words, I think.") A POINTER'S BOX IS AS WIDE AS WHAT IT POINTS TO: PCURR's is on its one byte (a bytecode); the other four's is
         // ONE box round the long's four bytes - class ptr4 on the long's first byte, whose ::after is four cells wide (a long never crosses the space
@@ -225,7 +236,7 @@ const P1Win = (() => {
         const P = v.ptrs || {}, ks = Object.keys(P), bt = ks.filter(k => k === 'PCURR' && P[k] === a).join(', '), lg = ks.filter(k => k !== 'PCURR' && (P[k] & ~3) === (a & ~3)).join(', '), rom = a >= 0x8000;
         return { what: rom ? 'ROM' : 'hub RAM', cls: [bt ? 'ptr' : '', lg && !(a & 3) ? 'ptr4' : '', rom ? 'rom' : ''], tip: [bt ? `cog ${v.cog}'s ${bt} points here` : '', lg ? `cog ${v.cog}'s ${lg} point${lg.includes(',') ? '' : 's'} to this long` : ''] }; } });
       return { cap: `${v.real ? 'The real P1 · ' : ''}<b>${B.first >= 0x8000 ? 'the ROM' : B.last >= 0x8000 ? 'hub RAM and the ROM' : 'hub RAM'}</b> · ${fmt(B.first)} .. ${fmt(B.last)}${B.changed ? ` · ${B.changed} changed since the last update` : ''}`, flow: B.html, rows: [],
-        foot: (v.real ? 'Read from the chip twice a second, running or stopped. ' : '') + 'Hub memory, a byte at a time: RAM $0000..$7FFF, then the ROM (the font, the tables, the booter and the Spin interpreter). Changed bytes are highlighted; a Spin cog\'s pointers are boxed: PCURR on its byte, PBASE, VBASE, DBASE and DCURR round their long. Hover a byte for its address, its value and the long it is in; click it to change it: type hex over it - two digits and the box is on the next byte; Space moves on, Enter ends. The wheel moves a page; with Shift held, one row ($10 bytes). The bar at the right is the whole space: drag it.' }; }
+        foot: (v.real ? 'Read from the chip twice a second, running or stopped. ' : '') + 'Hub memory, a byte at a time: RAM $0000..$7FFF, then the ROM (the font, the tables, the booter and the Spin interpreter). Changed bytes are highlighted; a Spin cog\'s pointers are boxed. Hover a byte for its address, its value and the long it is in; click it to change it: type hex over it - two digits and the box is on the next byte; Space moves on, Enter ends. The wheel moves a page; with Shift held, one row ($10 bytes). The bar at the right is the whole space: drag it.' }; }
     const name = a => hub ? '' : a >= 0x1F0 ? SPR[a - 0x1F0] : v.spin && SPIN_REG[a] ? SPIN_REG[a] : (v.names && v.names[a]) || '';
     const ptrAt = a => !hub || !v.ptrs ? '' : Object.keys(v.ptrs).filter(k => (v.ptrs[k] & ~3) === a).join(', ');
     let h = '<table class="sy-mem"><tr><th></th>' + [0, 1, 2, 3, 4, 5, 6, 7].map(i => `<th>+${hub ? (i * 4).toString(16).toUpperCase() : i}</th>`).join('') + (hub ? '<th>bytes</th>' : '') + '</tr>';
@@ -438,8 +449,8 @@ const P1Win = (() => {
     const opText = spinOp(sp.op) + (sp.atLoop ? ' · about to be fetched' : ' · being run');
     let h = `<div class="fq-head">the Spin interpreter</div><div class="xs-flow ex-spin">` +
       box('bytecode', `<b>${hex(sp.op, 2)}</b> at ${hex(sp.at, 4)}`, `<span class="ex-op" title="${esc(opText)}">${esc(opText)}</span>`) +
-      box('PBASE', `<b class="sy-ptr-go" role="button" tabindex="0" data-memgo="${sp.pbase}" data-cog="${v.cog}" title="${esc(spinPtrText('p1', 'PBASE')[1])} Click: the Memory window, there.">${hex(sp.pbase, 4)}</b>`, spinPtrText('p1', 'PBASE')[0]) + box('PCURR', `<b class="sy-ptr-go" role="button" tabindex="0" data-memgo="${sp.pcurr}" data-cog="${v.cog}" title="${esc(spinPtrText('p1', 'PCURR')[1])} Click: the Memory window, there.">${hex(sp.pcurr, 4)}</b>`, spinPtrText('p1', 'PCURR')[0]) +
-      box('VBASE', `<b class="sy-ptr-go" role="button" tabindex="0" data-memgo="${sp.vbase}" data-cog="${v.cog}" title="${esc(spinPtrText('p1', 'VBASE')[1])} Click: the Memory window, there.">${hex(sp.vbase, 4)}</b>`, spinPtrText('p1', 'VBASE')[0]) + box('DBASE', `<b class="sy-ptr-go" role="button" tabindex="0" data-memgo="${sp.dbase}" data-cog="${v.cog}" title="${esc(spinPtrText('p1', 'DBASE')[1])} Click: the Memory window, there.">${hex(sp.dbase, 4)}</b>`, spinPtrText('p1', 'DBASE')[0]) + box('DCURR', `<b class="sy-ptr-go" role="button" tabindex="0" data-memgo="${sp.dcurr}" data-cog="${v.cog}" title="${esc(spinPtrText('p1', 'DCURR')[1])} Click: the Memory window, there.">${hex(sp.dcurr, 4)}</b>`, `${spinPtrText('p1', 'DCURR')[0]} · ${num(sp.free)} bytes to $8000`) + '</div>';
+      box('PBASE', `<b class="sy-ptr-go" role="button" tabindex="0" data-memgo="${sp.pbase}" data-memn="4" data-cog="${v.cog}" title="${esc(spinPtrText('p1', 'PBASE')[1])} Click: the Memory window, there.">${hex(sp.pbase, 4)}</b>`, spinPtrText('p1', 'PBASE')[0]) + box('PCURR', `<b class="sy-ptr-go" role="button" tabindex="0" data-memgo="${sp.pcurr}" data-memn="1" data-cog="${v.cog}" title="${esc(spinPtrText('p1', 'PCURR')[1])} Click: the Memory window, there.">${hex(sp.pcurr, 4)}</b>`, spinPtrText('p1', 'PCURR')[0]) +
+      box('VBASE', `<b class="sy-ptr-go" role="button" tabindex="0" data-memgo="${sp.vbase}" data-memn="4" data-cog="${v.cog}" title="${esc(spinPtrText('p1', 'VBASE')[1])} Click: the Memory window, there.">${hex(sp.vbase, 4)}</b>`, spinPtrText('p1', 'VBASE')[0]) + box('DBASE', `<b class="sy-ptr-go" role="button" tabindex="0" data-memgo="${sp.dbase}" data-memn="4" data-cog="${v.cog}" title="${esc(spinPtrText('p1', 'DBASE')[1])} Click: the Memory window, there.">${hex(sp.dbase, 4)}</b>`, spinPtrText('p1', 'DBASE')[0]) + box('DCURR', `<b class="sy-ptr-go" role="button" tabindex="0" data-memgo="${sp.dcurr}" data-memn="4" data-cog="${v.cog}" title="${esc(spinPtrText('p1', 'DCURR')[1])} Click: the Memory window, there.">${hex(sp.dcurr, 4)}</b>`, `${spinPtrText('p1', 'DCURR')[0]} · ${num(sp.free)} bytes to $8000`) + '</div>';
     h += `<div class="ex-src">${f0.file && f0.line ? `${esc(f0.file)} line ${f0.line}` : 'not in a statement of the program'}${text ? ` · <span class="ex-text">${esc(text)}</span>` : ''}</div>`;
     h += `<div class="ex-bytes dim" title="hub memory from the bytecode in hand">bytecodes: ${sp.bytes.map((b, i) => `<span class="${i ? '' : 'ex-b0'}">${b.toString(16).toUpperCase().padStart(2, '0')}</span>`).join(' ')}</div>`;
     h += '<div class="fq-head">the calls, innermost first</div><table class="ps-tab sy-tab ex-frames"><tr><th></th><th>method</th><th>where</th><th>DBASE</th><th>its RESULT, parameters and locals</th></tr>';

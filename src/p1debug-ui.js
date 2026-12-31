@@ -756,7 +756,7 @@
         return r && moved ? { ...r, again: true } : r;
       },
       names(snap, cog) { const s = S; if (!s) return []; try { return P1DebugView.names(snap, s.map, cog, source); } catch (e) { return []; } },      // (v260-pre7: the Memory window's names)
-      memOpen(cog, addr) { return memOpen({ space: 'hub', addr }); },
+      memOpen(cog, addr, n) { return memOpen({ space: 'hub', addr, seek: true, n }); },
       lookup(snap, line, word, at, file) {
         const s = S; if (!s) return null;
         const here = file || vals.file(), U = String(word).toUpperCase(), rest = at && at.e !== undefined && !/Decl_/.test(at.kind || '') ? (at.rest !== undefined ? at.rest : (ed.buf.lines[line] || '').slice(at.e)) : '';
