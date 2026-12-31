@@ -324,17 +324,18 @@
       // "acc  $00000001  1  @$004" on the two Virtual chips, under "Registers" - which on them names the cog's own (PAR, OUTA...): that table is "Registers" here too now.
       // One click turns hex and decimal on all three and the choice is one (the same key). A label of several longs keeps its row of values.
       if (v.regs.length) h += Q.head('DAT labels \u00b7', ps.file || '') + '<table>' + v.regs.map(r => { const t = r.values.map(x => String(x | 0)).join(', ') + (r.count > r.values.length ? ', …' : '');
-        if (r.count === 1) return Q.labelRow({ name: r.name, v: r.values[0], dis: '', place: '@' + hex(r.addr, 3), changed: chg('pr' + ps.cog + ':' + r.addr, t), set: 'p:' + ps.cog + ':' + r.addr });
-        return Q.row({ name: r.name, idx: r.count > 1 ? `[${r.count}]` : '', text: t, hx: r.count === 1 ? hex(r.values[0]) : '', changed: chg('pr' + ps.cog + ':' + r.addr, t), set: r.count === 1 ? 'p:' + ps.cog + ':' + r.addr : '', tip: `register ${hex(r.addr, 3)}${r.count > 1 ? ': ' + r.count + ' longs' : ''}` }); }).join('') + '</table>';
+        if (r.count === 1) return Q.labelRow({ name: r.name, v: r.values[0], dis: '', place: '@' + hex(r.addr, 3), reg: r.addr, cog: ps.cog, changed: chg('pr' + ps.cog + ':' + r.addr, t), set: 'p:' + ps.cog + ':' + r.addr });
+        return Q.row({ name: r.name, idx: r.count > 1 ? `[${r.count}]` : '', reg: r.addr, cog: ps.cog, n: r.count, text: t, hx: r.count === 1 ? hex(r.values[0]) : '', changed: chg('pr' + ps.cog + ':' + r.addr, t), set: r.count === 1 ? 'p:' + ps.cog + ':' + r.addr : '', tip: `register ${hex(r.addr, 3)}${r.count > 1 ? ': ' + r.count + ' longs' : ''}` }); }).join('') + '</table>';
       // (v260-pre2) the counters' and the video generator's registers say what they are set to, in words (src/p1win.js sprWords), where a bare number stood
       let words = {}; try { const R = {}; for (const [n, x] of v.spr) R[n] = x; words = P1Win.sprWords(R, (S.bin[0] | S.bin[1] << 8 | S.bin[2] << 16 | S.bin[3] << 24) >>> 0); } catch (e) {}
-      h += `<h4>Registers</h4><table>` + v.spr.map(([n, x]) => Q.regRow(n, hex(x), x, { changed: chg('ps' + ps.cog + ':' + n, hex(x)), note: words[n] ? words[n] : n === 'OUTA' || n === 'DIRA' ? '' : undefined, set: SPRA[n] ? 'p:' + ps.cog + ':' + SPRA[n] : '' })).join('') + '</table>';      // (lane 3: the cog's own registers are spinPanel.regRow's rows, as on the Virtual chips - hex first, one click for decimal, their hovers, the menu)
+      h += `<h4>Registers</h4><table>` + v.spr.map(([n, x]) => Q.regRow(n, hex(x), x, { changed: chg('ps' + ps.cog + ':' + n, hex(x)), note: words[n] ? words[n] : n === 'OUTA' || n === 'DIRA' ? '' : undefined, set: SPRA[n] ? 'p:' + ps.cog + ':' + SPRA[n] : '', reg: SPRALL.indexOf(n) >= 0 ? 0x1F0 + SPRALL.indexOf(n) : undefined, cog: ps.cog })).join('') + '</table>';      // (lane 3: the cog's own registers are spinPanel.regRow's rows, as on the Virtual chips - hex first, one click for decimal, their hovers, the menu)
       prev = { ...prev, ...next };
       { const back = window.spinPanel.hold(pane); pane.innerHTML = h; pane.hidden = false; drawn = seq; chipsWire(); window.spinPanel.fit(pane); back(); }
       pinsPut();
     }
 
     // ── (v226-pre11) a value changed from the panel: click it, type the new one (decimal, $hex, %binary), Enter. Esc or a click elsewhere leaves it ──
+    const SPRALL = ['PAR', 'CNT', 'INA', 'INB', 'OUTA', 'OUTB', 'DIRA', 'DIRB', 'CTRA', 'CTRB', 'FRQA', 'FRQB', 'PHSA', 'PHSB', 'VCFG', 'VSCL'];      // (v268-pre11: where each of the cog's own registers is - its name goes to the Memory window)
     const SPRA = { OUTA: 0x1F4, DIRA: 0x1F6, CTRA: 0x1F8, CTRB: 0x1F9, FRQA: 0x1FA, FRQB: 0x1FB, PHSA: 0x1FC, PHSB: 0x1FD, VCFG: 0x1FE, VSCL: 0x1FF };
     // (v260-pre33: the field is the panel's own, the same on the three chips - window.spinPanel.edit, src/debugview.js; Tab sets and opens the next)
     // (v261, his word Q1: a value opens on a DOUBLE click, one click flips it hex / decimal, a right click is its menu - the panel's own gestures, src/debugview.js. It opened on the press.)
@@ -756,7 +757,7 @@
         return r && moved ? { ...r, again: true } : r;
       },
       names(snap, cog) { const s = S; if (!s) return []; try { return P1DebugView.names(snap, s.map, cog, source); } catch (e) { return []; } },      // (v260-pre7: the Memory window's names)
-      memOpen(cog, addr, n) { return memOpen({ space: 'hub', addr, seek: true, n }); },
+      memOpen(cog, addr, n, space) { return memOpen({ space: space === 'cog' ? 'cog' : 'hub', addr, seek: true, n }); },      // (v268-pre11: space 'cog' - a register's name in the panel)
       lookup(snap, line, word, at, file) {
         const s = S; if (!s) return null;
         const here = file || vals.file(), U = String(word).toUpperCase(), rest = at && at.e !== undefined && !/Decl_/.test(at.kind || '') ? (at.rest !== undefined ? at.rest : (ed.buf.lines[line] || '').slice(at.e)) : '';

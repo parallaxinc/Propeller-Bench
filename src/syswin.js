@@ -226,6 +226,7 @@ const SysWin = (() => {
     let P = memPrev[key];
     if (!P || P.t !== v.t) { memPrev[key] = P = { t: v.t, base: P ? P.last : null, last: v.longs }; }
     const base = P.base, name = a => hub || v.space === 'lut' ? '' : SPECIAL[a] || '';
+    const GO = !hub && typeof window !== 'undefined' && window.spin2memGo && window.spin2memGo.kind === 'mem' && window.spin2memGo.cog === v.cog && window.spin2memGo.space === v.space ? window.spin2memGo : null;
     const at = i => v.addr + i * step, fmt = a => hub ? hex(a, 5) : hex(v.space === 'lut' ? a + 0x200 : a, 3);      // (v228-pre3: the LUT by its addresses $200..$3FF, as code in it and the debugger name them)
     let h = '<table class="sy-mem"><tr><th></th>' + [0, 1, 2, 3, 4, 5, 6, 7].map(i => `<th>+${hub ? (i * 4).toString(16).toUpperCase() : i}</th>`).join('') + (hub ? '<th>bytes</th>' : '') + '</tr>';
     for (let r = 0; r < 16; r++) {
@@ -235,10 +236,11 @@ const SysWin = (() => {
         const i = r * 8 + k, a = at(i), val = v.longs[i], was = base ? base[i] : val, ch = was !== val;
         const isPc = !hub ? (v.space === 'lut' ? v.pc === 0x200 + a : v.pc === a) : (v.pc >= 0x400 && (v.pc & ~3) === a);
         const isPtr = hub && ((v.ptra & 0xFFFFC) === a || (v.ptrb & 0xFFFFC) === a);
-        const n = name(a), cls = [ch ? 'ch' : '', isPc ? 'pc' : '', isPtr ? 'ptr' : '', n ? 'nm' : ''].filter(Boolean).join(' ');
+        const gone = GO && a >= GO.addr && a < GO.addr + (GO.n > 0 ? GO.n : 1);      // (v268-pre11: the register a name in the panel jumped to - the wave over its long, no name beside it)
+        const n = name(a), cls = [ch ? 'ch' : '', isPc ? 'pc' : '', isPtr ? 'ptr' : '', n ? 'nm' : '', gone ? 'go' : ''].filter(Boolean).join(' ');
         const tip = [`${hub ? 'hub' : v.space === 'lut' ? 'LUT' : 'cog register'} ${fmt(a)}${n ? ' (' + n + ')' : ''}${v.space === 'lut' ? ' - RDLUT / WRLUT address ' + hex(a, 3) : ''}`, `${hex(val)} = ${val >>> 0} = ${val | 0}`,
           ch ? `was ${hex(was)} at the last update` : '', isPc ? 'the PC is here' : '', isPtr ? ((v.ptra & 0xFFFFC) === a ? 'PTRA points here' : 'PTRB points here') : ''].filter(Boolean).join('\n');
-        h += `<td class="${cls}" data-i="${i}" title="${esc(tip)}">${(val >>> 0).toString(16).toUpperCase().padStart(8, '0')}</td>`;
+        h += `<td class="${cls}" data-i="${i}" title="${esc(tip)}">${gone ? '<i class="sy-wave"></i>' : ''}${(val >>> 0).toString(16).toUpperCase().padStart(8, '0')}</td>`;
         if (hub) for (let b = 0; b < 4; b++) { const c = (val >>> (8 * b)) & 255; txt += c >= 32 && c < 127 ? String.fromCharCode(c) : '·'; }
       }
       h += (hub ? `<td class="sy-mt">${esc(txt)}</td>` : '') + '</tr>';
@@ -919,11 +921,13 @@ const SysWin = (() => {
       // stays where it is if it is one of lines 4 to 12; above them the view moves just far enough to have it on line 4, below them on line 12. A window
       // that was shut, or on another cog or space, has nothing to keep: line 8. Memory's two ends stop the view. The value is then marked (spin2memGo).
       let kept = false;      // (v268-pre9: the window is already on this cog's hub - its bytes stand while it moves, see the end of this function)
-      if (mem && m && m.seek && m.space === 'hub' && (kind === 'mem' || kind === 'p1mem') && m.addr >= 0) {
-        const want = c >= 0 && c <= 7 ? c : cog, row = (m.addr | 0) & ~15, same = isOpen() && mem.space === 'hub' && cog === want, T = mem.addr & ~15, line = (row - T) / 16;
-        const top = !same ? row - 7 * 16 : line < 3 ? row - 3 * 16 : line > 11 ? row - 11 * 16 : T, end = (kind === 'p1mem' ? 0x10000 : 0x80000) - 256;
-        window.spin2memGo = { kind, cog: want, addr: m.addr | 0, n: m.n > 0 ? m.n | 0 : 0 };
-        m = { space: 'hub', addr: Math.max(0, Math.min(end, top)) }; kept = same;
+      // (v268-pre11; Chip: "Could you make it just shimmer the register") THE SAME RULE IN A COG'S REGISTERS (and the P2's LUT): a register's name in the
+      // panel jumps there - a line is eight longs, the top a multiple of 8, the space's ends $000 and $1FF.
+      if (mem && m && m.seek && (kind === 'mem' || kind === 'p1mem') && m.addr >= 0 && (m.space === 'hub' || m.space === 'cog' || (m.space === 'lut' && kind === 'mem'))) {
+        const sp = m.space, per = sp === 'hub' ? 16 : 8, want = c >= 0 && c <= 7 ? c : cog, row = (m.addr | 0) - (m.addr | 0) % per, same = isOpen() && mem.space === sp && cog === want, T = mem.addr - mem.addr % per, line = (row - T) / per;
+        const top = !same ? row - 7 * per : line < 3 ? row - 3 * per : line > 11 ? row - 11 * per : T, end = sp === 'hub' ? (kind === 'p1mem' ? 0x10000 : 0x80000) - 256 : 0x200 - 128;
+        window.spin2memGo = { kind, cog: want, space: sp, addr: m.addr | 0, n: m.n > 0 ? m.n | 0 : 0 };
+        m = { space: sp, addr: Math.max(0, Math.min(end, top)) }; kept = same;
       }
       if (c >= 0 && c <= 7) cog = c;
       if (mem && m) { if (kind === 'hyper') { if (['0', '1', 'ram', 'flash'].includes(String(m.space))) mem.space = String(m.space); } else if (mem.space !== 'ps' && mem.space !== 'sd' && SPACES.includes(m.space)) mem.space = m.space; if (m.addr >= 0) mem.addr = m.addr | 0; if (mem.space === 'hub' && (kind === 'mem' || kind === 'p1mem')) mem.addr &= ~15; }      // (v268-pre8: the hub's top line is always $xxx0 - an address given from outside too, as go() has had it)
@@ -1235,6 +1239,9 @@ const SysWin = (() => {
       put(body, /class="xs-flow"|<table|sy-evs|xs-idle|class="pm-map"/.test(r.flow) ? r.flow : r.flow ? `<div class="xs-flow">${r.flow}</div>` : '', !slide, vfix);      // (lane 4: EVERY kind's body is mended in place now, not the memory tables' only - but the FIFO's, whose longs slide by styles of their own, flipTo)
       if (edPlace) edPlace();
       if (was) flipTo(body, was);
+      // (v268-pre11) a wave that was just made (src/p1win.js hubBytes) runs on the page's own clock: every wave is in step with every other, and one made
+      // again - another row, another variable - goes on where the last one was. One that is already so is left alone.
+      if (memQ && body.querySelector('.sy-wave')) { try { for (const a of body.getAnimations({ subtree: true })) if (a.animationName === 'sy-wave' && a.startTime !== 0) a.startTime = 0; } catch {} }
       put(q('.sy-rows'), r.rows.length ? `<tr><th>name</th><th>value</th><th>what it is</th></tr>` + r.rows.map(([n, val, w]) => `<tr><td class="ps-n" style="--c:#8fc3ff">${esc(n)}</td><td class="ps-v">${val}</td><td class="ps-w">${esc(w)}</td></tr>`).join('') : '', true, vfix);
       put(q('.ps-foot'), (typeof v.t === 'number' && isFinite(v.t) ? `clock ${num(v.t)}. ` : '') + (ST || memQ ? `<span class="sy-how">${esc(r.foot)}</span>` : esc(r.foot)), true);      // (lane 4: the foot's clock moves at every report of a running chip - its text alone is written, the sentence after it is left)
       if (kind === 'fifo' && el._fq && el.classList.contains('fq-wide')) { const hh = el.offsetHeight; if (hh > (el._fq.h || 0)) { el._fq.h = hh; el.style.minHeight = `min(${hh}px, calc(100vh - 60px))`; } }

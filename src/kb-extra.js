@@ -534,6 +534,11 @@ NOT in your private runs: the DEBUG windows' PC_KEY / PC_MOUSE replies, and the 
   address and, on a Virtual chip, Stop when written, Log when written, Which writes... (the write-watch, v263). Its field reads one character too ("A"). A value that cannot be set flips too and says why. Resting on a box names the variable, the whole
   value of the cog pointed at, and these three. Boxes too long for their line (many cogs, a narrow page) are
   reached with the code's sideways bar.
+- A NAME IN THE PANEL GOES TO THE MEMORY WINDOW (v268), on the three chips alike: a variable's or a pointer's to the
+  hub's bytes; in a PASM cog a register's - a DAT label that is in the cog, or one of the cog's own (PAR, OUTA,
+  PTRA...) - to THAT COG'S REGISTERS (the row's menu goes there too). What was gone to is marked by a wave of
+  brightness until the next press (in the hub its name at the right too; among a cog's registers the long alone),
+  and the view moves only as far as it must: nothing if the value is on lines 4 to 12, else to line 4 or 12.
 - THE CODE: a right click gives its own menu - Cut, Copy, Paste, Select all (with nothing selected, Cut and Copy
   take the cursor's line); in a run, on a variable's name, the value's entries stand over them. The Menu
   key or Shift+F10 opens it at the cursor; the arrows, Enter and Esc work it. If the browser does not let the
@@ -2351,6 +2356,11 @@ and real_board { action: step, kind: solve } - count: 0 works the whole line and
   address and, on a Virtual chip, Stop when written, Log when written, Which writes... (the write-watch, v263). Its field reads one character too ("A"). A value that cannot be set flips too and says why. Resting on a box names the variable, the whole
   value of the cog pointed at, and these three. Boxes too long for their line (many cogs, a narrow page) are
   reached with the code's sideways bar.
+- A NAME IN THE PANEL GOES TO THE MEMORY WINDOW (v268), on the three chips alike: a variable's or a pointer's to the
+  hub's bytes; in a PASM cog a register's - a DAT label that is in the cog, or one of the cog's own (PAR, OUTA,
+  PTRA...) - to THAT COG'S REGISTERS (the row's menu goes there too). What was gone to is marked by a wave of
+  brightness until the next press (in the hub its name at the right too; among a cog's registers the long alone),
+  and the view moves only as far as it must: nothing if the value is on lines 4 to 12, else to line 4 or 12.
 - THE CODE: a right click gives its own menu - Cut, Copy, Paste, Select all (with nothing selected, Cut and Copy
   take the cursor's line); in a run, on a variable's name, the value's entries stand over them. The Menu
   key or Shift+F10 opens it at the cursor; the arrows, Enter and Esc work it. If the browser does not let the

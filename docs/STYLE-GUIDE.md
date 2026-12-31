@@ -246,6 +246,14 @@ Chip, 23 Dec: "There were probably several places where this was going on. Did y
   - What was jumped to is marked until the next press anywhere - there, and where its name stands. The mark is a
     gentle one that moves (a wave of brightness, 25% up and down, travelling at 45 degrees), never a colour that
     could be read as a state.
+  - The mark's own markup says nothing of time, and it moves by a transform. A window that is drawn again and
+    again (a real chip is read twice a second) must leave the mark's element as it is, or the wave starts anew at
+    every drawing (Chip, 31 Dec: "This new memory shimmering works haltingly in the real P1 debugger."); a wave
+    made new is set on the page's own clock, so all waves are in step.
+  - A name goes to its value wherever the value is: a variable to the hub's bytes, A REGISTER OF A PASM COG TO
+    THE COG'S REGISTERS (a DAT label in the cog, the cog's own PAR / OUTA / PTRA...). Where a row is many values
+    wide (eight longs), the value alone is marked - no names beside the row (Chip, 31 Dec: "just shimmer the
+    register, without the names hanging off to the right (since there could be 8 of them, which is too many)").
 - THE STOPPED COG'S STATE IS AT THE LEFT OF THE CODE, ALWAYS (Chip, 30 Dec: "whether or not App Map is active,
   it's on the left"): the App map's lower part when the map is open, a column of its own in the same place when
   it is shut. A thing a person looks for does not change sides with a switch that is about something else.

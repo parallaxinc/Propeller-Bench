@@ -190,11 +190,16 @@ const P1Win = (() => {
     // the right would be good. The effect only lasts until something else gets clicked.") THE VALUE A LINK JUMPED TO (window.spin2memGo, set by the
     // window's open - src/syswin.js - and taken away at the next press anywhere): its bytes are its link's count, or the variable's own extent by the
     // names (a whole array), or one byte. One <i class="sy-wave"> lies over the bytes of each row (a child of the first: its width is the cells', the
-    // space between the eights included) and one over the name at the right; --wd keeps the wave's phase through a redraw (the table is made anew).
-    const G = typeof window !== 'undefined' && window.spin2memGo && window.spin2memGo.kind === o.kind && window.spin2memGo.cog === v.cog ? window.spin2memGo : null;
+    // space between the eights included) and one over the name at the right.
+    const G = typeof window !== 'undefined' && window.spin2memGo && window.spin2memGo.kind === o.kind && window.spin2memGo.cog === v.cog && (window.spin2memGo.space || 'hub') === 'hub' ? window.spin2memGo : null;      // (v268-pre11: a jump into a cog's registers is marked in the longs' view - memHtml, below)
     let gA = -1, gB = -1, gE = null;
     if (G) { const n0 = named ? N.at(G.addr) : null; gE = n0 ? n0.e : null; gA = G.addr; gB = gA + (G.n > 0 ? G.n : n0 ? (n0.i === 0 ? n0.e.size * Math.max(1, n0.e.count | 0) : n0.e.size - (n0.i % n0.e.size)) : 1); }
-    const wd = G ? -(Math.round(typeof performance !== 'undefined' ? performance.now() : 0) % 1600) : 0, wave = w => `<i class="sy-wave" style="${w ? 'width:' + w + 'px;' : ''}--wd:${wd}ms"></i>`;
+    // (v268-pre11; Chip, 31 Dec 2026: "This new memory shimmering works haltingly in the real P1 debugger.") THE WAVE'S MARKUP SAYS NOTHING OF TIME. It
+    // carried a delay worked out anew at every drawing, to keep the phase when the table was made again - but the window MENDS its table in place, the
+    // element stayed, and each new delay threw the running animation forward by the time since the last drawing: twice a second on a real P1, which is
+    // read twice a second (a stopped Virtual chip is drawn once). Now the markup is the same from drawing to drawing, so the element and its animation
+    // go on untouched; a wave that is made new is set on the page's own clock by the window (src/syswin.js draw: startTime 0).
+    const wave = w => `<i class="sy-wave"${w ? ' style="width:' + w + 'px"' : ''}></i>`;
     for (let r = 0; r < 16; r++) {
       h += `<tr><td class="sy-ma">${fmt(first + r * 16)}</td>`; let txt = ''; const rowNames = [], r0 = v.addr + off + r * 16, gRow = G && gA < r0 + 16 && gB > r0;
       for (let k = 0; k < 16; k++) {
@@ -239,6 +244,7 @@ const P1Win = (() => {
         foot: (v.real ? 'Read from the chip twice a second, running or stopped. ' : '') + 'Hub memory, a byte at a time: RAM $0000..$7FFF, then the ROM (the font, the tables, the booter and the Spin interpreter). Changed bytes are highlighted; a Spin cog\'s pointers are boxed. Hover a byte for its address, its value and the long it is in; click it to change it: type hex over it - two digits and the box is on the next byte; Space moves on, Enter ends. The wheel moves a page; with Shift held, one row ($10 bytes). The bar at the right is the whole space: drag it.' }; }
     const name = a => hub ? '' : a >= 0x1F0 ? SPR[a - 0x1F0] : v.spin && SPIN_REG[a] ? SPIN_REG[a] : (v.names && v.names[a]) || '';
     const ptrAt = a => !hub || !v.ptrs ? '' : Object.keys(v.ptrs).filter(k => (v.ptrs[k] & ~3) === a).join(', ');
+    const GO = !hub && typeof window !== 'undefined' && window.spin2memGo && window.spin2memGo.kind === 'p1mem' && window.spin2memGo.cog === v.cog && window.spin2memGo.space === 'cog' ? window.spin2memGo : null;
     let h = '<table class="sy-mem"><tr><th></th>' + [0, 1, 2, 3, 4, 5, 6, 7].map(i => `<th>+${hub ? (i * 4).toString(16).toUpperCase() : i}</th>`).join('') + (hub ? '<th>bytes</th>' : '') + '</tr>';
     for (let r = 0; r < 16; r++) {
       h += `<tr><td class="sy-ma">${fmt(at(r * 8))}</td>`;
@@ -248,11 +254,12 @@ const P1Win = (() => {
         const isPc = !hub && v.on && v.pc === a, pt = ptrAt(a), n = name(a), rom = hub && a >= 0x8000;
         const un = !hub && v.unread ? v.unread[a] : '';      // (v267-pre13: a running watched cog on a real P1 - a register not read)
         const pl = !hub && v.planted ? v.planted[a] : null, own = !hub && v.own && a >= v.own[0] && a <= v.own[1];      // (v266-pre1: a real P1's breakpoint / watch place, and the debugger's own registers)
-        const cls = [ch && !un ? 'ch' : '', isPc ? 'pc' : '', pt ? 'ptr' : '', n && (a >= 0x1F0 || SPIN_REG[a]) ? 'nm' : '', rom ? 'rom' : '', pl ? 'planted' : '', own ? 'dbgown' : '', un ? 'unread' : ''].filter(Boolean).join(' ');
+        const gone = GO && a >= GO.addr && a < GO.addr + (GO.n > 0 ? GO.n : 1);      // (v268-pre11; Chip: "Could you make it just shimmer the register, without the names hanging off to the right (since there could be 8 of them, which is too many)?" - the register a name in the panel jumped to: the wave over its long, and that is all)
+        const cls = [ch && !un ? 'ch' : '', isPc ? 'pc' : '', pt ? 'ptr' : '', n && (a >= 0x1F0 || SPIN_REG[a]) ? 'nm' : '', rom ? 'rom' : '', pl ? 'planted' : '', own ? 'dbgown' : '', un ? 'unread' : '', gone ? 'go' : ''].filter(Boolean).join(' ');
         const tip = [`${hub ? (rom ? 'ROM' : 'hub RAM') : 'cog register'} ${fmt(a)}${n ? ' (' + n + ')' : ''}`, un ? (un === 'spr' ? 'Not read while the cog runs: PAR, CNT, INA and INB give nothing when another instruction reads them for the debugger. Pause the cog to see them.' : un === 'phs' ? 'Not read while its counter runs: what would be read is the RAM under the register, not the count. Pause the cog to see it.' : 'Not read yet: the cog reads a register for the debugger each time it passes its watch' + (v.live ? ' on line ' + v.live.line : '') + '.') : `${hex(val)} = ${val >>> 0} = ${val | 0}`, !un && !hub && a >= 0x1F0 ? 'as the cog reads it (the register itself, not the RAM under it)' : '',
           ch ? `was ${hex(was)} at the last update` : '', isPc ? 'the PC is here' : '',
           pl ? `A ${pl.watch ? 'watch' : 'breakpoint'} is here. Shown is your program's instruction; the cog holds ${hex(pl.raw)}, the debugger's jump, until the ${pl.watch ? 'watch' : 'breakpoint'} is taken away.` : '', own ? 'The debugger\'s own: its monitor' + (v.own[0] < 0x1E1 ? ' and the watch\'s stub' : '') + ', in registers your program does not use.' : '', pt ? `cog ${v.cog}'s ${pt} point${pt.includes(',') ? '' : 's'} here` : ''].filter(Boolean).join('\n');
-        h += `<td class="${cls}" data-i="${i}" title="${esc(tip)}">${un ? '--------' : (val >>> 0).toString(16).toUpperCase().padStart(8, '0')}</td>`;
+        h += `<td class="${cls}" data-i="${i}" title="${esc(tip)}">${gone ? '<i class="sy-wave"></i>' : ''}${un ? '--------' : (val >>> 0).toString(16).toUpperCase().padStart(8, '0')}</td>`;
         if (hub) for (let b = 0; b < 4; b++) { const c = (val >>> (8 * b)) & 255; txt += c >= 32 && c < 127 ? String.fromCharCode(c) : '·'; }
       }
       h += (hub ? `<td class="sy-mt">${esc(txt)}</td>` : '') + '</tr>';

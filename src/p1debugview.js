@@ -79,7 +79,7 @@ const P1DebugView = (() => {
           lineOf: a => cog.lines && cog.lines[a] !== undefined ? { line: cog.lines[a], data: !!(srcLines && /^\s*(?::?\w+\s+)?(long|word|byte|res)\b/i.test(srcLines[cog.lines[a] - 1] || '')) } : null }); }
     }
     if (cog.on) {
-      const reg = (name, v, note) => { const s = hex(v), k = cog.id + ':' + name, was = prev[k]; next[k] = s; return Q.regRow(name, s, v, { changed: was !== undefined && was !== s, note }); };      // (v261: a register is a value of the panel - src/debugview.js regRow)
+      const reg = (name, v, note) => { const s = hex(v), k = cog.id + ':' + name, was = prev[k]; next[k] = s; return Q.regRow(name, s, v, { changed: was !== undefined && was !== s, note, reg: SPRS[name], cog: cog.id }); };      // (v261: a register is a value of the panel - src/debugview.js regRow)
       h += '<h4>Registers</h4><table>';
       if (cog.run) h += `<tr><td class="n">PC</td><td class="v">${hex(cog.pc, 3)}</td><td class="h">cog</td></tr><tr><td class="n">C Z</td><td class="v">${cog.c} ${cog.z}</td><td></td></tr>`;
       h += reg('PAR', cog.par, 'hub ' + hex(cog.par, 4)) + reg('CNT', d.cnt) + reg('INA', d.ina, '') + reg('OUTA', cog.outa, '') + reg('DIRA', cog.dira, '');
@@ -92,7 +92,7 @@ const P1DebugView = (() => {
       if (cog.run && !sp0 && cog.names) { const src = cog.file && cog.lines && opts.source ? (opts.source(cog.file) || '').split(/\r?\n/) : null, rows = [];
         const data = a => !!(src && cog.lines[a] !== undefined && /^\s*(?::?\w+\s+)?(long|word|byte|res)\b/i.test(src[cog.lines[a] - 1] || ''));
         for (let a = 0; a < 0x1F0 && rows.length < 200; a++) { const nm = cog.names[a]; if (nm === undefined || nm === null || nm === '') continue; const w = cog.regs[a] >>> 0, r = P1Disasm.disasm(w, { names: cog.names }), isD = data(a) || (r.cond === 0 && w !== 0) || (!src && w < 0x10000);
-          const s1 = hex(w), k = cog.id + ':L' + a, was = prev[k]; next[k] = s1; rows.push(Q.labelRow({ name: nm, v: w, dis: isD ? '' : P1Disasm.columns(r).replace(/^\s+/, ''), place: '@' + hex(a, 3), changed: was !== undefined && was !== s1, set: 'p:' + cog.id + ':' + a })); }      // (set: the simulator takes a write to a cog's register - pokeReg, src/p1sim-worker.js)
+          const s1 = hex(w), k = cog.id + ':L' + a, was = prev[k]; next[k] = s1; rows.push(Q.labelRow({ name: nm, v: w, dis: isD ? '' : P1Disasm.columns(r).replace(/^\s+/, ''), place: '@' + hex(a, 3), reg: a, cog: cog.id, changed: was !== undefined && was !== s1, set: 'p:' + cog.id + ':' + a })); }      // (set: the simulator takes a write to a cog's register - pokeReg, src/p1sim-worker.js)
         if (rows.length) h += '<h4>DAT labels</h4><table>' + rows.join('') + '</table>'; }
       const ch = changes(prev, d);
       if (ch.length) {
