@@ -1065,6 +1065,11 @@ body:not([data-chip="p1"]) .p1-only { display: none !important; }
 #dock-grip, .side-grip { position: relative; flex: 0 0 6px; box-sizing: border-box; cursor: col-resize; background: #12161c; border-left: 1px solid #22262e; touch-action: none; transition: background .12s; }
 #dock-grip::before, .side-grip::before { content: ''; position: absolute; left: 50%; top: 50%; width: 2px; height: 28px; margin: -14px 0 0 -1px; border-radius: 1px; background: #4b5567; transition: background .12s; }
 #dock-grip::after, .side-grip::after { content: ''; position: absolute; top: 0; bottom: 0; left: 0; right: -4px; z-index: 1; }
+/* (v268; found by GitHub's run, which had been red since v268-pre6: lane-2-gutter, "a breakpoint's target is the whole gutter cell") THE DIVIDER AT THE
+   LEFT OF THE CODE REACHES OVER ITS OWN COLUMN, NOT OVER THE CODE. Its wider hand (4 px past its edge) lay to its right - over the panel it used to stand
+   at the left of. Since the stopped cog's column moved to the left of the code (v268-pre6) those 4 px were the left edge of the line numbers: a press on
+   a breakpoint cell's left corners took the divider. */
+#dbgcol-grip::after { left: -4px; right: 0; }
 #dock-grip:hover, .side-grip:hover { background: #3b82f6; transition-delay: .15s; }
 #dock-grip.on, .side-grip.on { background: #3b82f6; transition: none; }
 #dock-grip:hover::before, .side-grip:hover::before { background: #e8f0ff; transition-delay: .15s; }
