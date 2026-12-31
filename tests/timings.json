@@ -1,5 +1,5 @@
 {
- "at": "2026-12-31T15:09:36.023Z",
+ "at": "2026-12-31T15:52:39.253Z",
  "by": "tests/fast.js",
  "units": [
   {
@@ -11,7 +11,7 @@
   {
    "name": "smoke",
    "kind": "program",
-   "s": 4.7,
+   "s": 4,
    "checks": 2
   },
   {
@@ -545,8 +545,8 @@
   {
    "name": "p1-pasmdebug-checks",
    "kind": "module",
-   "s": 113.3,
-   "checks": 20
+   "s": 114.3,
+   "checks": 21
   },
   {
    "name": "p1-capture-checks",
@@ -587,7 +587,7 @@
   {
    "name": "p1-watchpool-checks",
    "kind": "module",
-   "s": 86.3,
+   "s": 68.5,
    "checks": 7
   },
   {
@@ -1007,7 +1007,7 @@
   {
    "name": "names-memory-checks",
    "kind": "module",
-   "s": 53.8,
+   "s": 52.7,
    "checks": 69
   },
   {
@@ -1187,8 +1187,8 @@
   {
    "name": "p1-livemem-checks",
    "kind": "module",
-   "s": 38,
-   "checks": 7
+   "s": 60.1,
+   "checks": 8
   },
   {
    "name": "memstill-checks",

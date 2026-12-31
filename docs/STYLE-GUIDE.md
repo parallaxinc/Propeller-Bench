@@ -267,6 +267,9 @@ Chip, 23 Dec: "There were probably several places where this was going on. Did y
 - A NUMBER THAT STANDS FOR A THING THAT COULD BE SHOWN IS NEVER DEAD: where showing it needs a step first (a real
   P1's cog must be paused to be read), the press takes that step - it pauses that cog alone - and says in its hover
   that it will (Chip, 31 Dec: "I can never go to Cog 1 or Cog 2 until after I hit "Continue" and then "Pause"").
+- ONE THING, ONE COLOUR, EVERYWHERE IT IS SHOWN: a watch is the blue of its ring in the code's margin (#4aa3ff) in
+  every window that marks its place, a breakpoint the red of its dot (Chip, 31 Dec: "I see a red underline is used
+  to show a watch point. Could it be blue, like the watch marker in the source code?").
 - THE STOPPED COG'S STATE IS AT THE LEFT OF THE CODE, ALWAYS (Chip, 30 Dec: "whether or not App Map is active,
   it's on the left"): the App map's lower part when the map is open, a column of its own in the same place when
   it is shut. A thing a person looks for does not change sides with a switch that is about something else.

@@ -92,6 +92,12 @@ module.exports = async function p1LiveMemChecks(ctx, DIST, check) {
     return { cap: (/The real P1[^\n]*/.exec(w.innerText) || [''])[0], un: un.map(t => t.textContent), tip: un[0] && un[0].title, foot: /each register is read by the cog itself/.test(w.innerText), cells: w.querySelectorAll('table.sy-mem td[data-i]').length, own: w.querySelectorAll('td.dbgown').length }; }, wl);
   check('real P1, the Memory window on that cog: its head says "running, watched on line N", the four registers that are not read stand as dashes with the reason in their hover, the foot says how the values are read, and the window has its 128 places',
     !!win && new RegExp('running, watched on line ' + wl + '\\)').test(win.cap) && win.un.length === 4 && win.un.every(t => t === '--------') && /Pause the cog/.test(win.tip || '') && win.foot && win.cells === 128 && win.own > 0, win);
+  // (v268-pre15; Chip, 31 Dec 2026: "I see a red underline is used to show a watch point. Could it be blue, like the watch marker in the source code?")
+  { await ev(at => { spin2sys.open('p1mem', 1, { space: 'cog', addr: Math.min(at & ~7, 0x180) }); const w = document.getElementById('sy-p1mem'); if (w) w.dataset.side = 'real'; spin2p1dbg.memNow(); }, adr.at);
+    await page.waitForFunction(() => !!document.querySelector('#sy-p1mem td.planted'), null, { timeout: 15000 }).catch(() => {});
+    const u = await ev(at => { const w = document.getElementById('sy-p1mem'), ma = w.querySelector('td.sy-ma'), top = ma ? parseInt(ma.textContent.replace(/[^0-9A-Fa-f]/g, ''), 16) : -1; return [...w.querySelectorAll('td.planted')].map(td => ({ a: top + +td.dataset.i, watch: td.classList.contains('watch'), line: getComputedStyle(td).boxShadow, tip: /A watch is here/.test(td.title) })); }, adr.at);
+    check('real P1, the Memory window: the watch\'s place is underlined in the watch mark\'s own blue - the ring in the code\'s margin, rgb(74, 163, 255) - and says "A watch is here" (Chip: "Could it be blue, like the watch marker in the source code?"); it was the breakpoint\'s red',
+      u.length === 1 && u[0].a === adr.at && u[0].watch && /rgb\(74, 163, 255\)/.test(u[0].line) && /inset/.test(u[0].line) && u[0].tip, { u, at: adr.at }); }
   // Pause: the registers themselves
   await ev(() => spin2p1dbg.session.ppause(1)); await page.waitForFunction(() => spin2p1dbg.session && spin2p1dbg.session.pstopped.has(1), null, { timeout: 30000 }).catch(() => {});
   const vs = await view(0x180);

@@ -301,7 +301,7 @@ const P1DebugView = (() => {
       if (k === 0) tip.push('the next instruction to run' + (r.cond !== 15 ? ` - it runs if ${['never', 'C=0 and Z=0', 'C=0 and Z=1', 'C=0', 'C=1 and Z=0', 'Z=0', 'C≠Z', 'C=0 or Z=0', 'C=1 and Z=1', 'C=Z', 'Z=1', 'C=0 or Z=1', 'C=1', 'C=1 or Z=0', 'C=1 or Z=1'][r.cond]}: ${COND_OK(r.cond, o.c, o.z) ? 'so now it runs' : 'so now it does nothing (4 clocks)'} (C=${o.c} Z=${o.z})` : ''));
       if (pl) tip.push(`A ${pl.watch ? 'watch' : 'breakpoint'} is here. Shown is your program's instruction; the cog holds ${hex(pl.raw)}, the debugger's jump, until the ${pl.watch ? 'watch' : 'breakpoint'} is taken away.`);
       if (own) tip.push('The debugger\'s own: its monitor' + (o.own[0] < 0x1E1 ? ' and the watch\'s stub' : '') + ', in registers your program does not use.');
-      h += `<tr class="${[k === 0 ? 'cur' : '', own ? 'dbgown' : ''].filter(Boolean).join(' ')}" title="${esc(tip.join('\n'))}"><td class="h">${k === 0 ? '▶' : ''}</td><td class="h${pl ? ' planted' : ''}">${hex(a, 3)}</td><td class="h">${window.spinPanel.packed(w)}</td><td class="dis">${esc(shown)}</td></tr>`;
+      h += `<tr class="${[k === 0 ? 'cur' : '', own ? 'dbgown' : ''].filter(Boolean).join(' ')}" title="${esc(tip.join('\n'))}"><td class="h">${k === 0 ? '▶' : ''}</td><td class="h${pl ? ' planted' + (pl.watch ? ' watch' : '') : ''}">${hex(a, 3)}</td><td class="h">${window.spinPanel.packed(w)}</td><td class="dis">${esc(shown)}</td></tr>`;
     }
     return h + '</table>';
   }
