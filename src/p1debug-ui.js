@@ -323,7 +323,12 @@
       // own (spinPanel.labelRow, as the Virtual P2's and the Virtual P1's DAT labels) under the same head, "DAT labels". It read "acc  1  $00000001" here and
       // "acc  $00000001  1  @$004" on the two Virtual chips, under "Registers" - which on them names the cog's own (PAR, OUTA...): that table is "Registers" here too now.
       // One click turns hex and decimal on all three and the choice is one (the same key). A label of several longs keeps its row of values.
-      if (v.regs.length) h += Q.head('DAT labels \u00b7', ps.file || '') + '<table>' + v.regs.map(r => { const t = r.values.map(x => String(x | 0)).join(', ') + (r.count > r.values.length ? ', …' : '');
+      // (v268-pre12; Chip: "Why does it show \"j\", but not \"bla\"?" - "The Virtual P1 did show it.") EVERY LABEL, in the cog's order: a labelled
+      // instruction is a row too - its long and the instruction it is (v.code, src/p1debug.js pview), as the Virtual chips' table has had it.
+      const labNames = {}; if (ps.image) for (const L of ps.image.lines) if (L.label && L.label[0] !== ':' && labNames[L.cog] === undefined) labNames[L.cog] = L.label;
+      const labs = v.regs.concat((v.code || []).map(k => ({ ...k, ins: true }))).sort((a, b) => a.addr - b.addr);
+      if (labs.length) h += Q.head('DAT labels \u00b7', ps.file || '') + '<table>' + labs.map(r => { if (r.ins) { let dis = ''; try { dis = P1Disasm.columns(P1Disasm.disasm(r.value, { names: labNames })).replace(/^\s+/, ''); } catch (e) {} return Q.labelRow({ name: r.name, v: r.value, dis: dis || ' ', place: '@' + hex(r.addr, 3), reg: r.addr, cog: ps.cog, changed: chg('pr' + ps.cog + ':' + r.addr, hex(r.value)), set: 'p:' + ps.cog + ':' + r.addr }); }
+        const t = r.values.map(x => String(x | 0)).join(', ') + (r.count > r.values.length ? ', …' : '');
         if (r.count === 1) return Q.labelRow({ name: r.name, v: r.values[0], dis: '', place: '@' + hex(r.addr, 3), reg: r.addr, cog: ps.cog, changed: chg('pr' + ps.cog + ':' + r.addr, t), set: 'p:' + ps.cog + ':' + r.addr });
         return Q.row({ name: r.name, idx: r.count > 1 ? `[${r.count}]` : '', reg: r.addr, cog: ps.cog, n: r.count, text: t, hx: r.count === 1 ? hex(r.values[0]) : '', changed: chg('pr' + ps.cog + ':' + r.addr, t), set: r.count === 1 ? 'p:' + ps.cog + ':' + r.addr : '', tip: `register ${hex(r.addr, 3)}${r.count > 1 ? ': ' + r.count + ' longs' : ''}` }); }).join('') + '</table>';
       // (v260-pre2) the counters' and the video generator's registers say what they are set to, in words (src/p1win.js sprWords), where a bare number stood

@@ -1,5 +1,5 @@
 {
- "at": "2026-12-31T12:51:39.172Z",
+ "at": "2026-12-31T13:18:54.496Z",
  "by": "tests/fast.js",
  "units": [
   {
@@ -11,7 +11,7 @@
   {
    "name": "smoke",
    "kind": "program",
-   "s": 5.7,
+   "s": 4.4,
    "checks": 2
   },
   {
@@ -95,19 +95,19 @@
   {
    "name": "p1-realdebug-checks",
    "kind": "module",
-   "s": 203.4,
+   "s": 201.1,
    "checks": 43
   },
   {
    "name": "board-ai-checks",
    "kind": "module",
-   "s": 118.3,
+   "s": 141,
    "checks": 37
   },
   {
    "name": "values-checks",
    "kind": "module",
-   "s": 51.3,
+   "s": 50,
    "checks": 34
   },
   {
@@ -545,7 +545,7 @@
   {
    "name": "p1-pasmdebug-checks",
    "kind": "module",
-   "s": 96.7,
+   "s": 112.1,
    "checks": 20
   },
   {
@@ -587,7 +587,7 @@
   {
    "name": "p1-watchpool-checks",
    "kind": "module",
-   "s": 78.1,
+   "s": 77.5,
    "checks": 7
   },
   {
@@ -1187,7 +1187,7 @@
   {
    "name": "p1-livemem-checks",
    "kind": "module",
-   "s": 51.1,
+   "s": 30.8,
    "checks": 7
   },
   {

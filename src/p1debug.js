@@ -742,14 +742,19 @@ const P1Debug = (() => {
     // the names of a PASM program's registers: its labelled LONG / RES lines -> [{ name, addr, count, line }]
     pnames(im) { return im.names || (im.names = im.lines.filter(L => (L.kind === 'data' || L.kind === 'res') && L.label && L.label[0] !== ':').map(L => ({ name: L.label, addr: L.cog, count: L.longs, line: L.line }))); }
     // a PASM cog in its monitor, to show: where, the flags, its named registers, the cog's own registers
-    //   -> { cog, pc, label, file, line, c, z, regs: [{ name, addr, count, values }], spr: [[name, value]] }
+    //   -> { cog, pc, label, file, line, c, z, regs: [{ name, addr, count, values }], code: [{ name, addr, line, value }], spr: [[name, value]] }
     async pview(c) {
       const ps = this.pstopped.get(c); if (!ps) return null;
       // (v230) ALL OF IT ASKED FOR AT ONCE - the flags, the named registers, the special ones, PAR: one request (two when it is much),
       // where each was a turn of the line of its own
       const names = ps.image ? this.pnames(ps.image) : [], regs = [];
+      // (v268-pre12; Chip, 31 Dec 2026, of the real P1's panel beside the Virtual P1's: "Why does it show \"j\", but not \"bla\"?" - "The Virtual P1 did
+      // show it.") THE LABELLED INSTRUCTIONS TOO (code: [{ name, addr, line, value }]): the Virtual chips' DAT labels are every label of the program, a
+      // long or an instruction; here only the labelled LONG / RES lines were listed. Their longs come in the same request where the span allows.
+      const codes = ps.image ? (ps.image.codes || (ps.image.codes = ps.image.lines.filter(L => L.kind === 'ins' && L.label && L.label[0] !== ':' && L.cog < MON).map(L => ({ name: L.label, addr: L.cog, line: L.line })))) : [];
       let got = new Map(), lo = 0, hi = 0;
       if (names.length) { lo = Math.min(...names.map(n => n.addr)); hi = Math.min(MON, Math.max(...names.map(n => n.addr + Math.min(n.count, 8)))); if (hi - lo > 192) hi = lo; }
+      if (codes.length) { const l2 = Math.min(...codes.map(n => n.addr), names.length ? lo : MON), h2 = Math.min(MON, Math.max(...codes.map(n => n.addr + 1), hi)); if (h2 - l2 <= 192) { lo = l2; hi = h2; } }
       const [f, v, s, par] = await Promise.all([this.pflags(c), hi > lo ? this.pregs(c, lo, hi - lo) : [], this.pregs(c, 0x1F4, 12), ps.par === undefined ? this.psrc(c, 0x1F0) : ps.par]);
       v.forEach((x, i) => got.set(lo + i, x)); ps.par = par;
       for (const n of names) { const k = Math.min(n.count, 8), vals = []; for (let i = 0; i < k; i++) { const a = n.addr + i; if (a >= MON) break; vals.push(got.has(a) ? got.get(a) : await this.preg(c, a)); } regs.push({ ...n, values: vals }); }
@@ -759,7 +764,8 @@ const P1Debug = (() => {
       if (s[5]) spr.push(['CTRB', s[5]], ['FRQB', s[7]], ['PHSB', phsb]);
       if (s[10]) spr.push(['VCFG', s[10]], ['VSCL', s[11]]);
       let label = ''; if (ps.image) { let best = null; for (const L of ps.image.lines) if (L.kind === 'ins' && L.label && L.label[0] !== ':' && L.cog <= ps.pc && (!best || L.cog > best.cog)) best = L; if (best) label = best.label + (ps.pc > best.cog ? ' + ' + (ps.pc - best.cog) : ''); }
-      return { cog: c, pc: ps.pc, label, file: ps.file, line: ps.line, c: f.c, z: f.z, regs, spr };
+      const code = []; for (const n of codes) code.push({ ...n, value: (ps.planted.has(n.addr) ? ps.planted.get(n.addr).w : got.has(n.addr) ? got.get(n.addr) : await this.preg(c, n.addr)) >>> 0 });      // (a breakpoint's or watch's place: the program's instruction, not the debugger's jump)
+      return { cog: c, pc: ps.pc, label, file: ps.file, line: ps.line, c: f.c, z: f.z, regs, code, spr };
     }
     // a name of a PASM program, for a cog running it that is in its monitor -> { name, addr, value, kind } or null
     async pname(c, word, ps = this.pstopped.get(c)) {
