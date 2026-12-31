@@ -183,6 +183,13 @@ window.pickerInput = pickerInput;
 // pane those are blocked and answer No at once, WITH NOTHING SHOWN (Chip, 7 Dec 2026: "I added them both, but no view" -
 // "Add from a file…" had asked with confirm() and been refused unseen). → a promise of true / false; of the text, or null.
 window.benchAsk = (title, text, yes) => uiAsk({ title, text: text || '', buttons: [{ key: 'yes', label: yes || 'OK', main: true }, { key: 'no', label: 'Cancel' }] }).then(r => r === 'yes');
+// (v268-pre10; Chip, 31 Dec 2026, in Brave, with the browser's box "Upload 16,350 files to this site? This will upload all files from "P2Bench". Only do this
+// if you trust the site.": "I tried to "choose folder" to allow another file to open and I got this message.") A FOLDER ASKED FOR THROUGH A FILE INPUT
+// (<input webkitdirectory> - the only way where the browser gives a page no folder picker: Brave, Firefox, Safari; and the SD card's Add folder in every
+// browser) makes the browser say "upload", count every file under the folder and warn. The app says first, in its own box, what that box means: nothing
+// is sent anywhere. why: what the app does with the folder. Resolves true to go on to the browser's picker (the press on its button is the gesture).
+window.benchFolderAsk = why => uiAsk({ title: 'The browser will ask to \u201Cupload\u201D the folder', text: 'That is its wording for letting this page read a folder. Nothing is sent anywhere. ' + why + ' Choose the folder itself, not a large one above it: every file under it is counted.',
+  buttons: [{ key: 'yes', label: 'Choose folder', main: true, title: 'Go on to the browser\'s folder picker (Enter)' }, { key: 'no', label: 'Cancel' }] }).then(r => r === 'yes');
 window.benchChoose = (title, text, buttons, report) => uiAsk({ title, text: text || '', buttons, report: report || '' });      // (v249: more than yes and no - the key of the button pressed)
 window.benchAskText = (title, text, value) => uiAsk({ title, text: text || '', input: value == null ? '' : String(value), buttons: [{ key: 'ok', label: 'OK', main: true }, { key: 'no', label: 'Cancel' }] }).then(r => r === 'no' ? null : r);
 // ── browser host (used when not running inside Electron) ────────────────────

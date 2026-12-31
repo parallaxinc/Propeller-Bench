@@ -1291,10 +1291,11 @@ function setupVirtualP2({ ed, build, $, displays }) {
     read: path => sdAsk(sdFileWant, { type: 'sdGet', path }),
     put: files => sdPost({ type: 'sdFiles', files: files.map(f => ({ path: f.path, bytes: f.bytes.buffer.slice(f.bytes.byteOffset, f.bytes.byteOffset + f.bytes.byteLength) })) }),
     refresh: sector => sdPost({ type: 'sdState', sector }),
-    addFiles: folder => sdPick(folder ? { webkitdirectory: true } : { multiple: true }, async list => {
+    addFiles: async folder => { if (folder && window.benchFolderAsk && !(await window.benchFolderAsk('Its files are copied onto the simulated card.'))) return;      // (v268-pre10: the app's word before the browser's "Upload N files to this site?")
+      return sdPick(folder ? { webkitdirectory: true } : { multiple: true }, async list => {
       if (!list.length) return;
       const files = await Promise.all(list.map(async f => ({ path: (folder && f.webkitRelativePath) ? f.webkitRelativePath : f.name, bytes: await f.arrayBuffer() })));
-      sdPost({ type: 'sdFiles', files }); build.setStatus(`SD card: ${files.length} file${files.length === 1 ? '' : 's'} added`, 'ok'); }),
+      sdPost({ type: 'sdFiles', files }); build.setStatus(`SD card: ${files.length} file${files.length === 1 ? '' : 's'} added`, 'ok'); }); },
     loadImage: () => sdPick({ accept: '.img,.bin,.ima,.dsk,*' }, async list => { const f = list[0]; if (!f) return;
       if (f.size > 2 ** 31) { build.setStatus('SD card: that image is over 2 GB - too big to load in a browser', 'err'); return; }
       sdPost({ type: 'sdImage', bytes: await f.arrayBuffer(), name: f.name }); build.setStatus('SD card: image ' + f.name + ' loaded', 'ok'); }),

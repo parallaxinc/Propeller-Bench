@@ -249,7 +249,7 @@ function setupCompiler({ ed, host, getFile, project, $ }) {
   // Choose folder... without the File System Access API (Firefox, Safari, a page inside another): a folder input gives the
   // folder's files for reading. Nothing can be written back there, and the button's hover text says so.
   $('bp-folder').hidden = host.isElectron;
-  if (!canFolder) $('bp-folder').title = 'Open a project folder: the compiler reads OBJ and FILE files from it. This browser cannot write back into it; Chrome and Edge can';
+  if (!canFolder) $('bp-folder').title = 'Open a project folder: the compiler reads OBJ and FILE files from it. This browser cannot write back into it; Chrome and Edge can. It will ask to \u201Cupload\u201D the folder: that only lets this page read it - nothing is sent anywhere';
 
   function show(open = true) { panel.hidden = !open; ed.resize && ed.resize(); window.dispatchEvent(new Event('resize')); }
 
@@ -548,7 +548,8 @@ function setupCompiler({ ed, host, getFile, project, $ }) {
   }
   // the folder through a file input: each file under its path inside the folder, and under its bare name (the first found,
   // the folder's own level before its subfolders). The files are read when the compiler asks for them.
-  function chooseFolderByInput() {
+  async function chooseFolderByInput() {
+    if (window.benchFolderAsk && !(await window.benchFolderAsk('Propeller Bench reads a file from it only when the compiler needs it.'))) return;      // (v268-pre10: the app's word before the browser's "Upload N files to this site?")
     const inp = window.pickerInput({ webkitdirectory: true, multiple: true });
     inp.onchange = () => {
       const got = [...inp.files]; inp.remove();

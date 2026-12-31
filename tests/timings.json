@@ -1,5 +1,5 @@
 {
- "at": "2026-12-31T10:07:00.055Z",
+ "at": "2026-12-31T10:59:56.814Z",
  "by": "tests/fast.js",
  "units": [
   {
@@ -11,7 +11,7 @@
   {
    "name": "smoke",
    "kind": "program",
-   "s": 3.9,
+   "s": 4.4,
    "checks": 2
   },
   {
@@ -23,7 +23,7 @@
   {
    "name": "sdcard-checks",
    "kind": "module",
-   "s": 92.1,
+   "s": 48.2,
    "checks": 10
   },
   {
@@ -371,7 +371,7 @@
   {
    "name": "sd-checks",
    "kind": "module",
-   "s": 19.9,
+   "s": 24.9,
    "checks": 17
   },
   {
@@ -767,8 +767,8 @@
   {
    "name": "folder-input-checks",
    "kind": "module",
-   "s": 1.5,
-   "checks": 5
+   "s": 2.4,
+   "checks": 6
   },
   {
    "name": "p1-profile-checks",
@@ -917,7 +917,7 @@
   {
    "name": "folder-keep-checks",
    "kind": "module",
-   "s": 18.7,
+   "s": 19.6,
    "checks": 7
   },
   {
@@ -941,7 +941,7 @@
   {
    "name": "addon-use-checks",
    "kind": "module",
-   "s": 16.5,
+   "s": 16.6,
    "checks": 11
   },
   {
@@ -1253,7 +1253,7 @@
   {
    "name": "lane-6-agreed-checks",
    "kind": "module",
-   "s": 83.9,
+   "s": 85.9,
    "checks": 37
   }
  ]
