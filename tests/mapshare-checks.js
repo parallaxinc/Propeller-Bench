@@ -15,12 +15,12 @@ module.exports = async function mapShareChecks(ctx, DIST, check) {
     await pg.evaluate(() => spin2map.toggle()); await pg.waitForTimeout(400); const r0 = await m();
     check(`the app map (${chip}) - while nothing is stopped the map is alone in its column and its list has the height`, !!r0.map && !r0.col && !r0.split && r0.list.h > r0.map.h - 120, r0);
     await pg.evaluate(() => spin2map.toggle()); await pg.waitForTimeout(300);
-    // 1. a stop with the map shut: the column at the right of the code, as before
+    // 1. a stop with the map shut: the column at the LEFT of the code (v268-pre6; Chip: "whether or not App Map is active, it's on the left")
     await pg.evaluate(() => document.getElementById('vp2-run').click()); await pg.waitForTimeout(900); const a = await m();
-    check(`the app map (${chip}) - a stop with the map shut: the stopped cog's column is at the right of the code, with its grip`, !a.shared && !a.map && !!a.col && !!a.grip && a.col.x > a.ed.x + a.ed.w - 2, a);
+    check(`the app map (${chip}) - a stop with the map shut: the stopped cog's column is at the LEFT of the code, with its grip between them`, !a.shared && !a.map && !!a.col && !!a.grip && a.col.x + a.col.w <= a.ed.x + 1 && a.ed.x - (a.col.x + a.col.w) <= 8, a);
     // 2. the map opened: one column - the list as tall as its names, the divider, the cog's state under it; the code wider than with two columns
     await pg.evaluate(() => spin2map.toggle()); await pg.waitForTimeout(600); const b = await m();
-    check(`the app map (${chip}) - THE MAP OPENED AT A STOP: the stopped cog's state is the map's lower part (one column at the left, no column and no grip at the right), the list is as tall as its names and no taller, the divider stands between, and the code reaches the window's right edge`,
+    check(`the app map (${chip}) - THE MAP OPENED AT A STOP: the stopped cog's state is the map's lower part (one column at the left, no second column and no grip), the list is as tall as its names and no taller, the divider stands between, and the code reaches the window's right edge`,
       b.shared && !!b.map && !!b.col && !b.grip && !!b.split && b.col.x === b.map.x && b.col.w >= b.map.w - 2 && b.col.y >= b.list.y + b.list.h && b.list.h <= b.need + 1 && b.list.h < b.map.h / 2 + 1 && b.col.h >= 120 && b.ed.x + b.ed.w > 1366 - 20 && /\S/.test(b.src), b);
     check(`the app map (${chip}) - the map is as wide as the cog's view needs (what the column's own width was)`, b.map.w >= a.col.w - 1, { map: b.map.w, was: a.col.w });
     // 3. a step: nothing moves
@@ -30,10 +30,10 @@ module.exports = async function mapShareChecks(ctx, DIST, check) {
     const y = b.split.y + 3, x = b.split.x + b.split.w / 2; await pg.mouse.move(x, y); await pg.mouse.down(); await pg.mouse.move(x, y + 60, { steps: 4 }); await pg.mouse.up(); await pg.waitForTimeout(200); const d = await m(), kept = await pg.evaluate(() => +localStorage.getItem('spin2.amsplit'));
     await pg.mouse.dblclick(x, d.split.y + 3); await pg.waitForTimeout(200); const e = await m();
     check(`the app map (${chip}) - the divider dragged 60 px down makes the list 60 px taller and the state as much shorter (kept: spin2.amsplit); a double click gives the list its own height again`, Math.abs(d.list.h - b.list.h - 60) <= 2 && Math.abs(b.col.h - d.col.h - 60) <= 2 && Math.abs(kept - d.list.h) <= 1 && Math.abs(e.list.h - b.list.h) <= 1, { b: b.list.h, d: d.list.h, kept, e: e.list.h });
-    // 5. the map shut at a stop: the column is back at the right; the run ended with the map open: the map has its column to itself
+    // 5. the map shut at a stop: the column is a column of its own again, at the left; the run ended with the map open: the map has its column to itself
     await pg.evaluate(() => spin2map.toggle()); await pg.waitForTimeout(500); const f = await m();
     await pg.evaluate(() => spin2map.toggle()); await pg.waitForTimeout(400); await pg.evaluate(() => spin2vp2.stop()); await pg.waitForTimeout(700); const g = await m();
-    check(`the app map (${chip}) - shut at a stop, the column is at the right again as it was; with the run ended the open map has its whole column and no divider; no error on the page`, !f.shared && !!f.col && !!f.grip && f.col.w === a.col.w && !g.col && !g.split && g.list.h > g.map.h - 120 && !errs.length, { f, g, errs });
+    check(`the app map (${chip}) - shut at a stop, the column is its own again at the left, as wide as it was; with the run ended the open map has its whole column and no divider; no error on the page`, !f.shared && !!f.col && !!f.grip && f.col.w === a.col.w && !g.col && !g.split && g.list.h > g.map.h - 120 && !errs.length, { f, g, errs });
     await pg.evaluate(() => { const a = document.getElementById('appmap'); if (!a.hidden) spin2map.toggle(); }); await pg.close();
   }
 };

@@ -1,5 +1,5 @@
 {
- "at": "2026-12-31T06:46:37.552Z",
+ "at": "2026-12-31T08:10:52.611Z",
  "by": "tests/fast.js",
  "units": [
   {
@@ -11,7 +11,7 @@
   {
    "name": "smoke",
    "kind": "program",
-   "s": 4.3,
+   "s": 3.7,
    "checks": 2
   },
   {
@@ -677,7 +677,7 @@
   {
    "name": "mempoke-checks",
    "kind": "module",
-   "s": 39.7,
+   "s": 39.6,
    "checks": 2
   },
   {
@@ -1007,8 +1007,8 @@
   {
    "name": "names-memory-checks",
    "kind": "module",
-   "s": 27,
-   "checks": 55
+   "s": 26.9,
+   "checks": 57
   },
   {
    "name": "appmap-profile-checks",
@@ -1193,13 +1193,13 @@
   {
    "name": "memstill-checks",
    "kind": "module",
-   "s": 19.4,
+   "s": 20,
    "checks": 18
   },
   {
    "name": "fieldplace-checks",
    "kind": "module",
-   "s": 27,
+   "s": 29.5,
    "checks": 5
   },
   {
@@ -1223,14 +1223,26 @@
   {
    "name": "press-checks",
    "kind": "module",
-   "s": 27.2,
+   "s": 29.1,
    "checks": 21
   },
   {
    "name": "lane-8-guide-checks",
    "kind": "module",
-   "s": 317.3,
+   "s": 322.8,
    "checks": 83
+  },
+  {
+   "name": "mapshare-checks",
+   "kind": "module",
+   "s": 15.5,
+   "checks": 14
+  },
+  {
+   "name": "dbgcol-checks",
+   "kind": "module",
+   "s": 16.1,
+   "checks": 21
   }
  ]
 }

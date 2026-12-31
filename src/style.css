@@ -796,6 +796,16 @@ body[data-chip="p1"] #vp2-serial::before { content: 'Serial (P30)'; }
 .sy-win .sy-mem td[data-i] { cursor: text; }
 /* the hub a byte at a time: sixteen to a row, a gap after the eighth */
 .sy-mem.sy-bytes td, .sy-mem.sy-bytes th { padding-left: 3px; padding-right: 3px; }
+/* (v268-pre6; Chip, 30 Dec 2026, with a picture: "All these vertical dividers and dashed lines need to be placed in the middle of the space character that
+   is between hex bytes.") THE BYTES STAND ON WHOLE PIXELS AND EVERY UPRIGHT MARK IS IN THE MIDDLE OF THE SPACE. A byte's cell was 14.4 px of text + 6 px
+   = 20.4 px, so the cells' edges fell on parts of a pixel and each mark was rounded its own way. Now a byte's cell is 21 px (the space between two
+   bytes is 6.6 px - a character's is 7.2), the address column is a whole number of pixels too, and the digits stand 2.8 px into their cell: the middle
+   of the space between two bytes is then half a pixel left of the cell's edge - exactly the pixel column [edge - 1, edge), where every upright mark is
+   drawn, one pixel wide: a variable's (or an element's) starting line, a pointer's dashed box, the PC's. Boxes side by side or one over the other
+   share that line. */
+.sy-mem.sy-bytes td[data-i], .sy-mem.sy-bytes th.hb { box-sizing: border-box; width: 21px; min-width: 21px; max-width: 21px; padding-left: 2.8px; padding-right: 3.8px; text-align: left; }
+.sy-mem.sy-bytes td.sy-ma, .sy-mem.sy-bytes th.sy-mah { box-sizing: border-box; width: 48px; min-width: 48px; max-width: 48px; }
+.sy-mem.sy-bytes.sy-d5 td.sy-ma, .sy-mem.sy-bytes.sy-d5 th.sy-mah { width: 55px; min-width: 55px; max-width: 55px; }
 .sy-mem.sy-bytes td.gp, .sy-mem.sy-bytes th.gp { padding-left: 0; padding-right: 0; width: 11px; min-width: 11px; max-width: 11px; }      /* (v268-pre3: the space between the two eights is a cell of its own - it was the +8 byte's left padding, and every mark on that byte took it in) */
 .sy-mem.sy-bytes td.sy-mt { padding-left: 14px; }
 .sy-mem.sy-bytes td.sy-ma { padding-right: 8px; }
@@ -897,10 +907,13 @@ body[data-chip="p1"] #vp2-serial::before { content: 'Serial (P30)'; }
 .sy-mem td.sy-mt { color: #8a93a6; letter-spacing: .5px; }
 /* (v268-pre4; Chip: "The boxes reflecting pointer should enclose words") a box round a LONG in the bytes: the class is on the long's first byte and its
    pseudo-element is four cells wide - the sixteen byte cells are of one width and a long never crosses the space between the eights */
-.sy-bytes td.ptr4, .sy-bytes td.pc4 { position: relative; }
-.sy-bytes td.ptr4::after, .sy-bytes td.pc4::before { content: ''; position: absolute; left: 0; top: 0; width: 400%; height: 100%; pointer-events: none; }
-.sy-bytes td.ptr4::after { outline: 1px dashed #8fc3ff; }
-.sy-bytes td.pc4::before { outline: 1px solid #ffd65c; }
+.sy-bytes td.ptr, .sy-bytes td.ptr4, .sy-bytes td.pc4 { position: relative; outline: none; }
+/* (v268-pre6) a box's four lines are a border on the pseudo-element, which begins a pixel left of and above the cell and ends on the cell's (or the
+   fourth cell's) own edge: its upright lines are the pixel columns [edge - 1, edge) - the middle of the space - and two boxes that touch share a line */
+.sy-bytes td.ptr::after, .sy-bytes td.ptr4::after, .sy-bytes td.pc4::before { content: ''; position: absolute; left: -1px; top: -1px; width: calc(100% + 1px); height: calc(100% + 1px); box-sizing: border-box; pointer-events: none; }
+.sy-bytes td.ptr4::after, .sy-bytes td.pc4::before { width: calc(400% + 1px); }
+.sy-bytes td.ptr::after, .sy-bytes td.ptr4::after { border: 1px dashed #8fc3ff; }
+.sy-bytes td.pc4::before { border: 1px solid #ffd65c; }
 .sy-mpick { margin-left: 8px; white-space: nowrap; }
 .sy-mpick .sy-maddr { width: 64px; font: 12px Spin2Mono, monospace; }
 
@@ -1781,8 +1794,8 @@ html.app-light .dg-gpop { color: #20307a; } html.app-light .dg-gpop .dg-w.on { b
 /* (v260-pre7) the Memory window's names: a variable's bytes tinted and joined as wide as it is, the names that begin in a row at its right */
 .sy-bytes td.nm { background: rgba(143, 195, 255, .13); }
 .sy-bytes td.nm.nm-v { background: rgba(255, 200, 120, .13); }
-.sy-bytes td.nm.nm0 { box-shadow: inset 2px 0 0 rgba(143, 195, 255, .75); }
-.sy-bytes td.nm.nm-v.nm0 { box-shadow: inset 2px 0 0 rgba(255, 200, 120, .8); }
+.sy-bytes td.nm.nm0 { box-shadow: -1px 0 0 rgba(143, 195, 255, .95); }      /* (v268-pre6: the starting line is the pixel column left of the cell's edge - the middle of the space; it was 2 px inside the cell) */
+.sy-bytes td.nm.nm-v.nm0 { box-shadow: -1px 0 0 rgba(255, 200, 120, .95); }
 .sy-bytes td.nm.nmA { font-weight: 700; }
 .sy-bytes th.sy-mnh { text-align: left; padding-left: 10px; }
 .sy-bytes th.sy-mnh { width: 210px; min-width: 210px; max-width: 210px; box-sizing: border-box; }

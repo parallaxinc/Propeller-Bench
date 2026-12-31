@@ -224,6 +224,19 @@ Chip, 23 Dec: "There were probably several places where this was going on. Did y
 - A dragged divider: 6px, a 2 x 28px handle in the middle at rest, blue 0.15s after the mouse arrives, kept in
   localStorage, a double click puts the usual width back.
 
+- A MARK ON A GRID OF VALUES STANDS ON THE VALUE, AND ITS UPRIGHT LINES IN THE MIDDLE OF THE SPACE. Chip, 30 Dec:
+  "Why ... does the outline box contain an extra chr space before the value?" and "All these vertical dividers
+  and dashed lines need to be placed in the middle of the space character that is between hex bytes."
+  - A wider space between groups (the Memory window's two eights) is a cell of its own, never the padding of the
+    value after it: a box, a tint or a line on that value would take the space in.
+  - The cells are a whole number of pixels wide and begin on whole pixels (a Memory byte: 21 px, its digits 2.8 px
+    in), so that the pixel column just left of a cell's edge is the exact middle of the space. Every upright mark
+    is drawn there, one pixel wide: a starting line, a box's sides. Boxes that touch share a line.
+  - A box is as wide as what it means: a pointer to a long boxes the long's four bytes, a pointer to a byte one.
+- THE STOPPED COG'S STATE IS AT THE LEFT OF THE CODE, ALWAYS (Chip, 30 Dec: "whether or not App Map is active,
+  it's on the left"): the App map's lower part when the map is open, a column of its own in the same place when
+  it is shut. A thing a person looks for does not change sides with a switch that is about something else.
+
 ## 9. Room
 
 - The app must work on a 1366 x 768 laptop (1366 x 640 inside the browser) and on a 1080p screen at Windows 125%

@@ -29,7 +29,7 @@ module.exports = async function dbgcolChecks(ctx, DIST, check) {
   const look = () => pg.evaluate(() => { const col = document.getElementById('dbgcol'), d = document.getElementById('vp2-debug'), ed = document.getElementById('edcol').getBoundingClientRect(), cr = col.getBoundingClientRect(), row = document.getElementById('ctl-row').getBoundingClientRect(), vis = e => e.getClientRects().length > 0;
     const heads = [...d.querySelectorAll(':scope > h4')].filter(vis).map(h => h.textContent.trim().split(/\s/)[0].toUpperCase()), rows = [...d.querySelectorAll(':scope > table tr')].filter(vis);
     const more = document.getElementById('dbgcol-more');
-    return { shown: !col.hidden && cr.width > 0, w: Math.round(cr.width), rightOfCode: Math.abs(cr.left - ed.right) <= 8, aboveRow: cr.bottom <= row.top + 1, inPanel: !!d.closest('#buildpanel'), viewShown: !d.hidden, heads,
+    return { shown: !col.hidden && cr.width > 0, w: Math.round(cr.width), leftOfCode: Math.abs(ed.left - cr.right) <= 8 && cr.left < ed.left, aboveRow: cr.bottom <= row.top + 1, inPanel: !!d.closest('#buildpanel'), viewShown: !d.hidden, heads,
       cells: rows.length ? Math.max(...rows.map(r => [...r.children].filter(vis).length)) : 0, cut: rows.filter(r => r.scrollWidth > d.clientWidth + 1).length, sideways: d.scrollWidth > d.clientWidth + 1,
       more: more && vis(more) ? more.getAttribute('aria-pressed') : null, chips: d.querySelectorAll('.dbg-cog').length, line: (d.querySelector('.dbg-src') || {}).textContent || '', idle: vis(document.getElementById('dbgcol-idle')),
       grip: Math.round(document.getElementById('dbgcol-grip').getBoundingClientRect().width), edW: Math.round(ed.width), into: !!col.querySelector('.vp2-into input') }; });
@@ -41,8 +41,8 @@ module.exports = async function dbgcolChecks(ctx, DIST, check) {
   for (const [who, name, src] of [['the Virtual P2', 'dc.spin2', P2], ['the Virtual P1', 'dc.spin', P1]]) {
     const OWN = who === 'the Virtual P2' ? 248 : 216;      // (the P2's bar has two ticks and More: its own width is 248)
     await pg.evaluate(() => spin2dbgcol.set(216)); await stopAt(name, src, /total \+= i/); const a = await look();
-    check(who + ', the stopped cog\'s column (Chip: "putting it on the right side of the editor pane"): at the stop it is beside the code - at the editor\'s right, above the control row, not in the bottom panel - 216 px wide with the app\'s 6 px grip at its left and "Into" at its top; the eight cog chips and the stopped line are in it',
-      a.shown && a.viewShown && a.rightOfCode && a.aboveRow && !a.inPanel && a.w === 216 && a.grip === 6 && a.into && a.chips === 8 && /total \+= i/.test(a.line), a);
+    check(who + ', the stopped cog\'s column (Chip: "putting it on the right side of the editor pane"): at the stop it is beside the code - at the editor\'s LEFT (v268-pre6; Chip, 30 Dec 2026: "I was expecting it on the left. Maybe we should make it always work on the left, so whether or not App Map is active, it\'s on the left."), above the control row, not in the bottom panel - 216 px wide with the app\'s 6 px grip at its left and "Into" at its top; the eight cog chips and the stopped line are in it',
+      a.shown && a.viewShown && a.leftOfCode && a.aboveRow && !a.inPanel && a.w === 216 && a.grip === 6 && a.into && a.chips === 8 && /total \+= i/.test(a.line), a);
     check(who + ', A SPIN STOP IS SHORT (Chip: "For normal Spin/Spin2 debugging, this is total overload"): the headings are LOCALS and VAR alone - no pointers, bytecodes or registers; a row is a name and one value, none cut and nothing to scroll sideways; More, in the bar of the column, is not pressed',
       a.heads.join() === 'LOCALS,VAR' && a.cells === 2 && a.cut === 0 && !a.sideways && a.more === 'false', a);
     await pg.click('#dbgcol-more'); await w(200); const b = await look(); await pg.click('#dbgcol-more'); await w(200); const b2 = await look();
@@ -59,9 +59,9 @@ module.exports = async function dbgcolChecks(ctx, DIST, check) {
     check(who + ', widened to 400 px the rows show the value\'s second form and its note again (four cells), and the code is that much narrower', d.w === 400 && d.cells >= 4 && Math.abs((a.edW - d.edW) - 184) <= 2, { w: d.w, cells: d.cells, ed: [a.edW, d.edW] });
     // the grip: a drag, a double click
     await pg.evaluate(() => spin2dbgcol.set(216)); await w(200); const g = await pg.evaluate(() => { const r = document.getElementById('dbgcol-grip').getBoundingClientRect(); return [r.left + 3, r.top + r.height / 2]; });
-    await pg.mouse.move(g[0], g[1]); await pg.mouse.down(); await pg.mouse.move(g[0] - 50, g[1], { steps: 4 }); await pg.mouse.move(g[0] - 100, g[1], { steps: 4 }); await pg.mouse.up(); await w(200); const e1 = await look();
-    await pg.mouse.dblclick(g[0] - 100, g[1]); await w(250); const e2 = await look();
-    check(who + ', the grip dragged 100 px to the left makes the column 316 px; a double click gives its own width back (216 px; the P2\'s 248)', Math.abs(e1.w - 316) <= 2 && e2.w === OWN, { e1: e1.w, e2: e2.w, OWN });
+    await pg.mouse.move(g[0], g[1]); await pg.mouse.down(); await pg.mouse.move(g[0] + 50, g[1], { steps: 4 }); await pg.mouse.move(g[0] + 100, g[1], { steps: 4 }); await pg.mouse.up(); await w(200); const e1 = await look();
+    await pg.mouse.dblclick(g[0] + 100, g[1]); await w(250); const e2 = await look();
+    check(who + ', the grip (at the column\'s right now) dragged 100 px to the right makes the column 316 px; a double click gives its own width back (216 px; the P2\'s 248)', Math.abs(e1.w - 316) <= 2 && e2.w === OWN, { e1: e1.w, e2: e2.w, OWN });
     // IT STAYS WHILE THE RUN LIVES: no breakpoint, Continue - the column is there, saying "running"; the run stopped - it is gone and the code has its width
     await pg.evaluate(() => { editor.breakpoints.clear(); editor._fire && editor._fire('breakpoints'); }); await pg.keyboard.press('F5'); await w(900); const r1 = await look();
     await pg.evaluate(() => spin2vp2.stop()); await w(700); const r2 = await look();

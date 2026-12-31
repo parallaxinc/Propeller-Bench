@@ -904,7 +904,7 @@ function makeWebHost() {
         // names over a screen's height of nothing: "There is always a lot of wasted space in the app map. How can we reclaim it?" - and of my first way
         // (the map takes the height its list needs, a dragged divider, the stopped cog's state below; one side column instead of two, the code wider):
         // "Let's do this." So: while #appmap shows, #dbgcol lives in it (after its foot, under a .pane-split), as wide as the map - which is then at
-        // least as wide as this view needs (--am-need: what was this column's own width). Map shut: beside the code at the right, as before.
+        // least as wide as this view needs (--am-need: what was this column's own width). Map shut: a column of its own, AT THE LEFT of the code too (v268-pre6; it was at the right, and Chip looked for it at the left: "I was expecting it on the left").
         const amap = $('appmap'), wsp = col.parentNode, asplit = document.createElement('div'); asplit.className = 'pane-split am-split'; asplit.title = 'Drag to share the height between the app map and the stopped cog (double click: the map as tall as its list)';
         const shared = () => col.parentNode === amap; let need0 = 0;
         const wide = w => { w = Math.max(MIN, Math.min(MAX, Math.round(w) || own())); col.style.width = w + 'px'; col.style.flexBasis = w + 'px'; return w; };
@@ -915,7 +915,7 @@ function makeWebHost() {
         const place = on => { if (!amap) return false; const want = !amap.hidden;
           if (want !== shared()) { const tops = [vdbg, rdbg].map(d => d ? d.scrollTop : 0);
             if (want) { const g = amap.querySelector('.am-grip'); amap.insertBefore(asplit, g); amap.insertBefore(col, g); let k = 0; try { k = +localStorage.getItem(AKEY) || 0; } catch {} if (k) requestAnimationFrame(() => { if (shared()) listH(k); }); }
-            else { asplit.remove(); wsp.insertBefore(col, grip.nextSibling); }
+            else { asplit.remove(); wsp.insertBefore(col, grip); }      // (v268-pre6: the column is at the LEFT of the code, its grip at its right - Chip: "whether or not App Map is active, it's on the left")
             [vdbg, rdbg].forEach((d, i) => { if (d) d.scrollTop = tops[i]; }); if (ed.resize) ed.resize(); window.dispatchEvent(new Event('resize')); }
           const sh = want && on; if (amap.classList.contains('am-share') !== sh) { if (sh && !need0) mapNeed(own()); amap.classList.toggle('am-share', sh); setTimeout(tag, 0); if (ed.resize) ed.resize(); window.dispatchEvent(new Event('resize')); }
           return want; };
@@ -934,7 +934,7 @@ function makeWebHost() {
           const on = (R ? rseen : seen) && alive; if (col.hidden === on) { col.hidden = !on; if (on && !userW) wide(own()); if (ed.resize) ed.resize(); window.dispatchEvent(new Event('resize')); } const sh = place(on); if (grip.hidden !== (!on || sh)) grip.hidden = !on || sh; if (idle.hidden !== shown) idle.hidden = shown; };
         setInterval(sync, 200); for (const d of [vdbg, rdbg]) if (d) new MutationObserver(sync).observe(d, { attributes: true, attributeFilter: ['hidden'] });
         grip.addEventListener('pointerdown', e => { if (e.button) return; e.preventDefault(); grip.setPointerCapture(e.pointerId); const x0 = e.clientX, was = col.getBoundingClientRect().width; let w = was;
-          const mv = ev => { w = wide(was + (x0 - ev.clientX)); window.dispatchEvent(new Event('resize')); };
+          const mv = ev => { w = wide(was + (ev.clientX - x0)); window.dispatchEvent(new Event('resize')); };      // (v268-pre6: the grip is at the column's RIGHT now - a drag to the right widens it)
           const up = () => { userW = true; grip.removeEventListener('pointermove', mv); grip.removeEventListener('pointerup', up); grip.removeEventListener('pointercancel', up); try { localStorage.setItem(KEY, String(w)); } catch {} };
           grip.addEventListener('pointermove', mv); grip.addEventListener('pointerup', up); grip.addEventListener('pointercancel', up); });
         grip.addEventListener('dblclick', () => { userW = false; wide(own()); try { localStorage.removeItem(KEY); } catch {} window.dispatchEvent(new Event('resize')); });
