@@ -976,7 +976,7 @@ function dbgState(sel, why) {
 // ── the P1's windows (v219; src/p1win.js, shown by src/syswin.js as the P2's are): Counters and Video generator (a
 // cog's), Hub, Memory - the simulator's state at this clock, one 'sysState' message for each open window ──
 let sysWatchL = [], sysSentAt = 0;
-const P1_SYS = new Set(['p1ctr', 'p1vid', 'p1hub', 'p1mem', 'p1exec', 'pinmap', 'addons']);
+const P1_SYS = new Set(['p1ctr', 'p1vid', 'p1hub', 'p1mem', 'p1exec', 'eeprom', 'pinmap', 'addons']);
 // ── the strips under the windows (v219): the last `span` clocks, a column a clock. Nothing is recorded while the
 // program runs - that would cost every run its speed. A copy of the run is kept now and then, the last three: every
 // SNAP_EVERY clocks while a window with a strip is open, else every SNAP_IDLE (0.4 ms each), so that a window opened
@@ -1047,7 +1047,7 @@ function stripsFor(list) {
   for (const o of R) out.set(o.e, { kind: o.e.kind, cog: o.e.cog, span: o.e.span, to: now, from: now - o.e.span + 1, since: o.since, n: o.n, freq: S.freq, ...o.d });
   return out;
 }
-const sysWatchOf = list => (Array.isArray(list) ? list : []).filter(e => e && P1_SYS.has(e.kind)).map(e => ({ kind: e.kind, cog: e.cog >= 0 && e.cog <= 7 ? e.cog | 0 : 0, span: STRIP_KINDS.has(e.kind) && e.span >= 16 && e.span <= 2048 ? e.span | 0 : 0, mem: e.mem && typeof e.mem === 'object' ? { space: e.mem.space === 'hub' ? 'hub' : 'cog', addr: e.mem.addr | 0, sel: e.mem.sel | 0 } : null }));
+const sysWatchOf = list => (Array.isArray(list) ? list : []).filter(e => e && P1_SYS.has(e.kind)).map(e => ({ kind: e.kind, cog: e.cog >= 0 && e.cog <= 7 ? e.cog | 0 : 0, span: STRIP_KINDS.has(e.kind) && e.span >= 16 && e.span <= 2048 ? e.span | 0 : 0, mem: e.mem && typeof e.mem === 'object' ? { space: e.mem.space === 'hub' ? 'hub' : 'cog', addr: e.mem.addr | 0, sel: e.mem.sel | 0, rows: e.mem.rows >= 4 && e.mem.rows <= 64 ? e.mem.rows | 0 : 16 } : null }));
 // what a cog that is waiting waits for (its instruction's opcode)
 const waitOf = g => { if (g.m !== 16) return ''; const op = g.ix >>> 26; return op <= 3 ? 'hub' : op === 0x3C ? 'waitpeq' : op === 0x3D ? 'waitpne' : op === 0x3E ? 'waitcnt' : op === 0x3F ? 'waitvid' : 'wait'; };
 // the Pin map (v233): each cog's DIRA and OUTA, the pins its counters and video generator want, where it is, and the pins
@@ -1096,8 +1096,20 @@ function execView(e, base, g) {
     frames, pushed, pushedAt: st0, pushedMore: Math.max(0, ((dcurr - st0) >> 2) - pushed.length), free: Math.max(0, 0x8000 - dcurr) };
   return o;
 }
+// (v269-pre3; the audit's 21) THE EEPROM WINDOW'S VIEW: the part's state on its bus, its last transfers, and rows of its memory from an address -
+// from the running chip's EEPROM, or, with no run, from the board's kept one (the window shows it before a Boot too).
+function eeView(mem) {
+  const p1 = S && S.p1 ? S.p1 : null, d = p1 ? p1.eeprom : null, M = d ? d.mem : eeprom, n = mem && mem.rows >= 4 && mem.rows <= 64 ? mem.rows | 0 : 8;
+  const addr = Math.max(0, Math.min(32768 - n * 16, (mem ? mem.addr | 0 : 0) & ~15)), rows = [];
+  for (let a = addr; a < addr + n * 16; a += 16) rows.push({ a, b: Array.from(M.subarray(a, a + 16)) });
+  let used = 0; for (let i = 0; i < 32768; i++) if (M[i] !== 0xFF) used++;
+  const clk = p1 ? p1.clk : 0, ms = c => (seconds(c) - seconds(0)) * 1e3;
+  return { kind: 'eeprom', t: p1 ? clk : undefined, off: !p1, addr, rows, used, mode: d ? d.mode : 0, at: d ? d.addr & 0x7FFF : 0, busyMs: d && clk < d.busyUntil ? ms(d.busyUntil) - ms(clk) : 0, cycleMs: p1 ? ms((d.busyClocks || 0)) : 0,
+    xfers: d ? d.xfers : 0, log: d ? d.log.slice().reverse().map(e => ({ ms: seconds(e.clk) * 1e3, kind: e.kind, addr: e.addr, n: e.n, k: e.k })) : [] };
+}
 function sysView(e) {
   if (e.kind === 'pinmap') return pinmapView(e);
+  if (e.kind === 'eeprom') return eeView(e.mem);
   if (e.kind === 'addons') return { kind: 'addons', t: S.p1.clk, cog: 0, chip: 'p1', secs: seconds(S.p1.clk), list: S.p1.addonsNow() };      // (v239-pre14: the add-ons' windows, as the P2's)
   const p1 = S.p1, g = p1.cogs[e.cog], on = !!(p1.cogEna >> e.cog & 1) && !!g.run;
   const base = { kind: e.kind, t: p1.clk, cnt: p1.cnt >>> 0, freq: S.freq, seconds: seconds(p1.clk), cog: e.cog, on, spin: on && isSpin(g) };
@@ -1115,15 +1127,17 @@ function sysView(e) {
   }
   // memory: 128 longs of the cog's RAM (its registers; $1F0..$1FF as the cog reads them, not the RAM under them) or of
   // hub memory ($0000..$7FFF RAM, $8000..$FFFF the ROM)
-  const hub = e.mem && e.mem.space === 'hub', addr = hub ? Math.max(0, Math.min(0x10000 - 512, (e.mem ? e.mem.addr : 0) & ~3)) : Math.max(0, Math.min(0x200 - 128, e.mem ? e.mem.addr : 0)), longs = [];
+  // (v269-pre2) as many rows as the window has (e.mem.rows, sixteen where it says nothing): rows x 8 longs - the hub twice what is shown, as before
+  const rows = e.mem && e.mem.rows >= 4 && e.mem.rows <= 64 ? e.mem.rows | 0 : 16, n = rows * 8;
+  const hub = e.mem && e.mem.space === 'hub', addr = hub ? Math.max(0, Math.min(0x10000 - n * 4, (e.mem ? e.mem.addr : 0) & ~3)) : Math.max(0, Math.min(0x200 - n, e.mem ? e.mem.addr : 0)), longs = [];
   const spr = [(g.ptr >>> 14 & 0x3FFF) << 2, p1.cnt, p1.pinIn, 0, g.outa, 0, g.dira, 0, g.a.ctr, g.b.ctr, g.a.frq, g.b.frq, g.a.phs, g.b.phs, g.vid, g.scl];
-  for (let i = 0; i < 128; i++) {
+  for (let i = 0; i < n; i++) {
     if (!hub) { const r = addr + i; longs.push((r >= 0x1F0 ? spr[r - 0x1F0] : g.ram[r]) >>> 0); continue; }
     const a = addr + i * 4;
     longs.push(a < 0x8000 ? (p1.ram[a] | p1.ram[a + 1] << 8 | p1.ram[a + 2] << 16 | p1.ram[a + 3] << 24) >>> 0 : p1.rom[(a - 0x8000) >> 2] >>> 0);
   }
   const sp = on && isSpin(g);
-  return { ...base, space: hub ? 'hub' : 'cog', addr, longs, pc: (g.p - 1) & 0x1FF,
+  return { ...base, space: hub ? 'hub' : 'cog', addr, rows, longs, pc: (g.p - 1) & 0x1FF,
     ptrs: sp ? { PBASE: g.ram[PBASE] & 0xFFFF, VBASE: g.ram[VBASE] & 0xFFFF, DBASE: g.ram[DBASE] & 0xFFFF, PCURR: g.ram[PCURR] & 0xFFFF, DCURR: g.ram[DCURR] & 0xFFFF } : null,
     names: !hub && on && !sp ? ((datOf((g.ptr & 0x3FFF) << 2) || {}).names || null) : null };
 }
@@ -1434,7 +1448,7 @@ onmessage = e => {
   if (m.type === 'eeprom') {
     if (m.bytes) { const img = new Uint8Array(32768).fill(0xFF); img.set(new Uint8Array(m.bytes).subarray(0, 32768)); if (S && S.p1) { S.p1.eeprom.mem.set(img); eeprom = S.p1.eeprom.mem; } else eeprom = img; }
     else if (S && S.p1) eeprom = S.p1.eeprom.mem;
-    postMessage({ type: 'p1eeprom', bytes: eeprom.slice().buffer, save: !!m.save, loaded: m.bytes ? new Uint8Array(m.bytes).length : 0 }); return;
+    postMessage({ type: 'p1eeprom', bytes: eeprom.slice().buffer, save: !!m.save, loaded: m.bytes ? new Uint8Array(m.bytes).length : 0, view: m.view ? eeView(m.view) : null }); return;      // (v269-pre3: view - the EEPROM window's, with or without a run)
   }
   if (!S) return;
   if (m.type === 'breakpoints') { setBreakpoints(m.list); if (!stepGoal) setWatch(); return; }

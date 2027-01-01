@@ -277,11 +277,16 @@ function setupProject({ ed, host, $, defaultEol }) {
   // colours, cut out of the layer before it is laid (the nearer hides the farther: they do not add up); it goes out over
   // the last 15% of the time (mine), so that it is not there one frame and gone the next.
   const TRAIL_END = 1.5;      // (the name's trail outlasts the flight by half its time: nameTrail)
+  // (v269-pre5) how thin the trail is drawn on this machine: q = 1 every picture the name's size asks for ... 10 a tenth of them (nameTrail, below)
+  const TRAIL = { q: 1, n: 0, ms: 0, gap: 0, at: 0, slow: 0, quick: 0, fixed: 0, keep() { try { localStorage.setItem('spin2.trailQ', this.q.toFixed(2)); } catch (e) {} } };
+  try { const v = parseFloat(localStorage.getItem('spin2.trailQ')); if (v >= 1 && v <= 10) TRAIL.q = v; } catch (e) {}
+  if (typeof window !== 'undefined') window.spin2trail = TRAIL;      // (for the checks, and for a look at what a machine settled on: spin2trail.q, .n pictures in the last frame, .ms)
   function nameTrail(g, layer, k, t, S, onPage, vw, vh, midX, sgn) {
+    const T0 = performance.now();
     const bell = v => Math.exp(-((v - 0.5) * (v - 0.5)) / (2 * 0.18 * 0.18)), b0 = bell(0), lift = v => Math.max(0, (bell(v) - b0) / (1 - b0));
     const place = tau => { const q = onPage(tau), la = lift(tau), peak = Math.max(1, Math.min(8, (vw - 16) / Math.max(1, q.w0))), sz = q.s + (peak - q.s) * la;
       const cx = q.cx + (midX - q.cx) * la, cy = q.cy + Math.min(0.1 * vh, 3 * q.h0) * Math.sin(2 * Math.PI * tau) * sgn;
-      return { x: cx - q.w0 * sz / 2, y: cy - q.h0 * sz / 2, w: q.w0 * sz, h: q.h0 * sz, m: Math.round(Math.max(0, Math.min(1, q.mix)) * PIPE_LEVELS) }; };
+      return { x: cx - q.w0 * sz / 2, y: cy - q.h0 * sz / 2, w: q.w0 * sz, h: q.h0 * sz, z: sz, m: Math.round(Math.max(0, Math.min(1, q.mix)) * PIPE_LEVELS) }; };
     // (v255-pre5; Chip, 17 Dec 2026, 23:40: "I'd like the illuminated trail to begin strongly (70% opacity) from the method call point and
     // then fade to 0% at the point of origination at the half-way point. When the name lands in the actual method declaration, the
     // trail needs to still be full strength at the declaration method name, but 0% at the half-way point. Then, the trail needs to
@@ -293,11 +298,34 @@ function setupProject({ ed, host, $, defaultEol }) {
     const tAll = Math.max(0, Math.min(TRAIL_END, t)), zero = Math.max(0, tAll - 0.5), a0 = 0.7 * Math.max(0, 1 - tAll / 0.5); t = Math.min(1, tAll);
     const Lc = layer.getContext('2d'); Lc.setTransform(1, 0, 0, 1, 0, 0); Lc.clearRect(0, 0, layer.width, layer.height); Lc.setTransform(k, 0, 0, k, 0, 0); Lc.imageSmoothingQuality = 'high';
     const lay = (tau, a) => { const R = place(tau), img = S.faces[R.m]; Lc.globalCompositeOperation = 'destination-out'; Lc.globalAlpha = 1; Lc.drawImage(img, R.x, R.y, R.w, R.h); Lc.globalCompositeOperation = 'source-over'; Lc.globalAlpha = a; Lc.drawImage(img, R.x, R.y, R.w, R.h); };
-    { const M = 160, pts = [], cum = [0]; for (let n = 0; n <= M; n++) { const R = place(zero + (t - zero) * n / M); pts.push([R.x + R.w / 2, R.y + R.h / 2]); if (n) cum.push(cum[n - 1] + Math.hypot(pts[n][0] - pts[n - 1][0], pts[n][1] - pts[n - 1][1])); }
-      const len = cum[M], N = Math.max(1, Math.min(900, Math.ceil(len * k / 0.8))); let j = 0;
-      if (len > 0.5) for (let n = 1; n < N; n++) { const d = len * n / N; while (j < M - 1 && cum[j + 1] < d) j++; lay(zero + (t - zero) * (j + (d - cum[j]) / Math.max(1e-6, cum[j + 1] - cum[j])) / M, a0 + (0.7 - a0) * n / N); } }
+    // (v269-pre5; Chip, 31 Dec 2026: "On some machines, it seems that the computer is really slowed by having to draw all these images for the launch
+    // and land animation. I am talking about the illuminated trail, only ... Is there a way to scale the density of trail images, so that slow
+    // machines don't bog down and stall the user?") THE TRAIL IS AS DENSE AS IT NEEDS TO BE AND AS THE MACHINE CAN DRAW. It was one picture of the
+    // name every 0.8 px of the way, up to 900 of them - each drawn twice - at EVERY frame, whatever the name's size there and however long the frame
+    // took. Now the step between two pictures is
+    //   (1) BY THE NAME'S SIZE WHERE IT IS: 0.8 px where the name is its own size, and in proportion where it is drawn larger (x0.6 of its
+    //       magnification: at x8 a letter's stroke is some 10 px thick, and a picture every 4 px sweeps as smooth a trail as one every 0.8) -
+    //       on every machine, with nothing to see of it; and
+    //   (2) BY WHAT THE MACHINE MANAGES (TRAIL.q, 1 .. 10): each frame's trail is timed, and so is the time from frame to frame; when the trail
+    //       costs more than 4 ms of a frame (or a quarter of a frame that took longer than 28 ms), twice running, the step grows by a third -
+    //       down to a tenth of the pictures - and it comes back a tenth at a time while the trail costs under 2 ms. The figure is kept for the next flight and
+    //       the next visit (spin2.trailQ), so a slow machine does not have to find it again. A film or a test that holds the clock gets q = 1.
+    { const M = 160, pts = [], cum = [0], zs = []; for (let n = 0; n <= M; n++) { const R = place(zero + (t - zero) * n / M); pts.push([R.x + R.w / 2, R.y + R.h / 2]); zs.push(R.z); if (n) cum.push(cum[n - 1] + Math.hypot(pts[n][0] - pts[n - 1][0], pts[n][1] - pts[n - 1][1])); }
+      const len = cum[M], Q = TRAIL.fixed || (window.__flyClock ? 1 : TRAIL.q), base = 0.8 / k; let j = 0, d = 0, n = 0;
+      if (len > 0.5) for (;;) { while (j < M - 1 && cum[j + 1] < d) j++; const f = (d - cum[j]) / Math.max(1e-6, cum[j + 1] - cum[j]), z = zs[j] + (zs[j + 1] - zs[j]) * Math.max(0, Math.min(1, f));
+        d += base * Math.max(1, 0.6 * z) * Q; if (d >= len || ++n > 900) break;
+        while (j < M - 1 && cum[j + 1] < d) j++; lay(zero + (t - zero) * (j + (d - cum[j]) / Math.max(1e-6, cum[j + 1] - cum[j])) / M, a0 + (0.7 - a0) * d / len); }
+      TRAIL.n = n; }
     Lc.shadowColor = 'rgba(0,0,0,0.9)'; Lc.shadowBlur = 5 * k; lay(t, 1); Lc.shadowColor = 'transparent'; Lc.shadowBlur = 0; Lc.globalAlpha = 1; Lc.globalCompositeOperation = 'source-over';
     g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.drawImage(layer, 0, 0);
+    // the machine's pace (2): this frame's trail in ms, and the time since the last frame of the same flight
+    // (the trail's OWN time decides: a frame can be slow for the flight's other work - the two pages growing and shrinking - and thinning the trail
+    // would not mend that. The time between frames only adds to it where the trail is a fair share of the frame.)
+    { const now = performance.now(), own = now - T0, gap = TRAIL.at && now - TRAIL.at < 250 ? now - TRAIL.at : 0; TRAIL.at = now; TRAIL.ms = own; TRAIL.gap = gap; TRAIL.most = Math.max(TRAIL.most || 0, own); }
+    if (!window.__flyClock && !TRAIL.fixed) { const own = TRAIL.ms, gap = TRAIL.gap;
+      if (own > 4 || (gap > 28 && own > gap / 4)) TRAIL.slow++; else TRAIL.slow = 0; if (own < 2) TRAIL.quick++; else TRAIL.quick = 0;
+      if (TRAIL.slow >= 2 && TRAIL.q < 10) { TRAIL.q = Math.min(10, TRAIL.q * 1.33); TRAIL.slow = 0; TRAIL.keep(); }      // (two slow frames running: not one hiccup)
+      else if (TRAIL.quick >= 12 && TRAIL.q > 1) { TRAIL.q = Math.max(1, TRAIL.q / 1.1); TRAIL.quick = 0; TRAIL.keep(); } }
   }
   // (v248-pre9; Chip, 12 Dec 2026: "When a method is called within the same object, we need to start zooming out and
   // accelerate scrolling towards the called method, both zooming in and decelerating as we arrive. This way, there is

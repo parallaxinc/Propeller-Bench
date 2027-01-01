@@ -35,11 +35,12 @@ module.exports = async function memfileChecks(ctx, DIST, check) {
   await pg.waitForFunction(() => document.body.dataset.chip === 'p1', null, { timeout: 10000 });
   const ee0 = await e(async () => { const img = new Uint8Array(300); for (let i = 0; i < 300; i++) img[i] = (i * 5 + 1) & 255; spin2eeprom.put(img); await new Promise(r => setTimeout(r, 300)); const b = await spin2eeprom.read(); return b && [b.length, b[0], b[1], b[299], b[300], b[32767]]; });
   await e(() => spin2eeprom.save()); const s4 = await saved(4);
-  await e(() => document.getElementById('vp2-eeprom').click()); await pg.waitForFunction(() => /^0000  01 06 0B/.test(document.getElementById('vp2-ee-hex').textContent), null, { timeout: 10000 }).catch(() => {});
-  const pop = await e(() => ({ hex: document.getElementById('vp2-ee-hex').textContent.split('\n').slice(0, 2).concat(document.getElementById('vp2-ee-hex').textContent.split('\n').slice(-1)), info: document.getElementById('vp2-ee-info').textContent, shown: !document.getElementById('vp2-eeprom-pop').hidden }));
-  await e(() => document.getElementById('vp2-eeprom').click());
-  check('EEPROM (P1): an image put in comes back - 32,768 bytes, the image\'s first 300 and $FF after; Save image writes eeprom.bin; the EEPROM panel shows the bytes as a hex dump with the $FF rows folded ("299 of 32,768 bytes are not $FF": one of the 300 is $FF itself)',
-    ee0 && ee0.join() === [32768, 1, 6, (299 * 5 + 1) & 255, 255, 255].join() && s4 && s4[0] === 'eeprom.bin' && s4[2] === 32768 && s4[1][0] === 1 && s4[1][2] === 11 && pop.shown && /^0000  01 06 0B 10/.test(pop.hex[0]) && /bytes of \$FF/.test(pop.hex[2]) && /^299 of 32,768/.test(pop.info), { ee0, s4: s4 && [s4[0], s4[2]], pop });
+  // (v269-pre3: the EEPROM is a window now - the audit's 21; it was a pop-up with a folded dump)
+  await e(() => document.getElementById('vp2-eeprom').click()); await pg.waitForFunction(() => /01 06 0B 10/.test((document.querySelector('#sy-eeprom .sy-mem') || {}).textContent || ''), null, { timeout: 10000 }).catch(() => {});
+  const pop = await e(() => { const w = document.getElementById('sy-eeprom'), t = w && w.querySelector('.sy-body table.sy-mem'); return { row: t ? [...t.rows[0].cells].map(c => c.textContent) : [], lines: t ? t.rows.length : 0, info: w ? [...w.querySelectorAll('.fq-head')].map(x => x.textContent).find(x => /^memory/.test(x)) || '' : '', shown: !!w && !w.hidden }; });
+  await e(() => document.querySelector('#sy-eeprom .vp2-analog-head .x').click());
+  check('EEPROM (P1): an image put in comes back - 32,768 bytes, the image\'s first 300 and $FF after; Save image writes eeprom.bin; the EEPROM window shows the bytes in rows of sixteen from $0000 and counts them ("299 of 32,768 bytes are not $FF": one of the 300 is $FF itself)',
+    ee0 && ee0.join() === [32768, 1, 6, (299 * 5 + 1) & 255, 255, 255].join() && s4 && s4[0] === 'eeprom.bin' && s4[2] === 32768 && s4[1][0] === 1 && s4[1][2] === 11 && pop.shown && pop.row[0] === '$0000' && /^01 06 0B 10/.test(pop.row[1]) && pop.lines === 8 && /299 of 32,768/.test(pop.info), { ee0, s4: s4 && [s4[0], s4[2]], pop });
   // Load EEPROM writes the program into it; a file saved from it holds the program (its clock frequency long first: 80,000,000)
   await e(() => document.getElementById('vp2-loadflash').click()); await pg.waitForFunction(() => spin2vp2.state && spin2vp2.state.seconds > 0.002, null, { timeout: 40000 });
   await e(() => spin2eeprom.save()); const s5 = await saved(5); await e(() => spin2vp2.stop());

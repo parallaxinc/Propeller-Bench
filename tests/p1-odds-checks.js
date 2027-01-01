@@ -47,12 +47,14 @@ module.exports = async function p1OddsChecks(ctx, DIST, check) {
   check('P1 EEPROM, kept: after a reload of the page the Virtual P1\'s EEPROM still holds the program (its first 204 bytes are the file\'s), and Boot - with another program in the editor - starts it: "ready"',
     kept && JSON.stringify(kept) === JSON.stringify(bin) && /^ready/.test(t), { kept: kept && kept.slice(0, 16), t });
   // Erase: all $FF, and that is kept too
-  await e(() => { spin2vp2.stop(); document.getElementById('vp2-eeprom').click(); });
-  const er = await e(async () => { document.getElementById('vp2-ee-erase').click(); await new Promise(r => setTimeout(r, 600)); const b = await spin2eeprom.read(); return { ff: !!b && b.every(x => x === 255), st: document.getElementById('bp-status').textContent, hex: document.getElementById('vp2-ee-info').textContent, head: document.querySelector('#vp2-eeprom-pop .vp2-pop-h').textContent }; });
+  // (v269-pre3: the EEPROM window's Erase asks first - the app's own box - and the window's head says what is left)
+  await e(() => { spin2vp2.stop(); document.getElementById('vp2-eeprom').click(); }); await pg.waitForFunction(() => !!document.querySelector('#sy-eeprom [data-ee="erase"]'), null, { timeout: 10000 }).catch(() => {});
+  await e(() => document.querySelector('#sy-eeprom [data-ee="erase"]').click()); await pg.waitForSelector('.ui-ask', { timeout: 5000 }).catch(() => {}); await pg.keyboard.press('Enter');
+  const er = await e(async () => { await new Promise(r => setTimeout(r, 700)); const b = await spin2eeprom.read(), w = document.getElementById('sy-eeprom'); return { ff: !!b && b.every(x => x === 255), st: document.getElementById('bp-status').textContent, hex: [...w.querySelectorAll('.fq-head')].map(x => x.textContent).find(x => /^memory/.test(x)) || '', head: w.querySelector('.xs-cap').textContent + ' ' + w.querySelector('.ps-foot').textContent }; });
   await pg.waitForTimeout(500); await pg.reload(); await ready();
   const er2 = await e(async () => { const b = await spin2eeprom.read(); return !!b && b.every(x => x === 255); });
-  check('P1 EEPROM, Erase: the panel\'s Erase button makes every byte $FF (the panel then says "empty (all $FF)", and that the EEPROM is kept between visits), and after another reload it is still erased',
-    er.ff && /EEPROM erased/.test(er.st) && /empty \(all \$FF\)/.test(er.hex) && /kept in this browser between visits/.test(er.head) && er2, { er, er2 });
+  check('P1 EEPROM, Erase: the window\'s Erase button, its question answered, makes every byte $FF (the window then says "empty: every byte is $FF", and that the EEPROM is kept from one visit to the next), and after another reload it is still erased',
+    er.ff && /EEPROM erased/.test(er.st) && /empty: every byte is \$FF/.test(er.hex) && /Kept in this browser from one visit to the next/.test(er.head) && er2, { er, er2 });
   // ── a .eeprom file; the ✕ lets it go ──
   await e(b => { spin2vp2.loadBinary(new Uint8Array(b), 'echo.eeprom'); }, ee);
   await pg.waitForFunction(() => spin2vp2.state && spin2vp2.state.chip === 'p1', null, { timeout: 20000 }).catch(() => {});

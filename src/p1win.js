@@ -27,6 +27,7 @@ const P1Win = (() => {
     p1hub: { title: 'Hub', cog: false, what: 'the hub', p1: true },
     p1mem: { title: 'Memory', cog: true, what: 'its registers and hub memory', p1: true },
     p1exec: { title: 'Executor', cog: true, what: 'what it is doing: the instruction in hand and, for a Spin cog, the interpreter', p1: true },
+    eeprom: { title: 'EEPROM', cog: false, what: 'the board\'s EEPROM', p1: true },      // (v269-pre3: the audit's 21 - a window as the P2's Flash is)
   };
 
   // ── counters (cog_ctr.v) ──
@@ -188,8 +189,31 @@ const P1Win = (() => {
   // goPart(text8, [lo, hi), ink) -> the long's eight digits with those bytes' digits in a span that carries the wave and the symbol's colour.
   const goRange = (GO, a) => { if (!GO) return null; if (GO.sub && GO.sub.nb > 0) { const A = GO.addr * 4 + (GO.sub.b0 | 0), B = A + GO.sub.nb, lo = Math.max(A, a * 4), hi = Math.min(B, a * 4 + 4); return hi > lo ? [lo - a * 4, hi - a * 4] : null; } return a >= GO.addr && a < GO.addr + (GO.n > 0 ? GO.n : 1) ? [0, 4] : null; };
   const goPart = (t, r, ink) => t.slice(0, 8 - 2 * r[1]) + `<span class="go"${inkCss(ink)}><i class="sy-wave"></i>${t.slice(8 - 2 * r[1], 8 - 2 * r[0])}</span>` + t.slice(8 - 2 * r[0]);
+  // ── the board's EEPROM (v269-pre3; the interface audit's 21: "The P1's opens a pop-up with no title bar, no close button and an empty box where its
+  // bytes would be. The P2's opens a full window. An EEPROM window on the Flash window's pattern.") - the part and its bus, what it is doing, its last
+  // transfers, its memory in rows from an address (dragged for more, with the bar of the whole part), the files, the part's facts ──
+  const eeHex = (v, n) => '$' + (v >>> 0).toString(16).toUpperCase().padStart(n, '0');
+  function eeHtml(v) {
+    if (v.none) return { cap: '<b>The EEPROM is not shown</b> · ' + esc(v.why || 'A Virtual P2 run is going: stop it to look at the P1 board\'s EEPROM.'), flow: '<div class="xs-idle">The P1 board\'s 24LC256: SCL on P28, SDA on P29, I2C address $50. Its contents are kept in this browser from one visit to the next.</div>', rows: [], foot: '' };
+    const st = v.off ? 'no run: as it is kept' : v.busyMs > 0 ? `<b>BUSY</b> (write cycle, ${v.busyMs.toFixed(2)} ms left)` : v.mode === 5 ? `being read at ${eeHex(v.at, 4)}` : v.mode === 4 ? `being written at ${eeHex(v.at, 4)}` : v.mode >= 1 ? 'addressed' : 'ready';
+    const cap = `<b>24LC256</b> · SCL P28 · SDA P29 · I2C address $50 · ${st}`;
+    const ms = t => t >= 1000 ? (t / 1000).toFixed(3) + ' s' : t.toFixed(2) + ' ms';
+    let h = '<div class="fq-head">transfers (newest first)</div>' + (v.log && v.log.length ? '<table class="ps-tab sy-tab ps-log"><tr><th>at</th><th>transfer</th><th>address</th><th>bytes</th></tr>' +
+      v.log.map(e => `<tr><td>${ms(e.ms)}</td><td>${e.kind === 'read' ? 'READ' : 'WRITE'}${e.k > 1 ? ` <b>\u00D7 ${e.k}</b>` : ''}</td><td>${eeHex(e.addr, 4)}</td><td>${e.n.toLocaleString('en-US')}</td></tr>`).join('') + '</table>'
+      : `<div class="xs-idle">${v.off ? 'No run: Boot starts the P1 from this EEPROM, Load EEPROM writes the program into it first.' : 'No transfer yet.'}</div>`);
+    h += `<div class="fq-head">memory from ${eeHex(v.addr, 4)} · ${v.used ? v.used.toLocaleString('en-US') + ' of 32,768 bytes are not $FF' : 'empty: every byte is $FF'} <button class="fl-erase" data-ee="erase" id="vp2-ee-erase" title="Every byte back to $FF: an EEPROM with no program in it">Erase</button><button class="fl-file" data-ee="load" id="vp2-ee-load" title="Put a file's bytes into the EEPROM from address 0 (a .binary or .eeprom file, or an image read from a real board); the rest is $FF. A running P1 has it at once">Load image\u2026</button><button class="fl-file" data-ee="save" id="vp2-ee-save" title="Save all 32,768 bytes to eeprom.bin">Save image\u2026</button></div><table class="sy-mem ps-mem">`;
+    for (const r of v.rows) h += `<tr><td class="sy-ma">${eeHex(r.a, 4)}</td><td>${r.b.map(x => x.toString(16).toUpperCase().padStart(2, '0')).join(' ')}</td><td class="sy-mt">${r.b.map(x => x >= 32 && x < 127 ? esc(String.fromCharCode(x)) : '\u00B7').join('')}</td></tr>`;
+    h += '</table>';
+    const rows = [['part', '24LC256', '256 Kbit (32 KB) I2C EEPROM, 64-byte pages; the P1 boots from it'], ['wiring', 'P28 / P29', 'SCL / SDA, pulled up on the board; device address $50'],
+      ['timing', v.off || !v.cycleMs ? 'write cycle' : v.cycleMs.toFixed(2) + ' ms', 'after a write\'s stop the part answers nothing until its write cycle is over']];
+    return { cap, flow: h, rows, foot: 'Kept in this browser from one visit to the next: what Load EEPROM or a program writes is there for the next run and the next Boot. Drag the corner for more rows.' };
+  }
+  // (v269-pre2) how many rows a view is drawn with: v.show (the window's own count, set by it) or v.rows (what was read), sixteen where neither is
+  // said (a view made by an older caller), and never more than the data holds. per: the values of a row; size: the bytes of one in v.longs' terms
+  const rowsOf = (v, per, div) => Math.max(1, Math.min(v.show > 0 ? v.show : v.rows > 0 ? v.rows : 16, Math.floor(v.longs.length * (div || 1) / per)));
   function hubBytes(v, o) {
-    const off = Math.max(0, Math.min(256, ((v.at === undefined ? v.addr : v.at) - v.addr) & ~15)), first = v.addr + off, key = v.cog + 'hub' + v.addr;
+    // (v269-pre2: the audit's 13) AS MANY ROWS AS THE WINDOW HAS (rowsOf: what the view was read for, and no more than it holds) - sixteen until it is dragged
+    const R = rowsOf(v, 16, 4), off = Math.max(0, Math.min(v.longs.length * 4 - R * 16, ((v.at === undefined ? v.addr : v.at) - v.addr) & ~15)), first = v.addr + off, key = v.cog + 'hub' + v.addr;
     let P = o.store[key]; if (!P || P.t !== v.t) o.store[key] = P = { t: v.t, base: P ? P.last : null, last: v.longs };
     const by = (L, j) => (L[j >> 2] >>> (8 * (j & 3))) & 255, fmt = a => hex(a, o.digits), h2 = b => b.toString(16).toUpperCase().padStart(2, '0');
     // (v260-pre7; rogloh, Parallax forum, 22 Dec 2026: "show the memory dump in a more readable form with the actual methods local or VAR variable
@@ -216,7 +240,7 @@ const P1Win = (() => {
     // (v268-pre13; Chip: "could you make the color of the bytes that shimmer the same color as the symbol? That would make it way more clear.") THE MARKED
     // BYTES ARE WRITTEN IN THE SYMBOL'S OWN COLOUR (G.ink - the colour it has in the code), every one of them, and its name at the right too.
     const gInk = G ? inkCss(G.ink) : '';
-    for (let r = 0; r < 16; r++) {
+    for (let r = 0; r < R; r++) {
       h += `<tr><td class="sy-ma">${fmt(first + r * 16)}</td>`; let txt = ''; const rowNames = [], r0 = v.addr + off + r * 16, gRow = G && gA < r0 + 16 && gB > r0;
       for (let k = 0; k < 16; k++) {
         const j = off + r * 16 + k, a = v.addr + j, val = by(v.longs, j), was = P.base ? by(P.base, j) : val, ch = was !== val; let m = o.mark ? o.mark(a, val) : null; if (ch) changed++;
@@ -241,7 +265,7 @@ const P1Win = (() => {
       }
       h += `<td class="sy-mt">${esc(txt)}</td>` + (N ? `<td class="sy-mn">${rowNames.join(' ')}</td>` : '') + '</tr>';
     }
-    return { html: h + '</table>', changed, first, last: first + 255 };
+    return { html: h + '</table>', changed, first, last: first + R * 16 - 1 };
   }
   // ── memory ──
   const SPR = ['PAR', 'CNT', 'INA', 'INB', 'OUTA', 'OUTB', 'DIRA', 'DIRB', 'CTRA', 'CTRB', 'FRQA', 'FRQB', 'PHSA', 'PHSB', 'VCFG', 'VSCL'];
@@ -260,14 +284,15 @@ const P1Win = (() => {
         const P = v.ptrs || {}, ks = Object.keys(P), bt = ks.filter(k => k === 'PCURR' && P[k] === a).join(', '), lg = ks.filter(k => k !== 'PCURR' && (P[k] & ~3) === (a & ~3)).join(', '), rom = a >= 0x8000;
         return { what: rom ? 'ROM' : 'hub RAM', cls: [bt ? 'ptr' : '', lg && !(a & 3) ? 'ptr4' : '', rom ? 'rom' : ''], tip: [bt ? `cog ${v.cog}'s ${bt} points here` : '', lg ? `cog ${v.cog}'s ${lg} point${lg.includes(',') ? '' : 's'} to this long` : ''] }; } });
       return { cap: `${v.real ? 'The real P1 · ' : ''}<b>${B.first >= 0x8000 ? 'the ROM' : B.last >= 0x8000 ? 'hub RAM and the ROM' : 'hub RAM'}</b> · ${fmt(B.first)} .. ${fmt(B.last)}${B.changed ? ` · ${B.changed} changed since the last update` : ''}`, flow: B.html, rows: [],
-        foot: (v.real ? 'Read from the chip twice a second, running or stopped. ' : '') + 'Hub memory, a byte at a time: RAM $0000..$7FFF, then the ROM (the font, the tables, the booter and the Spin interpreter). Changed bytes are highlighted; a Spin cog\'s pointers are boxed. Hover a byte for its address, its value and the long it is in; click it to change it: type hex over it - two digits and the box is on the next byte; Space moves on, Enter ends. The wheel moves a page; with Shift held, one row ($10 bytes). The bar at the right is the whole space: drag it.' }; }
+        foot: (v.real ? 'Read from the chip twice a second, running or stopped. ' : '') + 'Hub memory, a byte at a time: RAM $0000..$7FFF, then the ROM (the font, the tables, the booter and the Spin interpreter). Changed bytes are highlighted; a Spin cog\'s pointers are boxed. Hover a byte for its address, its value and the long it is in; click it to change it: type hex over it - two digits and the box is on the next byte; Space moves on, Enter ends. The wheel moves a page; with Shift held, one row ($10 bytes). The bar at the right is the whole space: drag it. Drag the corner for more rows.' }; }
     const name = a => hub ? '' : a >= 0x1F0 ? SPR[a - 0x1F0] : v.spin && SPIN_REG[a] ? SPIN_REG[a] : (v.names && v.names[a]) || '';
     const ptrAt = a => !hub || !v.ptrs ? '' : Object.keys(v.ptrs).filter(k => (v.ptrs[k] & ~3) === a).join(', ');
     const GO = !hub && typeof window !== 'undefined' && window.spin2memGo && window.spin2memGo.kind === 'p1mem' && window.spin2memGo.cog === v.cog && window.spin2memGo.space === 'cog' ? window.spin2memGo : null;
     const goInk = GO ? inkCss(GO.ink) : '';
     const RG = !hub && typeof window !== 'undefined' && window.spin2memNames && window.spin2memNames.regs ? window.spin2memNames.regs(v) : null;      // (v268, item 7: a named register in its symbol's colour)
     let h = '<table class="sy-mem"><tr><th></th>' + [0, 1, 2, 3, 4, 5, 6, 7].map(i => `<th>+${hub ? (i * 4).toString(16).toUpperCase() : i}</th>`).join('') + (hub ? '<th>bytes</th>' : '') + '</tr>';
-    for (let r = 0; r < 16; r++) {
+    const R = rowsOf(v, 8);
+    for (let r = 0; r < R; r++) {
       h += `<tr><td class="sy-ma">${fmt(at(r * 8))}</td>`;
       let txt = '';
       for (let k = 0; k < 8; k++) {
@@ -288,10 +313,10 @@ const P1Win = (() => {
     }
     h += '</table>';
     const changed = base ? v.longs.filter((x, i) => x !== base[i] && !(v.unread && v.unread[at(i)]) && !(P && P.baseUn && P.baseUn[at(i)])).length : 0;
-    const what = hub ? (v.addr >= 0x8000 ? 'the ROM' : at(127) >= 0x8000 ? 'hub RAM and the ROM' : 'hub RAM') : `cog ${v.cog}'s RAM${v.live ? ' (running, watched on line ' + v.live.line + (v.live.passed ? '' : ': it has not passed its watch') + ')' : v.real ? ' (stopped in its PASM program)' : v.on ? v.spin ? ' (the Spin interpreter)' : '' : ' (the cog is stopped: what it last held)'}`;
-    return { cap: `${v.real ? 'The real P1 · ' : ''}<b>${esc(what)}</b> · ${fmt(v.addr)} .. ${fmt(at(127))}${changed ? ` · ${changed} changed since the last update` : ''}`, flow: h, rows: [],
+    const what = hub ? (v.addr >= 0x8000 ? 'the ROM' : at(R * 8 - 1) >= 0x8000 ? 'hub RAM and the ROM' : 'hub RAM') : `cog ${v.cog}'s RAM${v.live ? ' (running, watched on line ' + v.live.line + (v.live.passed ? '' : ': it has not passed its watch') + ')' : v.real ? ' (stopped in its PASM program)' : v.on ? v.spin ? ' (the Spin interpreter)' : '' : ' (the cog is stopped: what it last held)'}`;
+    return { cap: `${v.real ? 'The real P1 · ' : ''}<b>${esc(what)}</b> · ${fmt(v.addr)} .. ${fmt(at(R * 8 - 1))}${changed ? ` · ${changed} changed since the last update` : ''}`, flow: h, rows: [],
       foot: hub ? 'Hub memory: RAM $0000..$7FFF, then the ROM (the font, the tables, the booter and the Spin interpreter). Changed values are highlighted; a Spin cog\'s PBASE, PCURR, VBASE, DBASE and DCURR are marked.'
-        : 'A cog\'s 496 longs of RAM, then its 16 registers $1F0..$1FF (shown as the cog reads them). Changed values are highlighted; the PC is marked. Hover a value for its address, decimal and what it was; click it to change it: type hex over it - eight digits and the box is on the next long; Space moves on, Enter ends. The wheel moves a page; with Shift held, one row (8 longs). The bar at the right is the whole space: drag it.' + (v.real ? ' A breakpoint\'s or watch\'s place (underlined) shows your instruction, not the jump the debugger keeps there; the debugger\'s own registers at the top are dimmed.' : '') + (v.live ? ' This cog runs: each register is read by the cog itself as it passes its watch, so the values follow it; dashes are not read while it runs (PAR, CNT, INA, INB, a counting PHSA / PHSB) or not yet. Pause stops the cog at its watch.' : '') };
+        : 'A cog\'s 496 longs of RAM, then $1F0..$1FF as the cog reads them. Changed values are highlighted; the PC is marked. Hover a value for its address, decimal and what it was; click it to change it: type hex over it - eight digits and the box is on the next long; Space moves on, Enter ends. The wheel moves a page; with Shift held, one row (8 longs). The bar at the right is the whole space: drag it. Drag the corner for more rows.' + (v.real ? ' A breakpoint\'s or watch\'s place (underlined) shows your instruction, not the jump the debugger keeps there; the debugger\'s own registers at the top are dimmed.' : '') + (v.live ? ' This cog runs: each register is read by the cog itself as it passes its watch, so the values follow it; dashes are not read while it runs (PAR, CNT, INA, INB, a counting PHSA / PHSB) or not yet. Pause stops the cog at its watch.' : '') };
   }
   // ── the strips (v219): the last `span` clocks, a column a clock, now at the right - made by the worker (stripsFor:
   // the run replayed clock by clock over the span). S: { from, to, span, since (known from this clock), n, cog, freq,
@@ -550,5 +575,5 @@ const P1Win = (() => {
     W.VCFG = vm ? `${VMODE[vm]} \u00b7 ${vc >>> 28 & 1 ? 'four' : 'two'} colours \u00b7 VGroup ${vc >>> 9 & 3} \u00b7 VPins ${bin(vc & 0xFF, 8)}` : 'video off';
     if (vm) W.VSCL = `PixelClocks ${(vs >>> 12 & 255) || 256}, FrameClocks ${(vs & 0xFFF) || 4096}`;
     return W; }
-  return { KINDS, RENDER: { p1ctr: ctrHtml, p1vid: vidHtml, p1hub: hubHtml, p1mem: memHtml, p1exec: execHtml }, spinOp, STRIP, hz, modeName, hubBytes, inkCss, goRange, goPart, sprWords };
+  return { KINDS, RENDER: { p1ctr: ctrHtml, p1vid: vidHtml, p1hub: hubHtml, p1mem: memHtml, p1exec: execHtml, eeprom: eeHtml }, spinOp, STRIP, hz, modeName, hubBytes, rowsOf, inkCss, goRange, goPart, sprWords };
 })();

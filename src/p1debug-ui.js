@@ -513,9 +513,12 @@
     const romLong = i => { if (!romL) { romL = new Uint32Array(8192); try { const m = /P1_ROM_B64\s*=\s*"([^"]+)"/.exec((document.getElementById('p1rom-src') || {}).textContent || ''), t = m ? atob(m[1]) : ''; for (let k = 0; k + 3 < t.length; k += 4) romL[k >> 2] = (t.charCodeAt(k) | t.charCodeAt(k + 1) << 8 | t.charCodeAt(k + 2) << 16 | t.charCodeAt(k + 3) << 24) >>> 0; } catch (e) {} } return romL[i & 8191] >>> 0; };
     async function memReal(s, w) {
       const m = w.mem || {}, c = w.cog | 0, st = s.stopped.get(c), ps = s.pstopped.get(c), stood = s.stopped.size + s.pstopped.size > 0;
-      const base = { kind: 'p1mem', chip: 'p1', real: true, cog: c, t: stood ? 'stop' + seq : 'run' + (++memTick), on: !!(st || ps), spin: !!st };
-      if (m.space === 'hub') { const addr = Math.max(0, Math.min(0x10000 - 256, (m.addr | 0) & ~3)), n = Math.max(0, Math.min(256, 0x8000 - addr)), b = n ? await s.rd(addr, n) : new Uint8Array(0), longs = [];      // (v265-pre4: the 256 bytes the window shows, ONE request and its answer - 512 were read, in two or three turns of the wire, and half of them were never shown; a page of the wheel waited that long)
-        for (let i = 0; i < 64; i++) { const a = addr + i * 4, k = a - addr; longs.push(a < 0x8000 ? (b[k] | b[k + 1] << 8 | b[k + 2] << 16 | b[k + 3] << 24) >>> 0 : romLong((a - 0x8000) >> 2)); }
+      // (v269-pre2: the audit's 13) AS MANY ROWS AS THE WINDOW HAS (m.rows; sixteen where it says nothing): rows x 16 bytes of the hub - what is shown and no
+      // more, in requests of 255 bytes (sixteen rows are two, as before) - or rows x 8 of a cog's registers. A taller window costs the wire in proportion.
+      const rows = m.rows >= 4 && m.rows <= 64 ? m.rows | 0 : 16, NB = rows * 16, NL = rows * 8;
+      const base = { kind: 'p1mem', chip: 'p1', real: true, cog: c, rows, t: stood ? 'stop' + seq : 'run' + (++memTick), on: !!(st || ps), spin: !!st };
+      if (m.space === 'hub') { const addr = Math.max(0, Math.min(0x10000 - NB, (m.addr | 0) & ~3)), n = Math.max(0, Math.min(NB, 0x8000 - addr)), b = n ? await s.rd(addr, n) : new Uint8Array(0), longs = [];      // (v265-pre4: the 256 bytes the window shows, ONE request and its answer - 512 were read, in two or three turns of the wire, and half of them were never shown; a page of the wheel waited that long)
+        for (let i = 0; i < NB / 4; i++) { const a = addr + i * 4, k = a - addr; longs.push(a < 0x8000 ? (b[k] | b[k + 1] << 8 | b[k + 2] << 16 | b[k + 3] << 24) >>> 0 : romLong((a - 0x8000) >> 2)); }
         return { ...base, space: 'hub', addr, longs, pc: 0, names: null, ptrs: st ? { PBASE: st.pbase & 0xFFFC, VBASE: st.vbase, DBASE: st.dbase, PCURR: st.pcurr, DCURR: st.dcurr } : null }; }
       // (v265-pre6; Chip, 29 Dec 2026, of "Cog 3 is not stopped in a PASM program. A cog's registers are read while it stands at a breakpoint (Debug with the PASM
       // box ticked) ...": "There should be some info in here about how you can get this display to work, like by setting a breakpoint or a watchpoint in PASM
@@ -525,20 +528,20 @@
       // PHSA / PHSB (view.unread); a place not yet read is unread too. A value typed there is written the same way (s.pliveWrite).
       { const pw = !ps && s.pasm ? s.pcogs.get(c) : null;
         if (pw && pw.probe && pw.gone === true) {
-          const addr = Math.max(0, Math.min(0x200 - 128, m.addr | 0)); let L = null; try { L = await s.plive(c, addr, 128); } catch (e) { L = null; }
+          const addr = Math.max(0, Math.min(0x200 - NL, m.addr | 0)); let L = null; try { L = await s.plive(c, addr, NL); } catch (e) { L = null; }
           const now = s.pstopped.get(c); if (now) return memReal(s, w);      // (it stopped meanwhile: its registers themselves)
           if (L && s.pcogs.get(c) === pw && pw.probe) {
             const names = {}; try { for (const q of pw.image ? s.pnames(pw.image) : []) if (!names[q.addr]) names[q.addr] = q.name; } catch (e) {}
-            const planted = {}, unread = {}; for (let i = 0; i < 128; i++) if (L.longs[i] === null) { unread[addr + i] = addr + i >= 0x1F0 && addr + i <= 0x1F3 ? 'spr' : addr + i === 0x1FC || addr + i === 0x1FD ? 'phs' : 'yet'; L.longs[i] = 0; }
-            for (const [a, q] of pw.planted || []) if (a >= addr && a < addr + 128) { planted[a] = { raw: L.longs[a - addr] >>> 0, watch: pw.probe.at === a }; L.longs[a - addr] = q.w; delete unread[a]; }
+            const planted = {}, unread = {}; for (let i = 0; i < NL; i++) if (L.longs[i] === null) { unread[addr + i] = addr + i >= 0x1F0 && addr + i <= 0x1F3 ? 'spr' : addr + i === 0x1FC || addr + i === 0x1FD ? 'phs' : 'yet'; L.longs[i] = 0; }
+            for (const [a, q] of pw.planted || []) if (a >= addr && a < addr + NL) { planted[a] = { raw: L.longs[a - addr] >>> 0, watch: pw.probe.at === a }; L.longs[a - addr] = q.w; delete unread[a]; }
             return { ...base, t: 'live' + (++memTick), on: true, space: 'cog', addr, longs: L.longs.map(x => x >>> 0), pc: -1, names, ptrs: null, planted, own: [Math.min(pw.probe.base, 0x1E1), 0x1EF], live: { line: pw.probe.line, passed: L.passed, read: L.read }, unread };
           }
         } }
       if (!ps) return { ...base, soft: true, error: st ? `Cog ${c} runs Spin: its registers are the ROM interpreter's own and are not read on a real P1.\nIts variables are in hub memory: choose hub in the list above.`
         : !s.pasm ? `Cog ${c}'s registers are not read: this session debugs Spin code only.\nTo see a PASM cog's registers:\n1. Tick PASM, beside + Debug on the top line, and press + Debug again.\n2. Click a line's number in that cog's PASM code: a breakpoint.\n3. When the cog stops there, its registers show here.\nHub memory is read at any time: choose hub in the list above.`
         : `Cog ${c} is not stopped in PASM code. A cog's registers are read while it stands at a stop:\n\u2022 Click a line's number in its PASM code: a breakpoint. The cog stops there, and its registers show here.\n\u2022 Shift+click a line's number: a watch (a blue ring). The cog runs on, and its registers show here live, read each time it passes that line.\nHub memory is read at any time: choose hub in the list above.` };
-      const addr = Math.max(0, Math.min(0x200 - 128, m.addr | 0)); let longs;
-      try { longs = await s.pregs(c, addr, 128); if (addr + 128 > 0x1F0) { for (const a of [0x1F0, 0x1F1, 0x1F2]) longs[a - addr] = await s.psrc(c, a); for (const [ctr, phs] of [[0x1F8, 0x1FC], [0x1F9, 0x1FD]]) if (longs[ctr - addr]) longs[phs - addr] = await s.psrc(c, phs); } }
+      const addr = Math.max(0, Math.min(0x200 - NL, m.addr | 0)); let longs;
+      try { longs = await s.pregs(c, addr, NL); if (addr + NL > 0x1F0) { for (const a of [0x1F0, 0x1F1, 0x1F2]) longs[a - addr] = await s.psrc(c, a); for (const [ctr, phs] of [[0x1F8, 0x1FC], [0x1F9, 0x1FD]]) if (longs[ctr - addr]) longs[phs - addr] = await s.psrc(c, phs); } }
       catch (e) { if (e && e.message === 'BUSY') return { ...base, soft: true, error: `Cog ${c} does not answer: it has been sent on, or it is inside an instruction that waits.` }; throw e; }
       const names = {}; try { for (const q of ps.image ? s.pnames(ps.image) : []) if (!names[q.addr]) names[q.addr] = q.name; } catch (e) {}
       // (v266-pre1; Chip, 29 Dec 2026, with a picture - "bla nop" at register 0 of a stopped cog, and the window showing 5C7C01DC there: "There's some weird
@@ -547,7 +550,7 @@
       // (ps.planted: place -> w) and runs it from there. A write to such a place already went to that kept word (pwrite); the read did not come from it. NOW
       // a planted place shows THE PROGRAM'S INSTRUCTION, marked, with what the cog really holds in its hover; and the registers that are the debugger's - its
       // monitor at $1E1..$1EF and a watch's stub under it - are marked as its own, not the program's.
-      const planted = {}; for (const [a, q] of ps.planted || []) if (a >= addr && a < addr + 128) { planted[a] = { raw: longs[a - addr] >>> 0, watch: !!(ps.probe && ps.probe.at === a) }; longs[a - addr] = q.w; }
+      const planted = {}; for (const [a, q] of ps.planted || []) if (a >= addr && a < addr + NL) { planted[a] = { raw: longs[a - addr] >>> 0, watch: !!(ps.probe && ps.probe.at === a) }; longs[a - addr] = q.w; }
       const own = [ps.probe ? Math.min(ps.probe.base, 0x1E1) : 0x1E1, 0x1EF];
       return { ...base, space: 'cog', addr, longs: longs.map(x => x >>> 0), pc: ps.pc, names, ptrs: null, planted, own };
     }

@@ -222,7 +222,7 @@ const SysWin = (() => {
         const ks = P ? Object.keys(P) : [], bt = ks.filter(k => k === 'bytecode' && P[k] === a).length > 0, lg = ks.filter(k => k !== 'bytecode' && (P[k] & ~3) === (a & ~3)).join(', ');
         return { what: 'hub', cls: [isPc && !(a & 3) ? 'pc4' : '', pa || pb || bt ? 'ptr' : '', lg && !(a & 3) ? 'ptr4' : ''], tip: [isPc ? 'the PC is in this long' : '', pa ? 'PTRA points here' : '', pb ? 'PTRB points here' : '', bt ? `cog ${v.cog}'s bytecode is here` : '', lg ? `cog ${v.cog}'s ${lg} point${lg.includes(',') ? '' : 's'} to this long` : ''] }; } });      // (v268-pre4: the PC's long has ONE box round its four bytes - pc4 on the first, as the P1's long pointers have; it was four boxes, a byte each)
       return { cap: `<b>hub RAM</b> · ${hex(B.first, 5)} .. ${hex(B.last, 5)}${B.changed ? ` · ${B.changed} changed since the last update` : ''}`, flow: B.html, rows: [],
-        foot: 'Hub RAM, a byte at a time. Changed bytes are highlighted; the PC and a cog\'s pointers are boxed. Hover a byte for its address, its value and the long it is in; click it to change it: type hex over it - two digits and the box is on the next byte; Space moves on, Enter ends. The wheel moves a page; with Shift held, one row ($10 bytes). The bar at the right is the whole space: drag it.' }; }
+        foot: 'Hub RAM, a byte at a time. Changed bytes are highlighted; the PC and a cog\'s pointers are boxed. Hover a byte for its address, its value and the long it is in; click it to change it: type hex over it - two digits and the box is on the next byte; Space moves on, Enter ends. The wheel moves a page; with Shift held, one row ($10 bytes). The bar at the right is the whole space: drag it. Drag the corner for more rows.' }; }
     let P = memPrev[key];
     if (!P || P.t !== v.t) { memPrev[key] = P = { t: v.t, base: P ? P.last : null, last: v.longs }; }
     const base = P.base, name = a => hub || v.space === 'lut' ? '' : SPECIAL[a] || '';
@@ -232,7 +232,8 @@ const SysWin = (() => {
     const RG = v.space === 'cog' && typeof window !== 'undefined' && window.spin2memNames && window.spin2memNames.regs ? window.spin2memNames.regs(v) : null, inkOf1 = c => typeof P1Win !== 'undefined' && P1Win.inkCss ? P1Win.inkCss(c) : '';
     const at = i => v.addr + i * step, fmt = a => hub ? hex(a, 5) : hex(v.space === 'lut' ? a + 0x200 : a, 3);      // (v228-pre3: the LUT by its addresses $200..$3FF, as code in it and the debugger name them)
     let h = '<table class="sy-mem"><tr><th></th>' + [0, 1, 2, 3, 4, 5, 6, 7].map(i => `<th>+${hub ? (i * 4).toString(16).toUpperCase() : i}</th>`).join('') + (hub ? '<th>bytes</th>' : '') + '</tr>';
-    for (let r = 0; r < 16; r++) {
+    const R = typeof P1Win !== 'undefined' && P1Win.rowsOf ? P1Win.rowsOf(v, 8) : 16;      // (v269-pre2: as many rows as the window has)
+    for (let r = 0; r < R; r++) {
       h += `<tr><td class="sy-ma">${fmt(at(r * 8))}</td>`;
       let txt = '';
       for (let k = 0; k < 8; k++) {
@@ -251,8 +252,8 @@ const SysWin = (() => {
     h += '</table>';
     const changed = base ? v.longs.filter((x, i) => x !== base[i]).length : 0;
     const what = hub ? 'hub RAM' : v.space === 'lut' ? `cog ${v.cog}'s LUT RAM` : `cog ${v.cog}'s registers${v.inDebug ? ' (inside the DEBUG interrupt: its own)' : ''}`;
-    return { cap: `<b>${esc(what)}</b> · ${fmt(v.addr)} .. ${fmt(at(127))}${changed ? ` · ${changed} changed since the last update` : ''}`, flow: h, rows: [],
-      foot: 'Changed values are highlighted; the PC and PTRA / PTRB are marked. Hover a value for its address, decimal and what it was; click it to change it: type hex over it - eight digits and the box is on the next long; Space moves on, Enter ends. The wheel moves a page; with Shift held, one row (8 longs). The bar at the right is the whole space: drag it.' };
+    return { cap: `<b>${esc(what)}</b> · ${fmt(v.addr)} .. ${fmt(at(R * 8 - 1))}${changed ? ` · ${changed} changed since the last update` : ''}`, flow: h, rows: [],
+      foot: 'Changed values are highlighted; the PC and PTRA / PTRB are marked. Hover a value for its address, decimal and what it was; click it to change it: type hex over it - eight digits and the box is on the next long; Space moves on, Enter ends. The wheel moves a page; with Shift held, one row (8 longs). The bar at the right is the whole space: drag it. Drag the corner for more rows.' };
   }
   // ── PSRAM (v149): the chips on P57 / P56 / P55 down - their modes, the bursts, the notes, the memory ──
   const PS_NOTE = { tcem: 'CSn low > 8 us', page: 'page crossed > 84 MHz', race: 'SIO changed with CLK rise', marginal: 'marginal read timing', tcph: 'CSn high < 18 ns', tcsp: 'CSn fell with CLK rise', tchd: 'CSn rose with CLK rise', cmd: 'unknown command', fight: 'bus contention' };
@@ -278,7 +279,7 @@ const SysWin = (() => {
     h += m + '</table>';
     const rows = [['chips', `${v.n} × 64 Mbit`, 'APS6404L-style QSPI PSRAM, 8M x 8 each (8 MB a chip)'], ['CSn / CLK', 'P57 / P56', 'shared by every chip'], ['data', `P${lo}..P55`, 'chip i: P(52-4i)..P(55-4i), SIO0 the lowest'],
       ['timing', v.ideal ? 'ideal' : 'real', v.ideal ? 'read data at the falling edge\'s own clock' : 'read data 3.5 ns after a falling edge (2 .. 5.5), held 1.5 ns; inputs on the rising edge']];
-    return { cap, flow: h, rows, foot: 'Random at power-up; the chips start in SPI mode (35 enters QPI) and are not reset with the P2. A burst is logged when CSn rises.' };
+    return { cap, flow: h, rows, foot: 'Random at power-up; the chips start in SPI mode (35 enters QPI) and are not reset with the P2. A burst is logged when CSn rises. Drag the corner for more rows.' };
   }
   // ── The HyperRAM / HyperFlash board (v258-pre5): both chips' state, the transfers as sent, the notes, one chip's memory ──
   const HY_NOTE = { reset: 'CS# with RESET# low', trh: 'CS# too soon after RESET#', trph: 'flash not ready after RESET#', trp: 'RESET# pulse too short', tcshi: 'CS# high < 10 ns', ckidle: 'CK high at CS#', race: 'DQ changed with a CK edge', short: 'cut short',
@@ -319,7 +320,7 @@ const SysWin = (() => {
     const rows = on.map(c => [`chip ${c.slot + 1}`, c.kind === 'flash' ? 'IS26KL256S' : 'IS66WVH16M8BLL', (c.kind === 'flash' ? 'HyperFlash, 32 MB, 256 KB sectors' : 'HyperRAM, 16 MB (two stacked 8 MB dies)') + ' · ' + pinsOf(c).replace(/<[^>]+>/g, '')]);
     if (two) rows.push(['bus', bus, C[0].pins.dq === C[1].pins.dq ? 'DQ0..7 shared; CS# picks the chip' : 'each chip on its own DQ0..7']);
     rows.push(['timing', v.ideal ? 'ideal' : 'real', v.ideal ? 'read data at its clock edge\'s own clock; program / erase in a few clocks' : 'read data 4 ns (RAM; 1 .. 8) or 3 ns (flash; 1 .. 5.5) after its CK edge; typical program / erase times']);
-    return { cap, flow: h, rows, foot: 'Addresses are of bytes (a word address × 2). A RAM is random at power-up; a flash keeps what a run writes for the next. RESET# low puts a chip\'s registers back; RESET# none: tied high. Not modelled: the flash\'s INT#, its sector protection, suspend / resume, deep power-down.' };
+    return { cap, flow: h, rows, foot: 'Addresses are of bytes (a word address × 2). A RAM is random at power-up; a flash keeps what a run writes for the next. RESET# low puts a chip\'s registers back; RESET# none: tied high. Not modelled: the flash\'s INT#, its sector protection, suspend / resume, deep power-down. Drag the corner for more rows.' };
   }
   // ── Flash (v150): the W25Q128JV on P61..P58 - status, BUSY, the commands, the notes, the memory ──
   const FL_NOTE = { busy: 'command while BUSY', wel: 'no WRITE ENABLE first', bits: 'CS# not on a byte boundary', wrap: 'page program wrapped', cmd: 'unknown / unwired command', nomodel: 'not modelled', marginal: 'marginal read timing', race: 'DI changed with CLK rise', tshsl: 'CS# high too short', tcsp: 'CS# fell with CLK rise', tchd: 'CS# rose with CLK rise', fight: 'bus contention' };
@@ -371,7 +372,7 @@ const SysWin = (() => {
     h += m + '</table>';
     const rows = [['part', 'W25Q128JV-IQ', '128 Mbit SPI NOR flash, JEDEC ID EF 40 18, 256-byte pages, 4 KB sectors'], ['wiring', 'P61 / P60 / P59 / P58', 'CS# / CLK / DI / DO; /WP and /HOLD pulled up (single SPI, dual output)'],
       ['timing', v.ideal ? 'ideal' : 'real', v.ideal ? 'DO at the falling edge\'s own clock; program / erase in a few clocks' : 'DO 5 ns after a falling edge (6 max), held 1.5; typical program / erase times']];
-    return { cap, flow: h, rows, foot: 'Non-volatile: what a run writes is there for the next. Block protection bits are kept but not enforced.' };
+    return { cap, flow: h, rows, foot: 'Non-volatile: what a run writes is there for the next. Block protection bits are kept but not enforced. Drag the corner for more rows.' };
   }
   // ── SD card (v153): what is on the card (FAT32 files), its state, the commands, the notes, a sector ──
   const SD_NOTE = { crc: 'CRC wrong', order: 'command out of order', mhz: 'CLK too fast', range: 'past the card\'s end', token: 'write token missing', cs: 'CS high mid-transfer', cmd: 'command not modelled', race: 'DI changed with CLK rise', marginal: 'marginal read timing', fight: 'bus contention', tcsp: 'CS fell with CLK rise', tchd: 'CS rose with CLK rise' };
@@ -754,7 +755,10 @@ const SysWin = (() => {
     let saved = {};
     try { saved = JSON.parse(localStorage.getItem('spin2.syswin') || '{}') || {}; } catch {}
     const wins = {};
-    const save = () => { try { const o = {}; for (const k in wins) o[k] = { cog: wins[k].cog(), span: wins[k].span(), mem: wins[k].mem() }; localStorage.setItem('spin2.syswin', JSON.stringify(o)); } catch {} };
+    // (v269-pre2, found by memrows-checks) WHAT IS KEPT FOR A WINDOW THAT HAS NOT BEEN OPENED IN THIS PAGE STAYS KEPT: save() wrote only the windows made
+    // since the page was loaded, so opening the Hub window first - or any save before the Memory window was opened - threw away the Memory window's
+    // cog, space, address (and now its rows) for the next time. The kept state of the others is carried over.
+    const save = () => { try { const o = {}; for (const k in saved) if (saved[k] && typeof saved[k] === 'object') o[k] = saved[k]; for (const k in wins) o[k] = saved[k] = { cog: wins[k].cog(), span: wins[k].span(), mem: wins[k].mem() }; localStorage.setItem('spin2.syswin', JSON.stringify(o)); } catch {} };
     const shown = () => Object.values(wins).filter(w => w.isOpen());
     const watching = () => [...shown().map(w => ({ kind: w.kind, cog: w.cog(), span: w.span(), mem: w.mem() })),
       ...(window.spin2addons && window.spin2addons.watching() ? [{ kind: 'addons', cog: 0, span: 256, mem: null }] : [])];      // (v239-pre5: the add-ons' windows are fed the same way - src/addonwin.js)
@@ -770,7 +774,7 @@ const SysWin = (() => {
     const take = m => { const w = m && m.view && wins[m.kind]; if (w) w.take(m); };
     const afterLoad = () => { for (const w of Object.values(wins)) w.afterLoad(); };
     // (strip(k): the strip as drawn - its span data and where its columns and lanes are, for the tests)
-    return { open, take, afterLoad, watching, rewatch: watch, redraw: k => { const w = wins[k]; if (w && w.isOpen() && w.redraw) w.redraw(); }, isOpen: k => !!wins[k] && wins[k].isOpen(), view: k => wins[k] ? wins[k].view() : null, strip: k => wins[k] ? wins[k].strip() : null, kinds: Object.keys(KINDS) };
+    return { open, take, afterLoad, watching, rewatch: watch, redraw: k => { const w = wins[k]; if (w && w.isOpen() && w.redraw) w.redraw(); }, isOpen: k => !!wins[k] && wins[k].isOpen(), view: k => wins[k] ? wins[k].view() : null, strip: k => wins[k] ? wins[k].strip() : null, rows: (k, n) => wins[k] ? wins[k].rows(n) : null, kinds: Object.keys(KINDS) };      // (v269-pre2: rows(kind[, n]) - a memory window's rows, read or set as a drag sets them)
   }
   // (v261-pre1; Chip, 24 Dec 2026, of the real P1's Memory window: "This window constantly flickers as it redraws.") A window that is read again and again was
   // written anew each time - the caption, the whole table, the rows, the foot, the state - though nothing in it had changed: twice a second on a real P1.
@@ -907,9 +911,16 @@ const SysWin = (() => {
     const K = KINDS[kind], ST = STRIP[kind] || null;
     const p1m = kind === 'p1mem', memQ = kind === 'mem' || p1m, SPACES = p1m ? ['cog', 'hub'] : ['cog', 'lut', 'hub'];      // (memQ - v261-pre1: the Memory windows have the title bar's "?")      // (the P1 has no LUT; its hub memory is 64 KB)
     const mem = kind === 'mem' || p1m ? { space: mem0 && SPACES.includes(mem0.space) ? mem0.space : 'cog', addr: mem0 && mem0.addr >= 0 ? mem0.addr | 0 : 0 }
-      : kind === 'psram' || kind === 'flash' || kind === 'sd' ? { space: kind === 'sd' ? 'sd' : 'ps', addr: mem0 && mem0.addr >= 0 ? mem0.addr & 0xFFFFF0 : 0 }
+      : kind === 'psram' || kind === 'flash' || kind === 'sd' || kind === 'eeprom' ? { space: kind === 'sd' ? 'sd' : 'ps', addr: mem0 && mem0.addr >= 0 ? mem0.addr & (kind === 'eeprom' ? 0x7FF0 : 0xFFFFF0) : 0 }      // (v269-pre3: the P1 board's EEPROM, a window as the flash's)
       : kind === 'hyper' ? { space: mem0 && ['0', '1', 'ram', 'flash'].includes(String(mem0.space)) ? String(mem0.space) : '0', addr: mem0 && mem0.addr >= 0 ? mem0.addr & 0x1FFFFF0 : 0 }      // (v258-pre5: which chip's memory, and where)
       : null;
+    // (v269-pre2; the interface audit's 13: "Only Scope, the Monitor screens, Knowledge Base and Getting Started can be resized. A Memory window always
+    // shows 16 rows, however big the screen. Let the windows that are rows of memory be dragged taller for more rows.") A WINDOW THAT IS ROWS OF MEMORY
+    // HAS AS MANY ROWS AS IT IS DRAGGED TO: mem.rows, 4 to 64 (ROWS0 as it opens the first time: sixteen, a memory chip's eight), kept with the window's
+    // other state. A page - the wheel, the arrows, the keys - is what the window shows. The SD card's window is a whole sector, always: it has no rows.
+    const ROWS0 = kind === 'mem' || p1m ? 16 : 8, rowsQ = !!mem && kind !== 'sd', ROWS_MIN = 4, ROWS_MAX = 64;
+    if (rowsQ) { mem.rows = mem0 && mem0.rows >= ROWS_MIN && mem0.rows <= ROWS_MAX ? mem0.rows | 0 : ROWS0; if (mem0 && mem0.want >= ROWS_MIN && mem0.want <= ROWS_MAX) mem.want = mem0.want | 0; }
+    const pageOf = sp => rowsQ ? mem.rows * (sp === 'hub' || sp === 'ps' || kind === 'hyper' ? 16 : 8) : sp === 'hub' ? 256 : 128;      // (bytes of the hub or a memory chip, longs of a cog's registers or its LUT)
     let el = null, cog = cog0, view = null, msg = null, detail = false, span = span0, strip = null, geom = null, hov = null;
     const keep = {};
     const isOpen = () => !!el && !el.hidden;
@@ -928,13 +939,17 @@ const SysWin = (() => {
       // panel jumps there - a line is eight longs, the top a multiple of 8, the space's ends $000 and $1FF.
       if (mem && m && m.seek && (kind === 'mem' || kind === 'p1mem') && m.addr >= 0 && (m.space === 'hub' || m.space === 'cog' || (m.space === 'lut' && kind === 'mem'))) {
         const sp = m.space, per = sp === 'hub' ? 16 : 8, want = c >= 0 && c <= 7 ? c : cog, row = (m.addr | 0) - (m.addr | 0) % per, same = isOpen() && mem.space === sp && cog === want, T = mem.addr - mem.addr % per, line = (row - T) / per;
-        const top = !same ? row - 7 * per : line < 3 ? row - 3 * per : line > 11 ? row - 11 * per : T, end = sp === 'hub' ? (kind === 'p1mem' ? 0x10000 : 0x80000) - 256 : 0x200 - 128;
+        // (v269-pre2) with R rows: lines 4 to R - 4 keep the view (of sixteen: 4 to 12), a new view has the line in the middle
+        const R = mem.rows, lo = Math.min(3, (R - 1) >> 1), hi = Math.max(lo, R - 5), mid = (R - 1) >> 1;
+        const top = !same ? row - mid * per : line < lo ? row - lo * per : line > hi ? row - hi * per : T, end = sp === 'hub' ? (kind === 'p1mem' ? 0x10000 : 0x80000) - R * 16 : 0x200 - R * 8;
         window.spin2memGo = { kind, cog: want, space: sp, addr: m.addr | 0, n: m.n > 0 ? m.n | 0 : 0, ink: typeof m.ink === 'string' ? m.ink : '', sub: sp !== 'hub' && m.sub && m.sub.nb > 0 ? { b0: m.sub.b0 & 3, nb: m.sub.nb | 0 } : null };      // (v268-pre13: ink - the symbol's colour in the code; the marked value is written in it)
         m = { space: sp, addr: Math.max(0, Math.min(end, top)) }; kept = same;
       }
+      if (rowsQ && mem.want >= ROWS_MIN && mem.want <= ROWS_MAX && !isOpen()) mem.rows = mem.want | 0;      // (v269-pre2: a shut window opens with the rows it was dragged to)
       if (c >= 0 && c <= 7) cog = c;
       if (mem && m) { if (kind === 'hyper') { if (['0', '1', 'ram', 'flash'].includes(String(m.space))) mem.space = String(m.space); } else if (mem.space !== 'ps' && mem.space !== 'sd' && SPACES.includes(m.space)) mem.space = m.space; if (m.addr >= 0) mem.addr = m.addr | 0; if (mem.space === 'hub' && (kind === 'mem' || kind === 'p1mem')) mem.addr &= ~15; }      // (v268-pre8: the hub's top line is always $xxx0 - an address given from outside too, as go() has had it)
       if (kind === 'sd' && window.spin2sd) window.spin2sd.refresh(mem ? mem.addr : 0);
+      if (kind === 'eeprom' && window.spin2eeprom) window.spin2eeprom.refresh({ addr: mem.addr, rows: mem.rows });
       if (!el) build();
       if (mem) memCtl();
       el.hidden = false; front(); save();
@@ -954,8 +969,8 @@ const SysWin = (() => {
         (K.cog ? `<span class="ps-pick">cog <input class="xs-cog" type="text" inputmode="numeric" spellcheck="false" autocomplete="off" value="${cog}" title="Cog 0..7 (the mouse wheel and the up / down keys step it)"><button class="xs-prev" title="Previous cog">◀</button><button class="xs-next" title="Next cog">▶</button></span>` : '') +
         (kind === 'mem' || p1m ? `<span class="sy-mpick"><select class="sy-mspace" title="${p1m ? 'Which memory: the cog\'s registers or hub RAM' : 'Which memory: the cog\'s registers ($000..$1FF), its LUT RAM ($200..$3FF) or hub RAM'}"><option value="cog">registers</option>${p1m ? '' : '<option value="lut">LUT</option>'}<option value="hub">hub</option></select> at <input class="sy-maddr" spellcheck="false" title="${p1m ? 'The first address, in hex (Enter)' : 'The first address, in hex (Enter). With registers or LUT chosen, $200..$3FF is the LUT'}"><button class="sy-mprev" title="The page before${p1m ? '' : ' (from the LUT\'s start: back into the registers)'}">◀</button><button class="sy-mnext" title="The next page${p1m ? '' : ' (from the registers\' end: on into the LUT)'}">▶</button></span>` : '') +
         (kind === 'sd' ? `<span class="sy-mpick">sector <input class="sy-maddr" spellcheck="false" title="The sector (block) shown at the bottom: decimal, or $hex (Enter)"><button class="sy-mprev" title="The sector before">◀</button><button class="sy-mnext" title="The next sector">▶</button></span>` : '') +
-        (kind === 'hyper' ? `<span class="sy-mpick"><select class="sy-mspace" title="Whose memory is shown: chip 1's or chip 2's (as in Chips…, HyperRAM)"><option value="0">chip 1</option><option value="1">chip 2</option></select> at <input class="sy-maddr" spellcheck="false" title="The first address (of bytes), in hex (Enter)"><button class="sy-mprev" title="The 128 bytes before">◀</button><button class="sy-mnext" title="The next 128 bytes">▶</button></span>` : '') +
-        (kind === 'psram' || kind === 'flash' ? `<span class="sy-mpick">at <input class="sy-maddr" spellcheck="false" title="The first address, in hex (Enter)"><button class="sy-mprev" title="The 128 bytes before">◀</button><button class="sy-mnext" title="The next 128 bytes">▶</button></span>` : '') +
+        (kind === 'hyper' ? `<span class="sy-mpick"><select class="sy-mspace" title="Whose memory is shown: chip 1's or chip 2's (as in Chips…, HyperRAM)"><option value="0">chip 1</option><option value="1">chip 2</option></select> at <input class="sy-maddr" spellcheck="false" title="The first address (of bytes), in hex (Enter)"><button class="sy-mprev" title="The page before">◀</button><button class="sy-mnext" title="The next page">▶</button></span>` : '') +
+        (kind === 'psram' || kind === 'flash' || kind === 'eeprom' ? `<span class="sy-mpick">at <input class="sy-maddr" spellcheck="false" title="The first address, in hex (Enter)"><button class="sy-mprev" title="The page before">◀</button><button class="sy-mnext" title="The next page">▶</button></span>` : '') +
         (ST ? `<span class="sy-spanpick">the last <select class="sy-span" title="How many clocks the strip shows">${SPANS.map(n => `<option value="${n}">${n.toLocaleString()}</option>`).join('')}</select> clocks</span>` : '') +
         `<span class="sc-state ps-state"></span>${ST || memQ ? '<button class="sy-q" type="button" aria-pressed="true"></button>' : ''}<button class="x" title="Close">✕</button></div>` +
         (kind === 'usbkbd' ? `<div class="uk-type" tabindex="0" title="Click here, then type: every key you press and let go is pressed and let go on the USB keyboard - letters, Shift, Ctrl, the arrows, the function keys. Click anywhere else to stop."><span class="uk-off">Click here, then type: your keys go to the USB keyboard</span><span class="uk-on">Typing on the USB keyboard · click elsewhere to stop</span></div>` : '') +
@@ -1025,20 +1040,20 @@ const SysWin = (() => {
         cv.addEventListener('mouseleave', () => { hov = null; drawStrip(); });
       }
       if (mem) {
-        const hy = kind === 'hyper', ps = mem.space === 'ps' || hy, sdk = mem.space === 'sd', stp = () => sdk ? 1 : ps ? 128 : mem.space === 'hub' ? 256 : 128;      // (v242-pre6: the hub is 256 bytes a page)
+        const hy = kind === 'hyper', ps = mem.space === 'ps' || hy, sdk = mem.space === 'sd', stp = () => sdk ? 1 : pageOf(ps ? 'ps' : mem.space);      // (v242-pre6: the hub is 256 bytes a page)
         // (v228-pre3) A P2 COG'S REGISTERS AND ITS LUT ARE ONE RUN OF ADDRESSES HERE, $000..$3FF (Kaio, 30 Nov 2026: "In the memory view
         // one can not show the LUT area, it shows only the registers of a cog" - it was under the list that reads "registers",
         // and the address box and the arrows stopped at $1FF): an address of $200 or more typed in is the LUT's, ▶ at the
         // registers' end goes on into the LUT and ◀ at the LUT's start goes back. how: 'typed' | 'step' | undefined (as given)
         const cogRun = () => kind === 'mem' && !p1m && (mem.space === 'cog' || mem.space === 'lut');
         let barSync = null, barBusy = false, goT = 0; el._bar = () => { if (barSync && !barBusy) barSync(); };
-        const topOf = () => sdk ? 62333951 : hy ? (mem.space === 'flash' ? 0x2000000 : 0x1000000) - 128 : ps ? 0x1000000 - 128 : mem.space === 'hub' ? (p1m ? 0x10000 : 0x80000) - 256 : 0x200 - 128;
+        const topOf = () => sdk ? 62333951 : hy ? (mem.space === 'flash' ? 0x2000000 : 0x1000000) - stp() : ps ? (kind === 'eeprom' ? 0x8000 : 0x1000000) - stp() : mem.space === 'hub' ? (p1m ? 0x10000 : 0x80000) - stp() : 0x200 - stp();
         const go = (a, how) => {
           if (how && cogRun()) {
             if (how === 'step' && mem.space === 'lut' && a < 0 && mem.addr > 0) a = 0;
             let abs = how === 'typed' ? (a >= 0x200 ? a : mem.space === 'lut' ? 0x200 + a : a) : (mem.space === 'lut' ? 0x200 : 0) + a;
             abs = Math.max(0, Math.min(0x3FF, abs));
-            if (how === 'step' && mem.space === 'cog' && abs > 0x180 && abs < 0x200 && mem.addr < 0x180) abs = 0x180;      // (the registers' last page before the LUT)
+            if (how === 'step' && mem.space === 'cog' && abs > 0x200 - stp() && abs < 0x200 && mem.addr < 0x200 - stp()) abs = 0x200 - stp();      // (the registers' last page before the LUT)
             mem.space = abs >= 0x200 ? 'lut' : 'cog'; a = abs & 0x1FF;
           }
           const top = topOf(); mem.addr = Math.max(0, Math.min(top, a)); if (mem.space === 'hub') mem.addr &= ~15; if (ps) mem.addr &= ~15; memCtl(); save(); if (!barBusy && barSync) barSync();
@@ -1049,21 +1064,43 @@ const SysWin = (() => {
           // ones are here (if none come in 0.7 s - no run to answer - the window says so as before), and the real P1 is read AT ONCE (memNow), not at its turn.
           if (sdk && window.spin2sd) window.spin2sd.refresh(mem.addr);
           else hold();
+          if (kind === 'eeprom' && window.spin2eeprom) window.spin2eeprom.refresh({ addr: mem.addr, rows: mem.rows });      // (with no run the page asks for it: the EEPROM is there before a Boot)
           watch(); try { if (window.spin2p1dbg && window.spin2p1dbg.memNow) window.spin2p1dbg.memNow(); } catch {} };
         // THE SCROLL BAR at the table's right ("... and then a scroll bar"): its length is the whole space - the hub's 64 KB (512 KB on the P2), a cog's
         // registers (and the LUT after them on the P2) - and its thumb is where the window is. Dragged, the window goes there; the wheel, the arrows and a typed
         // address move the thumb. A scroller of the app's own slim kind with a tall empty inside, read and set by its scrollTop.
         // (v267-pre3) the memory chips' windows have the same bar - flash, PSRAM, HyperRAM / HyperFlash and the SD card (there its length is the card's sectors)
         { const bar = document.createElement('div'); bar.className = 'sy-vbar'; bar.innerHTML = '<div></div>'; bar.title = 'Where this page is in the whole space - drag to move through it'; q('.xs-scene').appendChild(bar); el.classList.add(memQ ? 'has-vbar' : 'has-vbar-in'); let mute = 0;      // (mute: what the bar says for a moment after IT was set is its own doing - a shorter inside moves its thumb by itself - and no drag)
-          const range = () => cogRun() ? 0x380 : topOf(), pos = () => cogRun() ? (mem.space === 'lut' ? 0x200 : 0) + mem.addr : mem.addr;
+          const range = () => cogRun() ? 0x400 - stp() : topOf(), pos = () => cogRun() ? (mem.space === 'lut' ? 0x200 : 0) + mem.addr : mem.addr;
           // (a memory chip's window has more than its bytes - commands, notes, buttons: there the bar stands beside the BYTES ALONE, placed at every drawing)
           const barPlace = () => { if (memQ) return; const t = q('.sy-body > table.sy-mem'), sc = q('.xs-scene'); if (!t || !t.offsetHeight) { bar.style.display = 'none'; return; } const a = t.getBoundingClientRect(), b = sc.getBoundingClientRect(), top = Math.round(a.top - b.top) + 'px', hh = Math.round(a.height) + 'px'; bar.style.display = ''; if (bar.style.top !== top) bar.style.top = top; if (bar.style.height !== hh) bar.style.height = hh; };
           barSync = () => { barPlace(); const h = bar.clientHeight; if (!h) return; const R = range(), total = Math.min(1500000, Math.max(h * 2, Math.round(h * (R + stp()) / stp()))); let set = false; if (bar.firstChild.style.height !== total + 'px') { bar.firstChild.style.height = total + 'px'; set = true; }
             const t = Math.round((total - h) * pos() / R); if (Math.abs(bar.scrollTop - t) > 1) { bar.scrollTop = t; set = true; } if (set) mute = performance.now() + 150; };      // (v267-pre3: the mute only when the bar WAS set - a drawing that left it alone, and a running chip draws many times a second, used to mute the user's own drag)
           bar.addEventListener('scroll', () => { if (performance.now() < mute) { clearTimeout(bar._t); bar._t = setTimeout(() => { if (!barBusy) barSync(); }, 160); return; } const max = bar.scrollHeight - bar.clientHeight; if (max <= 0) return;
-            let a = Math.round(range() * bar.scrollTop / max); if (cogRun()) { if (a > 0x180 && a < 0x200) a = 0x180; mem.space = a >= 0x200 ? 'lut' : 'cog'; a &= 0x1FF; } else if (mem.space === 'hub' || ps) a &= ~15;
+            let a = Math.round(range() * bar.scrollTop / max); if (cogRun()) { if (a > 0x200 - stp() && a < 0x200) a = 0x200 - stp(); mem.space = a >= 0x200 ? 'lut' : 'cog'; a &= 0x1FF; } else if (mem.space === 'hub' || ps) a &= ~15;
             if (a === mem.addr) return; barBusy = true; try { go(a); } finally { barBusy = false; } }); }
         
+        // (v269-pre2; the audit's 13) DRAGGED TALLER, THE WINDOW HAS MORE ROWS. The corner at the lower right is the browser's own grip, as the Scope's and
+        // the Knowledge Base's (style.css: .sy-rowsz - resize: vertical). While it is dragged the window is the height the hand gives it, and it is given
+        // as many rows as that height holds (4 to 64); a third of a second after the hand rests the height is let go, so the window is exactly its rows
+        // again - no band of empty ground under the table. The address stays; at the space's end the view steps back to keep the window full.
+        // mem.want is what the person chose; a screen too short for it gives fewer rows (fitMax) without forgetting it.
+        if (rowsQ) {
+          el.classList.add('sy-rowsz');
+          const setRows = (n, mine) => { n = Math.max(ROWS_MIN, Math.min(ROWS_MAX, n | 0)); if (!mine) mem.want = n; if (n === mem.rows) { if (!mine) save(); return false; } mem.rows = n; go(mem.addr); if (view && !view.error) draw(); return true; };
+          el._rows = n => setRows(n);
+          // one row's height and how many are drawn now (a PSRAM row is a line a chip; the count is of rows of sixteen addresses)
+          const drawn = () => { const t = q('.sy-body table.sy-mem'); if (!t || !view || view.error) return null; const tr = [...t.rows].filter(r => r.cells[0] && r.cells[0].tagName === 'TD'); if (!tr.length) return null;
+            const n = Array.isArray(view.rows) ? view.rows.length : tr.length, h = tr[tr.length - 1].getBoundingClientRect().bottom - tr[0].getBoundingClientRect().top; return n > 0 && h > 0 ? { n, h: h / n } : null; };
+          const need = () => { const cs = getComputedStyle(el), top = el.getBoundingClientRect().top; let bot = 0; for (const c of el.children) { const r = c.getBoundingClientRect(); if (r.height && getComputedStyle(c).position !== 'absolute') bot = Math.max(bot, r.bottom); } return bot - top + el.scrollTop + parseFloat(cs.paddingBottom) + parseFloat(cs.borderBottomWidth); };
+          let snapT = 0;
+          const fit = () => { if (!el.style.height || el.hidden || el.classList.contains('popped')) return; const d = drawn(); if (!d) return;
+            const room = el.getBoundingClientRect().height - need(), n = d.n + (room >= 0 ? Math.floor(room / d.h + 0.05) : -Math.ceil(-room / d.h - 0.05)); setRows(n);
+            clearTimeout(snapT); snapT = setTimeout(() => { if (el.style.height) { el.style.height = ''; if (el._bar) el._bar(); } }, 320); };
+          // a screen too short for the rows asked for: as many as it holds (the window never scrolls its own rows out of sight)
+          el._fitMax = () => { if (el.style.height || el.hidden || el.classList.contains('popped') || el.classList.contains('docked')) return; const over = el.scrollHeight - el.clientHeight; if (over < 2 || mem.rows <= ROWS_MIN) return; const d = drawn(); if (d && d.n === mem.rows) setRows(mem.rows - Math.ceil(over / d.h - 0.05), true); };
+          if (typeof ResizeObserver !== 'undefined') new ResizeObserver(() => { if (el.style.height) fit(); }).observe(el);
+        }
         if ((!ps || hy) && !sdk) q('.sy-mspace').onchange = e => { mem.space = e.target.value; go(mem.addr); };
         // (v260-pre33) AN ADDRESS TYPED IS GONE TO when the field is left, too - Tab, a click elsewhere: it took Enter alone, and otherwise the field went on
         // showing an address the table was not at. What is no address puts the shown one back.
@@ -1120,7 +1157,7 @@ const SysWin = (() => {
           const write = t => { if (!t || !at) return; { const td = cellOf(); if (td) td.textContent = t.toUpperCase().padStart(digits(at.sp), '0'); }      /* (v260-pre31: shown at once - on a real P1 the old value stood there until the next reading came over the wire) */ send({ type: 'memPoke', space: at.sp, cog: cog, addr: at.a, value: parseInt(t, 16) >>> 0, size: at.sp === 'hub' ? 1 : 4 }); };
           // to another location: by d locations (bytes in the hub, longs elsewhere). Off the page: the table scrolls a row
           const move = d => { if (!at) return; const a = at.a + d; if (a < 0 || a >= endOf(at.sp) || noOf(at.sp, a)) { shut(); return; } at.a = a; ed.value = '';
-            const row = perRow(at.sp), page = at.sp === 'hub' ? 256 : 128; while (a < mem.addr) go(mem.addr - row); while (a >= mem.addr + page) go(mem.addr + row);      // (by the window's own address: the new view comes a moment later)
+            const row = perRow(at.sp), page = pageOf(at.sp); while (a < mem.addr) go(mem.addr - row); while (a >= mem.addr + page) go(mem.addr + row);      // (by the window's own address: the new view comes a moment later)
             place(); };
           const open = (sp, a) => { shut(); at = { sp, a }; ed = document.createElement('input'); ed.className = 'sy-edit'; ed.spellcheck = false; ed.maxLength = 64;
             ed.title = 'Type hex over the value: when it is full it is written and the box moves on. Space: write what is typed and move on. Enter: write and close. Esc: close. Backspace on an empty box: back one. Arrows: move.';
@@ -1153,14 +1190,16 @@ const SysWin = (() => {
           // the fine step it used to be, two rows. Every memory window alike: both chips' Memory, the real P1's, the flash, the PSRAM, the HyperRAM, the SD card.
           if (!e.shiftKey) { go(mem.addr + (dn ? stp() : -stp()), 'step'); return; }
           const d = dn ? rowStep() : -rowStep();
-          if (cogRun() && mem.space === 'cog' && dn && mem.addr >= 0x180) { mem.space = 'lut'; go(0); return; }
-          if (cogRun() && mem.space === 'lut' && !dn && mem.addr <= 0) { mem.space = 'cog'; go(0x180); return; }
+          if (cogRun() && mem.space === 'cog' && dn && mem.addr >= 0x200 - stp()) { mem.space = 'lut'; go(0); return; }
+          if (cogRun() && mem.space === 'lut' && !dn && mem.addr <= 0) { mem.space = 'cog'; go(0x200 - stp()); return; }
           go(mem.addr + d); }, { passive: false });
       }
       el.addEventListener('click', e => { const sb = e.target.closest('[data-sd]'); if (sb && window.spin2sd) { e.preventDefault(); const a = sb.dataset.sd, S = window.spin2sd;
           if (a === 'files') S.addFiles(false); else if (a === 'folder') S.addFiles(true); else if (a === 'image') S.loadImage(); else if (a === 'save') S.saveImage(false); else if (a === 'savefull') S.saveImage(true);
           else if (a === 'format') sysAsk('Format the simulated SD card?', 'It becomes an empty FAT32 card: every file on it goes.', 'Format it').then(ok => { if (ok) S.format(); }); else if (a === 'get') S.get(sb.dataset.path); else if (a === 'del') { const pth = sb.dataset.path; sysAsk('Delete ' + pth + ' from the card?', '', 'Delete it').then(ok => { if (ok) S.del(pth); }); } return; }
         { const hb = e.target.closest('[data-hy]'); if (hb && window.spin2hyper) { if (hb.classList.contains('fl-erase')) sysAsk('Erase the whole simulated HyperFlash?', 'Every byte of it becomes $FF.', 'Erase it').then(ok => { if (ok) window.spin2hyper.erase(+hb.dataset.hy); }); else if (hb.dataset.fl === 'load') window.spin2hyper.load(+hb.dataset.hy); else window.spin2hyper.save(false, +hb.dataset.hy); return; } }
+        // (v269-pre3) the EEPROM window's three: Erase asks first, as the flash's does
+        { const eb = e.target.closest('[data-ee]'); if (eb && window.spin2eeprom) { const a = eb.dataset.ee; if (a === 'load') window.spin2eeprom.load(); else if (a === 'save') window.spin2eeprom.save(); else sysAsk('Erase the Virtual P1\'s EEPROM?', 'Every byte of it becomes $FF: no program to boot from.', 'Erase it').then(ok => { if (ok) window.spin2eeprom.erase(); }); return; } }
         { const fb = e.target.closest('.fl-file'); if (fb && window.spin2flash) { const a = fb.dataset.fl; if (a === 'load') window.spin2flash.load(); else window.spin2flash.save(a === 'full'); return; } }
         if (e.target.closest('.fl-erase') && window.spin2flashErase) { sysAsk('Erase the whole simulated flash?', 'Every byte of it becomes $FF.', 'Erase it').then(ok => { if (ok) window.spin2flashErase(); }); return; } const x = e.target.closest('[data-xfr]'); if (x && window.spin2xfr) window.spin2xfr.open(+x.dataset.xfr); });
       const head = q('.vp2-analog-head'); let dx = 0, dy = 0, mv = false;
@@ -1172,7 +1211,7 @@ const SysWin = (() => {
       window.addEventListener('mouseup', () => { mv = false; });
     }
     let edPlace = null;      // (the Memory window's editing box is put on its location again after every draw)
-    function memCtl() { if (!el || !mem) return; if (mem.space === 'sd') { el.querySelector('.sy-maddr').value = String(mem.addr); return; } if (mem.space !== 'ps') el.querySelector('.sy-mspace').value = mem.space; el.querySelector('.sy-maddr').value = '$' + (mem.space === 'lut' ? mem.addr + 0x200 : mem.addr).toString(16).toUpperCase().padStart(kind === 'hyper' ? 7 : mem.space === 'ps' ? 6 : mem.space === 'hub' ? (p1m ? 4 : 5) : 3, '0'); }
+    function memCtl() { if (!el || !mem) return; if (mem.space === 'sd') { el.querySelector('.sy-maddr').value = String(mem.addr); return; } if (mem.space !== 'ps') el.querySelector('.sy-mspace').value = mem.space; el.querySelector('.sy-maddr').value = '$' + (mem.space === 'lut' ? mem.addr + 0x200 : mem.addr).toString(16).toUpperCase().padStart(kind === 'hyper' ? 7 : kind === 'eeprom' ? 4 : mem.space === 'ps' ? 6 : mem.space === 'hub' ? (p1m ? 4 : 5) : 3, '0'); }
     function take(m) { if (!m.view || m.kind !== kind || (K.cog && m.cog !== cog) || !isOpen()) return; msg = m; view = m.view; if (el && el._bar) setTimeout(el._bar, 0); if (!m.stripKeep) strip = m.strip || null; draw(); }      // (stripKeep: the P1 worker makes a strip less often than a view while running)
     function afterLoad() { view = null; strip = null; for (const k in keep) delete keep[k]; if (isOpen()) { draw(); watch(); } }
     // the strip: the columns' clocks along the bottom (counted back from now), the kind's lanes, the clock pointed at
@@ -1211,13 +1250,14 @@ const SysWin = (() => {
       if (!v || v.error) {
         // (lane 4; the walk, FOR-LANE-4 8) A REAL P1 AT A BREAKPOINT IS READ OVER THE WIRE: for the four or five seconds until its first answer the window said
         // "no run" and "Run a program in the Virtual P1 or P2 ..." - of a chip that is being debugged. It says at once that it is reading.
-        let reading = false; if (!v && (K.any || kind === 'p1mem')) { try { reading = !!(window.spin2p1dbg && window.spin2p1dbg.state && window.spin2p1dbg.state()); } catch {} }
+        let reading = false; if (!v && kind === 'eeprom') reading = true; else if (!v && (K.any || kind === 'p1mem')) { try { reading = !!(window.spin2p1dbg && window.spin2p1dbg.state && window.spin2p1dbg.state()); } catch {} }
         STILL.text(stb, v && v.error ? (v.soft ? 'n/a' : 'error') : reading ? 'reading' : 'no run'); STILL.cls(stb, 'sc-state ps-state');
-        { const c = q('.xs-cap'), t = v && v.error ? v.error : reading ? `Reading ${K.cog ? 'cog ' + cog + ': ' : ''}${K.what} from the real P1 \u2026` : `Run a program in the Virtual ${K.any ? 'P1 or P2' : K.p1 ? 'P1' : 'P2'}${K.any ? ' (or debug a real P1)' : ''} to see ${K.cog ? 'cog ' + cog + ': ' : ''}${K.what}.`; if (c.textContent !== t || c.firstElementChild) { c.textContent = t; c._html = undefined; } const pl = /\n/.test(t) ? 'pre-line' : ''; if (c.style.whiteSpace !== pl) c.style.whiteSpace = pl; }      // (v265-pre6: a note that is steps is shown as its lines)
+        { const c = q('.xs-cap'), t = v && v.error ? v.error : reading ? (kind === 'eeprom' ? 'Reading the board\'s EEPROM \u2026' : `Reading ${K.cog ? 'cog ' + cog + ': ' : ''}${K.what} from the real P1 \u2026`) : `Run a program in the Virtual ${K.any ? 'P1 or P2' : K.p1 ? 'P1' : 'P2'}${K.any ? ' (or debug a real P1)' : ''} to see ${K.cog ? 'cog ' + cog + ': ' : ''}${K.what}.`; if (c.textContent !== t || c.firstElementChild) { c.textContent = t; c._html = undefined; } const pl = /\n/.test(t) ? 'pre-line' : ''; if (c.style.whiteSpace !== pl) c.style.whiteSpace = pl; }      // (v265-pre6: a note that is steps is shown as its lines)
         if (kind === 'fifo' && el._fq) { el.classList.remove('fq-wide'); el.style.minHeight = ''; el._fq = null; }      // (no run: the FIFO window's own size again)
         put(q('.sy-body'), ''); put(q('.sy-rows'), ''); put(q('.ps-foot'), ''); if (K.p1) drawStrip(); return;
       }
-      { const t = msg.running ? 'live' : 'paused', c = 'sc-state ps-state ' + t; if (stb.textContent !== t) stb.textContent = t; if (stb.className !== c) stb.className = c; }
+      { const t = v.off || v.none ? 'no run' : msg.running ? 'live' : 'paused', c = 'sc-state ps-state' + (v.off || v.none ? '' : ' ' + t); if (stb.textContent !== t) stb.textContent = t; if (stb.className !== c) stb.className = c; }
+      if (rowsQ && (kind === 'mem' || p1m)) v.show = mem.rows;      // (v269-pre2: drawn with the window's own rows - never more than the view holds)
       if (mem && (kind === 'mem' || p1m) && v.space === 'hub') v.at = mem.addr;      // (the hub's bytes from the window's own address: the thread's 128 longs start a little before it at the top end)
       if (kind === 'hyper' && v && !v.none && mem && (mem.space === 'ram' || mem.space === 'flash')) { mem.space = String(v.chip); memCtl(); }   // (asked for by kind: the chip it found)
       // (lane 4, G "nothing flickers": the size survey, 25 Dec) THE FIFO WINDOW DOES NOT PULSE. A Spin2 program's cog is in hub code one moment (which owns the
@@ -1231,7 +1271,7 @@ const SysWin = (() => {
         if (typeof v.t === 'number') { if (v.t < h.clk) { el.classList.remove('fq-wide'); el.style.minHeight = ''; h.t = -1e9; h.h = 0; } h.clk = v.t; }      // (the clock has gone back: another run - the window's own size until it has a queue)
         if (!idle) { h.cog = v.cog; h.t = now; if (!el.classList.contains('fq-wide')) el.classList.add('fq-wide'); }
         else if (msg.running && h.cog === v.cog && now - h.t < 3000) return; }
-      const r = RENDER[kind](v);
+      const r = RENDER[kind](rowsQ && Array.isArray(v.rows) && v.rows.length > mem.rows ? { ...v, rows: v.rows.slice(0, mem.rows) } : v);      // (v269-pre2: a memory chip's rows are cut at once when its window is made shorter)
       { const c = q('.xs-cap'); if (c.style.whiteSpace) c.style.whiteSpace = ''; }
       put(q('.xs-cap'), r.cap, true);
       if (kind === 'p1exec') { const c = q('.xs-cap'), t = c.textContent; if (c.title !== t) { c.title = t; if (c._obs) c._obs.takeRecords(); } }      // (the hover is ours too: put() is not to take it for another's writing and write the caption whole the next time)      // (lane 4: the P1 Executor's caption is ONE line, cut with dots - the file's name and a wait's words made it two, and the window 18 px taller, as the wait came and went; the whole of it is in its hover)
@@ -1249,6 +1289,7 @@ const SysWin = (() => {
       put(q('.ps-foot'), (typeof v.t === 'number' && isFinite(v.t) ? `clock ${num(v.t)}. ` : '') + (ST || memQ ? `<span class="sy-how">${esc(r.foot)}</span>` : esc(r.foot)), true);      // (lane 4: the foot's clock moves at every report of a running chip - its text alone is written, the sentence after it is left)
       if (kind === 'fifo' && el._fq && el.classList.contains('fq-wide')) { const hh = el.offsetHeight; if (hh > (el._fq.h || 0)) { el._fq.h = hh; el.style.minHeight = `min(${hh}px, calc(100vh - 60px))`; } }
       if (r.w && !el.dataset.userW) { const pad = el.offsetWidth - el.clientWidth + 18; el.style.width = Math.min(window.innerWidth - 32, r.w + pad) + 'px'; }   // (v233-pre29) a window that says how wide its content is
+      if (el._fitMax) el._fitMax();
       if (K.p1) drawStrip();
       // (v241-pre9) ... and a P2 window whose content has just changed its width (the FIFO's queue appearing makes it 820
       // wide): the strip was drawn before that, at the old width, and stayed 260 px short until the next report - for
@@ -1256,7 +1297,7 @@ const SysWin = (() => {
       else { const cv = q('.sy-cv'); if (ST && cv && !cv.parentElement.hidden && Math.max(200, cv.parentElement.clientWidth) !== parseFloat(cv.style.width)) drawStrip(); }
     }
     const stripInfo = () => strip && geom ? { data: strip, from: geom.from, to: geom.to, span: geom.span, cw: geom.cw, x: t => geom.X(t), lanes: geom.lanes.map(l => ({ id: l.id, y: l.y, h: l.h, rows: l.rows, rh: QRH })) } : null;
-    return { kind, open, front, take, afterLoad, isOpen, redraw: () => { if (isOpen() && view) draw(); }, cog: () => cog, span: () => span, mem: () => mem && { ...mem }, strip: stripInfo, view: () => view, el: () => el };
+    return { kind, open, front, take, afterLoad, isOpen, redraw: () => { if (isOpen() && view) draw(); }, cog: () => cog, span: () => span, mem: () => mem && { ...mem }, rows: n => { if (!rowsQ) return null; if (n !== undefined && el && el._rows) el._rows(n); else if (n >= ROWS_MIN && n <= ROWS_MAX) { mem.rows = mem.want = n | 0; save(); } return mem.rows; }, strip: stripInfo, view: () => view, el: () => el };
   }
   // the AI's answer (live_p2 / real_board 'pin_map'): the pins with something to say, the cogs, the notes
   function pinmapBrief(v) {

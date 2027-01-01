@@ -71,7 +71,7 @@ module.exports = async function memtoolChecks(ctx, DIST, check) {
   // the tools are reached from the toolbar with no simulation started (v187)
   const where = await e(() => { const $ = id => document.getElementById(id), vis = el => !!el && el.getClientRects().length > 0; const o = { bar: vis($('vp2')), before: vis($('vp2-fl-rd')) };
     $('tb-boardmem').click(); o.fl = vis($('vp2-fl-rd')) && vis($('vp2-fl-wr')) && vis($('vp2-fl-vf')) && vis($('vp2-fl-pull')) && vis($('vp2-fl-push')); o.ee = vis($('vp2-ee-rd')) && vis($('vp2-ee-wr')) && vis($('vp2-ee-vf')) && vis($('vp2-ee-pull')) && vis($('vp2-ee-push'));
-    o.inSim = !!$('vp2-chips-pop').querySelector('#vp2-fl-rd') || !!$('vp2-eeprom-pop').querySelector('#vp2-ee-rd'); o.w = $('mem-pop').offsetWidth; return o; });
+    o.inSim = !!$('vp2-chips-pop').querySelector('#vp2-fl-rd') || !!$('vp2-eeprom-pop') || !!document.querySelector('#sy-eeprom #vp2-ee-rd'); o.w = $('mem-pop').offsetWidth; return o; });
   check('Board memory: the real boards\' tools open from the toolbar\'s "Board memory..." button with no simulation started (the Virtual P2 bar is not showing) - the P2 flash\'s four buttons and the P1 EEPROM\'s five; they are no longer inside the simulator\'s Chips and EEPROM panels',
     !where.bar && !where.before && where.fl && where.ee && !where.inSim && where.w <= 650, where);
   const out = await e(async () => {

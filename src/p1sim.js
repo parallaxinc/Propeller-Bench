@@ -138,11 +138,21 @@ class P1Eeprom {
   constructor() {
     this.mem = new Uint8Array(32768); this.scl = 1; this.sda = 1; this.low = 0; this.mode = 0; this.bits = 0; this.sr = 0;
     this.addr = 0; this.rbit = 0; this.rbyte = 0; this.ack = 0; this.busyUntil = 0; this.busyClocks = 60000; this.wa = []; this.wd = [];
+    this.log = []; this.rAt = 0; this.rN = 0; this.xfers = 0;      // (v269-pre3: the last transfers, for the EEPROM window - note())
+  }
+  // (v269-pre3; the audit's 21: "An EEPROM window on the Flash window's pattern") what was read and written, newest last: { clk, kind: 'read' | 'write',
+  // addr, n, k }. A transfer that goes on where the one before it of its kind ended is the same row (a driver that reads a byte at a time; a program
+  // written page by page): n grows, k counts the transfers. The last twelve rows are kept.
+  note(clk, kind, addr, n) {
+    if (!(n > 0)) return; this.xfers++; const L = this.log, p = L[L.length - 1];
+    if (p && p.kind === kind && ((p.addr + p.n) & 0x7FFF) === addr && p.n + n <= 32768) { p.n += n; p.k++; p.clk = clk; return; }
+    L.push({ clk, kind, addr, n, k: 1 }); if (L.length > 12) L.shift();
   }
   step(clk, s, d) {
-    if (s && this.scl && this.sda && !d) { this.mode = clk < this.busyUntil ? 0 : 1; this.bits = 0; this.sr = 0; this.low = 0; this.wa = []; this.wd = []; }
+    if (s && this.scl && this.sda && !d) { if (this.mode === 5 && this.rN) { this.note(clk, 'read', this.rAt, this.rN); this.rN = 0; } this.mode = clk < this.busyUntil ? 0 : 1; this.bits = 0; this.sr = 0; this.low = 0; this.wa = []; this.wd = []; }
     else if (s && this.scl && !this.sda && d) {
-      if (this.mode === 4 && this.wa.length) { for (let k = 0; k < this.wa.length; k++) this.mem[this.wa[k]] = this.wd[k]; this.busyUntil = clk + this.busyClocks; }
+      if (this.mode === 4 && this.wa.length) { for (let k = 0; k < this.wa.length; k++) this.mem[this.wa[k]] = this.wd[k]; this.busyUntil = clk + this.busyClocks; this.note(clk, 'write', this.wa[0], this.wa.length); }
+      else if (this.mode === 5 && this.rN) { this.note(clk, 'read', this.rAt, this.rN); this.rN = 0; }
       this.mode = 0; this.low = 0; this.wa = []; this.wd = [];
     } else if (s && !this.scl) {
       if (this.mode >= 1 && this.mode <= 4 && this.bits < 8) { this.sr = ((this.sr << 1) | d) & 255; this.bits++; }
@@ -159,15 +169,15 @@ class P1Eeprom {
           this.low = 1; this.bits = 9;
         } else if (this.bits === 9) {
           this.low = 0; this.bits = 0;
-          if (this.mode === 1) { if (this.sr & 1) { this.mode = 5; this.rbyte = this.mem[this.addr]; this.rbit = 0; this.low = (this.rbyte >> 7 & 1) ? 0 : 1; } else this.mode = 2; }
+          if (this.mode === 1) { if (this.sr & 1) { this.mode = 5; this.rAt = this.addr; this.rN = 0; this.rbyte = this.mem[this.addr]; this.rbit = 0; this.low = (this.rbyte >> 7 & 1) ? 0 : 1; } else this.mode = 2; }
           else if (this.mode === 2) this.mode = 3; else if (this.mode === 3) this.mode = 4;
         }
       } else if (this.mode === 5) {
         this.rbit++;
         if (this.rbit < 8) this.low = (this.rbyte >> (7 - this.rbit) & 1) ? 0 : 1;
-        else if (this.rbit === 8) this.low = 0;
+        else if (this.rbit === 8) { this.low = 0; this.rN++; }      // (a byte is counted when its eight bits are out: the booter acknowledges its last byte too, and the one after it is never clocked)
         else if (this.ack) { this.addr = (this.addr + 1) & 0x7FFF; this.rbyte = this.mem[this.addr]; this.rbit = 0; this.low = (this.rbyte >> 7 & 1) ? 0 : 1; }
-        else { this.mode = 0; this.low = 0; }
+        else { this.note(clk, 'read', this.rAt, this.rN); this.rN = 0; this.mode = 0; this.low = 0; }
       }
     }
     this.scl = s; this.sda = d;

@@ -9674,7 +9674,7 @@ P2.prototype.psEnd = function (d, t) {
 P2.prototype.psView = function (addr, len) {
   const d = this.ps; if (!d) return null;
   this.devRun(d, this.devCap(Number.isFinite(this.now) ? this.now : d.t));
-  const a0 = addr & PS_AMASK & ~15, n = Math.min(512, len || 256), rows = [];
+  const a0 = addr & PS_AMASK & ~15, n = Math.min(1024, len || 256), rows = [];
   for (let a = a0; a < a0 + n; a += 16) rows.push({ a, chips: d.chips.map(c => Array.from({ length: 16 }, (_, j) => c.mem.get(a + j))) });
   const b = d.b && d.b.c[0];
   return { n: d.n, ideal: d.ideal, t: d.t, mhz: this.freq / 1e6, cs: d.csL, chips: d.chips.map(c => ({ qpi: c.qpi, wrap32: c.wrap32 })),
@@ -9839,7 +9839,7 @@ P2.prototype.flEnd = function (d, t) {
 P2.prototype.flView = function (addr, len) {
   const d = this.fl; if (!d) return null;
   const now = Number.isFinite(this.now) ? this.now : d.t; this.devRun(d, this.devCap(now));
-  const a0 = addr & 0xFFFFFF & ~15, n = Math.min(512, len || 256), rows = [];
+  const a0 = addr & 0xFFFFFF & ~15, n = Math.min(1024, len || 256), rows = [];
   for (let a = a0; a < a0 + n; a += 16) rows.push({ a, b: Array.from({ length: 16 }, (_, j) => d.mem.get(a + j)) });
   let used = 0; for (const k of d.mem.pages.keys()) used++;
   return { ideal: d.ideal, t: d.t, mhz: this.freq / 1e6, cs: d.csL, sr: [0, 1, 2].map(i => this.flSr(d, i, now)), wel: d.wel, busy: this.flBusy(d, now), busyWhat: d.busyWhat,
@@ -10196,7 +10196,7 @@ P2.prototype.hyView = function (chip, addr, len) {
   const D = (this.hy || []).filter(Boolean); if (!D.length) return null;
   const now = Number.isFinite(this.now) ? this.now : D[0].t; for (const d of D) this.devRun(d, this.devCap(now));
   const sel = (chip === 'ram' ? this.hr : chip === 'flash' ? this.hf : this.hy[+chip]) || D[0], fl = sel.fl;
-  const size = fl ? HF_BYTES : HY_RAM_BYTES, a0 = ((addr || 0) % size) & ~15, n = Math.min(512, len || 256), rows = [];
+  const size = fl ? HF_BYTES : HY_RAM_BYTES, a0 = ((addr || 0) % size) & ~15, n = Math.min(1024, len || 256), rows = [];
   for (let a = a0; a < a0 + n; a += 16) rows.push({ a, b: Array.from({ length: 16 }, (_, j) => sel.mem.get(a + j)) });
   const bu = d => d.b ? { t0: d.b.t0, st: d.b.st, rd: d.b.rd, addr: d.b.a0, n: d.b.n, edges: d.b.e } : null, wcount = {};
   const log = [].concat(...D.map(d => d.log)).sort((x, y) => x.t0 - y.t0).slice(-60), warns = [].concat(...D.map(d => d.warns.map(w => ({ ...w, slot: d.slot })))).sort((x, y) => x.t - y.t).slice(-60);

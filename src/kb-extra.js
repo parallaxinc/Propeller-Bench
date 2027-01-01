@@ -534,6 +534,14 @@ NOT in your private runs: the DEBUG windows' PC_KEY / PC_MOUSE replies, and the 
   address and, on a Virtual chip, Stop when written, Log when written, Which writes... (the write-watch, v263). Its field reads one character too ("A"). A value that cannot be set flips too and says why. Resting on a box names the variable, the whole
   value of the cog pointed at, and these three. Boxes too long for their line (many cogs, a narrow page) are
   reached with the code's sideways bar.
+- A WINDOW OF MEMORY IS DRAGGED TALLER FOR MORE ROWS (v269): the Memory window opens with 16 rows; drag its lower
+  right corner down and it has as many rows as it is dragged to (4 to 64), kept for the next time. A page - the
+  wheel, the arrows beside the address, the keys - is then what the window shows, and a jump from a name keeps the
+  view while the value is between line 4 and four lines above the last. The same on the Virtual P2, the Virtual P1
+  and a real P1 (there a taller window reads more of the chip at each look). A screen too short for the rows gives
+  as many as it holds. An AI sets it with arrange (window "Memory", h in pixels). The memory in a P2's Flash,
+  PSRAM and HyperRAM windows and in a P1's EEPROM window (8 rows as they open) is dragged the same way; the SD
+  card's window is a whole sector, always.
 - A NAME IN THE PANEL GOES TO THE MEMORY WINDOW (v268), on the three chips alike: a variable's or a pointer's to the
   hub's bytes; in a PASM cog a register's - a DAT label that is in the cog, or one of the cog's own (PAR, OUTA,
   PTRA...) - to THAT COG'S REGISTERS (the row's menu goes there too). What was gone to is marked by a wave of
@@ -2322,7 +2330,12 @@ and real_board { action: step, kind: solve } - count: 0 works the whole line and
 - Terminal: a serial terminal on P31 (RX) / P30 (TX), as a Prop Plug gives a real board - what is typed goes
   into P31 as a real 8N1 waveform at the baud chosen and shows on the trace; Clear empties it.
 - EEPROM...: the board's 32 KB EEPROM (24LC256 on P28 SCL / P29 SDA: what Load EEPROM writes and the P1 boots
-  from) - its bytes, Load image..., Save image..., Erase (all $FF). Load EEPROM, above it in the list, writes the program into
+  from) - A WINDOW, as the P2's Flash is (v269): its title bar with the address field and its arrows, the part's
+  state (ready, being read or written and where, BUSY in its write cycle), its last transfers (READ / WRITE, the
+  address, the bytes; a run of transfers that follow one another is one row), its memory in rows of sixteen bytes
+  from the address (8 rows as it opens; drag the corner for more; the bar at the right is the whole part), and
+  Erase (all $FF, after a question), Load image..., Save image... It shows the kept EEPROM with no run too.
+  Load EEPROM, above it in the list, writes the program into
   it and boots through the ROM's booter; Boot powers on again from it. It is kept in the browser between visits
   (v219), as a real board keeps it: a program that stores settings finds them again after a reload.
 - Breadboard... and Scope...: below. Decode...: adds decoder rows to the trace - serial (a pin, baud), SPI or
@@ -2365,6 +2378,14 @@ and real_board { action: step, kind: solve } - count: 0 works the whole line and
   address and, on a Virtual chip, Stop when written, Log when written, Which writes... (the write-watch, v263). Its field reads one character too ("A"). A value that cannot be set flips too and says why. Resting on a box names the variable, the whole
   value of the cog pointed at, and these three. Boxes too long for their line (many cogs, a narrow page) are
   reached with the code's sideways bar.
+- A WINDOW OF MEMORY IS DRAGGED TALLER FOR MORE ROWS (v269): the Memory window opens with 16 rows; drag its lower
+  right corner down and it has as many rows as it is dragged to (4 to 64), kept for the next time. A page - the
+  wheel, the arrows beside the address, the keys - is then what the window shows, and a jump from a name keeps the
+  view while the value is between line 4 and four lines above the last. The same on the Virtual P2, the Virtual P1
+  and a real P1 (there a taller window reads more of the chip at each look). A screen too short for the rows gives
+  as many as it holds. An AI sets it with arrange (window "Memory", h in pixels). The memory in a P2's Flash,
+  PSRAM and HyperRAM windows and in a P1's EEPROM window (8 rows as they open) is dragged the same way; the SD
+  card's window is a whole sector, always.
 - A NAME IN THE PANEL GOES TO THE MEMORY WINDOW (v268), on the three chips alike: a variable's or a pointer's to the
   hub's bytes; in a PASM cog a register's - a DAT label that is in the cog, or one of the cog's own (PAR, OUTA,
   PTRA...) - to THAT COG'S REGISTERS (the row's menu goes there too). What was gone to is marked by a wave of

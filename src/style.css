@@ -12,6 +12,20 @@
 @font-face { font-family: "Bench UI"; src: url("../fonts/BenchSym-NotoMath.woff2") format("woff2"); font-weight: 400 800; font-display: block; ascent-override: 96.8750%; descent-override: 24.1211%; line-gap-override: 0.0000%; unicode-range: U+2922, U+29C9; }
 @font-face { font-family: "Bench UI"; src: url("../fonts/BenchSym-NotoSymbols.woff2") format("woff2"); font-weight: 400 800; font-display: block; ascent-override: 96.8750%; descent-override: 24.1211%; line-gap-override: 0.0000%; unicode-range: U+2398; }
 @font-face { font-family: "Bench UI"; src: url("../fonts/BenchSym-NotoSymbols2.woff2") format("woff2"); font-weight: 400 800; font-display: block; ascent-override: 96.8750%; descent-override: 24.1211%; line-gap-override: 0.0000%; unicode-range: U+23F8, U+23FB; }
+/* (v269; the interface audit's 42: "545 different colours, 106 of them near-black greys. 20 text sizes ... 21 corner sizes. Three monospace font lists.
+   Name about a dozen colours, five text sizes and three corner sizes as variables. New work uses only those; old rules move over one window at a
+   time.") THE APP'S NAMES. Written in the Dark scheme's colours, as all of this sheet is; the build (tools/app-themes.js) gives each its colour in
+   the other three themes BY THE ROLE IN ITS NAME - --bg-* a surface, --bd-* an edge, --fg-* words and line art - so a name is used only in
+   properties of its role (a border takes a --bd-*, never a --bg-*). NEW WORK USES ONLY THESE (docs/STYLE-GUIDE.md, sections 5 and 6); a rule moved
+   over keeps exactly the values it had. MOVED SO FAR: the window frame (.sc-win) and the one set of controls. */
+:root {
+  --bg-win: #101318; --bg-pop: #161b23; --bg-panel: #1b2029; --bg-field: #0f1217; --bg-btn: #1d2430;
+  --bd-edge: #2f3746; --bd-field: #2d3440; --bd-strong: #3a4150; --bd-hot: #4b6286; --bd-focus: #4b78b8;
+  --fg-text: #d6dbe5; --fg-bright: #e6e9ef; --fg-btn: #c8cdd8; --fg-dim: #969eae; --fg-dimmer: #7d8594; --fg-white: #fff;
+  --fs-xs: 10px; --fs-s: 11px; --fs-m: 12px; --fs-l: 13px; --fs-xl: 15px;
+  --r-ctl: 4px; --r-win: 8px; --r-pill: 9px;
+  --ui: "Bench UI", system-ui, sans-serif; --mono: "Spin2Mono", monospace;
+}
 * { box-sizing: border-box; }
 /* (v232-pre2) THE BROWSER'S OWN PARTS FOLLOW THE THEME - scroll bars, the lists of a select, a plain input: they were the light ones in the dark app (a white bar down the array pane, white lists in Chips and Styles). Chip, 2 Dec 15:25, of a picture of both: "The dark is better." The Light themes say light. */
 html { color-scheme: dark; } html.app-light, html.app-light-contrast { color-scheme: light; }
@@ -562,8 +576,8 @@ body[data-chip="p1"] #vp2-serial::before { content: 'Serial (P30)'; }
 .bb-menu button:hover { background: #2a3342; }
 
 /* the Scope window (src/scope.js) */
-.sc-win { position: fixed; right: 56px; top: 90px; z-index: 40; background: #101318; border: 1px solid #2f3746; border-radius: 8px; padding: 6px 8px 8px;
-  color: #d6dbe5; font: 12px "Bench UI", system-ui, sans-serif; box-shadow: 0 8px 24px rgba(0,0,0,0.5); user-select: none; }
+.sc-win { position: fixed; right: 56px; top: 90px; z-index: 40; background: var(--bg-win); border: 1px solid var(--bd-edge); border-radius: var(--r-win); padding: 6px 8px 8px;
+  color: var(--fg-text); font: var(--fs-m) var(--ui); box-shadow: 0 8px 24px rgba(0,0,0,0.5); user-select: none; }
 .sc-win[hidden] { display: none; }
 .sc-win .vp2-analog-head { display: flex; align-items: center; gap: 8px; font-weight: 600; cursor: move; padding: 0 2px 4px; margin-bottom: 0; }
 .sc-win .sc-state { font-weight: 500; font-size: 11px; padding: 1px 7px; border-radius: 9px; background: #1d2430; color: #aab3c2; }
@@ -865,19 +879,18 @@ body[data-chip="p1"] #vp2-serial::before { content: 'Serial (P30)'; }
 .fq-b.done { border-style: solid; color: #dfe6f0; }
 .fq-b.nx { border-color: #5fe36f; }
 .fq-note { font: 10.5px "Bench UI", system-ui, sans-serif; color: #7f8899; }
-.sy-psram, .sy-flash, .sy-sd { width: auto; min-width: 600px; max-width: 900px; max-height: calc(100vh - 140px); overflow: auto; }
+.sy-psram, .sy-flash, .sy-sd, .sy-eeprom { width: auto; min-width: 600px; max-width: 900px; max-height: calc(100vh - 140px); overflow: auto; }
 .sy-flash .ps-log td, .sy-sd .ps-log td { white-space: normal; word-break: break-word; }
 .sy-psram .ps-modes, .sy-flash .ps-modes { margin-top: 4px; }
 .sy-flash .ps-burst { font: 11px "Spin2Mono", monospace; color: #ffd65c; margin: 2px 0 6px; }
-.sy-flash .ps-log td, .sy-flash .ps-log th { font: 11px "Spin2Mono", monospace; padding: 1px 8px 1px 0; white-space: nowrap; }
+.sy-flash .ps-log td, .sy-flash .ps-log th, .sy-eeprom .ps-log td, .sy-eeprom .ps-log th { font: 11px "Spin2Mono", monospace; padding: 1px 8px 1px 0; white-space: nowrap; }
 .sy-flash .sy-chip.warn { border-color: #ff9a3c; color: #ffb36b; }
 .sy-flash .ps-warns { font: 11px "Bench UI", system-ui, sans-serif; color: #c9b08a; margin-bottom: 6px; }
-.sy-flash .ps-mem td { white-space: nowrap; }
-.sy-flash .fl-erase, .sy-flash .fl-file { margin-left: 8px; font-size: 10px; }
-.sy-flash .fl-file { margin-left: 4px; }
+.sy-flash .ps-mem td, .sy-eeprom .ps-mem td { white-space: nowrap; }
+.sy-flash .fl-erase, .sy-flash .fl-file, .sy-eeprom .fl-erase, .sy-eeprom .fl-file { margin-left: 8px; font-size: 10px; }
+.sy-flash .fl-file, .sy-eeprom .fl-file { margin-left: 4px; }
 .vp2-pop .vp2-files { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 6px; }
 .vp2-pop .vp2-files button { font-size: 11px; }
-#vp2-ee-hex { margin: 6px 0 0; max-height: 260px; overflow: auto; font: 11px "Spin2Mono", monospace; color: #c8cdd8; background: #0f1217; border: 1px solid #2d3440; border-radius: 4px; padding: 4px 6px; white-space: pre; }
 .sy-psram .ps-burst { font: 11px "Spin2Mono", monospace; color: #ffd65c; margin: 2px 0 6px; }
 .sy-psram .ps-log td, .sy-psram .ps-log th { font: 11px "Spin2Mono", monospace; padding: 1px 8px 1px 0; white-space: nowrap; }
 .sy-psram .ps-notes { margin-bottom: 4px; }
@@ -898,7 +911,7 @@ body[data-chip="p1"] #vp2-serial::before { content: 'Serial (P30)'; }
 .sy-usbkbd .ps-modes { margin-top: 4px; }
 .sy-usbkbd .ps-log td, .sy-usbkbd .ps-log th { font: 11px "Spin2Mono", monospace; padding: 1px 8px 1px 0; white-space: nowrap; }
 .sy-usbkbd .ps-warns { font: 11px "Bench UI", system-ui, sans-serif; color: #c9b08a; margin-bottom: 6px; }
-.sy-win.sy-flash, .sy-win.sy-sd { width: 600px; min-width: 0; }   /* (v155: the 16-byte rows are the widest thing; long log lines wrap instead of widening the window) */
+.sy-win.sy-flash, .sy-win.sy-sd, .sy-win.sy-eeprom { width: 600px; min-width: 0; }   /* (v155: the 16-byte rows are the widest thing; long log lines wrap instead of widening the window) */
 .sy-mem { border-collapse: collapse; font: 12px Spin2Mono, monospace; white-space: nowrap; }
 .sy-mem th { color: #7c8494; font-weight: normal; padding: 0 5px; text-align: left; }
 .sy-mem td { padding: 1px 5px; color: #c9d1dc; cursor: default; }
@@ -1838,6 +1851,10 @@ html.app-light .dg-gpop { color: #20307a; } html.app-light .dg-gpop .dg-w.on { b
 .has-vbar .xs-scene { display: grid; grid-template-columns: minmax(0, 1fr) 12px; column-gap: 4px; }
 .has-vbar .xs-scene > .xs-cap { grid-column: 1 / 3; }
 .sy-vbar { contain: size; overflow-x: hidden; overflow-y: scroll; }
+/* (v269-pre2; the audit's 13) a window that is rows of memory is dragged taller for more rows: the browser's own grip at its lower right corner, as the
+   Scope's - the window then takes the height of its rows (src/syswin.js). Not in a window of its own (detached): there the browser's window is the frame. */
+.sy-win.sy-rowsz { resize: vertical; }
+.sy-win.sy-rowsz.popped { resize: none; }
 .has-vbar-in .xs-scene { position: relative; }      /* (v267-pre3: a memory chip's window - the bar beside the bytes alone, placed by syswin.js) */
 .has-vbar-in .sy-vbar { position: absolute; right: 0; width: 12px; }
 .has-vbar-in .sy-body > table.sy-mem { margin-right: 18px; }
@@ -1870,14 +1887,14 @@ html.app-light .dg-gpop { color: #20307a; } html.app-light .dg-gpop .dg-w.on { b
 /* (v260-pre21) ONE SET OF CONTROLS AND ONE SCROLL BAR - the interface audit's findings 1-9 and 52. Before this each kind of window styled its own buttons and
    fields, and a control anywhere else was the browser's (the grey square buttons of Chips..., Boot from... and Board memory...; 13.3 px Arial drop-downs beside
    11 px ones; the title bars' "at $000" field). :where() gives these rules no weight, so a window's own rule for a special control still wins. */
-:where(.sc-win, .vp2-analog, .vp2-pop) :where(button) { background: #1d2430; border: 1px solid #2f3746; color: #c8cdd8; border-radius: 4px; font: 11px "Bench UI", system-ui, sans-serif; padding: 2px 8px; cursor: pointer; }
-:where(.sc-win, .vp2-analog, .vp2-pop) :where(button):hover { color: #fff; border-color: #4b6286; }
+:where(.sc-win, .vp2-analog, .vp2-pop) :where(button) { background: var(--bg-btn); border: 1px solid var(--bd-edge); color: var(--fg-btn); border-radius: var(--r-ctl); font: var(--fs-s) var(--ui); padding: 2px 8px; cursor: pointer; }
+:where(.sc-win, .vp2-analog, .vp2-pop) :where(button):hover { color: var(--fg-white); border-color: var(--bd-hot); }
 :where(.sc-win, .vp2-analog, .vp2-pop) :where(button):disabled { opacity: .45; cursor: default; }
-:where(.sc-win, .vp2-analog, .vp2-pop) :where(select) { background: #0f1217; color: #e6e9ef; border: 1px solid #2d3440; border-radius: 4px; padding: 1px 3px; font: 11px "Bench UI", system-ui, sans-serif; height: 20px; }
-:where(.sc-win, .vp2-analog, .vp2-pop) :where(input:not([type=checkbox], [type=radio], [type=range], [type=file], [type=color], [type=button])) { background: #0f1217; color: #e6e9ef; border: 1px solid #2d3440; border-radius: 4px; padding: 1px 4px; font: 12px "Spin2Mono", monospace; height: 20px; }
-:where(.sc-win, .vp2-analog, .vp2-pop) :where(select, input):focus-visible { outline: 1px solid #4b78b8; outline-offset: 0; }
+:where(.sc-win, .vp2-analog, .vp2-pop) :where(select) { background: var(--bg-field); color: var(--fg-bright); border: 1px solid var(--bd-field); border-radius: var(--r-ctl); padding: 1px 3px; font: var(--fs-s) var(--ui); height: 20px; }
+:where(.sc-win, .vp2-analog, .vp2-pop) :where(input:not([type=checkbox], [type=radio], [type=range], [type=file], [type=color], [type=button])) { background: var(--bg-field); color: var(--fg-bright); border: 1px solid var(--bd-field); border-radius: var(--r-ctl); padding: 1px 4px; font: var(--fs-m) var(--mono); height: 20px; }
+:where(.sc-win, .vp2-analog, .vp2-pop) :where(select, input):focus-visible { outline: 1px solid var(--bd-focus); outline-offset: 0; }
 :where(.sc-win, .vp2-analog, .vp2-pop) :where(select, input):disabled { opacity: .5; }
-#vp2-clock-n { background: #0f1217; color: #e6e9ef; border: 1px solid #2d3440; border-radius: 4px; padding: 1px 4px; font: 12px "Spin2Mono", monospace; height: 20px; }      /* (the bottom bar's one bare field, the same) */
+#vp2-clock-n { background: var(--bg-field); color: var(--fg-bright); border: 1px solid var(--bd-field); border-radius: var(--r-ctl); padding: 1px 4px; font: var(--fs-m) var(--mono); height: 20px; }      /* (the bottom bar's one bare field, the same) */
 /* (finding 5) one meaning a colour: green runs, amber is paused - as RUNNING and PAUSED in the bar. The chip and add-on windows had them the other way round. */
 .sc-win .sc-state.live { background: #1f4d2e; color: #9ff0b8; }
 .sc-win .sc-state.paused { background: #4a3d16; color: #f5d98a; }
@@ -1891,13 +1908,13 @@ html.app-light, html.app-light-contrast { --sb-thumb: #b4bcc8; --sb-thumb-hot: #
 @supports not selector(::-webkit-scrollbar) { * { scrollbar-width: thin; scrollbar-color: var(--sb-thumb) transparent; } }
 /* (findings 8, 9) a bar at a list's or a window's own edge is 8 px and lives where the right padding was, its room always kept: the buttons of the Tools list and
    the drawings of a chip window are the same width with the bar and without it, so no sideways bar comes for a few pixels. */
-.vp2-tools, .ps-win, .sy-psram, .sy-flash, .sy-sd, .sy-win.sy-usbkbd, .ao-win { scrollbar-gutter: stable; overflow-x: hidden; }
+.vp2-tools, .ps-win, .sy-psram, .sy-flash, .sy-sd, .sy-eeprom, .sy-win.sy-usbkbd, .ao-win { scrollbar-gutter: stable; overflow-x: hidden; }
 .vp2-tools { padding-right: 0; }
 .ps-win, .ao-win { padding-right: 0; }
 .vp2-tools::-webkit-scrollbar, .ps-win::-webkit-scrollbar, .ao-win::-webkit-scrollbar { width: 8px; }
 .vp2-tools::-webkit-scrollbar-thumb, .ps-win::-webkit-scrollbar-thumb, .ao-win::-webkit-scrollbar-thumb { border-width: 2px; border-radius: 4px; }
 /* (finding 52) a window that scrolls keeps its title bar: only what is under it moves. */
-.ps-win > .vp2-analog-head, .ao-win > .vp2-analog-head { position: sticky; top: -6px; margin-top: -6px; padding-top: 6px; z-index: 6; background: #101318; }
+.ps-win > .vp2-analog-head, .ao-win > .vp2-analog-head { position: sticky; top: -6px; margin-top: -6px; padding-top: 6px; z-index: 6; background: var(--bg-win); }
 
 /* (v260-pre22) THE INTERFACE AUDIT'S BATCH 2. (11) A TITLE BAR IS ONE LINE: its words never break, and a window is at least as
    wide as its bar. (43) What pulses without end stands still under the system's "reduce motion". */
@@ -2281,7 +2298,7 @@ html.app-light .dbg-panel td.h, html.app-light .dbg-panel h4, html.app-light-con
 .vp2-analog-head > button.x:hover, .vp2-analog-head .dock-btn:hover, .vp2-analog-head .dock-mv:hover:not(:disabled) { background: #232a36; color: #e6e9ef; }
 /* the buttons of the chip windows and the instruments: the one set's button is 18 px high (11 px words, 2 px of padding); here it is 20, as its drop-downs
    and fields are - the cog's and the pin's arrows, Scene / Details, + Trace, the pop-ups' Add */
-:where(.sy-win, .ps-win, #sc-win, .vp2-decode, .vp2-monwin, #vp2-eeprom-pop, .dbgwin) :where(button) { min-height: 20px; }
+:where(.sy-win, .ps-win, #sc-win, .vp2-decode, .vp2-monwin, .dbgwin) :where(button) { min-height: 20px; }
 .xs-look .xs-tabs button { min-height: 20px; }
 /* the Scope: a trace's list button is as wide as it is high; a trace's check box is pressed anywhere on its 20 px label */
 .sc-win .sc-pick { min-width: 20px; padding: 0; }

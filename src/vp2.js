@@ -1190,13 +1190,22 @@ function setupVirtualP2({ ed, build, $, displays }) {
     if (d.loaded) build.setStatus(`EEPROM: image loaded - ${Math.min(d.loaded, 32768).toLocaleString()} bytes${d.loaded > 32768 ? ' (the file is longer than the 32 KB EEPROM: the rest was left out)' : ''}`, 'ok');
     if (d.save) { sdSave(b, 'eeprom.bin'); build.setStatus('EEPROM: 32,768 bytes saved', 'ok'); }
     if (eeWant) { const f = eeWant; eeWant = null; f(b); }
-    if (d.loaded && window.spin2eeprom.show && !$('vp2-eeprom-pop').hidden) setTimeout(window.spin2eeprom.show, 0);      // (the open panel follows)
+    // (v269-pre3; the audit's 21) the EEPROM is a window now (src/p1win.js eeHtml, kind 'eeprom'): what it asked for is given to it, and after an
+    // image was loaded or the part erased the open window is read again
+    if (d.view) sysWin.take({ kind: 'eeprom', cog: 0, view: d.view, running: false });
+    if (d.loaded && sysWin.isOpen('eeprom')) setTimeout(() => window.spin2eeprom.refresh(), 0);
   }
   window.spin2eeprom = {
     save: () => eePost({ type: 'eeprom', save: true }),
     load: () => sdPick({ accept: '.bin,.eeprom,.binary,*' }, async list => { const f = list[0]; if (f) eePost({ type: 'eeprom', bytes: await f.arrayBuffer() }); }),
     put: bytes => eePost({ type: 'eeprom', bytes: bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) }),
     read: () => new Promise(res => { eeWant = res; if (!eePost({ type: 'eeprom' })) { eeWant = null; res(null); } }),
+    erase: () => { const ok = window.spin2eeprom.put(new Uint8Array(32768).fill(0xFF)); if (ok) setTimeout(() => build.setStatus('EEPROM erased: every byte $FF', 'ok'), 150); return ok; },      // (v219: it is kept between visits - a way back to an empty one)
+    // (v269-pre3) the EEPROM window's view: while a Virtual P1 run lives the run's own reports carry it (the window's watch); with no run the board's
+    // kept EEPROM is asked for here - it is there to look at before a Boot; under a Virtual P2 run the window says why it shows nothing
+    refresh: m => { if (!m) { const w = sysWin.watching().find(x => x.kind === 'eeprom'); m = w && w.mem ? { addr: w.mem.addr, rows: w.mem.rows } : { addr: 0, rows: 8 }; }
+      if (workerKind === 'p1' && worker && st && !st.halted) { worker.postMessage({ type: 'sysState', watch: sysWin.watching() }); return true; }
+      if (!eePost({ type: 'eeprom', view: { addr: m.addr | 0, rows: m.rows | 0 } })) { sysWin.take({ kind: 'eeprom', cog: 0, view: { kind: 'eeprom', none: true }, running: false }); return false; } return true; },
   };
   // the SD card (v153): what is on it is managed here with or without a run; the worker keeps the card
   try { const v = localStorage.getItem('spin2.sd'); if (v === 'real' || v === 'ideal') $('vp2-sdn').value = v; } catch {}
@@ -1405,25 +1414,8 @@ function setupVirtualP2({ ed, build, $, displays }) {
     $('vp2-fl-pull').addEventListener('click', () => go(async m => { const r = await m.p2Read(+$('vp2-fl-size').value, say);
       window.spin2flash.put(r.bytes); say(`The board's first ${r.bytes.length.toLocaleString()} bytes are now the simulated flash` + tail(r)); }));
   }
-  { const btn = $('vp2-eeprom'), pop = $('vp2-eeprom-pop');
-    const hex = b => { const out = []; let gap = 0;
-      for (let a = 0; a < b.length; a += 16) { const r = b.subarray(a, a + 16); if (r.every(x => x === 0xFF)) { gap++; continue; }
-        if (gap) { out.push(`      … ${(gap * 16).toLocaleString()} bytes of $FF`); gap = 0; }
-        out.push(a.toString(16).toUpperCase().padStart(4, '0') + '  ' + [...r].map(x => x.toString(16).toUpperCase().padStart(2, '0')).join(' ') + '  ' + [...r].map(x => x >= 32 && x < 127 ? String.fromCharCode(x) : '.').join('')); }
-      if (gap) out.push(`      … ${(gap * 16).toLocaleString()} bytes of $FF`);
-      return out.join('\n'); };
-    const show = async () => { const b = await window.spin2eeprom.read(); if (!b) { $('vp2-ee-hex').textContent = '(a Virtual P2 run is going: stop it to look at the P1 board\'s EEPROM)'; return; }
-      let used = 0; for (const x of b) if (x !== 0xFF) used++;
-      $('vp2-ee-info').textContent = used ? `${used.toLocaleString()} of 32,768 bytes are not $FF` : 'empty (all $FF)'; $('vp2-ee-hex').textContent = used ? hex(b) : ''; };
-    const place = () => { const r = btn.getBoundingClientRect(); pop.style.left = Math.max(4, Math.min(window.innerWidth - pop.offsetWidth - 4, r.left)) + 'px'; pop.style.top = (r.bottom + 4) + 'px'; };
-    const keys = panelKeys(btn, pop);
-    btn.addEventListener('click', e => { e.stopPropagation(); pop.hidden = !pop.hidden; if (!pop.hidden) { place(); show(); keys.in(); } });
-    document.addEventListener('mousedown', e => { if (!pop.hidden && !pop.contains(e.target) && e.target !== btn) pop.hidden = true; });
-    document.addEventListener('keydown', keys.esc);
-    $('vp2-ee-load').addEventListener('click', () => window.spin2eeprom.load());
-    $('vp2-ee-save').addEventListener('click', () => window.spin2eeprom.save());
-    $('vp2-ee-erase').addEventListener('click', () => { window.spin2eeprom.put(new Uint8Array(32768).fill(0xFF)); setTimeout(() => build.setStatus('EEPROM erased: every byte $FF', 'ok'), 150); });      // (v219: it is kept between visits now - a way back to an empty one)
-    window.spin2eeprom.show = show;
+  // (v269-pre3: the Virtual P1's EEPROM pop-up that stood here - a caption, three buttons and a dump under the Tools button - is the EEPROM window now)
+  {
     // a real P1's EEPROM (v183): the downloader's serial port and the helper (download.js mem, memtool.js)
     { const info = $('vp2-ee-real-info'), say = (t, bad) => { info.textContent = t; info.classList.toggle('err', !!bad); };
       const H = n => '$' + n.toString(16).toUpperCase().padStart(4, '0'), secs = ms => (ms / 1000).toFixed(1) + ' s';

@@ -76,7 +76,21 @@ A NEW KIND OF CONTAINER IS ADDED TO THAT LIST. It is never given button or field
 - Every window can be detached (src/popout.js). For any change to it or to a window's size:
   xvfb-run -a -s "-screen 0 2560x1440x24" node tests/popout-real.js, also DSF=1.25 and 1.5, WITH A PROGRAM STOPPED.
 - The foot of a window (.ps-foot) is 11px dim text: what it is, in a few words.
+- A WINDOW THAT IS ROWS OF ONE THING IS DRAGGED TALLER FOR MORE ROWS (the audit's 13, v269): the Memory window, and the
+  memory in the Flash, PSRAM and HyperRAM windows. The grip is the browser's own at the lower right corner (resize:
+  vertical - class sy-rowsz), as the Scope's. The window is never left at the height the hand gave it: it takes as many
+  rows as that height holds and is then exactly its rows again - no band of empty ground. The count is kept with the
+  window's place. EVERYTHING THAT WAS A NUMBER OF ROWS FOLLOWS IT: a page of the wheel, the arrows and the keys; the
+  scroll bar's thumb; where a jump keeps the view; how much is read. A screen too short for the count gives as many
+  rows as it holds, without forgetting what was chosen. A window whose content is one fixed unit (the SD card's
+  sector, a chip window's diagram) is not resized.
 - A paragraph on how to read a drawing folds behind the title bar's "?" (open the first time, remembered).
+- A THING THAT IS LOOKED AT FOR MORE THAN A MOMENT IS A WINDOW, NOT A POP-UP (the audit's 21, v269): the P1 board's
+  EEPROM was a pop-up under its button - no title bar, no way to move or close it, an empty box when the part was
+  empty - while the P2's flash had a window. The same kind of thing on the two chips is the same kind of window: a
+  memory part's is the Flash window's pattern (the part and its bus in the caption, what it is doing, its last
+  transfers, its memory in rows with the address field and the bar, its files' buttons in the memory's head, the
+  part's facts, the foot). A pop-up is for choosing or setting something and leaving.
 - The DEBUG displays (.dbgwin) keep their filled title bar: they are the program's own windows. Corners 8px and a
   600 title as every window. A display is as wide as its picture: a longer title is cut with dots (whole in its
   hover) - no strip of the window's ground beside the picture.
@@ -108,6 +122,10 @@ Chip's rule, and the one most often broken: FIELDS THAT MOVE ARE WRONG.
 - Setup and live, running and stopped: the same size where it can be. Nothing jumps at Run.
 - NO DEAD SPACE: no empty band in a window. If a place is empty until something happens, put one quiet line there
   that says what will come (see "empty places" below).
+- AN ANIMATION DRAWS WHAT THE MACHINE CAN DRAW (Chip, 31 Dec 2026, of the Fly trail: "Is there a way to scale the density of trail
+  images, so that slow machines don't bog down and stall the user?"). Anything drawn anew at every frame counts what it draws by
+  what is seen (the trail: fewer pictures of the name where it is drawn large), times itself, and thins itself when it costs more
+  than a few ms of a frame - and fills in again when the machine keeps up (src/project.js TRAIL). A flourish never stalls the hand.
 - Motion: 0.12s for a hover or a divider, about 1.1s for a pulse. Anything that loops without end stops under
   prefers-reduced-motion. A thing that slides (the app map's bar, Fly, Solve's room) goes at once with Fly off.
 
@@ -137,6 +155,27 @@ High contrast, Light, Light high contrast - from every colour, by its role (word
   in the colours it is to have.
 - A picture - the editor, an instrument's screen, an LED, a trace - draws its own colours and stays as it is in
   every theme. A form follows the theme.
+- THE NAMES (the audit's 42, v269). The palette, the text sizes and the corners have names - a `:root` block at the head of
+  src/style.css. NEW WORK WRITES ONLY THE NAMES: `color: var(--fg-text)`, `font: var(--fs-s) var(--ui)`,
+  `border-radius: var(--r-ctl)` - never a colour, a size or a corner as a number. Old rules move over a window at a time and
+  keep exactly the values they had (moved so far: the frame .sc-win and the one set of controls).
+  A COLOUR'S NAME SAYS ITS ROLE, and the build gives it its colour in the other three themes by that role: `--fg-*` words and
+  line art, `--bd-*` an edge, `--bg-*` a surface. SO A NAME IS USED ONLY IN PROPERTIES OF ITS ROLE - a border takes a
+  `--bd-*`, never a `--bg-*`, even where the two are the same colour in the Dark scheme (tests/css-names-checks.js holds it).
+  If a colour is needed in a second role, it gets a second name.
+
+| name | dark | what |
+|------|------|------|
+| --bg-win, --bg-pop, --bg-panel | #101318, #161b23, #1b2029 | a window's ground, a pop-up's, a panel's |
+| --bg-field, --bg-btn | #0f1217, #1d2430 | a field's or drop-down's ground, a button's |
+| --bd-edge, --bd-field, --bd-strong | #2f3746, #2d3440, #3a4150 | an edge, a field's, a strong one |
+| --bd-hot, --bd-focus | #4b6286, #4b78b8 | a button's edge under the mouse, the focus mark |
+| --fg-text, --fg-bright, --fg-btn, --fg-white | #d6dbe5, #e6e9ef, #c8cdd8, #fff | text, bright text and a field's, a button's words, a value that is THE point |
+| --fg-dim, --fg-dimmer | #969eae, #7d8594 | quiet text, a note |
+| --fs-xs, --fs-s, --fs-m, --fs-l, --fs-xl | 10, 11, 12, 13, 15 px | the five text sizes |
+| --r-ctl, --r-win, --r-pill | 4, 8, 9 px | a control's corner, a window's or pop-up's, a chip's |
+| --ui, --mono | "Bench UI", system-ui / "Spin2Mono" | the two font lists |
+
 - THE PALETTE. Use these; do not add a near-copy of one (the audit found 545 colours, 106 near-black greys):
 
 | what                         | dark value                                   |
@@ -238,8 +277,8 @@ Chip, 23 Dec: "There were probably several places where this was going on. Did y
   click on adjacent variables. It will also let me see if the variable is above or below the previous memory
   range shown."
   - A list or table that is taken to an item does not put the item first. If the item is already comfortably in
-    view (the Memory window: its lines 4 to 12 of 16) nothing moves; above that it is brought to the upper mark
-    (line 4), below it to the lower (line 12); with nothing to keep, to the middle (line 8). The two ends of what
+    view (the Memory window: its lines 4 to 12 of 16 - with R rows, line 4 to line R - 4) nothing moves; above that it
+    is brought to the upper mark (line 4), below it to the lower (line R - 4); with nothing to keep, to the middle. The two ends of what
     is shown stop the view. A table of bytes begins its lines on round addresses ($xxx0).
   - The jump does not blank what it moves: the old content stands until the new is there (Chip, 31 Dec: "The whole
     memory display flickers when I select a different variable.").

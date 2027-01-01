@@ -1331,22 +1331,27 @@ let cscWatchL = [], cscSentAt = 0;
 let sysWatchL = [], sysSentAt = 0;
 const SYS_KINDS = new Set(['fifo', 'events', 'cordic', 'hub', 'exec', 'mem', 'psram', 'flash', 'sd', 'usbkbd', 'hyper', 'pinmap', 'addons']);
 function sysWatchOf(list) { return (Array.isArray(list) ? list : []).filter(e => e && SYS_KINDS.has(e.kind)).map(e => ({ kind: e.kind, cog: e.cog >= 0 && e.cog <= 7 ? e.cog | 0 : 0, span: Math.max(8, Math.min(4096, (e.span | 0) || 256)),
-  mem: (e.kind === 'mem' || e.kind === 'psram' || e.kind === 'flash' || e.kind === 'sd' || e.kind === 'hyper') && e.mem ? { space: ['cog', 'lut', 'hub'].includes(e.mem.space) || (e.kind === 'hyper' && ['0', '1', 'ram', 'flash'].includes(String(e.mem.space))) ? e.mem.space : 'cog', addr: Math.max(0, (e.mem.addr | 0)) } : null })); }
+  mem: (e.kind === 'mem' || e.kind === 'psram' || e.kind === 'flash' || e.kind === 'sd' || e.kind === 'hyper') && e.mem ? { space: ['cog', 'lut', 'hub'].includes(e.mem.space) || (e.kind === 'hyper' && ['0', '1', 'ram', 'flash'].includes(String(e.mem.space))) ? e.mem.space : 'cog', addr: Math.max(0, (e.mem.addr | 0)), rows: memRows(e.mem.rows, e.kind === 'mem' ? 16 : 8) } : null })); }
 // the Memory window (v146): 128 longs of a cog's registers (inside the DEBUG interrupt, the live ones), its LUT, or hub
 // RAM from an address, with where its PC and PTRA / PTRB point
+// (v269-pre2: the audit's 13 - "A Memory window always shows 16 rows, however big the screen. Let the windows that are rows of memory be dragged taller
+// for more rows.") A WINDOW OF MEMORY SAYS HOW MANY ROWS IT HAS (mem.rows; 4 .. 64, sixteen - the chips' windows eight - where it says nothing):
+// a Memory window's view is rows x 8 longs (a cog's registers or its LUT: eight a row; the hub: twice what is shown, as it has always been read),
+// a memory chip's rows x 16 bytes.
+const memRows = (r, usual) => r >= 4 && r <= 64 ? r | 0 : usual;
 function memView(e) {
-  const c = p2.cogs[e.cog], sp = e.mem ? e.mem.space : 'cog', hub = sp === 'hub';
-  const top = hub ? 0x80000 - 512 : 0x200 - 128, addr = Math.min(top, hub ? (e.mem.addr & ~3) : e.mem.addr & 0x1FF);
+  const c = p2.cogs[e.cog], sp = e.mem ? e.mem.space : 'cog', hub = sp === 'hub', rows = memRows(e.mem && e.mem.rows, 16), n = rows * 8;
+  const top = hub ? 0x80000 - n * 4 : 0x200 - n, addr = Math.min(top, hub ? (e.mem.addr & ~3) : e.mem.addr & 0x1FF);
   const longs = [];
-  for (let i = 0; i < 128; i++) longs.push((hub ? p2.rdL(addr + i * 4) : sp === 'lut' ? c.lut[addr + i] : c.reg[addr + i]) >>> 0);
-  if (sp === 'cog') { const p = pendOf(c); if (p && p.r >= addr && p.r < addr + 128) longs[p.r - addr] = p.v >>> 0; }      // (v228-pre3: a hub read done but not written yet)
+  for (let i = 0; i < n; i++) longs.push((hub ? p2.rdL(addr + i * 4) : sp === 'lut' ? c.lut[addr + i] : c.reg[addr + i]) >>> 0);
+  if (sp === 'cog') { const p = pendOf(c); if (p && p.r >= addr && p.r < addr + n) longs[p.r - addr] = p.v >>> 0; }      // (v228-pre3: a hub read done but not written yet)
   // (v268-pre5; Chip, 30 Dec 2026: "On the virtual P2, the pointers would all be longs, except "bytecode", which would always point to a byte." "For
   // Spin2, only, of course.") A SPIN2 COG'S FIVE POINTERS, the ones the debugger's panel links (debugState): PBASE, VBASE, DBASE and PTRA (the stack's
   // top) point to longs, "bytecode" to the byte of the statement the cog is at. A cog is a Spin2 cog here by the panel's own test - it is at a Spin2
   // statement of the program's map - so a PASM cog (and one running its own XBYTE engine) has none and keeps its raw PTRA / PTRB marks.
   const L = hub && c.running && map ? hereOf(c) : null, R = p2.userRegs(c);
   const ptrs = L && L.kind === 'spin' && typeof L.addr === 'number' ? { PBASE: R[PBASE] & 0xFFFFF, bytecode: L.addr & 0xFFFFF, VBASE: R[VBASE] & 0xFFFFF, DBASE: R[DBASE] & 0xFFFFF, PTRA: R[0x1F8] & 0xFFFFF } : null;
-  return { kind: 'mem', t: p2.now, cog: e.cog, space: sp, addr, longs, running: !!c.running, pc: c.pc, inDebug: !!c.inDebug, ptra: c.reg[0x1F8] >>> 0, ptrb: c.reg[0x1F9] >>> 0, ptrs };
+  return { kind: 'mem', t: p2.now, cog: e.cog, space: sp, addr, rows, longs, running: !!c.running, pc: c.pc, inDebug: !!c.inDebug, ptra: c.reg[0x1F8] >>> 0, ptrb: c.reg[0x1F9] >>> 0, ptrs };
 }
 // the Pin map (v233): each cog's DIR and OUT (with what its streamer drives), where it is, each pin's level and smart mode
 function pinmapView() {
@@ -1363,7 +1368,7 @@ function sysSend(force) {
   for (const e of sysWatchL) {
     let view = null, strip = null;
     // (strip: the last e.span clocks of the subsystem, a column a clock - p2.sysSpan; null for a kind that has none yet)
-    try { if (e.kind === 'addons') view = { kind: 'addons', t: Math.floor(p2.now), cog: 0, chip: 'p2', secs: p2.seconds(), list: p2.addonsNow() }; else if (e.kind === 'pinmap') view = pinmapView(); else if (e.kind === 'mem') view = memView(e); else if (e.kind === 'sd') view = sdView(e.mem ? e.mem.addr : 0); else if (e.kind === 'usbkbd') view = p2.uk ? { kind: 'usbkbd', t: Math.floor(p2.now), freq: p2.freq, ...p2.ukState() } : { kind: 'usbkbd', none: true, t: Math.floor(p2.now) }; else if (e.kind === 'hyper') view = p2.hy && p2.hy.some(Boolean) ? { kind: 'hyper', ...p2.hyView(e.mem ? e.mem.space : 0, e.mem ? e.mem.addr : 0, 128) } : { kind: 'hyper', none: true, t: p2.now }; else if (e.kind === 'flash') view = p2.fl ? { kind: 'flash', ...p2.flView(e.mem ? e.mem.addr : 0, 128) } : { kind: 'flash', none: true, t: p2.now }; else if (e.kind === 'psram') view = p2.ps ? { kind: 'psram', ...p2.psView(e.mem ? e.mem.addr : 0, 128) } : { kind: 'psram', none: true, t: p2.now }; else { view = p2.sysView(e.kind, e.cog); strip = p2.sysSpan(e.kind, e.cog, p2.now, e.span); } } catch (err) { view = { error: String(err && err.message || err) }; }
+    try { if (e.kind === 'addons') view = { kind: 'addons', t: Math.floor(p2.now), cog: 0, chip: 'p2', secs: p2.seconds(), list: p2.addonsNow() }; else if (e.kind === 'pinmap') view = pinmapView(); else if (e.kind === 'mem') view = memView(e); else if (e.kind === 'sd') view = sdView(e.mem ? e.mem.addr : 0); else if (e.kind === 'usbkbd') view = p2.uk ? { kind: 'usbkbd', t: Math.floor(p2.now), freq: p2.freq, ...p2.ukState() } : { kind: 'usbkbd', none: true, t: Math.floor(p2.now) }; else if (e.kind === 'hyper') view = p2.hy && p2.hy.some(Boolean) ? { kind: 'hyper', ...p2.hyView(e.mem ? e.mem.space : 0, e.mem ? e.mem.addr : 0, memRows(e.mem && e.mem.rows, 8) * 16) } : { kind: 'hyper', none: true, t: p2.now }; else if (e.kind === 'flash') view = p2.fl ? { kind: 'flash', ...p2.flView(e.mem ? e.mem.addr : 0, memRows(e.mem && e.mem.rows, 8) * 16) } : { kind: 'flash', none: true, t: p2.now }; else if (e.kind === 'psram') view = p2.ps ? { kind: 'psram', ...p2.psView(e.mem ? e.mem.addr : 0, memRows(e.mem && e.mem.rows, 8) * 16) } : { kind: 'psram', none: true, t: p2.now }; else { view = p2.sysView(e.kind, e.cog); strip = p2.sysSpan(e.kind, e.cog, p2.now, e.span); } } catch (err) { view = { error: String(err && err.message || err) }; }
     postMessage({ type: 'sysState', run: runId, running, view, strip, kind: e.kind, cog: e.cog });
   }
 }

@@ -106,7 +106,11 @@ function themeCss(css) {
   };
   // the declarations of one block: "prop: value; prop: value"
   const decls = body => body.replace(/(^|[;{\s])([-\w]+)(\s*:\s*)([^;{}]*)/g, (all, lead, prop, colon, value) => {
-    const role = ROLE(prop.toLowerCase()); if (!role || /^--/.test(prop)) return all;
+    // (v269; the interface audit's 42: "Name about a dozen colours ... as variables") A NAMED COLOUR SAYS ITS ROLE IN ITS NAME: --fg-* is words and line
+    // art, --bd-* an edge, --bg-* a surface. Its value is themed by that role, so `color: var(--fg-text)` is in every theme exactly what `color: #d6dbe5`
+    // was. Any other custom property is left as written, as before. A NAME IS USED ONLY IN PROPERTIES OF ITS ROLE (tests/css-names-checks.js holds it).
+    const named = /^--(fg|bd|bg)-/.exec(prop);
+    const role = named ? named[1] : ROLE(prop.toLowerCase()); if (!role || (!named && /^--/.test(prop))) return all;
     return lead + prop + colon + value.replace(/url\([^)]*\)|"[^"]*"|'[^']*'|#[0-9a-fA-F]{3,8}\b|rgba?\([^()]*\)/g, t => (/^(?:url|"|')/.test(t) ? t : use(role, t)));
   });
   // walk the sheet: comments and strings kept; a block with no block inside is declarations
@@ -139,4 +143,4 @@ function themeCss(css) {
   return { css: '/* the app\'s colours as variables, and each theme\'s (tools/app-themes.js) */\n' + root + '\n' + themes.join('\n') + '\n' + out, count: list.length };
 }
 
-module.exports = { themeCss, parse, toHsl, fromHsl, THEMES };
+module.exports = { themeCss, parse, toHsl, fromHsl, THEMES, ROLE };

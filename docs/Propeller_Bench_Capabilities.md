@@ -115,7 +115,7 @@ The chip windows that draw a strip of clocks also have a **?** in the title bar:
 | A variable's value | Hover its name in the program. |
 | All values | **Values**: every variable by name; a click on a value flips hex / decimal, a double click changes it; click an array's **[N]** for the rest of it (click an element to write it; **Tab** writes it and goes to the next; **hex** in its title bar shows the elements in hex). A method's parameters, results and locals can be changed too, there or by a double click on the value in the debugger's panel (all three chips). A right click on a name in the program: change its value, show it in the Memory window, or copy its address. The Memory window names the stopped method's variables and the object's VAR among its bytes, and DBASE / VBASE / PBASE in a Spin cog's panel open it there. |
 | The stopped cog | The panel at the right: code rows (with what a queued SKIP will skip), registers, recently changed values, DEBUG section. |
-| Edit memory | **Memory…** (Tools, inside the chip): a cog's registers, its LUT, or hub RAM byte by byte. Press a value and type hex over it; it is written into the chip, running or paused. |
+| Edit memory | **Memory…** (Tools, inside the chip): a cog's registers, its LUT, or hub RAM byte by byte. Press a value and type hex over it; it is written into the chip, running or paused. Drag the window's lower right corner for more rows (4 to 64); the Flash, PSRAM and HyperRAM windows' memory the same. |
 
 ---
 
