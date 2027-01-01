@@ -80,11 +80,16 @@ const P1DebugView = (() => {
     }
     if (cog.on) {
       const reg = (name, v, note) => { const s = hex(v), k = cog.id + ':' + name, was = prev[k]; next[k] = s; return Q.regRow(name, s, v, { changed: was !== undefined && was !== s, note, reg: SPRS[name], cog: cog.id }); };      // (v261: a register is a value of the panel - src/debugview.js regRow)
-      h += '<h4>Registers</h4><table>';
-      if (cog.run) h += `<tr><td class="n">PC</td><td class="v">${hex(cog.pc, 3)}</td><td class="h">cog</td></tr><tr><td class="n">C Z</td><td class="v">${cog.c} ${cog.z}</td><td></td></tr>`;
-      h += sprRows({ PAR: cog.par, CNT: d.cnt, INA: d.ina, OUTA: cog.outa, DIRA: cog.dira, CTRA: cog.ctra, FRQA: cog.frqa, PHSA: cog.phsa, CTRB: cog.ctrb, FRQB: cog.frqb, PHSB: cog.phsb, VCFG: cog.vcfg, VSCL: cog.vscl },
+      // (v269-pre11; Chip, 1 Jan 2027, of the real P1's PASM stop - where it is, then the DAT labels, then the cog's own registers: "I'm glad you put the special
+      // registers last in the debug display, with the DAT labels above." ... "Wait! Only the Real P1 does it." ... "The virtual P1/P2 need to be arranged like the
+      // Real P1.") A PASM COG'S STOP IS IN THE REAL P1's ORDER: under the code "PASM" - PC and the flags - then the DAT labels, then "Registers", the cog's own
+      // thirteen, LAST. (They were Registers - PC, C Z and the thirteen - and then the labels, a screen down.) A Spin cog's Registers are as they were: it has no labels.
+      const pcRows = cog.run ? `<tr><td class="n">PC</td><td class="v">${hex(cog.pc, 3)}</td><td class="h">cog</td></tr><tr><td class="n">C Z</td><td class="v">${cog.c} ${cog.z}</td><td></td></tr>` : '', pasmCog = !!cog.run && !sp0;
+      if (pasmCog) h += '<h4>PASM</h4><table>' + pcRows + '</table>';
+      let regsH = '<h4>Registers</h4><table>' + (pasmCog ? '' : pcRows);
+      regsH += sprRows({ PAR: cog.par, CNT: d.cnt, INA: d.ina, OUTA: cog.outa, DIRA: cog.dira, CTRA: cog.ctra, FRQA: cog.frqa, PHSA: cog.phsa, CTRB: cog.ctrb, FRQB: cog.frqb, PHSB: cog.phsb, VCFG: cog.vcfg, VSCL: cog.vscl },
         { cog: cog.id, freq: d.clkfreq || d.freq || 0, changed: (n, s1) => { const k = cog.id + ':' + n, was = prev[k]; next[k] = s1; return was !== undefined && was !== s1; } });      // (v268, item 1: the one table - sprRows, below)
-      h += '</table>';
+      regsH += '</table>'; if (!pasmCog) { h += regsH; regsH = ''; }
       // (v261, lane 3 - Chip, 24 Dec: "Add it in for the Virtual P1") DAT LABELS, as the Virtual P2's panel has them: every label of the PASM program this cog runs - its long as
       // the cog holds it now, its decimal or (where it is an instruction) the instruction, and its register - in the one row both chips share (Q.labelRow, src/debugview.js)
       if (cog.run && !sp0 && cog.names) { const src = cog.file && cog.lines && opts.source ? (opts.source(cog.file) || '').split(/\r?\n/) : null, rows = [];
@@ -105,6 +110,7 @@ const P1DebugView = (() => {
           const w = cog.regs[a] >>> 0, r = P1Disasm.disasm(w, { names: cog.names }), isD = isData(L.ln) || (r.cond === 0 && w !== 0) || (!src && w < 0x10000);
           const s1 = hex(w), k = cog.id + ':L' + a, was = prev[k]; next[k] = s1; rows.push(Q.labelRow({ name: nm, v: w, dis: isD ? '' : P1Disasm.columns(r).replace(/^\s+/, ''), place: '@' + hex(a, 3), reg: a, cog: cog.id, b0: L.b0, nb: L.nb, changed: was !== undefined && was !== s1, set: 'p:' + cog.id + ':' + a })); }      // (set: the simulator takes a write to a cog's register - pokeReg, src/p1sim-worker.js)
         if (rows.length) h += '<h4>DAT labels</h4><table>' + rows.join('') + '</table>'; }
+      h += regsH;      // (the cog's own registers, after a PASM cog's labels)
       const ch = changes(prev, d);
       if (ch.length) {
         h += `<h4>Changed since the last stop</h4><table class="dbg-recent">`;

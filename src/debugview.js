@@ -592,15 +592,18 @@ const DebugView = (() => {
       const reg = (name, v) => { const s = hex(v); const was = prev[name]; keep.next[name] = s; return Q.regRow(name, s, v, { changed: was !== undefined && was !== s, set: isr ? '' : 'p:' + cog.id + ':' + REGAT[name], reg: REGAT[name], cog: cog.id }); };      // (v261: a register is a value of the panel - it flips, it has its hover and its menu)
       const labs = loc ? labelsFor(lines, loc.file, ctx, cog) : [];
       h += codeTable(d, regNames(labs), new Set(labs.filter(l => !l.code).map(l => l.hub !== undefined ? l.hub : l.reg)));
-      h += '<h4>Registers</h4><table>';
+      // (v269-pre11; Chip, 1 Jan 2027: "The virtual P1/P2 need to be arranged like the Real P1.") THE REAL P1's ORDER AT A PASM STOP: under the code "PASM" - PC and
+      // the flags - then the method's variables in registers or the DAT labels, then "Registers" (PTRA, PTRB, PA, PB) and what was lately written, LAST.
+      // (It was Registers - PC, C Z and the four - then the lately written, then the labels.)
+      h += '<h4>PASM</h4><table>';
       const rpc = cog.ctx === 'isr' || cog.ctx === 'interp' ? cog.ipc : cog.pc;
       h += `<tr><td class="n">PC</td><td class="v">${hexA(rpc)}</td><td class="h">${rpc < 0x200 ? 'cog' : rpc < 0x400 ? 'LUT' : 'hub'}${cog.ctx === 'isr' ? ' · the interrupt\'s (the program\'s is in IRET0, below)' : ''}</td></tr>`;
       // inside the DEBUG interrupt: its own flags and pointer registers (the program's are in IRET0 and its registers)
       const isr = cog.ctx === 'isr' && cog.live && cog.dbg && cog.dbg.isr, rg = isr ? cog.live : cog.regs;
       h += `<tr><td class="n">C Z</td><td class="v">${isr ? cog.dbg.isr.c : cog.c} ${isr ? cog.dbg.isr.z : cog.z}</td><td></td></tr>`;
-      h += reg('PTRA', rg[0x1F8]) + reg('PTRB', rg[0x1F9]) + reg('PA', rg[0x1F6]) + reg('PB', rg[0x1F7]);
       h += '</table>';
-      h += recentTable(recentChanges(d, rg, isr ? 'isr' : 'prog'), rg, cog.lut, regNames(labs));
+      const regsH = '<h4>Registers</h4><table>' + reg('PTRA', rg[0x1F8]) + reg('PTRB', rg[0x1F9]) + reg('PA', rg[0x1F6]) + reg('PB', rg[0x1F7]) + '</table>'
+        + recentTable(recentChanges(d, rg, isr ? 'isr' : 'prog'), rg, cog.lut, regNames(labs));      // (put after the labels, below)
       // inline PASM inside a method: the method's variables as the registers $1E0+ hold them (not in the interpreter,
       // whose registers those aren't; PR0-PR7 aren't shown - hover a name in the editor for its value. v145)
       const f = loc && asSpin && frameFor(lines, loc.line);
@@ -630,6 +633,7 @@ const DebugView = (() => {
           h += '</table>';
         }
       }
+      h += regsH;
     }
     if (cog.dbg && (cog.dbg.enabled || cog.dbg.inDebug)) h += debugSection(cog.dbg, cog.id, ctx);
     { const back = Q.hold(el); el.innerHTML = h; Q.fit(el); back(); }

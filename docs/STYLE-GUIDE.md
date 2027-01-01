@@ -206,6 +206,10 @@ High contrast, Light, Light high contrast - from every colour, by its role (word
 
 ## 7. Words
 
+- A PASM COG'S STOP, THE SAME ORDER ON THE THREE CHIPS (Chip, 1 Jan 2027: "I'm glad you put the special registers last in the
+  debug display, with the DAT labels above." - "The virtual P1/P2 need to be arranged like the Real P1."): the cog chips, the
+  line, the code in cog RAM, PASM (where it is, the flags), the DAT labels, and the cog's own registers LAST - what its user
+  named is nearer than what every cog has. tests/pasm-order-checks.js.
 - NO BAR OR ROW THAT CAN STAND EMPTY. A strip kept for controls that one chip or one kind of stop does not have is a blank
   bar to whoever is there (Chip, 1 Jan 2027, of the real P1's column at a PASM stop: "What's this blank bar above the cog chips
   for?"). Its one control goes to a line that is always there (More after the cog chips) - not shown and hidden with the bar,
