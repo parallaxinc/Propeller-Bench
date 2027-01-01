@@ -158,7 +158,10 @@ High contrast, Light, Light high contrast - from every colour, by its role (word
 - THE NAMES (the audit's 42, v269). The palette, the text sizes and the corners have names - a `:root` block at the head of
   src/style.css. NEW WORK WRITES ONLY THE NAMES: `color: var(--fg-text)`, `font: var(--fs-s) var(--ui)`,
   `border-radius: var(--r-ctl)` - never a colour, a size or a corner as a number. Old rules move over a window at a time and
-  keep exactly the values they had (moved so far: the frame .sc-win and the one set of controls).
+  keep exactly the values they had. MOVED SO FAR: the chip windows' whole family (the frame, the title bar, the state chips, the
+  tables: .sc- .sy- .xs- .ps- .fq- .fl-), the Scope, the pop-ups and the one set of controls. TO MOVE A FAMILY: take
+  `node tools/look-same.js dist/p2-bench.html before.json`, add its selectors to MOVED in tools/to-names.js and run it (it writes by
+  name whatever has a name in its property's role and leaves the rest), build, take look-same again - the two files must be the same.
   A COLOUR'S NAME SAYS ITS ROLE, and the build gives it its colour in the other three themes by that role: `--fg-*` words and
   line art, `--bd-*` an edge, `--bg-*` a surface. SO A NAME IS USED ONLY IN PROPERTIES OF ITS ROLE - a border takes a
   `--bd-*`, never a `--bg-*`, even where the two are the same colour in the Dark scheme (tests/css-names-checks.js holds it).

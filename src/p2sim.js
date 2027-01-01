@@ -617,6 +617,14 @@ class P2 {
     if (sel === 0) this.freq = 20_000_000;                             // RCFAST (about 20 MHz)
     else if (sel === 1) this.freq = 20_000;                            // RCSLOW (about 20 kHz)
     else if (sel === 2) this.freq = this.xtalFor(v);                  // XI: the crystal (v252-pre3: was always 20 MHz)
+    else if (!((v >>> 24) & 1)) {
+      // (v269-pre6; Chip's Stop program for the real P2, 31 Dec 2026: `hubset #3  'switch to PLL which is disabled (stops the clock)` - and of the list
+      // for v269, "do 1 through 4": 3, the Virtual P2 modelling a stopped clock) %SS = 11 TAKES THE CLOCK FROM THE PLL, AND WITH THE PLL OFF (bit 24)
+      // THERE IS NO CLOCK: the chip stands still - every cog, every smart pin, every pin as it was - until a reset. It was taken as "crystal x PLL"
+      // whatever bit 24 said, so HUBSET #3 ran on at 10 MHz. A program that means to run from the PLL turns it on first (bit 24, with %SS = 00),
+      // waits 10 ms, then sets %SS = 11 with the PLL still on: that way never comes here. The run ends and says why (halted: every run loop looks).
+      this.halted = 'the clock is stopped: HUBSET chose the PLL as the clock (%SS = 11) while the PLL is off - nothing runs until a reset';
+    }
     else {
       const div = ((v >>> 18) & 0x3F) + 1, mul = ((v >>> 8) & 0x3FF) + 1, ppp = (v >>> 4) & 15;
       const post = ppp === 15 ? 1 : (ppp + 1) * 2;

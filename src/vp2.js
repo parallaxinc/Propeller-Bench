@@ -465,7 +465,8 @@ function setupVirtualP2({ ed, build, $, displays }) {
   let runId = 0;
   function take(s) {
     if (halted || (s.run !== undefined && s.run !== runId)) return;     // (or left over from the program before)
-    st = s; showSimButton(); frontSay();
+    { const was = st && st.halted; st = s; if (s && s.halted && !was && /^the clock is stopped/.test(String(s.halted))) build.setStatus('The Virtual P2 stopped: its clock is stopped (HUBSET chose the PLL while the PLL is off). Restart runs it again.', 'ok'); }      // (v269-pre6: the line beside the run's state still said "running on the virtual P2")
+    showSimButton(); frontSay();
     // (a step in flight keeps the panel up, dimmed: hiding it widened the trace for a moment and the trace then drew
     // over the panel when it came back - Chip, v147)
     if (s.debug) showDebug(s.debug); else if (s.running) { if (stepping) dbgEl.classList.add('busy'); else hideDebug(); }

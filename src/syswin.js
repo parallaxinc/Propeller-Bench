@@ -1100,6 +1100,19 @@ const SysWin = (() => {
           // a screen too short for the rows asked for: as many as it holds (the window never scrolls its own rows out of sight)
           el._fitMax = () => { if (el.style.height || el.hidden || el.classList.contains('popped') || el.classList.contains('docked')) return; const over = el.scrollHeight - el.clientHeight; if (over < 2 || mem.rows <= ROWS_MIN) return; const d = drawn(); if (d && d.n === mem.rows) setRows(mem.rows - Math.ceil(over / d.h - 0.05), true); };
           if (typeof ResizeObserver !== 'undefined') new ResizeObserver(() => { if (el.style.height) fit(); }).observe(el);
+          // (v269-pre6; Chip, 31 Dec 2026, of the list for v269: "do 1 through 4" - 1: a detached Memory window that follows its browser window's
+          // height) IN A WINDOW OF ITS OWN THE BROWSER WINDOW IS THE FRAME: made taller or shorter by its edge, the window has the rows that height
+          // holds. Only a hand's resize counts - not the three seconds in which the new browser window finds its size (src/popout.js fits it to the
+          // content, in steps), and not a zoom (the outside stays as it is then; popout fits the window to the zoomed content itself). Shorter, the
+          // rows go before a scroll bar comes; taller, they fill what was opened (a band of less than a row may stay at the foot: a browser
+          // window is not snapped to a row).
+          { let pw = null, born = 0, oh = 0, ow = 0, ih = 0, t = 0;
+            const popFit = () => { if (!pw || pw.closed || !el.classList.contains('popped') || el.ownerDocument.defaultView !== pw) return; const d = drawn(); if (!d) return;
+              const room = pw.document.documentElement.clientHeight - (el.getBoundingClientRect().top + need()); setRows(d.n + (room >= 0 ? Math.floor(room / d.h + 0.05) : -Math.ceil(-room / d.h - 0.05))); };
+            const onSize = () => { if (!pw || pw.closed) return; const o = pw.outerHeight, w2 = pw.outerWidth, i = pw.innerHeight; if (Date.now() - born < 3000) { oh = o; ow = w2; ih = i; return; }
+              const zoom = o === oh && w2 === ow, same = i === ih; oh = o; ow = w2; ih = i; if (zoom || same) return; clearTimeout(t); t = setTimeout(popFit, 180); };      // (the same outside and another inside: a zoom)
+            if (typeof MutationObserver !== 'undefined') new MutationObserver(() => { const w = el.classList.contains('popped') ? el.ownerDocument.defaultView : null; if (w === pw) return; if (pw) { try { pw.removeEventListener('resize', onSize); } catch (e) {} }
+              pw = w; if (pw) { born = Date.now(); oh = pw.outerHeight; ow = pw.outerWidth; ih = pw.innerHeight; pw.addEventListener('resize', onSize); } }).observe(el, { attributes: true, attributeFilter: ['class'] }); }
         }
         if ((!ps || hy) && !sdk) q('.sy-mspace').onchange = e => { mem.space = e.target.value; go(mem.addr); };
         // (v260-pre33) AN ADDRESS TYPED IS GONE TO when the field is left, too - Tab, a click elsewhere: it took Enter alone, and otherwise the field went on

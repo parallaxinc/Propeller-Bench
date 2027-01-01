@@ -1491,9 +1491,9 @@ function tick() {
   const behind = simGoal - p2.seconds();
   if (behind > 0.1) simGoal = p2.seconds() + 0.1;           // can't keep up: don't let the backlog grow
   rateNote(p2.seconds());
+  if (p2.halted) running = false;      // (v269-pre6: BEFORE the report - the last one said "running" of a chip whose clock had just stopped. Nothing set halted until now.)
   snapshot({ realtime: behind < 0.02 });
   if (scope) scTick();
-  if (p2.halted) running = false;
   if (running) timer = setTimeout(tick, Math.max(0, FRAME - (performance.now() - wall)));
 }
 
@@ -1616,7 +1616,7 @@ function aiSummary() {
       span: edges > 1 ? [first, last] : null });
   }
   return {
-    clocks: p.now, seconds: +p.seconds().toFixed(9), freq: p.freq, halted: !!p.halted, resets: p.resets ? p.resets : undefined, reset_note: p.resets ? 'the program reset the chip with HUBSET ' + p.resets + ' time' + (p.resets === 1 ? '' : 's') + ' (last at ' + (+p.resetAt).toFixed(6) + ' s): the boot ROM ran again - a flash or SD boot starts the program over; a program only in RAM is gone - the ROM waits for a serial load, then gives up' : undefined,
+    clocks: p.now, seconds: +p.seconds().toFixed(9), freq: p.freq, halted: !!p.halted, halted_why: p.halted ? String(p.halted) : undefined, resets: p.resets ? p.resets : undefined, reset_note: p.resets ? 'the program reset the chip with HUBSET ' + p.resets + ' time' + (p.resets === 1 ? '' : 's') + ' (last at ' + (+p.resetAt).toFixed(6) + ' s): the boot ROM ran again - a flash or SD boot starts the program over; a program only in RAM is gone - the ROM waits for a serial load, then gives up' : undefined,
     cogs: p.cogs.map(c => ({ id: c.id, running: !!c.running, pc: c.running ? '$' + p.userPc(c).toString(16).toUpperCase() : null,
       waiting: c.running && c.t === Infinity, loc: c.running && map ? (L => L && { file: map.files[map.file[L.site]], line: map.line[L.site] })(hereOf(c)) : null })),
     debugOutput: ai.text.slice(-6000), debugOutputTruncated: ai.text.length > 6000, otherSerial: Object.fromEntries(Object.entries(ai.other).map(([k, v]) => [k, v.slice(-1500)])),

@@ -40,6 +40,21 @@ module.exports = async function hubsetResetChecks(ctx, DIST, check) {
     p.run(t0 + 62_000); const after = c0.t;
     check('the reset timer: at the reset P56 stops being driven, no cog runs for 3 ms (60,000 clocks of RCFAST, then the load of the cog), and then cog 0 runs the booter',
       p.resets === 1 && dirAt === 0 && waiting >= 60_000 && waiting < 61_000 && quiet && before === t0 + waiting && after > before && Math.abs(p.resetAt - p.seconds(t0)) < 1e-9, { resets: p.resets, t0, dirAt, waiting, quiet, before, after }); }
+  // (v269-pre6; Chip's Stop program: `hubset #3  'switch to PLL which is disabled (stops the clock)`) THE VIRTUAL P2'S CLOCK STOPS when the PLL is chosen
+  // while it is off: the pin driven before it stays driven, the instruction after it never runs, time stands, and the run says why. A program that
+  // turns the PLL on first and then chooses it (PNut's own way) runs on at its frequency.
+  { const { compile } = require('./simrun.js'), P2 = require('../src/p2sim.js');
+    const p = new P2(); p.load(new Uint8Array((await compile('DAT org\n    drvh #56\n    hubset #3\n    drvh #57\nl   jmp #l\n')).binary));
+    for (let i = 0; i < 200 && !p.halted; i++) p.run(p.now + 1000); const t0 = p.now, f0 = p.freq; p.run(p.now + 100000);
+    const q = new P2(); q.load(new Uint8Array((await compile('DAT org\n    hubset ##$0100_09F8\n    waitx ##200_000\n    hubset ##$0100_09FB\n    drvh #57\nl   jmp #l\n')).binary));
+    for (let i = 0; i < 400 && !((q.pinsDir[1] >>> 25) & 1) && !q.halted; i++) q.run(q.now + 10000);
+    check('the Virtual P2, HUBSET #3 (the real P2\'s Stop program): the PLL is chosen as the clock while it is off, so THE CLOCK STOPS - P56, driven before it, stays driven; P57, after it, never is; the chip\'s time does not go on; the run ends saying "the clock is stopped" - and a program that turns the PLL on first and then chooses it runs on, at 200 MHz',
+      /the clock is stopped/.test(String(p.halted)) && ((p.pinsDir[1] >>> 24) & 3) === 1 && ((p.pinsOut[1] >>> 24) & 1) === 1 && p.now === t0 && p.freq === f0 && !q.halted && ((q.pinsDir[1] >>> 25) & 1) === 1 && q.freq === 200_000_000,
+      { halted: p.halted, dir: (p.pinsDir[1] >>> 24) & 3, now: [t0, p.now], q: [q.halted, q.freq, (q.pinsDir[1] >>> 25) & 1] }); }
+  // through the page: the run's state says ENDED and why, and the AI's tool reports it
+  { const r2 = await pg.evaluate(async () => { const B = PropellerBench; B.open('stopclk.spin2', 'DAT org\n    drvh #56\n    hubset #3\n    drvh #57\nl   jmp #l\n', { top: true, replace: true }); const t = await B.tool('test_program', { clocks: 2000000 });
+      await spin2vp2.simulate(); await new Promise(r => setTimeout(r, 1500)); const st = spin2vp2.state, row = document.getElementById('vp2-staterow') || document.querySelector('.rs-row, #vp2-state'); return { t: { halted: t && t.halted, why: t && t.halted_why, err: t && t.error }, halted: st && String(st.halted || ''), running: st && st.running, row: row ? row.textContent.slice(0, 200) : '' }; });
+    check('the Virtual P2, HUBSET #3 in the page: the AI\'s test_program reports halted with the reason, and the visible run ends - not running, "the clock is stopped ..." as its state', r2.t.halted === true && /the clock is stopped/.test(r2.t.why || '') && /the clock is stopped/.test(r2.halted) && !r2.running, r2); }
   // (Chip, 22 Dec 2026: "hub RAM survives reset. So does cog register and LUT RAM.") a LUT long of cog 0, a LUT long and a register of cog 1 are still there after the reset and the booter's start
   { const { compile } = require('./simrun.js'), P2 = require('../src/p2sim.js');
     const p = new P2(); p.load(new Uint8Array((await compile('CON _clkfreq = 20_000_000\nDAT org\n    wrlut ##$CAFE1234,#5\n    wrlong ##$600DF00D, ##$7100\n    coginit #1, ##@two\n    waitx ##4000\n    hubset ##$1000_0000\nl   jmp #l\n    orgh $1000\n    org\ntwo  wrlut ##$11112222,#7\n    mov $1E1, ##$33334444\nt2  jmp #t2\n')).binary));

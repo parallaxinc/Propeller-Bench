@@ -406,6 +406,10 @@ BOARD GROUP (what is soldered to the Virtual P2, as on a P2 Edge; set for the ne
   (two or more printing characters up to a zero) shows as "text" in its Values box, and its pane has the text under the elements.
   In the stopped cog's panel each variable's NAME (the method's, and on a P2 the VAR's) is a link too: the Memory window at that variable. A
   value written from the program shows at once in the open Memory window and in the panel - no step is needed.
+- A PROGRAM THAT STOPS THE CLOCK (v269): HUBSET that chooses the PLL as the clock (%SS = 11) while the PLL is off (bit 24 clear) -
+  HUBSET #3, the program the real P2's Stop button loads - stops the Virtual P2 as it stops the chip: the run ENDS, saying
+  "the clock is stopped", every pin stays as it was, nothing runs until Restart. test_program reports halted and halted_why.
+  (A program that turns the PLL on first, waits, then chooses it - every compiler's start-up - is not touched by this.)
 - A PROGRAM THAT RESETS THE CHIP (v260): HUBSET with %0001 in its top four bits (hubset($1000_0000)) is taken as the chip takes it - every cog stops,
   every pin floats, the clock is RCFAST and, after the chip's 3 ms reset timer, the boot ROM runs again, by the Boot from... setting: a program in the flash or on the card starts over
   (no RAM is cleared - hub, cog registers, LUTs: only what a loader loads is overwritten), and a program that was only loaded into RAM is gone - the ROM waits for a serial

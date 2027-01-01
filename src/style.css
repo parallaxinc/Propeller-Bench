@@ -17,7 +17,8 @@
    time.") THE APP'S NAMES. Written in the Dark scheme's colours, as all of this sheet is; the build (tools/app-themes.js) gives each its colour in
    the other three themes BY THE ROLE IN ITS NAME - --bg-* a surface, --bd-* an edge, --fg-* words and line art - so a name is used only in
    properties of its role (a border takes a --bd-*, never a --bg-*). NEW WORK USES ONLY THESE (docs/STYLE-GUIDE.md, sections 5 and 6); a rule moved
-   over keeps exactly the values it had. MOVED SO FAR: the window frame (.sc-win) and the one set of controls. */
+   over keeps exactly the values it had. MOVED SO FAR (v269-pre6: by tools/to-names.js, whose MOVED is the list): the chip windows' whole family - the
+   frame, the title bar, the state chips, the tables (.sc- .sy- .xs- .ps- .fq- .fl-), the Scope (#sc-win) - the pop-ups (.vp2-pop) and the one set of controls. */
 :root {
   --bg-win: #101318; --bg-pop: #161b23; --bg-panel: #1b2029; --bg-field: #0f1217; --bg-btn: #1d2430;
   --bd-edge: #2f3746; --bd-field: #2d3440; --bd-strong: #3a4150; --bd-hot: #4b6286; --bd-focus: #4b78b8;
@@ -464,11 +465,11 @@ body[data-chip="p1"] #vp2-serial::before { content: 'Serial (P30)'; }
 .vp2-analog-head { display: flex; justify-content: space-between; align-items: center; font-weight: 600; margin-bottom: 6px; }
 .vp2-analog-row { display: flex; gap: 6px; align-items: center; margin-top: 4px; }
 .vp2-analog input[type=range] { flex: 1; }
-.vp2-analog input[type=number] { width: 58px; background: #0f1217; color: #e6e9ef; border: 1px solid #2d3440; border-radius: 4px; padding: 2px 4px; }
-.vp2-analog button { background: #1d2430; color: #c8cdd8; border: 1px solid #2f3746; border-radius: 4px; padding: 2px 8px; cursor: pointer; }
-.vp2-analog button:hover { color: #fff; border-color: #4b6286; }
+.vp2-analog input[type=number] { width: 58px; background: var(--bg-field); color: var(--fg-bright); border: 1px solid var(--bd-field); border-radius: var(--r-ctl); padding: 2px 4px; }
+.vp2-analog button { background: var(--bg-btn); color: var(--fg-btn); border: 1px solid var(--bd-edge); border-radius: var(--r-ctl); padding: 2px 8px; cursor: pointer; }
+.vp2-analog button:hover { color: var(--fg-white); border-color: var(--bd-hot); }
 .vp2-analog button.x { border: 0; background: none; }
-.vp2-analog .dim { color: #8a92a2; font-size: 11px; }
+.vp2-analog .dim { color: #8a92a2; font-size: var(--fs-s); }
 .vp2-decode { width: max-content; min-width: 280px; max-width: 520px; }   /* (v233-pre29, the space audit: 122 px empty at 420) */
 .vp2-decode .grow { flex: 1; }
 .vp2-decode select { background: #0f1217; color: #e6e9ef; border: 1px solid #2d3440; border-radius: 4px; padding: 2px 4px; }
@@ -580,80 +581,80 @@ body[data-chip="p1"] #vp2-serial::before { content: 'Serial (P30)'; }
   color: var(--fg-text); font: var(--fs-m) var(--ui); box-shadow: 0 8px 24px rgba(0,0,0,0.5); user-select: none; }
 .sc-win[hidden] { display: none; }
 .sc-win .vp2-analog-head { display: flex; align-items: center; gap: 8px; font-weight: 600; cursor: move; padding: 0 2px 4px; margin-bottom: 0; }
-.sc-win .sc-state { font-weight: 500; font-size: 11px; padding: 1px 7px; border-radius: 9px; background: #1d2430; color: #aab3c2; }
+.sc-win .sc-state { font-weight: 500; font-size: var(--fs-s); padding: 1px 7px; border-radius: var(--r-pill); background: var(--bg-btn); color: #aab3c2; }
 .sc-win .sc-state.trig { background: #1f4d2e; color: #9ff0b8; }
 .sc-win .sc-state.auto { background: #4a3d16; color: #f5d98a; }
 .sc-win .sc-state.armed { background: #213a5c; color: #a9cbff; }
 .sc-win .sc-state.stop { background: #5a2027; color: #ffb3bb; }
 .sc-win .sc-btns { display: inline-flex; gap: 4px; margin-left: auto; }
-.sc-win button { background: #1d2430; border: 1px solid #2f3746; color: #c8cdd8; border-radius: 4px; font: 11px "Bench UI", system-ui, sans-serif; padding: 2px 8px; cursor: pointer; }
-.sc-win button:hover { color: #fff; border-color: #4b6286; }
-.sc-win button.x { background: none; border: 0; color: #969eae; }
-.sc-win canvas { display: block; border-radius: 4px; cursor: crosshair; margin: 2px 0 4px; }
+.sc-win button { background: var(--bg-btn); border: 1px solid var(--bd-edge); color: var(--fg-btn); border-radius: var(--r-ctl); font: var(--fs-s) var(--ui); padding: 2px 8px; cursor: pointer; }
+.sc-win button:hover { color: var(--fg-white); border-color: var(--bd-hot); }
+.sc-win button.x { background: none; border: 0; color: var(--fg-dim); }
+.sc-win canvas { display: block; border-radius: var(--r-ctl); cursor: crosshair; margin: 2px 0 4px; }
 .sc-win .sc-row { display: flex; align-items: center; gap: 5px; margin-top: 3px; white-space: nowrap; }
 .sc-win .sc-ch { color: var(--c); font-weight: 600; min-width: 56px; }
-.sc-win input[type=number] { width: 52px; background: #0f1217; color: #e6e9ef; border: 1px solid #2d3440; border-radius: 4px; padding: 1px 4px; }
+.sc-win input[type=number] { width: 52px; background: var(--bg-field); color: var(--fg-bright); border: 1px solid var(--bd-field); border-radius: var(--r-ctl); padding: 1px 4px; }
 .sc-win input.sc-off { width: 70px; }      /* (room for "-3.85" beside the browser's up / down arrows) */
 /* the display's layout buttons: set apart from Stop / Single / Force (which act on capturing) */
 .sc-win .sc-btns button.sc-stack { margin-left: 12px; }
 .sc-win .sc-btns button.sc-stack, .sc-win .sc-btns button.sc-reset { background: transparent; border: 1px dashed #5b6f96; color: #9db7ea; border-radius: 10px; padding-left: 9px; padding-right: 9px; }
-.sc-win .sc-btns button.sc-stack:hover, .sc-win .sc-btns button.sc-reset:hover { border-style: solid; border-color: #8fb4ff; color: #fff; background: #1c2740; }
+.sc-win .sc-btns button.sc-stack:hover, .sc-win .sc-btns button.sc-reset:hover { border-style: solid; border-color: #8fb4ff; color: var(--fg-white); background: #1c2740; }
 .sc-win .sc-pinbox { display: inline-flex; }
 .sc-win .sc-pinbox input.sc-pin { border-radius: 4px 0 0 4px; width: 52px; }
-.sc-win .sc-pick { background: #1d2430; border: 1px solid #2d3440; border-left: 0; color: #aab3c2; border-radius: 0 4px 4px 0; padding: 0 5px; cursor: pointer; font-size: 11px; }
-.sc-win .sc-pick:hover { color: #fff; }
+.sc-win .sc-pick { background: var(--bg-btn); border: 1px solid var(--bd-field); border-left: 0; color: #aab3c2; border-radius: 0 4px 4px 0; padding: 0 5px; cursor: pointer; font-size: var(--fs-s); }
+.sc-win .sc-pick:hover { color: var(--fg-white); }
 .sc-menu { max-height: 320px; overflow: auto; }
 .sc-menu button.cur { color: #5ee0e6; }
-.sc-win input.sc-pin { width: 64px; background: #0f1217; color: #e6e9ef; border: 1px solid #2d3440; border-radius: 4px; padding: 1px 4px; font: 12px "Spin2Mono", monospace; }
-.sc-win select { background: #0f1217; color: #e6e9ef; border: 1px solid #2d3440; border-radius: 4px; padding: 1px 3px; }
-.sc-win .sc-meas { color: #969eae; font: 11px "Spin2Mono", monospace; margin-left: 6px; }
-.sc-win .dim { color: #969eae; }
+.sc-win input.sc-pin { width: 64px; background: var(--bg-field); color: var(--fg-bright); border: 1px solid var(--bd-field); border-radius: var(--r-ctl); padding: 1px 4px; font: var(--fs-m) var(--mono); }
+.sc-win select { background: var(--bg-field); color: var(--fg-bright); border: 1px solid var(--bd-field); border-radius: var(--r-ctl); padding: 1px 3px; }
+.sc-win .sc-meas { color: var(--fg-dim); font: var(--fs-s) var(--mono); margin-left: 6px; }
+.sc-win .dim { color: var(--fg-dim); }
 
 /* the Smart pin window (src/pinstate.js) */
 .ps-win { width: 640px; max-width: calc(100vw - 32px); max-height: calc(100vh - 60px); overflow: auto; user-select: text; }
 .ps-win .ps-pick { display: inline-flex; align-items: center; gap: 3px; font-weight: 600; }
-.ps-win .ps-pick input { width: 44px; font: 12px "Spin2Mono", monospace; }
+.ps-win .ps-pick input { width: 44px; font: var(--fs-m) var(--mono); }
 .ps-win .ps-pick button { padding: 1px 5px; }
 .ps-win .x { margin-left: auto; }
-.ps-win .ps-mode { margin: 2px 2px 2px; font-size: 13px; }
-.ps-win .ps-m { font: 12px "Spin2Mono", monospace; color: #f5d742; }
-.ps-win .ps-rst { font-size: 11px; padding: 0 6px; border-radius: 8px; background: #5a2027; color: #ffb3bb; }
-.ps-win .ps-cfg { margin: 0 2px 6px; font-size: 11px; line-height: 1.4; }
+.ps-win .ps-mode { margin: 2px 2px 2px; font-size: var(--fs-l); }
+.ps-win .ps-m { font: var(--fs-m) var(--mono); color: #f5d742; }
+.ps-win .ps-rst { font-size: var(--fs-s); padding: 0 6px; border-radius: var(--r-win); background: #5a2027; color: #ffb3bb; }
+.ps-win .ps-cfg { margin: 0 2px 6px; font-size: var(--fs-s); line-height: 1.4; }
 .ps-win .ps-cfg a { color: #8fc3ff; }
-.ps-win .ps-tab { border-collapse: collapse; width: 100%; font-size: 12px; }
-.ps-win .ps-tab th { text-align: left; color: #969eae; font-weight: 500; padding: 1px 6px; border-bottom: 1px solid #2f3746; }
+.ps-win .ps-tab { border-collapse: collapse; width: 100%; font-size: var(--fs-m); }
+.ps-win .ps-tab th { text-align: left; color: var(--fg-dim); font-weight: 500; padding: 1px 6px; border-bottom: 1px solid var(--bd-edge); }
 .ps-win .ps-tab td { padding: 2px 6px; vertical-align: top; border-bottom: 1px solid #1a1f28; }
 .ps-win .ps-n { color: var(--c); font-weight: 600; white-space: nowrap; }
-.ps-win .ps-b { font: 11px "Spin2Mono", monospace; color: #aab3c2; white-space: nowrap; }
-.ps-win .ps-v { font: 11px "Spin2Mono", monospace; color: #e6e9ef; white-space: nowrap; }
-.ps-win .ps-w { color: #aab3c2; font-size: 11px; }
-.ps-win .ps-pool { margin: 8px 0 4px; font: 10px "Spin2Mono", monospace; }
+.ps-win .ps-b { font: var(--fs-s) var(--mono); color: #aab3c2; white-space: nowrap; }
+.ps-win .ps-v { font: var(--fs-s) var(--mono); color: var(--fg-bright); white-space: nowrap; }
+.ps-win .ps-w { color: #aab3c2; font-size: var(--fs-s); }
+.ps-win .ps-pool { margin: 8px 0 4px; font: var(--fs-xs) var(--mono); }
 .ps-win .ps-row { display: flex; align-items: center; gap: 1px; margin: 1px 0; }
-.ps-win .ps-rn { width: 22px; color: #969eae; cursor: help; }
+.ps-win .ps-rn { width: 22px; color: var(--fg-dim); cursor: help; }
 .ps-win .ps-b[title] { cursor: help; }
 .ps-win .ps-bit { display: inline-block; width: 15px; height: 15px; line-height: 15px; text-align: center; border-radius: 2px; color: #0b0e12;
   background: color-mix(in srgb, var(--c) 40%, #101318); }
 .ps-win .ps-bit.on { background: var(--c); font-weight: 700; }
 .ps-win .ps-bit.un { color: #6b7380; background: #1a1f28; }
-.ps-win .ps-bit.un.on { background: #3a414d; color: #c8cdd8; }
+.ps-win .ps-bit.un.on { background: #3a414d; color: var(--fg-btn); }
 .ps-win .ps-bit.gap { margin-right: 4px; }
 .ps-win .ps-sig { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0 4px; }
-.ps-win .ps-s { font: 11px "Spin2Mono", monospace; padding: 1px 6px; border-radius: 8px; background: #1d2430; color: #aab3c2; }
+.ps-win .ps-s { font: var(--fs-s) var(--mono); padding: 1px 6px; border-radius: var(--r-win); background: var(--bg-btn); color: #aab3c2; }
 .ps-win .ps-s.on { background: #1f4d2e; color: #9ff0b8; }
-.ps-win .ps-foot { font-size: 11px; margin-top: 4px; }
+.ps-win .ps-foot { font-size: var(--fs-s); margin-top: 4px; }
 .ps-win .ps-wave { margin: 4px 0 2px; }
-.ps-win .ps-wh { display: flex; justify-content: space-between; gap: 8px; font-size: 11px; color: #969eae; margin-bottom: 2px; }
-.ps-win .ps-wh select { font: 11px "Spin2Mono", monospace; }
-.ps-win .ps-hv { font: 11px "Spin2Mono", monospace; color: #c8cdd8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ps-win .ps-wh { display: flex; justify-content: space-between; gap: 8px; font-size: var(--fs-s); color: var(--fg-dim); margin-bottom: 2px; }
+.ps-win .ps-wh select { font: var(--fs-s) var(--mono); }
+.ps-win .ps-hv { font: var(--fs-s) var(--mono); color: var(--fg-btn); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ps-win .ps-cv { display: block; border-radius: 3px; }
-.ps-win .ps-lag { font-size: 11px; margin-top: 2px; line-height: 1.4; }
+.ps-win .ps-lag { font-size: var(--fs-s); margin-top: 2px; line-height: 1.4; }
 .ps-win .ps-sig { flex-direction: column; gap: 3px; }
 .ps-win .ps-grp { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
-.ps-win .ps-gl { font-size: 11px; color: #969eae; width: 92px; }
+.ps-win .ps-gl { font-size: var(--fs-s); color: var(--fg-dim); width: 92px; }
 /* the Streamer window (src/xfrwin.js): the Smart pin window's layout, plus its pin strip and notes */
 .xs-win { width: 700px; }
-.xs-win .xs-on { font-size: 11px; padding: 0 6px; border-radius: 8px; background: #1f4d2e; color: #9ff0b8; }
-.xs-win .xs-off { font-size: 11px; padding: 0 6px; border-radius: 8px; background: #1d2430; color: #969eae; }
+.xs-win .xs-on { font-size: var(--fs-s); padding: 0 6px; border-radius: var(--r-win); background: #1f4d2e; color: #9ff0b8; }
+.xs-win .xs-off { font-size: var(--fs-s); padding: 0 6px; border-radius: var(--r-win); background: var(--bg-btn); color: var(--fg-dim); }
 .xs-win .xs-pins { margin: 6px 0 4px; }
 .xs-win .xs-srow { display: flex; gap: 1px; margin: 1px 0; }
 .xs-win .xs-p { display: inline-block; min-width: 19px; height: 15px; line-height: 15px; text-align: center; font: 9px "Spin2Mono", monospace; border-radius: 2px; background: #1a1f28; color: #6b7380; cursor: default; }
@@ -662,26 +663,26 @@ body[data-chip="p1"] #vp2-serial::before { content: 'Serial (P30)'; }
 .xs-win .xs-p.o.on { background: #f5d742; color: #0b0e12; font-weight: 700; }
 .xs-win .xs-p.i { background: #1e3a4a; color: #5ee0e6; cursor: pointer; }
 .xs-win .xs-p.d { box-shadow: inset 0 -3px 0 #66e0b8; color: #66e0b8; cursor: pointer; }
-.xs-win .xs-key { font-size: 10px; margin-top: 3px; display: flex; gap: 4px; align-items: center; }
+.xs-win .xs-key { font-size: var(--fs-xs); margin-top: 3px; display: flex; gap: 4px; align-items: center; }
 .xs-win .xs-key .xs-p { min-width: 15px; }
-.xs-win .xs-why { font-size: 12px; line-height: 1.45; margin: 8px 2px 4px; color: #c8cdd8; }
+.xs-win .xs-why { font-size: var(--fs-m); line-height: 1.45; margin: 8px 2px 4px; color: var(--fg-btn); }
 .xs-win .xs-why p { margin: 0 0 5px; }
-.xs-win .xs-log { font: 11px "Spin2Mono", monospace; margin: 4px 2px; line-height: 1.4; }
+.xs-win .xs-log { font: var(--fs-s) var(--mono); margin: 4px 2px; line-height: 1.4; }
 /* (the Scene look, shared by the Streamer window and the Smart pin windows: both carry .xs-look) */
 .xs-look .ps-cv[hidden], .xs-look .ps-scv[hidden], .xs-look .xs-scene[hidden], .xs-look .xs-detail[hidden], .xs-look .ps-wave[hidden] { display: none; }
 .xs-look .ps-scv { display: block; border-radius: 3px; }
-.xs-look .xs-bar { display: flex; align-items: center; gap: 10px; margin: 6px 0 4px; font-size: 11px; color: #9aa3b2; }
-.xs-look .xs-bar .ps-hv { margin-left: auto; font: 10px "Spin2Mono", monospace; color: #969eae; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 360px; }
+.xs-look .xs-bar { display: flex; align-items: center; gap: 10px; margin: 6px 0 4px; font-size: var(--fs-s); color: #9aa3b2; }
+.xs-look .xs-bar .ps-hv { margin-left: auto; font: var(--fs-xs) var(--mono); color: var(--fg-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 360px; }
 .xs-look .xs-tabs { display: inline-flex; border: 1px solid #2a3140; border-radius: 5px; overflow: hidden; }
-.xs-look .xs-tabs button { background: #151a22; color: #9aa3b2; border: 0; padding: 2px 10px; font-size: 11px; cursor: pointer; }
+.xs-look .xs-tabs button { background: #151a22; color: #9aa3b2; border: 0; padding: 2px 10px; font-size: var(--fs-s); cursor: pointer; }
 .xs-look .xs-tabs button.on { background: #2b3a55; color: #e6edf7; }
 .xs-win .xs-speed.on { background: #4a4220; color: #f5d742; border-color: #6b5f2a; }
-.xs-look .xs-cap { font-size: 12.5px; color: #c8cdd8; margin: 4px 2px 8px; line-height: 1.4; }
+.xs-look .xs-cap { font-size: 12.5px; color: var(--fg-btn); margin: 4px 2px 8px; line-height: 1.4; }
 .xs-look .xs-flow { display: flex; align-items: stretch; gap: 4px; margin: 0 0 8px; flex-wrap: wrap; }
 .xs-look .xs-box { flex: 1 1 0; min-width: 96px; overflow: hidden; background: #151a22; border: 1px solid #2a3140; border-radius: 6px; padding: 5px 7px; }
-.xs-look .xs-bh { font-size: 10px; text-transform: uppercase; letter-spacing: .05em; color: #969eae; margin-bottom: 3px; }
-.xs-look .xs-bb { font: 11px "Spin2Mono", monospace; color: #e6edf7; line-height: 1.45; overflow-wrap: anywhere; }
-.xs-look .xs-bs { font-size: 10px; margin-top: 3px; }
+.xs-look .xs-bh { font-size: var(--fs-xs); text-transform: uppercase; letter-spacing: .05em; color: var(--fg-dim); margin-bottom: 3px; }
+.xs-look .xs-bb { font: var(--fs-s) var(--mono); color: #e6edf7; line-height: 1.45; overflow-wrap: anywhere; }
+.xs-look .xs-bs { font-size: var(--fs-xs); margin-top: 3px; }
 .xs-look .xs-dt { border-collapse: collapse; margin-top: 2px; }
 .xs-look .xs-dt th, .xs-look .xs-dt td { padding: 0 6px 0 0; text-align: left; font-weight: normal; white-space: nowrap; }
 .xs-look .xs-dt th { font-size: 9px; }
@@ -692,7 +693,7 @@ body[data-chip="p1"] #vp2-serial::before { content: 'Serial (P30)'; }
 .xs-look .xs-box:has(.xs-gs) { flex: 0 0 auto; }
 .xs-look .xs-box:has(.xs-dt) { flex: 1 0 auto; max-width: 100%; }   /* (a box with a table is as wide as its table: never cut off) */
 .xs-look .xs-box:has(.xs-dt) .xs-bs { width: 0; min-width: 100%; }
-.xs-look .xs-g { white-space: nowrap; text-align: center; font: 10px "Spin2Mono", monospace; background: #1d2430; color: #9aa3b2; border-radius: 2px; padding: 1px 3px; }
+.xs-look .xs-g { white-space: nowrap; text-align: center; font: var(--fs-xs) var(--mono); background: var(--bg-btn); color: #9aa3b2; border-radius: 2px; padding: 1px 3px; }
 .xs-look .xs-gs.tight .xs-g { font-size: 8px; }
 .xs-look .xs-g.cur { background: #f5d742; color: #0b0e12; font-weight: 700; }
 .xs-look .xs-g.mt { opacity: .4; }
@@ -703,14 +704,14 @@ body[data-chip="p1"] #vp2-serial::before { content: 'Serial (P30)'; }
 @keyframes xsNew { 0%, 35% { opacity: 1; } 100% { opacity: 0; } }
 .xs-look .xs-gk { display: flex; justify-content: space-between; font-size: 9px; margin-top: 1px; }
 .xs-look .xs-sw { display: inline-block; width: 18px; height: 12px; border-radius: 2px; vertical-align: -2px; border: 1px solid #ffffff30; }
-.xs-look .xs-idle { font-size: 12px; color: #c8cdd8; line-height: 1.5; background: #151a22; border: 1px solid #2a3140; border-radius: 6px; padding: 8px 10px; flex: 1; }
-.xs-look .xs-queue { font-size: 11.5px; color: #c8cdd8; margin: 8px 2px 2px; line-height: 1.7; }
-.xs-look .xs-qk { display: inline-block; min-width: 34px; font-size: 10px; text-transform: uppercase; color: #7ce38b; }
+.xs-look .xs-idle { font-size: var(--fs-m); color: var(--fg-btn); line-height: 1.5; background: #151a22; border: 1px solid #2a3140; border-radius: 6px; padding: 8px 10px; flex: 1; }
+.xs-look .xs-queue { font-size: 11.5px; color: var(--fg-btn); margin: 8px 2px 2px; line-height: 1.7; }
+.xs-look .xs-qk { display: inline-block; min-width: 34px; font-size: var(--fs-xs); text-transform: uppercase; color: #7ce38b; }
 .xs-look .xs-qk.wait { color: #ff9f5a; }
-.xs-look .xs-qb { display: inline-block; width: 90px; height: 6px; background: #1d2430; border-radius: 3px; vertical-align: 1px; margin: 0 4px; overflow: hidden; }
+.xs-look .xs-qb { display: inline-block; width: 90px; height: 6px; background: var(--bg-btn); border-radius: 3px; vertical-align: 1px; margin: 0 4px; overflow: hidden; }
 .xs-look .xs-qb i { display: block; height: 100%; background: #7ce38b; }
 /* (Smart pin Scene: a pin's level as a lit chip; an input's selector line) */
-.xs-look .xs-lv { display: inline-block; min-width: 14px; padding: 0 4px; border-radius: 3px; text-align: center; background: #1d2430; color: #969eae; font-weight: 700; }
+.xs-look .xs-lv { display: inline-block; min-width: 14px; padding: 0 4px; border-radius: 3px; text-align: center; background: var(--bg-btn); color: var(--fg-dim); font-weight: 700; }
 .xs-look .xs-lv.on { background: #f5d742; color: #0b0e12; }
 .xs-look .xs-flow a { color: #8fc3ff; }
 /* (a box that opens another window: the Streamer Scene's colour converter stage, the converter's streamer source) */
@@ -727,19 +728,19 @@ body[data-chip="p1"] #vp2-serial::before { content: 'Serial (P30)'; }
 
 /* the Smart pin Scene: the WRPIN value field by field, and the pad under the smart mode (v100) */
 .ps-win .ps-wr { display: flex; flex-wrap: wrap; gap: 3px; align-items: flex-start; margin: 2px 0 6px; }
-.ps-win .ps-wv { font: 11px "Spin2Mono", monospace; color: #e6edf7; margin-right: 6px; align-self: center; white-space: nowrap; }
+.ps-win .ps-wv { font: var(--fs-s) var(--mono); color: #e6edf7; margin-right: 6px; align-self: center; white-space: nowrap; }
 .ps-win .ps-f { display: inline-flex; flex-direction: column; align-items: center; background: #151a22; border-bottom: 2px solid var(--c); border-radius: 4px 4px 0 0; padding: 2px 4px 1px; cursor: default; }
-.ps-win .ps-f b { font: 11px "Spin2Mono", monospace; color: var(--c); font-weight: normal; letter-spacing: .5px; }
-.ps-win .ps-f i { font-style: normal; font-size: 8.5px; color: #969eae; min-height: 10px; }
-.ps-win .ps-f u { text-decoration: none; font-size: 9.5px; color: #c8cdd8; white-space: nowrap; min-height: 12px; }
+.ps-win .ps-f b { font: var(--fs-s) var(--mono); color: var(--c); font-weight: normal; letter-spacing: .5px; }
+.ps-win .ps-f i { font-style: normal; font-size: 8.5px; color: var(--fg-dim); min-height: 10px; }
+.ps-win .ps-f u { text-decoration: none; font-size: 9.5px; color: var(--fg-btn); white-space: nowrap; min-height: 12px; }
 .ps-win .ps-tg { font: 8.5px "Spin2Mono", monospace; font-style: normal; display: inline-block; color: #0f1217; background: var(--c); border-radius: 2px; padding: 0 2px; margin-left: 2px; text-transform: none; letter-spacing: 0; }
-.ps-win .ps-part { font-size: 10px; text-transform: uppercase; letter-spacing: .05em; color: #969eae; border-top: 1px solid #2a3140; padding-top: 5px; margin: 6px 0 4px; }
-.ps-win .ps-part b { color: #e6edf7; font: 11px "Spin2Mono", monospace; text-transform: none; letter-spacing: 0; }
+.ps-win .ps-part { font-size: var(--fs-xs); text-transform: uppercase; letter-spacing: .05em; color: var(--fg-dim); border-top: 1px solid #2a3140; padding-top: 5px; margin: 6px 0 4px; }
+.ps-win .ps-part b { color: #e6edf7; font: var(--fs-s) var(--mono); text-transform: none; letter-spacing: 0; }
 .ps-win .ps-part .dim { text-transform: none; letter-spacing: 0; }
 .ps-win .ps-part:empty { display: none; }
 /* the pad's two directions, each in its own faint frame with a caption (Chip, v108): the control logic to the pin's
    voltage, and the pin's voltage back to the logic */
-.ps-win .ps-padout, .ps-win .ps-padin { position: relative; border: 1px solid #262d3b; border-radius: 8px; background: rgba(255, 255, 255, .018); padding: 22px 8px 8px; margin: 6px 0 0; }
+.ps-win .ps-padout, .ps-win .ps-padin { position: relative; border: 1px solid #262d3b; border-radius: var(--r-win); background: rgba(255, 255, 255, .018); padding: 22px 8px 8px; margin: 6px 0 0; }
 .ps-win .ps-padout:empty, .ps-win .ps-padin:empty { display: none; }
 .ps-win .ps-padout::before, .ps-win .ps-padin::before { position: absolute; top: 5px; left: 10px; font-size: 9.5px; text-transform: uppercase; letter-spacing: .06em; color: #7f8899; white-space: nowrap; }
 .ps-win .ps-padout::before { content: "Output  ·  control logic → pin voltage"; }
@@ -787,15 +788,15 @@ body[data-chip="p1"] #vp2-serial::before { content: 'Serial (P30)'; }
 .pm-notes .warn, .sy-pinmap .xs-cap .warn { color: #f0a640; }
 .sy-win .sy-more { margin-top: 6px; }
 .sy-win .sy-tab { width: 100%; }
-.sy-win .sy-bar { height: 6px; background: #1d2430; border-radius: 3px; margin: 5px 0 1px; overflow: hidden; }
+.sy-win .sy-bar { height: 6px; background: var(--bg-btn); border-radius: 3px; margin: 5px 0 1px; overflow: hidden; }
 .sy-win .sy-bar i { display: block; height: 100%; background: #5ee0e6; }
 .sy-win .sy-evs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin: 0 0 8px; }
 .sy-win .sy-ev { background: #151a22; border: 1px solid #2a3140; border-radius: 6px; padding: 4px 6px; min-height: 34px; }
-.sy-win .sy-ev b { display: block; font: 11px "Spin2Mono", monospace; color: #969eae; }
+.sy-win .sy-ev b { display: block; font: var(--fs-s) var(--mono); color: var(--fg-dim); }
 .sy-win .sy-ev span { font-size: 9.5px; color: #7f8899; }
 .sy-win .sy-ev.on { border-color: #f5d742; background: #2a2710; }
 .sy-win .sy-ev.on b { color: #f5d742; }
-.sy-win .sy-chip { display: inline-block; min-width: 15px; height: 15px; line-height: 15px; text-align: center; font: 10px "Spin2Mono", monospace; background: #1d2430; color: #5c6575; border-radius: 3px; margin: 1px; }
+.sy-win .sy-chip { display: inline-block; min-width: 15px; height: 15px; line-height: 15px; text-align: center; font: var(--fs-xs) var(--mono); background: var(--bg-btn); color: #5c6575; border-radius: 3px; margin: 1px; }
 .sy-win .sy-chip.alloc { color: #9aa3b2; outline: 1px solid #3a4456; }
 .sy-win .sy-chip.on { background: #f5d742; color: #0b0e12; font-weight: 700; }
 /* (v242-pre8) an add-on's status under its own window */
@@ -806,10 +807,10 @@ body[data-chip="p1"] #vp2-serial::before { content: 'Serial (P30)'; }
 .ao-notes { margin: 6px 0 2px; padding: 4px 6px; border-left: 2px solid #ff9a3c; font-size: 11px; color: #ffcf9e; }
 .ao-notes div { padding: 1px 0; } .ao-notes span { color: #8a93a3; font-family: "Spin2Mono", monospace; margin-right: 6px; }
 /* (v242-pre6) the Memory window's box for a new value, over the long that was pressed */
-.sy-win .sy-edit { position: absolute; z-index: 5; box-sizing: border-box; margin: 0; padding: 0 2px; font: 12px "Spin2Mono", monospace; background: #0b0e12; color: #fff; border: 1px solid #f5d742; border-radius: 3px; outline: none; }
+.sy-win .sy-edit { position: absolute; z-index: 5; box-sizing: border-box; margin: 0; padding: 0 2px; font: var(--fs-m) var(--mono); background: #0b0e12; color: var(--fg-white); border: 1px solid #f5d742; border-radius: 3px; outline: none; }
 .sy-win .sy-edit::placeholder { color: #6f7889; opacity: 1; }
 .sy-win .sy-edit.bad { border-color: #ff5c5c; color: #ff9a9a; }
-.sy-win .sy-edit.no { width: max-content; padding: 1px 6px; color: #ffb36b; border-color: #ff9a3c; white-space: nowrap; font: 11px "Bench UI", system-ui, sans-serif; }
+.sy-win .sy-edit.no { width: max-content; padding: 1px 6px; color: #ffb36b; border-color: #ff9a3c; white-space: nowrap; font: var(--fs-s) var(--ui); }
 .sy-win .sy-mem td[data-i] { cursor: text; }
 /* the hub a byte at a time: sixteen to a row, a gap after the eighth */
 .sy-mem.sy-bytes td, .sy-mem.sy-bytes th { padding-left: 3px; padding-right: 3px; }
@@ -827,12 +828,12 @@ body[data-chip="p1"] #vp2-serial::before { content: 'Serial (P30)'; }
 .sy-mem.sy-bytes td.sy-mt { padding-left: 14px; }
 .sy-mem.sy-bytes td.sy-ma { padding-right: 8px; }
 .sy-win .sy-locks { display: grid; grid-template-columns: repeat(8, max-content); }
-.sy-win .sy-slot { display: inline-block; min-width: 16px; text-align: center; font: 11px "Spin2Mono", monospace; background: #1d2430; color: #5ee0e6; border-radius: 3px; padding: 0 3px; }
-.sy-win .sy-pipe { position: relative; height: 12px; min-width: 200px; background: linear-gradient(90deg, #1d2430, #232c3a); border-radius: 6px; }
+.sy-win .sy-slot { display: inline-block; min-width: 16px; text-align: center; font: var(--fs-s) var(--mono); background: var(--bg-btn); color: #5ee0e6; border-radius: 3px; padding: 0 3px; }
+.sy-win .sy-pipe { position: relative; height: 12px; min-width: 200px; background: linear-gradient(90deg, var(--bg-btn), #232c3a); border-radius: 6px; }
 .sy-win .sy-pipe i { position: absolute; top: 1px; width: 10px; height: 10px; margin-left: -5px; border-radius: 50%; background: var(--q, #5ee0e6); }
 .sy-win .sy-pipe i.done { box-shadow: 0 0 0 2px #0f141c, 0 0 0 3px var(--q, #7ce38b); }   /* (its results are out: a ring in its colour) */
 .sy-win .sy-qleg { display: grid; grid-template-columns: repeat(8, auto); justify-content: space-between; gap: 2px 10px; margin: 2px 0 8px; padding: 5px 8px; border: 1px solid #263041; border-radius: 6px; background: #141a24; }
-.sy-win .sy-qk { display: inline-flex; align-items: center; gap: 5px; font-weight: 600; font-size: 12px; color: var(--q); opacity: .38; white-space: nowrap; }
+.sy-win .sy-qk { display: inline-flex; align-items: center; gap: 5px; font-weight: 600; font-size: var(--fs-m); color: var(--q); opacity: .38; white-space: nowrap; }
 .sy-win .sy-qk.on { opacity: 1; }
 .sy-win .sy-qk i { width: 10px; height: 10px; border-radius: 50%; background: var(--q); flex: none; }
 .sy-win .sy-cor td.ps-w { white-space: nowrap; }
@@ -840,8 +841,8 @@ body[data-chip="p1"] #vp2-serial::before { content: 'Serial (P30)'; }
 .sy-win .sy-strip[hidden] { display: none; }
 .sy-win .sy-cv { cursor: crosshair; }
 .sy-win .sy-hint { font-size: 10.5px; line-height: 1.35; margin-top: 4px; min-height: 42px; }
-.sy-win .sy-spanpick { font-size: 11px; color: #9aa3b2; margin-left: 8px; white-space: nowrap; }
-.sy-win .sy-spanpick select { font: 11px "Spin2Mono", monospace; }
+.sy-win .sy-spanpick { font-size: var(--fs-s); color: #9aa3b2; margin-left: 8px; white-space: nowrap; }
+.sy-win .sy-spanpick select { font: var(--fs-s) var(--mono); }
 .sy-win .xs-gk { display: flex; justify-content: space-between; font-size: 9px; }
 .sy-win .xs-box:has(.sy-locks) { flex: 0 0 auto; }
 /* (v242-pre4) the Hub window's Xoroshiro128** box: as wide as its title wants, on the one row with the others - the window 50 px wider for it */
@@ -858,10 +859,10 @@ body[data-chip="p1"] #vp2-serial::before { content: 'Serial (P30)'; }
 /* the Memory window (v146) */
 .sy-win:has(.fq-pipe) { width: 820px; }
 .fq-wrap { margin: 2px 0 8px; }
-.fq-head { font: 11px "Bench UI", system-ui, sans-serif; color: #969eae; margin-bottom: 4px; }
+.fq-head { font: var(--fs-s) var(--ui); color: var(--fg-dim); margin-bottom: 4px; }
 .fq-pipe { display: flex; align-items: stretch; gap: 2px; background: #10141b; border: 1px solid #2a3140; border-radius: 6px; padding: 4px; }
 .fq-pipe.w { gap: 10px; align-items: center; }
-.fq-s { flex: 0 0 34px; height: 40px; border-radius: 4px; background: #1b2230; border: 1px solid #2c3546; display: flex; flex-direction: column; justify-content: center; align-items: center; font: 9.5px "Spin2Mono", monospace; color: #dfe6f0; line-height: 1.15; cursor: help; position: relative; }
+.fq-s { flex: 0 0 34px; height: 40px; border-radius: var(--r-ctl); background: #1b2230; border: 1px solid #2c3546; display: flex; flex-direction: column; justify-content: center; align-items: center; font: 9.5px "Spin2Mono", monospace; color: #dfe6f0; line-height: 1.15; cursor: help; position: relative; }
 .fq-s.e { background: transparent; border: 1px dashed #222a37; cursor: default; }
 .fq-s.fl { box-shadow: -3px 0 0 -1px #f5d742a0; }
 .fq-s b { font-weight: normal; text-align: center; }
@@ -870,10 +871,10 @@ body[data-chip="p1"] #vp2-serial::before { content: 'Serial (P30)'; }
 .fq-s em.u { color: #4b5466; }
 .fq-s.hd { border-color: #ff9a3c; background: #2a2112; }
 .fq-s.ar { background: repeating-linear-gradient(135deg, #16303a 0 4px, #1b2230 4px 8px); border-color: #3c7f8a; color: #9fd8de; }
-.fq-end { flex: 0 0 auto; display: flex; align-items: center; padding: 0 5px; font: 10px "Bench UI", system-ui, sans-serif; color: #5ee0e6; cursor: help; }
+.fq-end { flex: 0 0 auto; display: flex; align-items: center; padding: 0 5px; font: var(--fs-xs) var(--ui); color: #5ee0e6; cursor: help; }
 .fq-end.out { color: #ff9a3c; }
-.fq-key { display: flex; justify-content: space-between; font: 10px "Bench UI", system-ui, sans-serif; color: #7c8494; margin-top: 2px; padding: 0 4px; }
-.fq-out { display: flex; gap: 3px; align-items: center; font: 11px "Spin2Mono", monospace; }
+.fq-key { display: flex; justify-content: space-between; font: var(--fs-xs) var(--ui); color: #7c8494; margin-top: 2px; padding: 0 4px; }
+.fq-out { display: flex; gap: 3px; align-items: center; font: var(--fs-s) var(--mono); }
 .fq-out i { font-style: normal; color: #7c8494; margin-left: 6px; }
 .fq-b { padding: 3px 5px; border-radius: 3px; background: #1b2230; border: 1px dashed #2c3546; color: #7c8494; }
 .fq-b.done { border-style: solid; color: #dfe6f0; }
@@ -882,35 +883,35 @@ body[data-chip="p1"] #vp2-serial::before { content: 'Serial (P30)'; }
 .sy-psram, .sy-flash, .sy-sd, .sy-eeprom { width: auto; min-width: 600px; max-width: 900px; max-height: calc(100vh - 140px); overflow: auto; }
 .sy-flash .ps-log td, .sy-sd .ps-log td { white-space: normal; word-break: break-word; }
 .sy-psram .ps-modes, .sy-flash .ps-modes { margin-top: 4px; }
-.sy-flash .ps-burst { font: 11px "Spin2Mono", monospace; color: #ffd65c; margin: 2px 0 6px; }
-.sy-flash .ps-log td, .sy-flash .ps-log th, .sy-eeprom .ps-log td, .sy-eeprom .ps-log th { font: 11px "Spin2Mono", monospace; padding: 1px 8px 1px 0; white-space: nowrap; }
+.sy-flash .ps-burst { font: var(--fs-s) var(--mono); color: #ffd65c; margin: 2px 0 6px; }
+.sy-flash .ps-log td, .sy-flash .ps-log th, .sy-eeprom .ps-log td, .sy-eeprom .ps-log th { font: var(--fs-s) var(--mono); padding: 1px 8px 1px 0; white-space: nowrap; }
 .sy-flash .sy-chip.warn { border-color: #ff9a3c; color: #ffb36b; }
-.sy-flash .ps-warns { font: 11px "Bench UI", system-ui, sans-serif; color: #c9b08a; margin-bottom: 6px; }
+.sy-flash .ps-warns { font: var(--fs-s) var(--ui); color: #c9b08a; margin-bottom: 6px; }
 .sy-flash .ps-mem td, .sy-eeprom .ps-mem td { white-space: nowrap; }
-.sy-flash .fl-erase, .sy-flash .fl-file, .sy-eeprom .fl-erase, .sy-eeprom .fl-file { margin-left: 8px; font-size: 10px; }
+.sy-flash .fl-erase, .sy-flash .fl-file, .sy-eeprom .fl-erase, .sy-eeprom .fl-file { margin-left: 8px; font-size: var(--fs-xs); }
 .sy-flash .fl-file, .sy-eeprom .fl-file { margin-left: 4px; }
 .vp2-pop .vp2-files { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 6px; }
-.vp2-pop .vp2-files button { font-size: 11px; }
-.sy-psram .ps-burst { font: 11px "Spin2Mono", monospace; color: #ffd65c; margin: 2px 0 6px; }
-.sy-psram .ps-log td, .sy-psram .ps-log th { font: 11px "Spin2Mono", monospace; padding: 1px 8px 1px 0; white-space: nowrap; }
+.vp2-pop .vp2-files button { font-size: var(--fs-s); }
+.sy-psram .ps-burst { font: var(--fs-s) var(--mono); color: #ffd65c; margin: 2px 0 6px; }
+.sy-psram .ps-log td, .sy-psram .ps-log th { font: var(--fs-s) var(--mono); padding: 1px 8px 1px 0; white-space: nowrap; }
 .sy-psram .ps-notes { margin-bottom: 4px; }
 .sy-psram .sy-chip.warn { border-color: #ff9a3c; color: #ffb36b; }
-.sy-psram .ps-warns { font: 11px "Bench UI", system-ui, sans-serif; color: #c9b08a; margin-bottom: 6px; }
+.sy-psram .ps-warns { font: var(--fs-s) var(--ui); color: #c9b08a; margin-bottom: 6px; }
 .sy-psram .ps-mem td { white-space: nowrap; }
 .sy-win:has(.sy-mem) { width: auto; min-width: 560px; }
 /* (v224-pre6; Kaio, 27 Nov) the Memory window was as wide as the sentence under its table, set on one line - nearly twice
    the table. The words under the table now take the table's width and wrap */
 .sy-win:has(.sy-mem) > .dim, .sy-win:has(.sy-mem) > .sy-more { width: 0; min-width: 100%; box-sizing: border-box; white-space: normal; }
 .sy-win.sy-usbkbd { width: 520px; min-width: 0; max-height: calc(100vh - 140px); overflow: auto; }
-.sy-usbkbd .uk-type { margin: 6px 8px 2px; padding: 9px 10px; border: 1px dashed #3a4456; border-radius: 5px; background: #12161d; color: #9aa3b2; font: 12px "Bench UI", system-ui, sans-serif; text-align: center; cursor: text; outline: none; }
+.sy-usbkbd .uk-type { margin: 6px 8px 2px; padding: 9px 10px; border: 1px dashed #3a4456; border-radius: 5px; background: #12161d; color: #9aa3b2; font: var(--fs-m) var(--ui); text-align: center; cursor: text; outline: none; }
 .sy-usbkbd .uk-type:focus { border: 1px solid #5fe36f; background: #13201a; color: #d9f7de; }
 .sy-usbkbd .uk-type .uk-on, .sy-usbkbd .uk-type:focus .uk-off { display: none; }
 .sy-usbkbd .uk-type:focus .uk-on { display: inline; }
 .sy-usbkbd .uk-led { min-width: 44px; }
-.sy-usbkbd .uk-plug { float: right; font-size: 10px; }
+.sy-usbkbd .uk-plug { float: right; font-size: var(--fs-xs); }
 .sy-usbkbd .ps-modes { margin-top: 4px; }
-.sy-usbkbd .ps-log td, .sy-usbkbd .ps-log th { font: 11px "Spin2Mono", monospace; padding: 1px 8px 1px 0; white-space: nowrap; }
-.sy-usbkbd .ps-warns { font: 11px "Bench UI", system-ui, sans-serif; color: #c9b08a; margin-bottom: 6px; }
+.sy-usbkbd .ps-log td, .sy-usbkbd .ps-log th { font: var(--fs-s) var(--mono); padding: 1px 8px 1px 0; white-space: nowrap; }
+.sy-usbkbd .ps-warns { font: var(--fs-s) var(--ui); color: #c9b08a; margin-bottom: 6px; }
 .sy-win.sy-flash, .sy-win.sy-sd, .sy-win.sy-eeprom { width: 600px; min-width: 0; }   /* (v155: the 16-byte rows are the widest thing; long log lines wrap instead of widening the window) */
 .sy-mem { border-collapse: collapse; font: 12px Spin2Mono, monospace; white-space: nowrap; }
 .sy-mem th { color: #7c8494; font-weight: normal; padding: 0 5px; text-align: left; }
@@ -960,19 +961,19 @@ body[data-chip="p1"] #vp2-serial::before { content: 'Serial (P30)'; }
 .sy-mpick .sy-maddr { width: 64px; font: 12px Spin2Mono, monospace; }
 
 /* the board's chips (v152): Chips… opens this panel */
-.vp2-pop { position: fixed; z-index: 2000; background: #161b23; border: 1px solid #2f3746; border-radius: 8px; padding: 8px 10px; box-shadow: 0 8px 24px #0008; display: flex; flex-direction: column; gap: 6px; min-width: 330px; font: 12px "Bench UI", system-ui, sans-serif; color: #c9d1dc; }
+.vp2-pop { position: fixed; z-index: 2000; background: var(--bg-pop); border: 1px solid var(--bd-edge); border-radius: var(--r-win); padding: 8px 10px; box-shadow: 0 8px 24px #0008; display: flex; flex-direction: column; gap: 6px; min-width: 330px; font: var(--fs-m) var(--ui); color: #c9d1dc; }
 .vp2-pop[hidden] { display: none; }
 .vp2-pop .vp2-pop-h { font-weight: 600; color: #e8ecf2; }
 .vp2-pop label { display: flex; align-items: center; gap: 6px; }
 .vp2-pop label > span { width: 48px; color: #9aa3b2; }
 #vp2-chips-pop label > span { width: 76px; flex: none; }
-.vp2-pop .vp2-hygrid { display: grid; grid-template-columns: 14px auto repeat(5, auto); gap: 3px 4px; align-items: center; margin: -2px 0 2px 82px; font-size: 11px; }
+.vp2-pop .vp2-hygrid { display: grid; grid-template-columns: 14px auto repeat(5, auto); gap: 3px 4px; align-items: center; margin: -2px 0 2px 82px; font-size: var(--fs-s); }
 .vp2-pop .vp2-hygrid[hidden] { display: none; }
 .vp2-pop .vp2-hygrid > span { color: #9aa3b2; }
-.vp2-pop .vp2-hygrid select { font-size: 11px; padding: 1px 2px; }
+.vp2-pop .vp2-hygrid select { font-size: var(--fs-s); padding: 1px 2px; }
 .vp2-pop .vp2-hygrid select.vp2-hybad { outline: 1px solid #c4533a; }
-.vp2-pop .vp2-hybus { grid-column: 1 / -1; font-size: 11px; line-height: 1.35; max-width: 420px; }      /* (v258-pre5: "HyperRAM" is the longest name there) */
-.vp2-pop .vp2-pop-n { font-size: 11px; max-width: 360px; line-height: 1.35; }
+.vp2-pop .vp2-hybus { grid-column: 1 / -1; font-size: var(--fs-s); line-height: 1.35; max-width: 420px; }      /* (v258-pre5: "HyperRAM" is the longest name there) */
+.vp2-pop .vp2-pop-n { font-size: var(--fs-s); max-width: 360px; line-height: 1.35; }
 .vp2-pop .vp2-bootmodes { display: flex; flex-direction: column; gap: 2px; padding-left: 2px; }
 .vp2-pop .vp2-bootmodes label { gap: 6px; }
 .vp2-pop .vp2-ask { background: #2a2414; border: 1px solid #6b5a2a; border-radius: 6px; padding: 6px 8px; font-size: 11.5px; line-height: 1.4; max-width: 360px; color: #eadcb4; }
@@ -983,10 +984,10 @@ body[data-chip="p1"] #vp2-serial::before { content: 'Serial (P30)'; }
 /* the SD card window (v153) */
 .sy-sd .ps-modes { margin-top: 4px; }
 .sy-sd .sd-btns { display: flex; gap: 6px; flex-wrap: wrap; margin: 2px 0 8px; }
-.sy-sd .ps-log td, .sy-sd .ps-log th { font: 11px "Spin2Mono", monospace; padding: 1px 10px 1px 0; white-space: nowrap; }
+.sy-sd .ps-log td, .sy-sd .ps-log th { font: var(--fs-s) var(--mono); padding: 1px 10px 1px 0; white-space: nowrap; }
 .sy-sd .sd-files a { color: #8fc3ff; }
 .sy-sd .sy-chip.warn { border-color: #ff9a3c; color: #ffb36b; }
-.sy-sd .ps-warns { font: 11px "Bench UI", system-ui, sans-serif; color: #c9b08a; margin-bottom: 6px; }
+.sy-sd .ps-warns { font: var(--fs-s) var(--ui); color: #c9b08a; margin-bottom: 6px; }
 .sy-sd .ps-mem td { white-space: nowrap; }
 /* (v157) the board group's steps: set up | program | run | watch */
 .vp2-grp .vp2-sep { display: inline-block; width: 1px; height: 16px; background: #3a4352; margin: 0 5px; vertical-align: middle; }
@@ -1127,7 +1128,7 @@ body:not([data-chip="p1"]) .p1-only { display: none !important; }
 .sp-figures label { font-weight: 600; }
 
 /* (v219) the P1's windows (src/p1win.js) */
-.sy-win .p1w-ctr h5 { margin: 6px 0 4px; font: 600 12px/1.2 "Bench UI", system-ui, sans-serif; color: #c9d1dc; }
+.sy-win .p1w-ctr h5 { margin: 6px 0 4px; font: 600 var(--fs-m)/1.2 var(--ui); color: #c9d1dc; }
 .sy-win .p1w-ctr h5:first-child { margin-top: 0; }
 .sy-win .p1w-warn { color: #ffb36b; border-bottom: 1px dotted #ff9a3c; cursor: help; }
 .sy-win .p1w-sw { display: inline-block; width: 11px; height: 11px; border: 1px solid #3a4456; vertical-align: -1px; }
@@ -1143,7 +1144,7 @@ body:not([data-chip="p1"]) .p1-only { display: none !important; }
 .sy-p1exec .ex-cks { white-space: normal; line-height: 19px; } .sy-p1exec .sy-chip.ex-ck { min-width: 0; padding: 0 5px; font-size: 10px; }
 .sy-p1exec .xs-box .ex-dis { white-space: normal; } .sy-p1exec .ex-code td.ex-col { white-space: pre; } .sy-p1exec .ex-data { color: #8b94a5; }
 .sy-p1exec .ex-dis { font: 11.5px "Spin2Mono", monospace; color: #cfe3ff; white-space: nowrap; }
-.sy-p1exec .ex-wait { padding: 0 6px; background: #2b2410; border: 1px solid #6b5a1e; border-radius: 4px; color: #f5d742; font-weight: normal; }      /* (in the caption's line: an inline box, so the line is no taller for it) */
+.sy-p1exec .ex-wait { padding: 0 6px; background: #2b2410; border: 1px solid #6b5a1e; border-radius: var(--r-ctl); color: #f5d742; font-weight: normal; }      /* (in the caption's line: an inline box, so the line is no taller for it) */
 .sy-p1exec .ex-code td { padding: 1px 6px; } .sy-p1exec .ex-code .ex-mark { color: #f5d742; width: 12px; }
 .sy-p1exec .ex-code tr.ex-here td { background: #232a1a; }
 /* (v242-pre24; Chip, with a picture of the P1 Executor's code table: "The Address, Long, and Instruction fields need to be in fixed
@@ -1164,9 +1165,9 @@ body:not([data-chip="p1"]) .p1-only { display: none !important; }
 .sy-exec .ex2-a .ex2-dis, .sy-exec .ex2-a .xs-box:nth-child(1) .xs-bs { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sy-exec .ex2-b .xs-box { min-height: 104px; flex: 1 1 0; } .sy-exec .ex2-b .xs-box:nth-child(1) { flex: 0 0 auto; } .sy-exec .ex2-b .xs-box:nth-child(1) .xs-bs { width: 0; min-width: 100%; }
 .sy-p1exec .ex-code td.ps-w { white-space: nowrap; } .sy-p1exec .ex-code td.ex-mark { overflow: visible; text-overflow: clip; padding-right: 0; }
-.sy-p1exec .ex-src { margin: 5px 2px 2px; font-size: 12px; color: #c9d1dc; } .sy-p1exec .ex-text { font: 12px "Spin2Mono", monospace; color: #9fe6b4; }
-.sy-p1exec .ex-bytes { margin: 2px; font: 11px "Spin2Mono", monospace; } .sy-p1exec .ex-b0 { color: #f5d742; font-weight: 700; }
-.sy-p1exec .ex-val { display: inline-block; font: 11.5px "Spin2Mono", monospace; background: #171d27; border: 1px solid #2a3140; border-radius: 4px; padding: 0 5px; margin: 1px 2px 1px 0; color: #d5dbe6; }
+.sy-p1exec .ex-src { margin: 5px 2px 2px; font-size: var(--fs-m); color: #c9d1dc; } .sy-p1exec .ex-text { font: 12px "Spin2Mono", monospace; color: #9fe6b4; }
+.sy-p1exec .ex-bytes { margin: 2px; font: var(--fs-s) var(--mono); } .sy-p1exec .ex-b0 { color: #f5d742; font-weight: 700; }
+.sy-p1exec .ex-val { display: inline-block; font: 11.5px "Spin2Mono", monospace; background: #171d27; border: 1px solid #2a3140; border-radius: var(--r-ctl); padding: 0 5px; margin: 1px 2px 1px 0; color: #d5dbe6; }
 .sy-p1exec .ex-stack { margin: 2px; }
 .sy-win.sy-p1hub { width: 690px; } .sy-p1hub .ps-tab td.nw { white-space: nowrap; }
 
@@ -1866,7 +1867,7 @@ html.app-light .dg-gpop { color: #20307a; } html.app-light .dg-gpop .dg-w.on { b
 .sy-mem td.unread { color: var(--dim, #6b7686); }      /* (v267-pre13: a running watched cog's register that is not read - dashes) */
 .sy-vbar::-webkit-scrollbar-thumb { min-height: 30px; }      /* (64 KB in a window of 256 bytes: the thumb would be a pixel) */
 .sy-vbar::-webkit-scrollbar-track { background: rgba(127, 140, 160, .10); border-radius: 6px; }      /* (its length is seen: it is the map of the whole space) */
-.sy-bytes td.sy-mn { text-align: left; padding-left: 10px; white-space: nowrap; width: 210px; min-width: 210px; box-sizing: border-box; max-width: 210px; overflow: hidden; text-overflow: ellipsis; font-size: 11px; }
+.sy-bytes td.sy-mn { text-align: left; padding-left: 10px; white-space: nowrap; width: 210px; min-width: 210px; box-sizing: border-box; max-width: 210px; overflow: hidden; text-overflow: ellipsis; font-size: var(--fs-s); }
 .sy-bytes td.sy-mn span { margin-right: 7px; cursor: default; }
 .sy-bytes td.sy-mn .k-l { color: #8fc3ff; } .sy-bytes td.sy-mn .k-v { color: #ffc878; }
 .sy-ptr-go { cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; }
@@ -1937,7 +1938,7 @@ html.app-light, html.app-light-contrast { --sb-thumb: #b4bcc8; --sb-thumb-hot: #
 .dbg-panel .mono { font: 12px Spin2Mono, monospace; color: #7d8594; }
 html.app-light .dbg-panel .dbg-src.up, html.app-light-contrast .dbg-panel .dbg-src.up { background: #dfeaff; }
 /* (20) the P2's Memory window in the windows' own text, as the P1's: only its table is fixed-pitch (the window has the table's class name) */
-.sy-win.sy-mem { font: 12px "Bench UI", system-ui, sans-serif; white-space: normal; }
+.sy-win.sy-mem { font: var(--fs-m) var(--ui); white-space: normal; }
 /* (36) the steps are one row at the panel's usual width */
 #vp2-dbgbar { gap: 5px; } #vp2-dbgbar .vp2-fly { margin-left: 4px; } #vp2-dbgbar .vp2-into { margin-left: 10px; } #p1d-bar label { color: #c8d0dc; }
 
@@ -1961,13 +1962,13 @@ html.app-light .dbg-panel .dbg-src.up, html.app-light-contrast .dbg-panel .dbg-s
 /* (v260-pre38) THE AUDIT'S BATCH 4: ROOM ON SHORT SCREENS (32, 37, 38).
    32 - a strip window's "?": the paragraph on how to read the drawing and the footnote's sentence fold away. Folded, what is pointed at in the drawing is told in a
    box that lies over what is below the strip, so nothing in the window moves under the pointer. */
-.sy-win .sy-q { background: none; border: 1px solid #3a4150; color: #969eae; cursor: pointer; font: 700 11px/1 inherit; width: 22px; height: 20px; border-radius: 4px; padding: 0; flex: none; margin-left: auto; margin-right: 6px; }
+.sy-win .sy-q { background: none; border: 1px solid var(--bd-strong); color: var(--fg-dim); cursor: pointer; font: 700 11px/1 inherit; width: 22px; height: 20px; border-radius: var(--r-ctl); padding: 0; flex: none; margin-left: auto; margin-right: 6px; }
 .sy-win .sy-q ~ .pop-btn, .sy-win .sy-q ~ .dock-btn, .sy-win .sy-q ~ .dock-mv, .sy-win .sy-q ~ .x { margin-left: 0 !important; }      /* (the "?" leads the buttons at the title bar's right end) */
-.sy-win .sy-q:hover { background: #232a36; color: #e6e9ef; }
-.sy-win .sy-q[aria-pressed="true"] { background: #2d4a73; border-color: #4a78b5; color: #fff; }
+.sy-win .sy-q:hover { background: #232a36; color: var(--fg-bright); }
+.sy-win .sy-q[aria-pressed="true"] { background: #2d4a73; border-color: #4a78b5; color: var(--fg-white); }
 .sy-win .sy-strip { position: relative; }
 .sy-win.nohow .sy-hint { display: none; }
-.sy-win.nohow .sy-hint.tip { display: block; position: absolute; left: -4px; right: -4px; top: 100%; margin-top: 2px; min-height: 0; z-index: 3; padding: 4px 6px; background: #1b2029; border: 1px solid #3a4150; border-radius: 5px; color: #c8cdd8; box-shadow: 0 6px 16px #000a; }
+.sy-win.nohow .sy-hint.tip { display: block; position: absolute; left: -4px; right: -4px; top: 100%; margin-top: 2px; min-height: 0; z-index: 3; padding: 4px 6px; background: var(--bg-panel); border: 1px solid var(--bd-strong); border-radius: 5px; color: var(--fg-btn); box-shadow: 0 6px 16px #000a; }
 .sy-win.nohow .sy-how { display: none; }
 /* 38 - the top bar in one row at 1280 px: on a window narrower than 1400 px its parts stand a little closer. The Virtual chip's button is as wide stopped as running
    (Run P2 / Stop P2 with its square): the REAL group and DEBUG beside it stay where they are. */
@@ -2294,8 +2295,8 @@ html.app-light .dbg-panel td.h, html.app-light .dbg-panel h4, html.app-light-con
    hover ground (dock's was lighter than detach's). */
 .vp2-analog-head .pop-btn { width: 22px; margin: 0; }
 .vp2-analog-head .dock-mv { width: 22px; }
-.vp2-analog-head > button.x { width: 22px; height: 20px; padding: 0; line-height: 1; flex: none; border-radius: 4px; }
-.vp2-analog-head > button.x:hover, .vp2-analog-head .dock-btn:hover, .vp2-analog-head .dock-mv:hover:not(:disabled) { background: #232a36; color: #e6e9ef; }
+.vp2-analog-head > button.x { width: 22px; height: 20px; padding: 0; line-height: 1; flex: none; border-radius: var(--r-ctl); }
+.vp2-analog-head > button.x:hover, .vp2-analog-head .dock-btn:hover, .vp2-analog-head .dock-mv:hover:not(:disabled) { background: #232a36; color: var(--fg-bright); }
 /* the buttons of the chip windows and the instruments: the one set's button is 18 px high (11 px words, 2 px of padding); here it is 20, as its drop-downs
    and fields are - the cog's and the pin's arrows, Scene / Details, + Trace, the pop-ups' Add */
 :where(.sy-win, .ps-win, #sc-win, .vp2-decode, .vp2-monwin, .dbgwin) :where(button) { min-height: 20px; }
@@ -2358,7 +2359,7 @@ html.app-light .xs-look .xs-arr, html.app-light .sy-win .sy-slot, html.app-light
 .vp2-source .vp2-analog-head { justify-content: flex-start; gap: 8px; }
 .vp2-source .vp2-analog-head .src-title { margin-right: auto; }
 /* (J) what Tab reaches in a chip window shows that it has the keyboard, as in the debugger's panel: a pointer to memory, a value that can be set */
-.sy-win .sy-ptr-go:focus-visible, .sy-win td.ps-v.vnum[tabindex]:focus-visible, .ps-win td.ps-v.vnum[tabindex]:focus-visible { outline: 1px solid #4b78b8; outline-offset: 0; }
+.sy-win .sy-ptr-go:focus-visible, .sy-win td.ps-v.vnum[tabindex]:focus-visible, .ps-win td.ps-v.vnum[tabindex]:focus-visible { outline: 1px solid var(--bd-focus); outline-offset: 0; }
 /* (v261-pre3) the menu a text field has: Cut, Copy, Paste, Select all - the app's own, where the browser's came. Its shape is .bench-menu; these are its colours */
 .field-menu { z-index: 9100; background: #181c24; border: 1px solid #2f3746; color: #d6dbe5; }
 .field-menu button:hover:not([aria-disabled="true"]), .field-menu button:focus-visible { background: #2a3342; outline: none; }
@@ -2376,16 +2377,16 @@ html.app-light .field-menu button[aria-disabled="true"], html.app-light-contrast
 .bp-head:has(> #bp-stop:not([hidden])) > #bp-status:not(:has(button)) { max-width: max(72px, calc(100% - 524px)); }
 /* (his word of 24 Dec 23:21: "agreed") THE SCOPE'S Stack AND Reset ARE PLAIN BUTTONS - the one set's button, as Stop, Single and Force beside them: no dashes,
    no round ends (the rule above made them pills; the values here are .sc-win button's own) */
-.sc-win .sc-btns button.sc-stack, .sc-win .sc-btns button.sc-reset { background: #1d2430; border: 1px solid #2f3746; color: #c8cdd8; border-radius: 4px; padding-left: 8px; padding-right: 8px; }
-.sc-win .sc-btns button.sc-stack:hover, .sc-win .sc-btns button.sc-reset:hover { background: #1d2430; color: #fff; border-color: #4b6286; }
+.sc-win .sc-btns button.sc-stack, .sc-win .sc-btns button.sc-reset { background: var(--bg-btn); border: 1px solid var(--bd-edge); color: var(--fg-btn); border-radius: var(--r-ctl); padding-left: 8px; padding-right: 8px; }
+.sc-win .sc-btns button.sc-stack:hover, .sc-win .sc-btns button.sc-reset:hover { background: var(--bg-btn); color: var(--fg-white); border-color: var(--bd-hot); }
 /* (from lane 1, seen on the merged page with the Scope docked) THE TITLE BAR'S BUTTONS HAVE ONE LOOK AT REST: quiet marks, the ground comes with the pointer.
    In a chip window, the Scope and the Smart pin, detach, up / down and dock stood in a filled, edged box (they took .sc-win button's ground and border, which
    outweighs their own "none") while close beside them stood bare. */
 .vp2-analog-head .pop-btn, .vp2-analog-head .dock-btn, .vp2-analog-head .dock-mv { background: none; border: 0; padding: 0; }
-.vp2-analog-head .pop-btn:hover { background: #232a36; color: #e6e9ef; }
+.vp2-analog-head .pop-btn:hover { background: #232a36; color: var(--fg-bright); }
 .vp2-analog-head .dock-mv:disabled { background: none; }
 /* (K) the Scope's three figures are text fields now (they read 1.65 and $10): the look the browser's number boxes had */
-.sc-win input.sc-level, .sc-win input.sc-pre, .sc-win input.sc-off { background: #0f1217; color: #e6e9ef; border: 1px solid #2d3440; border-radius: 4px; padding: 1px 4px; }
+.sc-win input.sc-level, .sc-win input.sc-pre, .sc-win input.sc-off { background: var(--bg-field); color: var(--fg-bright); border: 1px solid var(--bd-field); border-radius: var(--r-ctl); padding: 1px 4px; }
 .sc-win input.sc-level, .sc-win input.sc-pre { width: 52px; }
 
 /* LANE 6 (v261-pre6) */

@@ -25,6 +25,11 @@ module.exports = async function cssNamesChecks(ctx, DIST, check) {
   { const rules = [...css.matchAll(/\n((?:\.sc-win|:where\(\.sc-win, \.vp2-analog, \.vp2-pop\) :where\((?:button|select|input[^{]*|select, input)\)(?::[\w-]+)?|#vp2-clock-n) \{[^}]*\})/g)].map(m => m[1]).filter(r => !/^\.sc-win \{[^}]*\}$/.test(r) || /position: fixed/.test(r));
     const lit = rules.map(r => r.replace(/box-shadow:[^;]*;/g, '')).filter(r => /#[0-9a-fA-F]{3,8}\b|rgba?\(|font:\s*\d|border-radius:\s*\d/.test(r));
     check('the app\'s names: the rules moved over so far - the window frame (.sc-win) and the one set of controls - write their colours, text sizes and corners by name only', rules.length >= 7 && lit.length === 0, { n: rules.length, lit: lit.map(r => r.slice(0, 160)) }); }
+  // 5. (v269-pre6) nothing that was moved slips back: in every rule of the moved families (tools/to-names.js MOVED - the chip windows' frame, title
+  // bar, state chips, tables, the Scope, the pop-ups) a colour that has a name in its property's role, a named text size, a named corner and the
+  // two font lists are written by name - the mover finds nothing left to do there
+  { const { convert, MOVED } = require('../tools/to-names.js'), r = convert(css, MOVED), n = css.split('\n').filter(l => { const m = /^([^{}\/@][^{}]*?)\s*\{/.exec(l); return m && MOVED.test(m[1].trim()); }).length;
+    check('the app\'s names: in the families moved over (the chip windows, the Scope, the pop-ups: several hundred rules) nothing that has a name is written as a number - the mover finds nothing left to move', r.n === 0 && n > 200, { left: r.n, rules: n }); }
 };
 if (require.main === module) (async () => { let bad = 0, n = 0;
   await module.exports(null, '', (name, ok, d) => { n++; if (!ok) bad++; console.log((ok ? 'ok   ' : 'FAIL ') + name + (ok ? '' : '\n     ' + JSON.stringify(d).slice(0, 1200))); });

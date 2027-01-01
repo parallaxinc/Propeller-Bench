@@ -61,6 +61,18 @@ module.exports = async function memRowsChecks(ctx, DIST, check) {
     check(`a window of memory is dragged taller (${chip}) - no error on the page`, !errs.length, errs);
     await pg.close();
   }
+  // (v269-pre6) IN A WINDOW OF ITS OWN the browser window is the frame: taller or shorter by its edge, the Memory window has the rows that height holds
+  { const pg = await ctx.newPage(); const errs = []; pg.on('pageerror', e => errs.push(e.message));
+    await pg.goto(DIST); await pg.evaluate(() => { localStorage.removeItem('spin2.syswin'); localStorage.removeItem('spin2.winPlace'); }); await start(pg, 'P2');
+    await pg.evaluate(() => spin2sys.open('mem', 0, { space: 'hub', addr: 0 })); await pg.waitForFunction(() => { const w = document.getElementById('sy-mem'); return w && w.querySelector('.sy-mem'); }, null, { timeout: 15000 }).catch(() => {}); await pg.waitForTimeout(400);
+    const [pop] = await Promise.all([ctx.waitForEvent('page'), pg.evaluate(() => { spin2pop.pop(document.getElementById('sy-mem'), 100, 100); })]); await pg.waitForTimeout(3600);      // (its first three seconds are the browser window finding its size)
+    const look = () => pop.evaluate(() => { const w = document.querySelector('.sy-win'), t = w.querySelector('.sy-body table.sy-mem'), r = document.documentElement; return { ih: innerHeight, lines: t ? t.rows.length - 1 : 0, last: t ? t.rows[t.rows.length - 1].cells[0].textContent : '', scroll: r.scrollHeight - r.clientHeight, band: Math.round(r.clientHeight - w.querySelector('.ps-foot').getBoundingClientRect().bottom), w: innerWidth }; });
+    const p0 = await look(); await pop.setViewportSize({ width: p0.w, height: p0.ih + 205 }); await pg.waitForTimeout(900); const p1 = await look();
+    await pop.setViewportSize({ width: p0.w, height: p0.ih - 130 }); await pg.waitForTimeout(900); const p2 = await look(), kept = await pg.evaluate(() => spin2sys.rows('mem'));
+    await pop.setViewportSize({ width: p0.w + 60, height: p0.ih - 130 }); await pg.waitForTimeout(700); const p3 = await look();
+    check('a window of memory is dragged taller (DETACHED, in a browser window of its own) - it comes out with its sixteen rows; the browser window made 205 px taller, it has ten more (26, to $0190) with less than a row of empty ground at the foot; made 130 px shorter than it came out, it has nine and NO scroll bar; wider only, its rows stay; and the count is the window\'s own, kept',
+      p0.lines === 16 && p1.lines === 26 && hx(p1.last) === 0x190 && p1.band >= 0 && p1.band < 30 && p1.scroll <= 0 && p2.lines === 9 && p2.scroll <= 0 && p3.lines === 9 && kept === 9 && !errs.length, { p0, p1, p2, p3, kept, errs });
+    await pg.evaluate(() => { spin2pop.back(document.querySelector('#sy-mem') || spin2pop.windows[0]); localStorage.removeItem('spin2.syswin'); localStorage.removeItem('spin2.winPlace'); }).catch(() => {}); await pg.close(); }
   // the memory chips' windows (P2): eight rows as they open, dragged the same way - and each window answers for itself alone
   { const pg = await ctx.newPage(); const errs = []; pg.on('pageerror', e => errs.push(e.message));
     await pg.goto(DIST); await pg.evaluate(() => { localStorage.removeItem('spin2.syswin'); localStorage.removeItem('spin2.winPlace'); localStorage.setItem('spin2.flash', 'real'); localStorage.setItem('spin2.psram', '1'); });
