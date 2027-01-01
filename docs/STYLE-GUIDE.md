@@ -157,11 +157,14 @@ High contrast, Light, Light high contrast - from every colour, by its role (word
   every theme. A form follows the theme.
 - THE NAMES (the audit's 42, v269). The palette, the text sizes and the corners have names - a `:root` block at the head of
   src/style.css. NEW WORK WRITES ONLY THE NAMES: `color: var(--fg-text)`, `font: var(--fs-s) var(--ui)`,
-  `border-radius: var(--r-ctl)` - never a colour, a size or a corner as a number. Old rules move over a window at a time and
-  keep exactly the values they had. MOVED SO FAR: the chip windows' whole family (the frame, the title bar, the state chips, the
-  tables: .sc- .sy- .xs- .ps- .fq- .fl-), the Scope, the pop-ups and the one set of controls. TO MOVE A FAMILY: take
-  `node tools/look-same.js dist/p2-bench.html before.json`, add its selectors to MOVED in tools/to-names.js and run it (it writes by
-  name whatever has a name in its property's role and leaves the rest), build, take look-same again - the two files must be the same.
+  `border-radius: var(--r-ctl)` - never a colour, a size or a corner as a number. THE WHOLE SHEET IS MOVED OVER (v269-pre7), each rule
+  keeping exactly the values it had - all but a theme's own rules (`html.app-light ...`), the brain's and the steps of @keyframes,
+  whose colours the theme maker keeps as written. AFTER NEW WORK: `node tools/to-names.js` writes by name whatever has a name in its
+  property's role (tests/css-names-checks.js fails until it is run). THE PROOF OF A MOVE: `node tools/names-same.js before.css
+  src/style.css` - both sheets through the theme maker, every name written out, the same text in the four themes; and of the
+  elements a browser has, `node tools/look-same.js` before and after. A COLOUR THAT HAS NO NAME STAYS A NUMBER (v269-pre7: about
+  1,300 uses of some 570 colours): giving more of them names means choosing which near-alike greys become one - a change of
+  look, Chip's to decide, pictures first.
   A COLOUR'S NAME SAYS ITS ROLE, and the build gives it its colour in the other three themes by that role: `--fg-*` words and
   line art, `--bd-*` an edge, `--bg-*` a surface. SO A NAME IS USED ONLY IN PROPERTIES OF ITS ROLE - a border takes a
   `--bd-*`, never a `--bg-*`, even where the two are the same colour in the Dark scheme (tests/css-names-checks.js holds it).
@@ -203,6 +206,9 @@ High contrast, Light, Light high contrast - from every colour, by its role (word
 
 ## 7. Words
 
+- A ROW OF BUTTONS THAT NO LONGER FITS A NARROW WINDOW gives up air before it takes a second line: closer buttons, no margin at the
+  dividers, a label left out whose control says the same and whose hint says the rest (v269-pre8, the control row under 940 px:
+  tests/narrow-row-checks.js). Never a renamed or a missing button, and nothing different at the width where it fitted before.
 - SHORT. The text beside a value is a word or two; THE HOVER HINT CARRIES THE EXPLANATION (Chip: "The drop hints
   tell it all. These text descriptions need be very limited.").
 - A hover hint: its first sentence says what the thing is or does; under 200 characters. Every button has one.

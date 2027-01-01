@@ -120,7 +120,9 @@ function themeCss(css) {
       if (text[k] === '/' && text[k + 1] === '*') { const e = text.indexOf('*/', k + 2), end = e < 0 ? text.length : e + 2; o += text.slice(k, end); k = end; continue; }
       const open = text.indexOf('{', k); if (open < 0) { o += text.slice(k); break; }
       o += text.slice(k, open);                          // the selector / the at-rule's head: never touched
-      const head = text.slice(k, open), keep = pic || PICTURE.test(head) || OWN.test(head);   // (a picture's rule: its colours are the same in every theme)
+      // (v269-pre7: the head WITHOUT ITS COMMENTS. A comment standing between two rules is part of the text before the next "{", and one that
+      // named `html.app-light` made the rule after it a theme's own: the names' block was kept as written and every name was dark in all four themes.)
+      const head = text.slice(k, open).replace(/\/\*[\s\S]*?\*\//g, ''), keep = pic || PICTURE.test(head) || OWN.test(head);   // (a picture's rule: its colours are the same in every theme)
       let j = open + 1, depth = 1, inner = false, q = null;
       for (; j < text.length && depth; j++) { const ch = text[j];
         if (q) { if (ch === q && text[j - 1] !== '\\') q = null; continue; }

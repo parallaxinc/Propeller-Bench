@@ -460,6 +460,7 @@ const PIPES = {
     await unit('./eeprom-win-checks.js')(ctx, DIST, check);      // (v269-pre3) the P1 board's EEPROM is a window on the Flash window's pattern: the model's transfers, no run, a boot, its files, its rows
     await unit('./css-names-checks.js')(ctx, DIST, check);      // (v269-pre4) the app's named colours, sizes and corners (the audit's 42): the theme maker reads a name's role; a name is used in its role only
     await unit('./trail-density-checks.js')(ctx, DIST, check);      // (v269-pre5) the Fly trail's density: by the name's size, and by what the machine manages (spin2trail.q, kept)
+    await unit('./narrow-row-checks.js')(ctx, DIST, check);      // (v269-pre8) the control row at 800 px (the audit's 50): one line of buttons for the Virtual chips, and from 940 px up as it was
     await unit('./bb-held-checks.js')(ctx, DIST, check);  // (v267-pre11) a part held by hand stays so when an older report arrives from the run; both chips
     await unit('./dds-queue-checks.js')(ctx, DIST, check); // (v267-pre12) a streamer DDS command buffered behind one that never ends does not stop the run (the fault fixed in v267-pre9)
     await unit('./codes-checks.js')(ctx, DIST, check);    // (v267-pre10) any character into the editor: codes: true (a character written \\u{F017}, in and out), bench_open { path }

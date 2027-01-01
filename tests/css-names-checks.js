@@ -25,11 +25,19 @@ module.exports = async function cssNamesChecks(ctx, DIST, check) {
   { const rules = [...css.matchAll(/\n((?:\.sc-win|:where\(\.sc-win, \.vp2-analog, \.vp2-pop\) :where\((?:button|select|input[^{]*|select, input)\)(?::[\w-]+)?|#vp2-clock-n) \{[^}]*\})/g)].map(m => m[1]).filter(r => !/^\.sc-win \{[^}]*\}$/.test(r) || /position: fixed/.test(r));
     const lit = rules.map(r => r.replace(/box-shadow:[^;]*;/g, '')).filter(r => /#[0-9a-fA-F]{3,8}\b|rgba?\(|font:\s*\d|border-radius:\s*\d/.test(r));
     check('the app\'s names: the rules moved over so far - the window frame (.sc-win) and the one set of controls - write their colours, text sizes and corners by name only', rules.length >= 7 && lit.length === 0, { n: rules.length, lit: lit.map(r => r.slice(0, 160)) }); }
-  // 5. (v269-pre6) nothing that was moved slips back: in every rule of the moved families (tools/to-names.js MOVED - the chip windows' frame, title
-  // bar, state chips, tables, the Scope, the pop-ups) a colour that has a name in its property's role, a named text size, a named corner and the
-  // two font lists are written by name - the mover finds nothing left to do there
-  { const { convert, MOVED } = require('../tools/to-names.js'), r = convert(css, MOVED), n = css.split('\n').filter(l => { const m = /^([^{}\/@][^{}]*?)\s*\{/.exec(l); return m && MOVED.test(m[1].trim()); }).length;
-    check('the app\'s names: in the families moved over (the chip windows, the Scope, the pop-ups: several hundred rules) nothing that has a name is written as a number - the mover finds nothing left to move', r.n === 0 && n > 200, { left: r.n, rules: n }); }
+  // 5. (v269-pre6, the chip windows' family; v269-pre7, THE WHOLE SHEET) nothing slips back and nothing new comes in as a number: in every rule - but a
+  // theme's own (html.app-light ...), a picture's (the brain) and the steps of @keyframes, whose colours the theme maker keeps as written - a colour
+  // that has a name in its property's role, a named text size, a named corner and the two font lists are written by name: the mover (tools/to-names.js)
+  // finds nothing left to do. A FAILURE HERE AFTER NEW WORK: run `node tools/to-names.js` - it writes the names in.
+  { const { convert, MOVED, SKIP } = require('../tools/to-names.js'), r = convert(css, MOVED), uses = (css.match(/var\(--(?:fg|bd|bg|fs|r)-[\w-]+\)|var\(--(?:ui|mono)\)/g) || []).length;
+    const probe = convert(css + '\n.zz-new { color: #d6dbe5; border-radius: 4px; }\nhtml.app-light .zz-new { color: #d6dbe5; }\n@keyframes zz { from { color: #d6dbe5; } }\n', MOVED);
+    check('the app\'s names: in the whole sheet nothing that has a name is written as a number - the mover finds nothing left to move, over eight hundred uses of the names stand, and it would move a new rule\'s two numbers but not a theme\'s own rule nor a step of @keyframes',
+      r.n === 0 && uses > 800 && probe.n === 2 && /\.zz-new \{ color: var\(--fg-text\); border-radius: var\(--r-ctl\); \}/.test(probe.css) && /html\.app-light \.zz-new \{ color: #d6dbe5; \}/.test(probe.css) && SKIP.test('html.app-contrast .x'), { left: r.n, uses, probe: probe.n }); }
+  // 6. (v269-pre7) a comment between two rules is not part of the next rule's selector: one that named `html.app-light` stood before the names'
+  // block, the theme maker took the block for a theme's own rule and kept it as written - every name was its dark colour in all four themes
+  { const t = themeCss('/* a theme\'s own rule (html.app-light ...) and the brain\'s (.tb-brain) keep their colours */\n:root {\n  --fg-t: #d6dbe5;\n}\n/* html.app-contrast */ a { color: #d6dbe5; }\nhtml.app-light b { color: #d6dbe5; }').css;
+    check('the app\'s names, the theme maker: a comment that names a theme or the brain, standing before a rule, does not make that rule a theme\'s own - the names\' block and the rule after such a comment are themed, and a rule whose selector names the theme is still kept as written',
+      /--fg-t:\s*var\(--a\w+\)/.test(t) && /a \{ color: var\(--a\w+\); \}/.test(t) && /html\.app-light b \{ color: #d6dbe5; \}/.test(t), { t: t.slice(-400) }); }
 };
 if (require.main === module) (async () => { let bad = 0, n = 0;
   await module.exports(null, '', (name, ok, d) => { n++; if (!ok) bad++; console.log((ok ? 'ok   ' : 'FAIL ') + name + (ok ? '' : '\n     ' + JSON.stringify(d).slice(0, 1200))); });
