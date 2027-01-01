@@ -16,6 +16,11 @@ module.exports = async function narrowRowChecks(ctx, DIST, check) {
     const n = await read(pg);
     check(`the control row in a narrow window (audit 50), ${chip} stopped, 800 px wide: the buttons, the speed list, Fly and Values are one line and the state with the pane buttons is the line under it - two lines, not three - with nothing pushed off the page; the word "Speed" is left out there and the list keeps its hint`,
       n.lines === 1 && n.h <= 58 && n.fly && n.values && !n.word && !!n.speed && n.title > 20 && n.pad === '4px' && n.sep === '0px' && n.over <= 0 && Math.abs(n.panesY) <= 6 && !errs.length, { n, errs });
+    // (v269-pre8, after GitHub's run: the status gives way beside the state ONLY under the real P1's debugger - the row's data-front="real". For every
+    // status, as it first was, the editor's "x Untitled.spin2 - 1 error" was cut by 59 px in a 520 px window: lane 6's check of the newcomer's finding.)
+    const basis = await pg.evaluate(() => { const row = document.getElementById('ctl-row'), st = row.querySelector('.ctl-status'), was = row.dataset.front, two = row.classList.contains('two'); row.classList.add('two');
+      row.dataset.front = 'virtual'; const a = getComputedStyle(st).flexBasis; row.dataset.front = 'real'; const b = getComputedStyle(st).flexBasis; row.dataset.front = was; if (!two) row.classList.remove('two'); return [a, b]; });
+    check(`the control row in a narrow window, ${chip}: the status beside the state keeps the 200 px it asks for - an error's line is whole in a narrow window - and gives way (60 px) only when the real P1's debugger is the one in front`, basis[0] !== '60px' && basis[1] === '60px', { basis });
     await pg.setViewportSize({ width: 940, height: 720 }); await pg.waitForTimeout(400); const w = await read(pg);
     await pg.setViewportSize({ width: 1400, height: 720 }); await pg.waitForTimeout(400); const x = await read(pg);
     check(`the control row, ${chip}: from 940 px up it is as it was - the buttons' 7 px at each side, the dividers' margin, the word "Speed" - and one line of buttons at 940 and at 1400 px`,

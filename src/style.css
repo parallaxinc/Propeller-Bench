@@ -2678,14 +2678,15 @@ html.app-light #dbgcol { background: #f5f6f8; border-left-color: #d5d9e0; }
 /* (v269-pre8; the interface audit's 50, "800 px wide") THE ROW IN A NARROW WINDOW. Under about 900 px the Virtual chips' buttons did not fit one line by the
    width of "Fly" and Values (a second line for the two), and the real P1's pane buttons had a line of their own under the state (the status beside
    the state asked for 200 px it did not need). So there: the buttons are 3 px closer on each side, the dividers stand without a margin, the word
-   "Speed" is left out (the list says "real time"; its hint says the rest), and the status takes what is left beside the state. FROM 940 px UP THE ROW
+   "Speed" is left out (the list says "real time"; its hint says the rest), and under the real P1's debugger the status takes what is left beside the state. FROM 940 px UP THE ROW
    IS AS IT WAS (the real P1's row, the longest, is one line from there). */
 @media (max-width: 939px) {
   #ctl-row .ctl-btns > button { padding-left: 4px; padding-right: 4px; }
   #ctl-row .ctl-sep { margin: 0; }
   #ctl-row .ctl-speed .ctl-word { display: none; }
   #ctl-row .ctl-speed { margin: 0 2px; }
-  #ctl-row.two .ctl-status { flex: 1 1 60px; }
+  #ctl-row.two[data-front="real"] .ctl-status { flex: 1 1 60px; }     /* (ONLY UNDER THE REAL P1's DEBUGGER, whose state says what is going on and whose status is "|| file": for every
+     status, as v269-pre8 first had it, the editor's "x Untitled.spin2 - 1 error" was cut by 59 px in a 520 px window - lane 6's check of the newcomer's finding, red on GitHub) */
 }
 #ctl-row #vp2-clock-n { width: 44px; }
 #ctl-row .vp2-fly { margin-left: 4px; }
