@@ -1,6 +1,6 @@
 # Propeller Bench: what it can do, and how to get at it
 
-*As of v267 (30 December 2026). Propeller Bench is one HTML file that runs in a browser: an editor, both Propeller compilers, clock-exact simulators of the Propeller 2 and Propeller 1, a loader for real boards, and a door for your own AI program. Nothing to install for the basics.*
+*As of v269 (1 January 2027). Propeller Bench is one HTML file that runs in a browser: an editor, both Propeller compilers, clock-exact simulators of the Propeller 2 and Propeller 1, a loader for real boards, and a door for your own AI program. Nothing to install for the basics.*
 
 ---
 
@@ -140,7 +140,7 @@ In the Tools list under *inside the chip*, replayed clock by clock:
 | PSRAM | **PSRAM…**: state, commands, timing and its memory. |
 | HyperRAM / HyperFlash (P2) | **HyperRAM…**: the add-on board's two chips on one HyperBus - 16 MB of HyperRAM (IS66WVH16M8BLL) and 32 MB of HyperFlash (IS26KL256S) - on the 16 pins chosen in Chips…, or one or two chips of either kind on pins you set one by one (each chip its DQ0..7, CK, RWDS, CS#, RESET#; the same DQ pins share a bus). Each chip's registers and state, the transfers as sent (what, address, bytes, latency, CK rate), timing and protocol notes, either chip's memory; Erase chip / Load image / Save image for a flash, which is kept between runs and page reloads. Tried with rogloh's hyperdrv / hypermemory driver. |
 | USB keyboard (P2) | **USB…** (the window "USB keyboard"): a low-speed HID keyboard on the pins chosen in Chips… (D- on the even pin, D+ on the next). A program's USB host finds it, sets it up and reads its keys. Click the box and type; the Num / Caps / Scroll lamps, what the host asked, Unplug / Plug in. |
-| EEPROM (P1) | **Boot**, **Load EEPROM**, **EEPROM…** in the Tools list. |
+| EEPROM (P1) | **Boot**, **Load EEPROM**, **EEPROM…** in the Tools list. EEPROM… opens a window (v269): the 24LC256 and its bus, its last transfers, its memory in rows of sixteen bytes (drag the corner for more), Erase, Load image… and Save image…. |
 
 ---
 
