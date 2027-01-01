@@ -2230,7 +2230,7 @@ html button.main:focus-visible, html .ui-ask-btns button.main:focus-visible { ou
 .dbg-panel tr:has(> td.h:hover) > td.val.set { outline: 1px solid #3a4658; outline-offset: -1px; }
 .dbg-panel tr[data-flip] > td.v:focus-visible { outline: 1px solid var(--bd-focus); outline-offset: 0; }
 /* J: focus is always visible - the app's one ring */
-.dbg-panel .dbg-cog:focus-visible, .dbg-panel .sy-ptr-go:focus-visible, .dbg-panel .sy-name-go:focus-visible, .dbg-panel td.val[data-set]:focus-visible { outline: 1px solid var(--bd-focus); outline-offset: 0; }
+.dbg-panel .dbg-cog:focus-visible, .dbg-panel .dbgcol-more:focus-visible, .dbg-panel .sy-ptr-go:focus-visible, .dbg-panel .sy-name-go:focus-visible, .dbg-panel td.val[data-set]:focus-visible { outline: 1px solid var(--bd-focus); outline-offset: 0; }
 /* the Terminal's bar: its drop-downs are 20 px as every drop-down (they were 19) */
 #bp-term > .term-bar select { height: 20px; box-sizing: border-box; }
 /* J: THE REAL P1'S PANEL IS REACHED BY TAB. The Terminal's text takes the Tab key (it goes to the board), so nothing after it could be reached: the panel is before it in the page
@@ -2659,6 +2659,10 @@ html.app-light #vp2 > .term-bar .rs-share { background: #e8f6ec; color: #145c30;
 #dbgcol .dbgcol-more:hover { border-color: #3a4352; color: var(--fg-white); }
 #dbgcol .dbgcol-more.on { background: #23406b; border-color: #4a78b5; color: var(--fg-white); }
 #dbgcol .dbgcol-more[hidden] { display: none; }
+/* (v269-pre10) THE REAL P1's COLUMN HAS NO BAR: nothing of the bar is its (no "Into" ticks; More is in its cog chips' row, at the right end - src/app.js tag()).
+   It was an empty 27 px strip above the chips whenever the stop was not a Spin stop with something under More. */
+#dbgcol[data-side="real"] > #vp2-dbgbar { display: none !important; }
+#dbgcol .dbg-cogs > .dbgcol-more { order: 1; margin-left: auto; align-self: center; padding: 0 6px; }      /* (6 px, not the bar's 9: eight chips, the note's place and More are one line in the column's own 248 px with 6 px to spare) */
 @container (max-width: 330px) {
   #dbgcol .dbg-panel > table:not(.dbg-code):not(.dbg-regs16):not(.dbg-recent) { width: 100%; }
   #dbgcol .dbg-panel > table:not(.dbg-code):not(.dbg-regs16):not(.dbg-recent) td:nth-child(n+3) { display: none; }

@@ -206,6 +206,10 @@ High contrast, Light, Light high contrast - from every colour, by its role (word
 
 ## 7. Words
 
+- NO BAR OR ROW THAT CAN STAND EMPTY. A strip kept for controls that one chip or one kind of stop does not have is a blank
+  bar to whoever is there (Chip, 1 Jan 2027, of the real P1's column at a PASM stop: "What's this blank bar above the cog chips
+  for?"). Its one control goes to a line that is always there (More after the cog chips) - not shown and hidden with the bar,
+  which would move everything under it from one stop to the next. tests/real-bar-checks.js.
 - A ROW OF BUTTONS THAT NO LONGER FITS A NARROW WINDOW gives up air before it takes a second line: closer buttons, no margin at the
   dividers, a label left out whose control says the same and whose hint says the rest (v269-pre8, the control row under 940 px:
   tests/narrow-row-checks.js). Never a renamed or a missing button, and nothing different at the width where it fitted before.

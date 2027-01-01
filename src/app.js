@@ -906,7 +906,7 @@ function makeWebHost() {
         // data-front - from the debugger's first stop until it ends, with the same short view of a Spin stop (the pointers under More) and no "Into" ticks.
         const realSide = () => row.dataset.front === 'real' && !!rdbg, live = () => realSide() ? rdbg : vdbg;
         let dbg = vdbg;
-        const KEY = 'spin2.dbgcol', MIN = 196, MAX = 640, own = () => realSide() || document.body.dataset.vchip === 'p1' ? 216 : 248;      // (the P2's bar has two ticks - interpreter, debug() - and More: 248 px holds them on one line)
+        const KEY = 'spin2.dbgcol', MIN = 196, MAX = 640, own = () => !realSide() && document.body.dataset.vchip === 'p1' ? 216 : 248;      // (the P2's bar has two ticks - interpreter, debug() - and More: 248 px holds them on one line; v269-pre10: the real P1's too - its More stands after its eight cog chips, on their line: 216 px sent it to a line of its own)
         // (v265-pre3) WITH THE APP MAP OPEN THE COLUMN IS THE MAP'S LOWER PART, NOT A SECOND COLUMN. Chip, 28 Dec 2026, with a picture of a map of three
         // names over a screen's height of nothing: "There is always a lot of wasted space in the app map. How can we reclaim it?" - and of my first way
         // (the map takes the height its list needs, a dragged divider, the stopped cog's state below; one side column instead of two, the code wider):
@@ -946,6 +946,7 @@ function makeWebHost() {
           grip.addEventListener('pointermove', mv); grip.addEventListener('pointerup', up); grip.addEventListener('pointercancel', up); });
         grip.addEventListener('dblclick', () => { userW = false; wide(own()); try { localStorage.removeItem(KEY); } catch {} window.dispatchEvent(new Event('resize')); });
         // the level: what a Spin stop shows
+        const moreBtn = $('dbgcol-more'), moreBar = moreBtn && moreBtn.parentNode;      // (v269-pre10: kept by reference - on the real P1 the button is moved into the chips' row, and out of the page with it at a redraw)
         const into = document.querySelector('#vp2-dbgbar .vp2-into input'); let more = false; try { more = sessionStorage.getItem('spin2.dbgmore') === '1'; } catch {}
         const keep = e => e.matches('.dbg-cogs, .dbg-src') || (e.tagName === 'H4' && /^(Locals|VAR|PASM \u00b7)/i.test(e.textContent) && !/in registers/i.test(e.textContent));      // (PASM ·: the real P1's watched PASM cog, set up by its user)
         let busy = false;
@@ -957,7 +958,12 @@ function makeWebHost() {
             if (!k && i && kids[i - 1].tagName === 'H4' && keep(kids[i - 1]) && e.tagName !== 'H4') k = true;      // (a kept heading's table)
             if (e.hasAttribute('data-deep') === k) { if (k) e.removeAttribute('data-deep'); else e.setAttribute('data-deep', ''); } if (!k) n++; }
           const intoOn = !!(into && into.checked) && dbg === vdbg;
-          const b = $('dbgcol-more'), open = more || intoOn, can = spin && n > 0 && kids.length > 0;      // (More stands in the column's bar: it does not move with what the view holds)
+          const b = moreBtn, open = more || intoOn, can = spin && n > 0 && kids.length > 0;      // (More stands in the column's bar: it does not move with what the view holds)
+          // (v269-pre10; Chip, of a real P1 stopped in a PASM cog: "What's this blank bar above the cog chips for?") THE REAL P1 HAS NO BAR: its "Into" ticks do not
+          // exist and More is there only at a Spin stop, so the bar was 27 px of nothing whenever More was not. There More stands at the right end of the cog
+          // chips' row - the first line of the view, so it still does not move - and the bar is not shown at all (style.css). The view is drawn anew at every
+          // stop (innerHTML), which takes the button out with the old row: it is put into the new row here, before the page is painted.
+          if (b) { const row = dbg === rdbg && !dbg.hidden ? dbg.querySelector(':scope > .dbg-cogs') : null, home = row || moreBar; if (home && b.parentNode !== home) { if (row) row.insertBefore(b, row.firstChild); else home.appendChild(b); } }      // (FIRST in the row, shown LAST - style.css `order`: Tab comes to More and then to the chips, as it did when More was in the bar above them, and the chips' group is still one stop followed by the first table)
           if (b) { if (b.hidden === can) b.hidden = !can; const on = String(more || intoOn); if (b.getAttribute('aria-pressed') !== on) b.setAttribute('aria-pressed', on); b.classList.toggle('on', on === 'true'); }
           dbg.classList.toggle('lvl-spin', can && !open);
           // A STOP THAT IS NOT SPIN'S (PASM, the interpreter) has wider tables - the code as the cog holds it: unless its user has set the column's width, it is as
@@ -969,7 +975,7 @@ function makeWebHost() {
             else if (Math.abs(col.getBoundingClientRect().width - need) > 1) { wide(need); window.dispatchEvent(new Event('resize')); } }
         } finally { busy = false; } };
         for (const d of [vdbg, rdbg]) if (d) new MutationObserver(() => { if (d === dbg) tag(); }).observe(d, { childList: true });
-        { const b = $('dbgcol-more'); if (b) b.addEventListener('click', () => { if (into && into.checked && dbg === vdbg) return; more = !more; try { sessionStorage.setItem('spin2.dbgmore', more ? '1' : '0'); } catch {} tag(); }); }
+        { const b = moreBtn; if (b) b.addEventListener('click', () => { if (into && into.checked && dbg === vdbg) return; more = !more; try { sessionStorage.setItem('spin2.dbgmore', more ? '1' : '0'); } catch {} tag(); }); }
         if (into) into.addEventListener('change', tag);
         sync();
         window.spin2dbgcol = { tag, sync, get shared() { return shared(); }, set(w) { userW = true; wide(w); window.dispatchEvent(new Event('resize')); }, get width() { return col.getBoundingClientRect().width; } };
